@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  playendgames+ — "Practise the finish"
+  A single-file chess endgame trainer: load any position from a FEN,
+  play it out against a small built-in engine, and get each move rated.
+
+  File layout
+    1. head      – page settings, Inter font, all CSS styles
+    2. body      – start screen, board + info panel, setup panel,
+                   end-of-game screen
+    3. script    – chess.js rules library, then the app's own code
+  =====================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Fit the screen on phones, including notched iPhones (viewport-fit=cover) -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<!-- Inter font from Google Fonts (the only typeface used for text) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap">
+
+<title>playendgames+ Practise chess endgames daily and from any position</title>
+
+<!-- Search engines: one-line summary shown under the title in results -->
+<meta name="description" content="A free chess endgame trainer. Play a new endgame every day or load any position from a FEN, play it out against the engine, and get every move rated with an accuracy score.">
+
+<!-- Share previews (Open Graph, used by WhatsApp, iMessage, Facebook, LinkedIn).
+     og:url and og:image need full web addresses: update them if the domain changes. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="playendgames+">
+<meta property="og:title" content="playendgames+ Practise chess endgames daily and from any position">
+<meta property="og:description" content="Play a daily endgame or load any position, play it out against the engine and get every move rated.">
+<meta property="og:url" content="https://playendgames.com/">
+<meta property="og:image" content="https://playendgames.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="playendgames+ logo beside a king and pawn endgame">
+<!-- Share previews on X (Twitter) -->
+<meta name="twitter:card" content="summary_large_image">
+
+<!-- Icons: browser tab (embedded) and iPhone home screen (separate file next to this page) -->
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAADsElEQVR42u2WXWwUVRTHz7l3drfbmd1lu21pRaVQaBsbqNQQjMWKGtqUpBYhVTFEYoSYrBqFpEHQEA2SECMJJkJ8IFEfDFqrBUol5SOkJsZqTRWxSUPdthbSD7Brt92dr525x4e1s+0SE0zAB9PzdDNz5/zm3HP+/1wkIriTweAOxzxgHjAPAJCclSBCAABwtM1YGi+EEIIQEYAAgHOekcgWIvUJzn2Ot2IVQojZsH9dgSBiiN92X1Jkb86CQMvp86pu3FeypKF2HUNMZe+7Emk5cXpo+Koiy9VVazY9scGpFRFVw3znZHtM1V6vr7snFCRK1ToDICJA7B8cjgxdCwUD5aXFfp98sqOz77eh3eFtjLH2jgs7XmkaHRtHxsi2jx775PmtTx85dIBxLoRARNU0j3/XPfpn7IV1a+8KBgSRyzlDIrJsm4i+aDu3Jbw3Nh2nmQjvOdjV82sioZZWVssFy5978dWeS5c/bW4trnhIyll8vOWEszNpWZVv7i98qSkyfp3mRrrJCU2vXFHmV+SkZQGAS5KqH1x1uS8yPTlxbWTUpyi1jz/izcpatbK8pHjpyOj42Qudz2xueKO59cZ0HACmVJ0z3Ndyyu/NYoy9tak+16fMARBRKLiAiJxJyMsJjt0YGBqOCyG8Hvf2l5sMwwSA7Gyvpmn9kUEC+Kzrx4GRMXeWZ2HAL3H+VXePnky6JWnXhvW5PoVmjykA6IYBAEBACEKQbhicc7/Pi4hJyz5y6EDBwnwAUGQZEORsLwAc3vrUlKablvVue8eUqu9vbFgUDAJCvt+X6n8a4Ha5fvipFxE5x9Rc/dx7pbxs2cqSIo/Hreqapul16x8FgMNHjxFRddUaBKivrAAAEvTB+YsxVd+8+oGivFBaBLOV7HJJmmG0nrmoGyZDPNvZ1T949eHVFUuK7n228cnJydjetw+urdl4f1XNzt37dr22JzLwOwAYyaQlxEQ8Ho2r0XhiIp6whDBte47QbCE4Yx993iZx5vcp33zfI3Gu6UZ4W2PZsiIhhGXb773/4Zenvh4ZG3e7pNLlxTvDO+pqHnPm3bSsM7/0aqZZu6I8KGcTAN4M+Li5zbLt7Vs2Xp+Iapqx+O7CVOcdyRiG+Uc06pKk/LzcjFe35EWOI+WHcpw1Q0zlEkJ4PO5FhQV/O48tOGcZXkQA/CYvygQwRMu2OWOIyGZ+EBE550SUqh0RM7IDAP8Hs0qbXWw6DgQBv3J77Rr/u4tXyjpuOwDnr47/f8BfURLjeI7LpccAAAAASUVORK5CYII=">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Colour of the browser bar on phones (teal accent) -->
+<meta name="theme-color" content="#1F6F78">
+
+<style>
+/* =====================================================================
+   1. THEME COLOURS
+   All colours live in CSS variables so light and dark mode only need
+   to swap values here. --accent is the teal brand colour.
+   ===================================================================== */
+:root{
+  --bg:#E6EAEE;        /* page background */
+  --panel:#F5F7F9;     /* cards, buttons, info panel */
+  --ink:#1B2733;       /* main text */
+  --muted:#5A6B7B;     /* secondary text and labels */
+  --line:#C3CCD5;      /* borders */
+  --light:#DCEAEC;     /* light board squares (soft teal) */
+  --dark:#5E9CA2;      /* dark board squares (soft teal) */
+  --accent:#1F6F78;    /* teal brand accent */
+  --onaccent:#fff;     /* text on top of the accent colour */
+  --err:#B3261E;       /* error message text */
+  --last:rgba(232,196,60,.55);  /* highlight for the last move / hint */
+  --sel:rgba(240,180,41,.85);   /* highlight for the selected piece */
+  --check:rgba(200,50,50,.75);  /* red glow behind a king in check */
+  --dot:rgba(27,39,51,.38);     /* legal-move dots and capture rings */
+  --sq:min(11.5vw,64px);        /* size of one board square */
+  color-scheme:light;
+  /* keep content clear of the iPhone notch and home bar */
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+
+/* Dark mode follows the device setting, unless data-theme="light" is forced */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;
+    --light:#A2C3C6;--dark:#3E7378;--accent:#5BB5BF;--onaccent:#0B1419;--err:#FF8A80;
+    --last:rgba(232,196,60,.45);--dot:rgba(10,16,22,.45);color-scheme:dark;
+  }
+}
+/* Dark mode can also be forced with <html data-theme="dark"> */
+:root[data-theme="dark"]{
+  --bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;
+  --light:#A2C3C6;--dark:#3E7378;--accent:#5BB5BF;--onaccent:#0B1419;--err:#FF8A80;
+  --last:rgba(232,196,60,.45);--dot:rgba(10,16,22,.45);color-scheme:dark;
+}
+
+/* =====================================================================
+   2. PAGE BASICS AND LAYOUT
+   ===================================================================== */
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+
+/* Main area: board column, then setup panel (side by side on wide screens) */
+.wrap{max-width:980px;margin:0 auto;padding:20px 14px 40px;display:grid;gap:22px}
+@media (min-width:860px){.wrap{grid-template-columns:auto 1fr;align-items:start}}
+.board-col{display:grid;gap:10px;justify-items:start}
+
+/* Keyboard focus ring, in the accent colour */
+.sq:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+
+/* =====================================================================
+   3. LOGO  ("play" light, "endgames" bold, "+" teal)
+   ===================================================================== */
+.logo{font:300 min(54px,11vw)/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.03em;color:var(--muted);white-space:nowrap;margin-bottom:12px}
+.logo .lg-b{font-weight:800;color:var(--ink)}
+.logo .lg-c{font-weight:800;color:var(--accent)}
+.lg-tag{font:500 .8rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.18em;color:var(--muted);margin-bottom:34px}
+
+/* =====================================================================
+   4. INFO PANEL  (above the board)
+   Row of four stats: Moves, Accuracy, Evaluation, Time;
+   then the move-rating tally and the scrolling move list.
+   ===================================================================== */
+.info{width:calc(var(--sq)*8);display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.irow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:4px;text-align:center;padding:6px 0}
+.irow .lb{font:600 .85rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--muted);letter-spacing:0}
+
+/* Each stat: small label on top, big number underneath (all four numbers in the same ink colour) */
+.wc,#acc,.ev,#clock{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap}
+.wc,#clock{color:var(--ink);font:600 1.1rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#clock{letter-spacing:.02em}
+#wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+
+/* Last-move rating row (currently hidden; the tally below is shown instead) */
+.srow{display:none;align-items:center;justify-content:space-between;gap:10px;width:100%}
+#rate{display:flex;align-items:center;gap:8px;min-height:26px;color:var(--muted);font-weight:600}
+
+/* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
+.rt{display:inline-block;padding:3px 10px;border-radius:999px;color:#fff;font:700 .8rem/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.rt.best{background:#178A6A;--c:#178A6A}
+.rt.exc{background:#3A9A3A;--c:#3A9A3A}
+.rt.good{background:#5B7C99;--c:#5B7C99}
+.rt.inacc{background:#A67C00;--c:#A67C00}
+.rt.mist{background:#C8621A;--c:#C8621A}
+.rt.blun{background:#C03A36;--c:#C03A36}
+
+/* Tally: 3 x 2 grid of pills counting this game's ratings */
+#tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+#tally .rt{min-width:0;text-align:center;padding:3px 4px;font-size:.75rem;white-space:nowrap}
+#tally .rt.zero{opacity:.35}                    /* faded when the count is 0 */
+#tally .rt.pop{animation:tpop .45s ease-out}   /* brief "pop" when a count goes up */
+@keyframes tpop{
+  0%{transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 var(--c)}
+  35%{transform:scale(1.18);filter:brightness(1.25);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 35%,transparent)}
+  100%{transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 transparent}
+}
+@media (prefers-reduced-motion:reduce){#tally .rt.pop{animation:none}}
+
+/* Move list: one line, scrolls sideways, latest move in bold */
+#moves{margin:0;width:100%;height:2em;overflow-x:auto;overflow-y:hidden;white-space:pre;scrollbar-width:thin;color:var(--muted);font-size:.9rem;line-height:1.4}
+#moves b{color:var(--ink);font-weight:700}
+#moves.fade{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 32px);mask-image:linear-gradient(to right,transparent 0,#000 32px)}  /* fades the left edge once scrolled */
+
+/* Status line under the panel ("Your move", "Thinking…", hints) */
+#status{width:calc(var(--sq)*8);text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
+
+/* =====================================================================
+   5. BOARD
+   An 8 x 8 grid of buttons, one per square. Pieces are SVG images.
+   ===================================================================== */
+.bw{display:flex;flex-direction:column;gap:8px}
+#board{display:grid;grid-template-columns:repeat(8,var(--sq));grid-template-rows:repeat(8,var(--sq));border-radius:3px;overflow:hidden;touch-action:manipulation}
+
+/* A square */
+.sq{position:relative;width:var(--sq);height:var(--sq);border:0;margin:0;padding:0;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center;color:inherit}
+.sq.l{background:var(--light)}
+.sq.d{background:var(--dark)}
+
+/* Highlights drawn underneath the piece */
+.sq.last::before,.sq.sel::before,.sq.chk::before{content:"";position:absolute;inset:0}
+.sq.last::before{background:var(--last)}   /* last move or hint */
+.sq.sel::before{background:var(--sel)}     /* selected piece */
+.sq.chk::before{background:radial-gradient(circle,var(--check),transparent 75%)}  /* king in check */
+
+/* Pieces: Lichess "cburnett" SVG images (defined in the script), filling the square */
+.sq .pc{position:relative;z-index:1;display:block;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-drag:none}
+
+/* Legal-move markers: dot on an empty square, ring on a capture */
+.sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:var(--dot);z-index:2}
+.sq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:4px solid var(--dot);z-index:2}
+
+/* Rank numbers (right edge) and file letters (bottom edge) */
+.co{display:block;position:absolute;font:700 11px/1 Inter,system-ui,sans-serif;z-index:2;pointer-events:none}
+.co.r{top:3px;right:4px}
+.co.f{bottom:3px;left:4px}
+.sq.l .co{color:color-mix(in srgb,var(--dark) 55%,#000)}
+.sq.d .co{color:color-mix(in srgb,var(--light) 75%,#fff)}
+
+/* Evaluation bar under the board (currently hidden; the number in the info panel is used) */
+#eval{display:none;position:relative;width:calc(var(--sq)*8);height:24px;flex:none;background:#141C24;border:2px solid var(--ink);border-radius:3px;overflow:hidden}
+#evw{position:absolute;top:0;bottom:0;background:#F2F4F6;transition:width .35s}
+#evt{position:absolute;top:0;bottom:0;padding:0 8px;font:700 12px/20px Inter,system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){#evw{transition:none}}
+
+/* =====================================================================
+   6. TOOLBAR UNDER THE BOARD
+   Square icon buttons: options (gear), restart, hint, undo.
+   ===================================================================== */
+.head{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:10px;width:calc(var(--sq)*8)}
+.hl{display:flex;align-items:center;gap:14px}
+.gear{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.gear[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}  /* gear turns teal while options are open */
+.gear:disabled{opacity:.4;cursor:default}
+#undo,#hint{position:relative}
+/* small teal badge showing hints / undos left */
+.ub{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 11px/17px Inter,system-ui,sans-serif;text-align:center;pointer-events:none}
+
+/* "See result" button, shown after the game ends and the result screen is closed */
+.seeres{justify-self:start;font:inherit;font-weight:600;padding:8px 20px;border:1.5px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--accent);cursor:pointer}
+
+/* =====================================================================
+   7. SETUP PANEL AND FORM CONTROLS
+   FEN box, examples, side, strength, current FEN.
+   Hidden until the gear is pressed (body.hide-opts).
+   ===================================================================== */
+body.hide-opts #ctl,body.hide-opts .panel{display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:grid;gap:4px;font-size:.9rem;color:var(--muted)}
+textarea,select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{font-family:Inter,system-ui,sans-serif;font-size:.85rem;resize:vertical}
+input#cur{font-family:Inter,system-ui,sans-serif;font-size:.8rem}
+button.btn{font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}  /* main action, e.g. "Load position" */
+#err{color:var(--err);min-height:1.2em;font-size:.9rem;margin:0}
+
+/* =====================================================================
+   8. FULL-SCREEN OVERLAYS  (start screen and end-of-game screen)
+   ===================================================================== */
+#start,#end,#about{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+
+/* Pill buttons used on both screens */
+.st-btn{width:min(230px,100%);height:48px;border-radius:999px;font:600 1.05rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+.st-play{border:1.5px solid var(--accent);background:var(--accent);color:var(--onaccent)}   /* filled, teal: the main action */
+.st-alt{margin-top:12px;border:1.5px solid var(--ink);background:transparent;color:var(--ink)}  /* outline */
+.st-share{margin-top:2px;padding:8px;border:0;background:none;color:var(--accent);font:600 1rem/1 Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}  /* text link */
+
+/* --- Start screen: logo, streak message, Play / Choose a position, date and puzzle number --- */
+#start{z-index:60;display:flex}
+#start.gone{display:none}
+#start .st-in{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
+#start #st-line{margin:0 0 28px;font:400 1.5rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.01em}
+#start #st-line b{font-weight:800}
+#start .st-meta{margin-top:34px;line-height:1.5}
+#st-date{font-weight:600}
+#st-no{color:var(--muted)}
+#start .st-about{margin-top:18px;font-size:.9rem}   /* "About" link under the description */
+h1.logo{margin-top:0}                                 /* h1 keeps the logo's size and spacing */
+#start .st-desc{max-width:320px;margin:26px auto 0;font-size:.85rem;line-height:1.45;color:var(--muted)}   /* plain description */
+
+/* --- End-of-game screen: result, reason, info panel (moved in by script), streak, buttons --- */
+#end{z-index:50;display:none}
+#end.show{display:flex}
+#end .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
+#end .lg-tag{margin-bottom:16px}
+#end h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}         /* "White wins" / "Draw" */
+#end #endd{margin:0 0 14px;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}          /* "Checkmate." etc. */
+#end #endbox{width:100%;margin-bottom:14px}
+#endbox .info{width:100%}
+#endbox #moves{display:none}                    /* move list hidden on the result screen */
+/* Hints / takebacks used: two equal halves, each centred. Result screen only. */
+.used{display:none;grid-template-columns:1fr 1fr;width:100%;padding:4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
+.used b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+#endbox .used{display:grid}
+#endbox .ev{display:none}                              /* evaluation repeats the result, so hidden here */
+#endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* +rating: overall game score, first row of the result box. Result screen only. */
+/* Label and number on one line, in the same styles as the Accuracy label and figure */
+.plus{display:none;justify-content:center;align-items:baseline;gap:8px;width:100%;padding:6px 0;white-space:nowrap}
+.plus .lb{font:700 1.6rem/1 Inter,system-ui,sans-serif;color:var(--ink)}   /* "+rating" in the same font as the score */
+.plus .pl{color:var(--accent);font-weight:800}
+#plusn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+#endbox .plus{display:flex}
+#end #ends,#end #endm,#end #enda{display:none}  /* time / moves / accuracy lines: used by Share, not shown */
+#end #ende{margin:0;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}               /* streak line */
+#end #ende b{font-weight:800}
+#end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
+#end .st-btn{height:44px}
+#end #endagain{margin-top:0}
+
+/* --- About screen: version, credits, collapsible licence texts --- */
+#about{z-index:70;display:none}                 /* sits above every other screen */
+#about.show{display:flex}
+#about .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}   /* top-right close button */
+#about .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
+#about .lg-tag{margin-bottom:16px}
+#about h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+#about h3{align-self:stretch;margin:22px 0 8px;font:600 .8rem/1 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:left}
+.ab-lead{margin:0 0 8px;font:400 1.1rem/1.4 Inter,system-ui,sans-serif}
+.ab-ver{margin:0;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+/* Credits list: label on the left, detail underneath */
+.ab-cred{align-self:stretch;margin:0;display:grid;gap:8px;text-align:left}
+.ab-cred div{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.ab-cred dt{font-weight:600;font-size:.95rem}
+.ab-cred dd{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+/* Licence texts: tap a heading to expand */
+.ab-lic{align-self:stretch;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left}
+.ab-lic summary{padding:10px 12px;font-weight:600;font-size:.95rem;cursor:pointer}
+.ab-lic summary::marker{color:var(--accent)}
+.ab-lic pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;font:400 .72rem/1.45 Inter,system-ui,sans-serif;color:var(--muted)}
+#about .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
+#about .st-btn{height:44px}
+</style>
+</head>
+
+<body class="hide-opts">
+
+<!-- =====================================================================
+     START SCREEN (covers the page until Play or Choose a position is tapped)
+     ===================================================================== -->
+<div id="start" role="dialog" aria-label="Welcome">
+  <div class="st-in">
+    <!-- Main page heading for search engines; styled to look exactly like the logo -->
+    <h1 class="logo">play<span class="lg-b">endgames</span><span class="lg-c">+</span></h1>
+    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <p id="st-line"></p>  <!-- streak message, filled in by script -->
+    <button class="st-btn st-play" id="st-play" type="button">Play</button>
+    <button class="st-btn st-alt" id="st-alt" type="button">Choose a position</button>  <!-- also opens the setup panel -->
+    <div class="st-meta">
+      <div id="st-date"></div>  <!-- today's date -->
+      <div id="st-no"></div>    <!-- today's position, e.g. "Position D1" -->
+    </div>
+    <!-- Plain description: readable by search engines and link previews without running the script -->
+    <p class="st-desc">Practise chess endgames daily and from any position. Load a FEN, play it out against the engine, and get every move rated.</p>
+    <noscript><p class="st-desc">playendgames+ needs JavaScript turned on to play.</p></noscript>
+    <!-- Opens the About screen (credits and licences) -->
+    <button class="st-share st-about" id="st-about" type="button">About</button>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <!-- ===================================================================
+       BOARD COLUMN
+       =================================================================== -->
+  <section class="board-col" aria-label="Board">
+
+    <!-- Info panel: stats row, rating tally, move list.
+         The script moves this whole panel onto the result screen when a game ends. -->
+    <div class="info">
+      <!-- +rating: overall score (shown on the result screen only) -->
+      <div class="plus" role="img" aria-label="Plus rating"><span class="lb"><span class="pl">+</span>rating</span><span id="plusn">–</span></div>
+      <div class="irow">
+        <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span></div>
+        <div id="acc"></div>  <!-- Accuracy, filled in by script -->
+        <div class="ev"><span class="lb">Evaluation</span><span id="evn"></span></div>
+        <div id="clock" role="timer" aria-label="Game time" data-state="idle"><span class="lb">Time</span><span id="clk">–</span></div>
+      </div>
+      <div class="srow"><div id="rate">Move rating</div></div>  <!-- hidden -->
+      <!-- Hints and takebacks used (shown on the result screen only) -->
+      <div class="used"><span>Hints used <b id="hused">0/3</b></span><span>Takebacks used <b id="tused">0/3</b></span></div>
+      <div id="tally" aria-label="Move ratings this game"></div>
+      <p id="moves"></p>
+    </div>
+
+    <!-- Status line: "Your move", "Thinking…", hints, results -->
+    <div id="status" aria-live="polite"></div>
+
+    <!-- The board (squares are drawn by render()) and the hidden evaluation bar -->
+    <div class="bw">
+      <div id="board" role="grid" aria-label="Chess board"></div>
+      <div id="eval" role="img" aria-label="Evaluation bar"><div id="evw"></div><span id="evt"></span></div>
+    </div>
+
+    <!-- Toolbar: options, restart, hint, undo -->
+    <div class="head">
+      <div class="hl">
+        <!-- Options (gear): shows / hides the setup panel -->
+        <button class="gear" id="gear" type="button" aria-label="Show or hide options" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 1 0 0-13.2zM12 8.7a3.3 3.3 0 1 1 0 6.6 3.3 3.3 0 1 1 0-6.6z"/><rect x="10" y="1.5" width="4" height="5" rx="1"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(45 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(90 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(135 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(180 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(225 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(270 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(315 12 12)"/></svg>
+        </button>
+        <!-- Restart: reloads the starting position of this game -->
+        <button class="gear" id="restart" type="button" aria-label="Restart game">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M19 3v4.5h-4.5"/></svg>
+        </button>
+        <!-- Hint (lightbulb): highlights a good move; 3 per game -->
+        <button class="gear" id="hint" type="button" aria-label="Hint" title="Hint">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg>
+          <span class="ub" id="hbn">3</span>
+        </button>
+        <!-- Undo (back arrow): takes back your last move; 3 per game -->
+        <button class="gear" id="undo" type="button" aria-label="Undo move (3 left)" title="Undo move">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
+          <span class="ub" id="ubn">3</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Reopens the result screen after it has been closed -->
+    <button class="seeres" id="seeres" type="button" hidden>See result</button>
+
+    <!-- Extra controls, shown with the setup panel -->
+    <div class="row" id="ctl">
+      <button class="btn" id="flip" type="button">Flip board</button>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       SETUP PANEL (hidden until the gear is pressed)
+       =================================================================== -->
+  <section class="panel" aria-label="Setup">
+    <!-- Type or paste a position; the default is a king and pawn ending -->
+    <label for="fen">Position (FEN)
+      <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/8/8/4k3/8/8/4P3/4K3 w - - 0 1</textarea>
+    </label>
+    <p id="err" role="alert"></p>  <!-- shows why a FEN could not be loaded -->
+    <div class="row">
+      <button class="btn go" id="load" type="button">Load position</button>
+    </div>
+
+    <!-- Ready-made positions: picking one loads it straight away -->
+    <label for="ex">Examples
+      <select id="ex">
+        <option value="">Choose an example…</option>
+        <option value="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1">Starting position</option>
+        <option value="8/8/8/4k3/8/8/4P3/4K3 w - - 0 1">King and pawn endgame</option>
+        <option value="1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1">Lucena position</option>
+        <option value="6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1">Back-rank mate in one</option>
+        <option value="8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1">Knight vs bishop endgame</option>
+      </select>
+    </label>
+
+    <!-- Which side you play, and how strong the engine is -->
+    <div class="opts">
+      <label for="side">You play
+        <select id="side"><option value="w">White</option><option value="b">Black</option><option value="both">Both sides</option></select>
+      </label>
+      <label for="lvl">Opponent strength
+        <select id="lvl"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select>
+      </label>
+    </div>
+
+    <!-- FEN of the position on the board right now, with a copy button -->
+    <label for="cur">Current position
+      <input id="cur" readonly>
+    </label>
+    <div class="row">
+      <button class="btn" id="copy" type="button">Copy FEN</button>
+      <button class="btn" id="about-open" type="button">About</button>  <!-- opens the About screen mid-game -->
+    </div>
+  </section>
+</main>
+
+<!-- =====================================================================
+     END-OF-GAME SCREEN (appears just under a second after mate or a draw)
+     ===================================================================== -->
+<div id="end" role="dialog" aria-modal="true" aria-labelledby="endt">
+  <div class="card">
+    <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <h2 id="endt"></h2>     <!-- result: "White wins" / "Draw" -->
+    <p id="endd"></p>       <!-- reason: "Checkmate." / "Stalemate." … -->
+    <div id="endbox"></div> <!-- the info panel is moved in here -->
+    <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
+    <p id="endm"></p>       <!-- moves  (hidden, used for sharing) -->
+    <p id="enda"></p>       <!-- accuracy (hidden, used for sharing) -->
+    <p id="ende"></p>       <!-- streak line -->
+    <div class="row">
+      <button class="st-btn st-play" id="endshare" type="button">Share result</button>  <!-- main action -->
+      <button class="st-btn st-alt" id="endagain" type="button">Play again</button>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     ABOUT SCREEN (opened from the start screen or the options panel)
+     Version, credits, and the full licence texts the credits require.
+     ===================================================================== -->
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="about-t">
+  <!-- Close (x), pinned to the top-right corner while the page scrolls -->
+  <button class="gear ab-x" id="about-x" type="button" aria-label="Close About">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="card">
+    <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <h2 id="about-t">About</h2>
+    <p class="ab-lead">Load any position, play it out against the engine, and see how accurately you finished it.</p>
+    <p class="ab-ver">Version <span id="ab-ver"></span></p>  <!-- filled in from APP_VERSION in the script -->
+
+    <!-- Credits: one line per third-party part of the app -->
+    <h3>Credits</h3>
+    <dl class="ab-cred">
+      <div><dt>Chess pieces</dt><dd>“cburnett” set by Colin M.L. Burnett · BSD licence</dd></div>
+      <div><dt>Chess rules</dt><dd>chess.js by Jeff Hlywa · BSD 2-Clause licence</dd></div>
+      <div><dt>Typeface</dt><dd>Inter by Rasmus Andersson · SIL Open Font Licence</dd></div>
+      <div><dt>Engine</dt><dd>playendgames built-in engine</dd></div>
+    </dl>
+
+    <!-- Full licence texts, collapsed until tapped -->
+    <h3>Licences</h3>
+    <details class="ab-lic">
+      <summary>Chess pieces (BSD licence)</summary>
+      <pre>Copyright (c) Colin M.L. Burnett
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+    </details>
+    <details class="ab-lic">
+      <summary>chess.js (BSD 2-Clause licence)</summary>
+      <pre>Copyright (c) Jeff Hlywa (jhlywa@gmail.com)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+    </details>
+    <details class="ab-lic">
+      <summary>Inter (SIL Open Font Licence)</summary>
+      <pre>Inter is copyright (c) The Inter Project Authors and is licensed under the SIL Open Font License, Version 1.1. It is loaded from Google Fonts.
+Full licence text: https://openfontlicense.org</pre>
+    </details>
+
+    <div class="row">
+      <button class="st-btn st-play" id="about-close" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- chess.js: handles the rules (legal moves, check, mate, draws, FEN) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+<script>
+/* =====================================================================
+   1. SHARED STATE AND HELPERS
+   ===================================================================== */
+const $ = s => document.querySelector(s);   // shorthand for finding an element
+const APP_VERSION = "20261129.16";            // shown on the About screen; update with each build
+
+const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
+
+/* Piece images: the "cburnett" set used by Lichess.
+   Artwork by Colin M.L. Burnett (Wikimedia Commons), available under GPLv2+ / GFDL / BSD.
+   Keys are colour + type: "wk" = white king, "bp" = black pawn, etc.
+   Each entry is the inside of a 45 x 45 SVG; PIMG turns them into image URLs once at start-up. */
+const S = "stroke:#000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;fill-rule:evenodd";
+const PIECES = {
+  wp: `<path d="m22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03C15.41 27.09 11 31.58 11 39.5h23c0-7.92-4.41-12.41-7.41-13.47C28.06 24.84 29 23.03 29 21c0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" style="fill:#fff;${S};stroke-linecap:round"/>`,
+  bp: `<path d="m22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03C15.41 27.09 11 31.58 11 39.5h23c0-7.92-4.41-12.41-7.41-13.47C28.06 24.84 29 23.03 29 21c0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" style="fill:#000;${S}"/>`,
+  wn: `<g style="fill:none;${S}" transform="translate(0,.3)">
+        <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" style="fill:#fff"/>
+        <path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.99-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.99 2.5-3c1 0 1 3 1 3" style="fill:#fff"/>
+        <path d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0z" style="fill:#000"/>
+        <path d="M15 15.5a.5 1.5 0 1 1-1 0 .5 1.5 0 1 1 1 0z" transform="matrix(.866 .5 -.5 .866 9.693 -5.173)" style="fill:#000"/>
+      </g>`,
+  bn: `<g style="fill:none;${S}" transform="translate(0,.3)">
+        <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" style="fill:#000"/>
+        <path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.99-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.99 2.5-3c1 0 1 3 1 3" style="fill:#000"/>
+        <path d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0z" style="fill:#fff;stroke:#fff"/>
+        <path d="M15 15.5a.5 1.5 0 1 1-1 0 .5 1.5 0 1 1 1 0z" transform="matrix(.866 .5 -.5 .866 9.693 -5.173)" style="fill:#fff;stroke:#fff"/>
+        <path d="m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34-2.37-4.49-5.79-6.64-9.19-7.16l-.51-.1z" style="fill:#fff;stroke:none"/>
+      </g>`,
+  wb: `<g style="fill:none;${S}" transform="translate(0,.6)">
+        <g style="fill:#fff;stroke-linecap:butt">
+          <path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/>
+          <path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/>
+          <path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/>
+        </g>
+        <path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" style="stroke-linejoin:miter"/>
+      </g>`,
+  bb: `<g style="fill:none;${S}" transform="translate(0,.6)">
+        <g style="fill:#000;stroke-linecap:butt">
+          <path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/>
+          <path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/>
+          <path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/>
+        </g>
+        <path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" style="stroke:#fff;stroke-linejoin:miter"/>
+      </g>`,
+  wr: `<g style="fill:#fff;${S}" transform="translate(0,.3)">
+        <path d="M9 39h27v-3H9v3zm3-3v-4h21v4H12zm-1-22V9h4v2h5V9h5v2h5V9h4v5" style="stroke-linecap:butt"/>
+        <path d="m34 14-3 3H14l-3-3"/>
+        <path d="M31 17v12.5H14V17" style="stroke-linecap:butt;stroke-linejoin:miter"/>
+        <path d="m31 29.5 1.5 2.5h-20l1.5-2.5"/>
+        <path d="M11 14h23" style="fill:none;stroke-linejoin:miter"/>
+      </g>`,
+  br: `<g style="fill:#000;${S}" transform="translate(0,.3)">
+        <path d="M9 39h27v-3H9v3zm3.5-7 1.5-2.5h17l1.5 2.5h-20zm-.5 4v-4h21v4H12z" style="stroke-linecap:butt"/>
+        <path d="M14 29.5v-13h17v13H14z" style="stroke-linecap:butt;stroke-linejoin:miter"/>
+        <path d="M14 16.5 11 14h23l-3 2.5H14zM11 14V9h4v2h5V9h5v2h5V9h4v5H11z" style="stroke-linecap:butt"/>
+        <path d="M12 35.5h21m-20-4h19m-18-2h17m-17-13h17M11 14h23" style="fill:none;stroke:#fff;stroke-width:1;stroke-linejoin:miter"/>
+      </g>`,
+  wq: `<g style="fill:#fff;${S}">
+        <path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z"/>
+        <path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1 2.5-1 2.5-1.5 1.5 0 2.5 0 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/>
+        <path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" style="fill:none"/>
+        <circle cx="6" cy="12" r="2"/><circle cx="14" cy="9" r="2"/><circle cx="22.5" cy="8" r="2"/><circle cx="31" cy="9" r="2"/><circle cx="39" cy="12" r="2"/>
+      </g>`,
+  bq: `<g style="fill:#000;${S}">
+        <g style="stroke:none"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g>
+        <path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z" style="stroke-linecap:butt"/>
+        <path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" style="stroke-linecap:butt"/>
+        <path d="M11 38.5a35 35 1 0 0 23 0" style="fill:none;stroke-linecap:butt"/>
+        <path d="M11 29a35 35 1 0 1 23 0m-21.5 2.5h20m-21 3a35 35 1 0 0 22 0m-23 3a35 35 1 0 0 24 0" style="fill:none;stroke:#fff"/>
+      </g>`,
+  wk: `<g style="fill:none;${S}">
+        <path d="M22.5 11.63V6M20 8h5" style="stroke-linejoin:miter"/>
+        <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" style="fill:#fff;stroke-linecap:butt;stroke-linejoin:miter"/>
+        <path d="M12.5 37c5.5 3.5 14.5 3.5 20 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7" style="fill:#fff"/>
+        <path d="M12.5 30c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0"/>
+      </g>`,
+  bk: `<g style="fill:none;${S}">
+        <path d="M22.5 11.63V6" style="stroke-linejoin:miter"/>
+        <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" style="fill:#000;stroke-linecap:butt;stroke-linejoin:miter"/>
+        <path d="M12.5 37c5.5 3.5 14.5 3.5 20 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7" style="fill:#000"/>
+        <path d="M20 8h5" style="stroke-linejoin:miter"/>
+        <path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5v2.1-2.1C20 18 10.85 14 6.97 19.85 4.5 25.5 13 29.5 13 29.5" style="stroke:#fff"/>
+        <path d="M12.5 30c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0" style="stroke:#fff"/>
+      </g>`
+};
+const PIMG = {};
+for (const k in PIECES) PIMG[k] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">${PIECES[k]}</svg>`);
+
+/* G holds everything about the game in progress:
+   chess   – the chess.js game          sel    – selected square (e.g. "e2")
+   human   – side you play ("w"/"b")    both   – true if you play both sides
+   busy    – engine is thinking         flipped – board shown from Black's side
+   last    – [from, to] of last move    hint   – [from, to] of the hint
+   st, sn  – side to move and move number at the start (for the move list)
+   t0, tEnd – game clock start and stop times
+   fen0    – starting FEN (for Restart)  undos, hints – how many are left
+   ver     – bumped on every reload/undo so late background work is ignored
+   rating  – rating of your last move    rated  – all your ratings this game
+   evs     – evaluation after each ply   scored – best vs played score per move (for accuracy) */
+const G = {chess:null, sel:null, human:"w", both:false, busy:false, flipped:false, last:null, st:"w", sn:1, t0:null, tEnd:null};
+
+function setErr(t){ $("#err").textContent = t || ""; }
+const over = () => G.chess.game_over();
+const legal = sq => G.chess.moves({square:sq, verbose:true});
+
+/* =====================================================================
+   2. LOADING A POSITION
+   Checks the FEN, resets the game state, and lets the engine move first
+   if it is the engine's turn.
+   ===================================================================== */
+function loadFen(raw){
+  if (typeof Chess === "undefined") { setErr("The rules library didn’t load. Check your connection and reload."); return; }
+
+  // Tidy spaces and fill in missing move counters (a 4- or 5-part FEN is accepted)
+  let f = raw.trim().replace(/\s+/g, " ");
+  const n = f.split(" ").length;
+  if (n === 4) f += " 0 1"; else if (n === 5) f += " 1";
+
+  // Validate
+  const c = new Chess();
+  const v = c.validate_fen(f);
+  if (!v.valid) { setErr("That FEN isn’t valid: " + v.error); return; }
+  const placement = f.split(" ")[0];
+  const count = ch => placement.split(ch).length - 1;
+  if (count("K") !== 1 || count("k") !== 1) { setErr("The position needs exactly one white king and one black king."); return; }
+  if (!c.load(f)) { setErr("That position can’t be loaded. Check the side to move and castling fields."); return; }
+  setErr("");
+
+  // Reset the game state
+  const p = f.split(" ");
+  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.hint = null;
+  G.t0 = null; G.tEnd = null; G.fen0 = f;
+  G.undos = 3; G.hints = 3;
+  G.ver = (G.ver || 0) + 1;
+  G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
+  G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;
+
+  // Apply "You play" setting and turn the board to face you
+  const s = $("#side").value;
+  G.both = s === "both";
+  G.human = G.both ? c.turn() : s;
+  G.flipped = G.both ? c.turn() === "b" : s === "b";
+
+  render();
+  if (!G.both && !over() && c.turn() !== G.human) engineMove();
+}
+
+/* =====================================================================
+   3. DRAWING THE SCREEN
+   render() redraws the board and updates every readout. It runs after
+   every move, selection, undo and reload.
+   ===================================================================== */
+function render(){
+  const c = G.chess, files = "abcdefgh", bd = c.board();
+
+  // Find the king in check, if any
+  let kingSq = null;
+  if (c.in_check()) {
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const p = bd[r][f];
+      if (p && p.type === "k" && p.color === c.turn()) kingSq = files[f] + (8 - r);
+    }
+  }
+
+  // Build the 64 squares, top-left first (flipped if viewing from Black)
+  const targets = G.sel ? legal(G.sel) : [];
+  let html = "";
+  for (let ri = 0; ri < 8; ri++) {
+    for (let fi = 0; fi < 8; fi++) {
+      const rank = G.flipped ? ri + 1 : 8 - ri, file = G.flipped ? 7 - fi : fi;
+      const sq = files[file] + rank, p = c.get(sq);
+      const cls = ["sq", (file + rank) % 2 === 1 ? "d" : "l"];             // light or dark square
+      if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
+      if (G.last && !G.hint && (G.last[0] === sq || G.last[1] === sq)) cls.push("last");
+      if (G.sel === sq) cls.push("sel");
+      if (kingSq === sq) cls.push("chk");
+      if (G.hint && (G.hint[0] === sq || G.hint[1] === sq)) cls.push("last"); // hint uses the same highlight
+      const t = targets.find(m => m.to === sq);
+      if (t) cls.push(p ? "cap" : "dot");                                    // legal-move marker
+      const label = sq + (p ? " " + (p.color === "w" ? "white " : "black ") + NAMES[p.type] : " empty");
+      html += `<button type="button" class="${cls.join(" ")}" data-sq="${sq}" aria-label="${label}">`
+        + (fi === 7 ? `<span class="co r">${rank}</span>` : "")       // rank number on the right edge
+        + (ri === 7 ? `<span class="co f">${files[file]}</span>` : "") // file letter on the bottom edge
+        + (p ? `<img class="pc" src="${PIMG[p.color + p.type]}" alt="" draggable="false">` : "")
+        + `</button>`;
+    }
+  }
+  $("#board").innerHTML = html;
+
+  // Status line
+  let s;
+  if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
+  else if (c.in_stalemate()) s = "Draw by stalemate.";
+  else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
+  else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
+  if (G.busy) s = "Thinking…";
+  $("#status").textContent = s;
+
+  // Everything else that depends on the position
+  showEnd(c);
+  updateTally();
+  updateAcc();
+  $("#cur").value = c.fen();
+  updateUndo();
+  updateRate();
+  updateEval();
+  tick();
+
+  // Move list in normal notation ("1. e4 e5  2. Nf3 …"), latest move bold
+  const h = c.history(); let t = G.st, n = G.sn; const out = [];
+  h.forEach((m, i) => {
+    const mv = i === h.length - 1 ? "<b>" + m + "</b>" : m;
+    if (t === "w") out.push(n + ". " + mv); else out.push((i === 0 ? n + "… " : "") + mv);
+    if (t === "b") n++;
+    t = t === "w" ? "b" : "w";
+  });
+  $("#moves").innerHTML = out.join("  ");
+  $("#moves").scrollLeft = $("#moves").scrollWidth;   // keep the latest move in view
+  fadeMoves();
+
+  // "Moves" stat: number of moves White has made
+  $("#wcn").textContent = c.history({verbose:true}).filter(x => x.color === "w").length || "–";
+}
+
+// Fade the left edge of the move list once it has scrolled
+function fadeMoves(){ const m = $("#moves"); m.classList.toggle("fade", m.scrollLeft > 1); }
+
+/* Accuracy stat (White's moves only). Turns each move's score loss into a
+   0–100% accuracy and averages them in the style of Lichess accuracy. */
+function whiteAccuracy(){
+  const L = G.chess.history().length, evs = (G.evs || []).slice(0, L + 1);
+  if (L < 1 || evs.length < L + 1) return null;
+
+  const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);   // centipawns → win chance %
+  const wp = evs.map(winPct);
+  const n = wp.length, size = Math.max(2, Math.min(8, Math.floor(n / 10)));
+  const std = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / a.length); };
+
+  // Sliding windows: sharper phases of the game count for more
+  const wins = [];
+  for (let i = 0; i + size <= n; i++) wins.push(wp.slice(i, i + size));
+  const pad = Math.max(0, Math.min(n, size) - 2);
+  const windows = [];
+  for (let i = 0; i < pad; i++) windows.push(wins[0]);
+  wins.forEach(w => windows.push(w));
+
+  // Accuracy of each White move, with its weight
+  const accs = [], wts = [];
+  for (let i = 0; i < L; i++) {
+    const mover = i % 2 === 0 ? G.st : (G.st === "w" ? "b" : "w");
+    if (mover !== "w") continue;
+    const sc = (G.scored || []).find(x => x.ply === i + 1);
+    if (!sc) continue;
+    const diff = winPct(sc.best) - winPct(sc.played);
+    const a = Math.min(100, Math.max(0, 103.1668100711649 * Math.exp(-0.04354415386753951 * diff) - 3.166924740191411 + 1));
+    accs.push(a);
+    wts.push(Math.min(12, Math.max(0.5, std(windows[i] || wp))));
+  }
+  if (!accs.length) return null;
+
+  // Final figure: average of the weighted mean and the harmonic mean
+  const sw = wts.reduce((x, y) => x + y, 0);
+  const wm = accs.reduce((s, a, i) => s + a * wts[i], 0) / sw;
+  const hm = accs.length / accs.reduce((s, a) => s + 1 / Math.max(a, 0.01), 0);
+  return (wm + hm) / 2;
+}
+
+function updateAcc(){
+  const a = whiteAccuracy();
+  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? "–" : a.toFixed(0) + "%") + "</span>";
+  if (G.chess.game_over()) $("#enda").textContent = a === null ? "" : "Accuracy " + a.toFixed(0) + "%";
+  updatePlus(a);
+}
+
+/* +rating: overall score for the game.
+   Accuracy, minus 5 points per hint used, minus 5 per takeback used,
+   minus 10 if the game took more than 5 minutes. Never below 0. */
+function plusRating(a){
+  if (a === null || a === undefined) return null;
+  const hintsUsed = 3 - G.hints, takebacksUsed = 3 - G.undos;
+  const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
+  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (sec > 300 ? 10 : 0));
+}
+function updatePlus(a){
+  const p = plusRating(a === undefined ? whiteAccuracy() : a);
+  $("#plusn").textContent = p === null ? "–" : p.toFixed(0) + "%";
+  $(".plus").setAttribute("aria-label", "Plus rating " + $("#plusn").textContent);
+}
+
+// Rating tally pills. Only redrawn when a count changes, so the "pop" plays once.
+function updateTally(){
+  const n = {};
+  (G.rated || []).forEach(r => n[r.cls] = (n[r.cls] || 0) + 1);
+  const L = [["best","Best"],["exc","Excellent"],["good","Good"],["inacc","Inaccuracy"],["mist","Mistake"],["blun","Blunder"]];
+  const key = L.map(([k]) => n[k] || 0).join(",");
+  if (G.tkey === key) return;
+  const prev = G.tcount || {};
+  $("#tally").innerHTML = L.map(([k, t]) => `<span class="rt ${k}${n[k] ? "" : " zero"}${(n[k] || 0) > (prev[k] || 0) ? " pop" : ""}">${t} ${n[k] || 0}</span>`).join("");
+  G.tkey = key; G.tcount = n;
+}
+
+// Last-move rating (its row is hidden at present, but it is kept up to date)
+function updateRate(){
+  const el = $("#rate"), r = G.rating;
+  el.textContent = "";
+  if (!r) { el.textContent = "Move rating"; return; }
+  const a = document.createElement("span"); a.textContent = r.san;
+  const b = document.createElement("span"); b.className = "rt " + r.cls; b.textContent = r.text;
+  el.append(a, b);
+}
+
+/* Evaluation stat: a quick 2-ply search from White's point of view,
+   shown as +1.2 / −0.5 / Mate / 1–0 / ½. Also records the value for accuracy. */
+function updateEval(){
+  const c = G.chess; let w, txt, cpw = 0;
+  if (c.in_checkmate()) { const ww = c.turn() === "b"; w = ww ? 100 : 0; cpw = ww ? 1000 : -1000; txt = ww ? "1–0" : "0–1"; }
+  else if (c.game_over()) { w = 50; txt = "½"; }
+  else {
+    const s = search(c, 2, -Infinity, Infinity) * (c.turn() === "w" ? 1 : -1);
+    cpw = Math.max(-1000, Math.min(1000, s));
+    if (Math.abs(s) > 90000) { w = s > 0 ? 100 : 0; txt = "Mate"; }
+    else {
+      w = 100 / (1 + Math.exp(-s / 300));
+      const p = Math.abs(s) / 100;
+      txt = (s >= 0 ? "+" : "−") + (p < 10 ? p.toFixed(1) : Math.round(p));
+    }
+  }
+  // Store the evaluation for this ply (used by whiteAccuracy)
+  { const hl = c.history().length; if (!G.evs) G.evs = []; G.evs.length = hl; G.evs[hl] = cpw; }
+
+  // Hidden evaluation bar
+  const bw = !G.flipped, ev = $("#evw"), t = $("#evt"), lw = w >= 50, atBottom = lw === bw;
+  ev.style.width = w + "%"; ev.style.left = bw ? "0" : "auto"; ev.style.right = bw ? "auto" : "0";
+  t.style.left = atBottom ? "0" : "auto"; t.style.right = atBottom ? "auto" : "0";
+  t.style.color = lw ? "#141C24" : "#F2F4F6"; t.textContent = txt;
+  $("#eval").setAttribute("aria-label", "Evaluation " + txt);
+
+  // Number in the info panel
+  $("#evn").textContent = txt;
+}
+
+// Hint and undo buttons: badge counts and disabled state
+function updateUndo(){
+  const b = $("#undo");
+  $("#ubn").textContent = G.undos;
+  b.disabled = G.undos <= 0 || !G.chess.history().length;
+  b.setAttribute("aria-label", "Undo move (" + G.undos + " left)");
+  const hb = $("#hint");
+  $("#hbn").textContent = G.hints;
+  hb.disabled = G.hints <= 0;
+  hb.setAttribute("aria-label", "Hint (" + G.hints + " left)");
+  // Result-screen row: how many of the 3 hints and 3 takebacks were used
+  $("#hused").textContent = (3 - G.hints) + "/3";
+  $("#tused").textContent = (3 - G.undos) + "/3";
+}
+
+/* =====================================================================
+   4. GAME CLOCK
+   Starts on the first move, stops at game end, restarts after an undo.
+   ===================================================================== */
+function tick(){
+  const c = G.chess; if (!c) return;
+  if (G.t0 !== null) {
+    if (c.game_over()) { if (G.tEnd === null) G.tEnd = Date.now(); }
+    else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
+  } else if (c.history().length) G.t0 = Date.now();
+  const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = String(s % 60).padStart(2, "0");
+  $("#clk").textContent = s ? (h ? h + ":" + String(m).padStart(2, "0") + ":" : m + ":") + sec : "–";
+  $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
+}
+setInterval(tick, 100);   // update the clock ten times a second
+
+/* =====================================================================
+   5. PLAYING MOVES
+   Tap a piece, then tap a destination. Pawns always promote to a queen.
+   ===================================================================== */
+function click(sq){
+  if (G.busy || over()) return;
+  if (!G.both && G.chess.turn() !== G.human) return;
+  // If a piece is selected and this square is a legal destination, play the move
+  if (G.sel) { const m = legal(G.sel).find(x => x.to === sq); if (m) { play(m); return; } }
+  // Otherwise select (or deselect) a piece of the side to move
+  const p = G.chess.get(sq);
+  G.sel = (p && p.color === G.chess.turn() && G.sel !== sq) ? sq : null;
+  render();
+}
+
+// Play your move, rate it a moment later, then let the engine reply
+function play(m){
+  const fen0 = G.chess.fen(), v = G.ver;
+  G.chess.move({from:m.from, to:m.to, promotion:"q"});
+  G.last = [m.from, m.to]; G.sel = null; G.hint = null;
+  render();
+  const ply = G.chess.history().length;
+  setTimeout(() => {
+    if (G.ver !== v) return;   // game was reset or undone meanwhile
+    const r = rateMove(fen0, m);
+    G.rating = r;
+    G.rated.push({cls: r.cls, ply});
+    G.scored.push({ply, best: r.best, played: r.played});
+    updateRate(); updateTally(); updateAcc();
+  }, 20);
+  if (!G.both && !over()) engineMove();
+}
+
+// Undo: takes back your move (and the engine's reply). 3 per game.
+function undo(){
+  if (G.busy || G.undos <= 0 || !G.chess.history().length) return;
+  G.undos--; G.ver++; G.rating = null;
+  G.chess.undo();
+  if (!G.both && G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
+  G.rated = G.rated.filter(x => x.ply <= G.chess.history().length);
+  G.scored = G.scored.filter(x => x.ply <= G.chess.history().length);
+  const h = G.chess.history({verbose:true}), l = h[h.length - 1];
+  G.last = l ? [l.from, l.to] : null; G.sel = null; G.hint = null;
+  render();
+  if (!G.both && !over() && G.chess.turn() !== G.human) engineMove();
+}
+
+// Hint: searches 3 plies and highlights the best move. 3 per game.
+function hint(){
+  if (G.busy || G.hints <= 0 || over() || (!G.both && G.chess.turn() !== G.human)) return;
+  G.hints--;
+  G.busy = true; G.hint = null;
+  $("#status").textContent = "Finding a hint…";
+  setTimeout(() => {
+    const m = bestMove(3);
+    G.busy = false; G.sel = null;
+    G.hint = m ? [m.from, m.to] : null;
+    render();
+    if (m) $("#status").textContent += " Hint: " + m.san + ".";
+  }, 30);
+}
+
+/* =====================================================================
+   6. BUILT-IN ENGINE
+   A small minimax search with alpha-beta pruning. Enough for practice;
+   replace pick() with a UCI call to Arasan for real strength.
+   ===================================================================== */
+const V = {p:100, n:320, b:330, r:500, q:900, k:0};   // piece values in centipawns
+
+// Static score from White's side: material, a bonus for central pieces, and for advanced pawns
+function evalPos(c){
+  let s = 0; const b = c.board();
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const p = b[r][f]; if (!p) continue;
+    const d = Math.max(Math.abs(f - 3.5), Math.abs(r - 3.5));   // distance from the centre
+    let v = V[p.type] + (3.5 - d) * (p.type === "n" || p.type === "b" ? 8 : p.type === "p" ? 4 : p.type === "k" ? 0 : 2);
+    if (p.type === "p") v += (p.color === "w" ? 6 - r : r - 1) * 6;
+    s += p.color === "w" ? v : -v;
+  }
+  return s;
+}
+
+// Negamax search to depth d (score from the side to move). Captures are tried first.
+function search(c, d, a, b){
+  if (d === 0) return (c.turn() === "w" ? 1 : -1) * evalPos(c);
+  const ms = c.moves({verbose:true});
+  if (!ms.length) return c.in_check() ? -99999 - d : 0;   // mate or stalemate
+  ms.sort((x, y) => (y.captured ? 1 : 0) - (x.captured ? 1 : 0));
+  let best = -Infinity;
+  for (const m of ms) {
+    c.move({from:m.from, to:m.to, promotion:m.promotion});
+    const s = -search(c, d - 1, -b, -a);
+    c.undo();
+    if (s > best) best = s;
+    if (best > a) a = best;
+    if (a >= b) break;
+  }
+  return best;
+}
+
+// Score every legal move to the given depth
+function scoreMoves(c, depth){
+  const out = [];
+  for (const m of c.moves({verbose:true})) {
+    c.move({from:m.from, to:m.to, promotion:m.promotion});
+    out.push({m, s: -search(c, depth - 1, -Infinity, Infinity)});
+    c.undo();
+  }
+  return out;
+}
+
+// Best move at a given depth (used by hints)
+function bestMove(depth){
+  const c = G.chess; let best = null, bs = -Infinity;
+  for (const m of c.moves({verbose:true})) {
+    c.move({from:m.from, to:m.to, promotion:m.promotion});
+    const s = -search(c, depth - 1, -Infinity, Infinity);
+    c.undo();
+    if (s > bs) { bs = s; best = m; }
+  }
+  return best;
+}
+
+/* Engine's choice. Strength sets the depth (Easy 1, Medium 2, Hard 3)
+   and random noise (Easy ±160, Medium ±30, Hard none) so weaker levels err. */
+function pick(){
+  const L = +$("#lvl").value, c = G.chess, noise = [0, 160, 30, 0][L];
+  let best = null, bs = -Infinity;
+  for (const m of c.moves({verbose:true})) {
+    c.move({from:m.from, to:m.to, promotion:m.promotion});
+    const s = -search(c, L - 1, -Infinity, Infinity) + Math.random() * noise;
+    c.undo();
+    if (s > bs) { bs = s; best = m; }
+  }
+  return best;
+}
+
+// Engine plays its move (short delay so "Thinking…" shows), then scores it for accuracy
+function engineMove(){
+  G.busy = true; render();
+  setTimeout(() => {
+    const m = pick(), fen0 = G.chess.fen(), v = G.ver;
+    if (m) {
+      G.chess.move({from:m.from, to:m.to, promotion:m.promotion});
+      G.last = [m.from, m.to];
+      const ply = G.chess.history().length;
+      setTimeout(() => {
+        if (G.ver !== v) return;
+        const r = rateMove(fen0, m);
+        G.scored.push({ply, best: r.best, played: r.played});
+        updateAcc();
+      }, 60);
+    }
+    G.busy = false; G.sel = null; G.hint = null; render();
+  }, 40);
+}
+
+/* =====================================================================
+   7. MOVE RATING
+   Compares the move played with the best move (3-ply search).
+   Centipawns lost:  ≤5 Best · ≤30 Excellent · ≤70 Good ·
+                     ≤150 Inaccuracy · ≤320 Mistake · more = Blunder
+   ===================================================================== */
+function rateMove(fen0, m){
+  const sc = scoreMoves(new Chess(fen0), 3);
+  const cl = x => Math.max(-1500, Math.min(1500, x));   // cap mate scores so they compare sensibly
+  const best = Math.max(...sc.map(e => cl(e.s)));
+  const me = sc.find(e => e.m.from === m.from && e.m.to === m.to && (!e.m.promotion || e.m.promotion === "q"));
+  const loss = me ? best - cl(me.s) : 0;
+  let cls, text;
+  if (sc.length === 1) { cls = "best"; text = "Only move"; }
+  else if (loss <= 5) { cls = "best"; text = "Best"; }
+  else if (loss <= 30) { cls = "exc"; text = "Excellent"; }
+  else if (loss <= 70) { cls = "good"; text = "Good"; }
+  else if (loss <= 150) { cls = "inacc"; text = "Inaccuracy"; }
+  else if (loss <= 320) { cls = "mist"; text = "Mistake"; }
+  else { cls = "blun"; text = "Blunder"; }
+  return {san: m.san, cls, text, best, played: me ? cl(me.s) : best};
+}
+
+/* =====================================================================
+   8. END OF GAME
+   Fills in the result screen and shows it 0.9 s after mate or a draw.
+   ===================================================================== */
+function showEnd(c){
+  const box = $("#end"), see = $("#seeres");
+  if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
+  see.hidden = false;
+  if (G.endShown) return;   // only fill it in once per game
+  G.endShown = true;
+
+  // Streak
+  recordPlay();
+  G.attempt = recordAttempt();   // 1 for the first finished game at today's position
+  const sr = readStreak();
+  $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak.";
+
+  // Result and reason
+  let t, d;
+  if (c.in_checkmate()) { t = (c.turn() === "w" ? "Black" : "White") + " wins"; d = "Checkmate."; }
+  else {
+    t = "Draw";
+    d = c.in_stalemate() ? "Stalemate." : c.insufficient_material() ? "Insufficient material." : c.in_threefold_repetition() ? "Threefold repetition." : "Fifty-move rule.";
+  }
+  $("#endt").textContent = t; $("#endd").textContent = d;
+
+  // Time, moves and accuracy (hidden lines, used by Share result)
+  tick();
+  const sec = G.t0 === null ? 0 : Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000);
+  const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = String(sec % 60).padStart(2, "0");
+  const time = !sec ? "–" : hh ? hh + ":" + String(mm).padStart(2, "0") + ":" + ss : mm + ":" + ss;   // "–" under a second, as on the clock
+  const hist = c.history({verbose:true});
+  const n = G.both ? hist.length : hist.filter(x => x.color === G.human).length;
+  $("#ends").textContent = "Time " + time;
+  $("#endm").textContent = "Moves " + n;
+  const wa = whiteAccuracy();
+  $("#enda").textContent = wa === null ? "" : "Accuracy " + wa.toFixed(0) + "%";
+
+  // Show after a short pause so you see the final move first
+  clearTimeout(G.endT);
+  G.endT = setTimeout(() => { if (G.chess.game_over()) { box.classList.add("show"); $("#endshare").focus(); } }, 900);
+}
+
+// Text for "Share result": app name, date, result, stats and rating counts
+/* Example:
+     playendgames+
+     Sunday 29 November 2026
+     Position D1 win 🎉       (win 🎉 · stalemate 🤦‍♂️ · draw 🤦‍♂️ · lose 😱)
+     ♟️accuracy 99%
+     ⏱️time 0:19
+     ➕rating 94% ‼️         (‼️ at 90% or more, ❗ at 80% or more)
+     🔁2nd try                (only after the first finished game of the day)
+     playendgames.com */
+const POSITION_ID = "D1";   // placeholder: will come from the positions table
+const SITE = "playendgames.com";
+// "Sunday 29 November 2026" (start screen and share text)
+function longDate(d){
+  return d.toLocaleDateString("en-GB", {weekday: "long"}) + " " + d.getDate() + " "
+    + d.toLocaleDateString("en-GB", {month: "long"}) + " " + d.getFullYear();
+}
+function shareText(){
+  const now = new Date();
+  const date = longDate(now);
+
+  // Result from your side (White when you play both sides)
+  const c = G.chess, me = G.both ? "w" : G.human;
+  let outcome = "";
+  if (c.in_checkmate()) outcome = (c.turn() === me ? "lose 😱" : "win 🎉");   // side to move is the side mated
+  else if (c.in_stalemate()) outcome = "stalemate 🤦‍♂️";
+  else if (c.game_over()) outcome = "draw 🤦‍♂️";
+
+  const a = whiteAccuracy(), p = plusRating(a);
+  const pr = p === null ? null : Math.round(p);
+  const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
+  return [
+    "playendgames+",
+    date,
+    "Position " + POSITION_ID + (outcome ? " " + outcome : ""),
+    "♟️accuracy " + (a === null ? "–" : Math.round(a) + "%"),
+    "⏱️time " + $("#ends").textContent.replace(/^Time /, ""),
+    "➕rating " + (pr === null ? "–" : pr + "%") + flag,
+    G.attempt > 1 ? "🔁" + ordinal(G.attempt) + " try" : "",   // own line, only after the first game of the day
+    SITE
+  ].filter(Boolean).join("\n");
+}
+
+/* =====================================================================
+   9. DAILY STREAK  (saved in this browser's localStorage as "pe-streak")
+   ===================================================================== */
+function dayKey(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+function readStreak(){
+  try { const r = JSON.parse(localStorage.getItem("pe-streak") || "null"); if (r && typeof r.n === "number" && r.last) return r; } catch (e) {}
+  return {n: 0, last: null};
+}
+
+/* Attempts: finished games at today's position, saved as "pe-tries" {day, pos, n}.
+   Resets each day or when the position changes. */
+function recordAttempt(){
+  const t = dayKey(new Date());
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem("pe-tries") || "null"); } catch (e) {}
+  const n = r && r.day === t && r.pos === POSITION_ID ? r.n + 1 : 1;
+  try { localStorage.setItem("pe-tries", JSON.stringify({day: t, pos: POSITION_ID, n: n})); } catch (e) {}
+  return n;
+}
+const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : ({1: "st", 2: "nd", 3: "rd"}[n % 10] || "th"));
+
+// Called when a game finishes: +1 if you also played yesterday, otherwise start again at 1
+function recordPlay(){
+  const r = readStreak(), now = new Date(), t = dayKey(now);
+  if (r.last === t) return;   // already counted today
+  const y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const n = r.last === y ? r.n + 1 : 1;
+  try { localStorage.setItem("pe-streak", JSON.stringify({n: n, last: t})); } catch (e) {}
+}
+
+/* =====================================================================
+   10. BUTTONS AND CONTROLS
+   ===================================================================== */
+// Board and toolbar
+$("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
+$("#restart").addEventListener("click", () => loadFen(G.fen0 || $("#fen").value));
+$("#hint").addEventListener("click", hint);
+$("#undo").addEventListener("click", undo);
+$("#gear").addEventListener("click", () => {
+  const hide = document.body.classList.toggle("hide-opts");
+  $("#gear").setAttribute("aria-expanded", String(!hide));
+});
+$("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); });
+$("#moves").addEventListener("scroll", fadeMoves);
+
+// Setup panel
+$("#load").addEventListener("click", () => loadFen($("#fen").value));
+$("#ex").addEventListener("change", e => { if (e.target.value) { $("#fen").value = e.target.value; loadFen(e.target.value); e.target.value = ""; } });
+$("#side").addEventListener("change", () => loadFen($("#fen").value));
+$("#copy").addEventListener("click", async () => {
+  const el = $("#cur");
+  try { await navigator.clipboard.writeText(el.value); $("#copy").textContent = "Copied"; }
+  catch (err) { el.select(); $("#copy").textContent = "Select and copy"; }
+  setTimeout(() => $("#copy").textContent = "Copy FEN", 1500);
+});
+
+// Result screen
+$("#endagain").addEventListener("click", () => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); });
+$("#seeres").addEventListener("click", () => { $("#end").classList.add("show"); $("#endshare").focus(); });
+$("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
+  else $("#end").classList.remove("show");
+});
+
+// About screen: open from the start screen or options panel; Close, Escape or tapping outside closes it
+function openAbout(){
+  G.aboutFrom = document.activeElement;      // remember the button, to return focus there
+  $("#ab-ver").textContent = APP_VERSION;
+  $("#about").classList.add("show");
+  $("#about").scrollTop = 0;                 // always open at the top
+  $("#about-x").focus({preventScroll: true});  // focus the top "x" (focusing Close at the bottom made it jump down)
+}
+function closeAbout(){
+  $("#about").classList.remove("show");
+  if (G.aboutFrom) G.aboutFrom.focus();
+}
+$("#st-about").addEventListener("click", openAbout);
+$("#about-open").addEventListener("click", openAbout);
+$("#about-close").addEventListener("click", closeAbout);
+$("#about-x").addEventListener("click", closeAbout);
+$("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
+
+// Share result: phone share sheet if available, otherwise copy to clipboard
+$("#endshare").addEventListener("click", async () => {
+  const text = shareText(), btn = $("#endshare");
+  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.textContent = "Share result"; }, 2000); };
+  try { if (navigator.share) { await navigator.share({text: text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); done("Copied to clipboard"); return; } catch (e) {}
+  try {   // older browsers
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done("Copied to clipboard");
+  } catch (e) { done("Couldn’t share"); }
+});
+
+/* =====================================================================
+   11. START-UP
+   ===================================================================== */
+// Start screen: streak message, date and day number
+(function startScreen(){
+  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const r = readStreak(), line = $("#st-line");
+  const days = k => "<b>" + k + (k === 1 ? " day" : " days") + "</b>";
+  if (r.last === t) line.innerHTML = "Nice work. You’re on a " + days(r.n) + " streak.";
+  else if (r.last === y) line.innerHTML = "Go ahead, add another day to your " + days(r.n) + " streak.";
+  else line.innerHTML = "Go ahead, start a new streak.";
+  $("#st-date").textContent = longDate(now);
+  $("#st-no").textContent = "Position " + POSITION_ID;
+  const close = () => $("#start").classList.add("gone");
+  $("#st-play").addEventListener("click", close);
+  $("#st-alt").addEventListener("click", () => { close(); if (document.body.classList.contains("hide-opts")) $("#gear").click(); });
+  $("#st-play").focus();
+})();
+
+// Move the info panel onto the result screen while it is open, and back afterwards
+(function(){
+  const end = $("#end"), info = $(".info"), home = info.parentNode, host = $("#endbox");
+  new MutationObserver(() => {
+    if (end.classList.contains("show")) { if (info.parentNode !== host) host.appendChild(info); }
+    else if (info.parentNode !== home) home.insertBefore(info, home.firstChild);
+    $("#moves").scrollLeft = $("#moves").scrollWidth; fadeMoves();
+  }).observe(end, {attributes: true, attributeFilter: ["class"]});
+})();
+
+// Load the default position from the FEN box
+loadFen($("#fen").value);
+</script>
+</body>
+</html>
