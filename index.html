@@ -2364,7 +2364,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.0";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.1";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2679,14 +2679,20 @@ function updateRate(){
 }
 
 /* Evaluation stat: the engine's score for the current position from White's point of view,
-   shown as +1.2 / −0.5 / Mate / 1–0 / ½, or "…" while it is still being worked out. */
+   shown as +1.2 / −0.5 / +M3 (mate in 3) / 1–0 / ½, or "…" while it is still being worked out. */
 function updateEval(){
   const c = G.chess, a = anAt(G.fens.length - 1); let w = 50, txt = "…";
   if (c.in_checkmate()) { const ww = c.turn() === "b"; w = ww ? 100 : 0; txt = ww ? "1–0" : "0–1"; }
   else if (c.game_over()) { w = 50; txt = "½"; }
   else if (a) {
     const s = c.turn() === "w" ? a.s : -a.s;
-    if (Math.abs(s) > 90000) { w = s > 0 ? 100 : 0; txt = "Mate"; }
+    if (Math.abs(s) > 90000) {
+      // Forced mate: show the number of moves, e.g. +M3 (White mates in 3) or −M2 (Black mates in 2).
+      // Stockfish gives the count from the side to move; the built-in engine doesn't, so it shows "Mate".
+      w = s > 0 ? 100 : 0;
+      const m = typeof a.mate === "number" && a.mate !== 0 ? Math.abs(a.mate) : null;
+      txt = m === null ? "Mate" : (s > 0 ? "+" : "−") + "M" + m;
+    }
     else {
       w = 100 / (1 + Math.exp(-s / 300));
       const p = Math.abs(s) / 100;
