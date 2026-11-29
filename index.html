@@ -442,9 +442,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
        SETUP PANEL (hidden until the gear is pressed)
        =================================================================== -->
   <section class="panel" aria-label="Setup">
-    <!-- Type or paste a position; the default is a king and pawn ending -->
+    <!-- Type or paste a position; the default is a knight vs bishop ending -->
     <label for="fen">Position (FEN)
-      <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/8/8/4k3/8/8/4P3/4K3 w - - 0 1</textarea>
+      <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1</textarea>
     </label>
     <p id="err" role="alert"></p>  <!-- shows why a FEN could not be loaded -->
     <div class="row">
@@ -2356,7 +2356,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "20261129.23";            // shown on the About screen; update with each build
+const APP_VERSION = "20261129.24";            // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
