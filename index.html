@@ -72,6 +72,7 @@
   --last:rgba(232,196,60,.55);  /* highlight for the last move / hint / best move */
   --lastb:rgba(240,222,120,.32); /* highlight for Black's last move (pale yellow) */
   --sel:rgba(240,180,41,.85);   /* highlight for the selected piece */
+  --pre:rgba(214,96,64,.45);    /* highlight for a premove (coral) */
   --check:rgba(200,50,50,.75);  /* red glow behind a king in check */
   --dot:rgba(27,39,51,.38);     /* legal-move dots and capture rings */
   --sq:min(11.5vw,64px);        /* size of one board square */
@@ -221,6 +222,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .sq.last::before{background:var(--last)}   /* White's last move, hint, or White's best move */
 .sq.lastb::before{background:var(--lastb)} /* Black's last move */
 .sq.sel::before{background:var(--sel)}     /* selected piece */
+.sq.pre::before,.sq.presel::before{content:"";position:absolute;inset:0;background:var(--pre)}   /* premove (set, or piece picked for one) */
 .sq.chk::before{background:radial-gradient(circle,var(--check),transparent 75%)}  /* king in check */
 
 /* Pieces: Lichess "cburnett" SVG images (defined in the script), filling the square */
@@ -2415,7 +2417,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.31";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.34";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2567,7 +2569,7 @@ function loadFen(raw){
 
   // Reset the game state
   const p = f.split(" ");
-  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.hint = null; G.best = null;
+  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.hint = null; G.best = null; G.pre = null; G.preSel = null;
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3; G.hints = 3;
   G.ver = (G.ver || 0) + 1;
@@ -2604,7 +2606,8 @@ function render(){
   }
 
   // Build the 64 squares, top-left first (flipped if viewing from Black)
-  const targets = G.sel ? legal(G.sel) : [];
+  const preOn = !G.both && !c.game_over() && c.turn() !== G.human;   // premove shading only while the engine is to move
+  const targets = G.sel ? legal(G.sel) : (preOn && G.preSel) ? preTargets(G.preSel) : [];
   let html = "";
   for (let ri = 0; ri < 8; ri++) {
     for (let fi = 0; fi < 8; fi++) {
@@ -2615,6 +2618,7 @@ function render(){
       if (G.last && !G.hint && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push(c.turn() === "w" ? "lastb" : "last");   // Black's move in pale yellow, White's in yellow   // White's own move is hidden while its best move is shown
       if (G.best && (G.best.from === sq || G.best.to === sq)) cls.push("last"); // White's best move, shown instead of the move played
       if (G.sel === sq) cls.push("sel");
+      if (preOn && (G.preSel === sq || (G.pre && (G.pre.from === sq || G.pre.to === sq)))) cls.push(G.pre ? "pre" : "presel");   // premove
       if (kingSq === sq) cls.push("chk");
       if (G.hint && (G.hint[0] === sq || G.hint[1] === sq)) cls.push("last"); // hint uses the same highlight
       const t = targets.find(m => m.to === sq);
@@ -2667,6 +2671,7 @@ function updateStatus(){
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
+  if (G.pre) s += " Premove set.";
   // While White's best move is shown, say what it was (or that you found it)
   if (G.best && !c.game_over()) {
     let b;
@@ -2863,8 +2868,9 @@ setInterval(tick, 100);   // update the clock ten times a second
    each move is rated once the positions before and after it are known.
    ===================================================================== */
 function click(sq){
-  if (G.busy || over()) return;
-  if (!G.both && G.chess.turn() !== G.human) return;
+  if (over()) return;
+  if (!G.both && G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
+  if (G.busy) return;
   // If a piece is selected and this square is a legal destination, play the move
   if (G.sel) { const m = legal(G.sel).find(x => x.to === sq); if (m) { play(m); return; } }
   // Otherwise select (or deselect) a piece of the side to move
@@ -2873,12 +2879,42 @@ function click(sq){
   render();
 }
 
+/* =====================================================================
+   5b. PREMOVES
+   While the engine is thinking you can pick one of your pieces and a square.
+   The squares turn coral. When the engine has replied, the premove is played
+   at once if it is legal in the new position; otherwise it is dropped.
+   Tap the piece again, or an empty square, to cancel. One premove at a time.
+   ===================================================================== */
+function premoveClick(sq){
+  const p = G.chess.get(sq);
+  if (G.preSel && sq !== G.preSel && preTargets(G.preSel).some(m => m.to === sq)) { G.pre = {from: G.preSel, to: sq}; G.preSel = null; }
+  else if (p && p.color === G.human && G.preSel !== sq && !(G.pre && G.pre.from === sq)) { G.preSel = sq; G.pre = null; }
+  else { G.preSel = null; G.pre = null; }   // cancel
+  render();
+}
+// Squares a piece could reach if it were your turn now (checked properly when the premove is played)
+function preTargets(sq){
+  const f = G.chess.fen().split(" ");
+  f[1] = G.human; f[3] = "-";
+  const c = new Chess();
+  if (!c.load(f.join(" "))) return [];
+  return c.moves({square: sq, verbose: true, legal: false});
+}
+// After the engine's reply: play the premove if it is legal now
+function runPremove(){
+  const pm = G.pre; G.pre = null; G.preSel = null;
+  if (!pm || over() || G.chess.turn() !== G.human) { render(); return; }
+  const m = legal(pm.from).find(x => x.to === pm.to);
+  if (m) play(m); else render();
+}
+
 // Play your move, then let the engine reply
 function play(m){
   const before = G.chess.fen(), ply = G.fens.length;
   const mv = G.chess.move({from:m.from, to:m.to, promotion:"q"});
   G.fens.push(G.chess.fen());
-  G.last = [m.from, m.to]; G.sel = null; G.hint = null; G.best = null;
+  G.last = [m.from, m.to]; G.sel = null; G.hint = null; G.best = null; G.pre = null; G.preSel = null;
   // "Show White's best move": look up the best move in the position before this White move
   const wait = mv && mv.color === "w" && showBest() ? findBest(before, mv, ply) : null;
   render();
@@ -2917,7 +2953,7 @@ function undo(){
   if (!G.both && G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
   G.fens.length = G.chess.history().length + 1;
   const h = G.chess.history({verbose:true}), l = h[h.length - 1];
-  G.last = l ? [l.from, l.to] : null; G.sel = null; G.hint = null; G.best = null;
+  G.last = l ? [l.from, l.to] : null; G.sel = null; G.hint = null; G.best = null; G.pre = null; G.preSel = null;
   render();
   if (!G.both && !over() && G.chess.turn() !== G.human) engineMove();
 }
@@ -2953,7 +2989,12 @@ function engineMove(wait){
       G.fens.push(G.chess.fen());
       G.last = [m.from, m.to];
     }
-    G.busy = false; G.sel = null; G.hint = null; render();   // White's best move stays shown until White moves again
+    G.busy = false; G.sel = null; G.hint = null;   // White's best move stays shown until White moves again
+    // A piece picked for a premove but with no square yet: keep it picked as a normal selection,
+    // so the next tap plays the move (it used to stay coral and do nothing)
+    if (!G.pre && G.preSel) { const pc = G.chess.get(G.preSel); if (pc && pc.color === G.chess.turn()) G.sel = G.preSel; G.preSel = null; }
+    render();
+    if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, 60);   // play a waiting premove
   });
 }
 
@@ -3289,7 +3330,7 @@ function shareText(){
     "♟️ accuracy " + (ar === null ? "–" : ar + "%") + hit,
     "⏱️ time " + $("#ends").textContent.replace(/^Time /, "") + fast,
     "➕ rating " + (pr === null ? "–" : pr + "%") + flag,
-    moveRow(10)   // 10 squares per line, so every chat app wraps them the same way
+    moveRow(8)    // 8 squares per line, like a chessboard; fixed lines so every chat app shows them the same way
   ].filter(Boolean).join("\n");
 }
 
