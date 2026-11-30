@@ -70,6 +70,7 @@
   --onaccent:#fff;     /* text on top of the accent colour */
   --err:#B3261E;       /* error message text */
   --last:rgba(232,196,60,.55);  /* highlight for the last move / hint / best move */
+  --lastb:rgba(240,222,120,.32); /* highlight for Black's last move (pale yellow) */
   --sel:rgba(240,180,41,.85);   /* highlight for the selected piece */
   --check:rgba(200,50,50,.75);  /* red glow behind a king in check */
   --dot:rgba(27,39,51,.38);     /* legal-move dots and capture rings */
@@ -86,14 +87,14 @@
   :root:not([data-theme="light"]){
     --bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;
     --light:#8CA3B9;--dark:#3D5870;--accent:#7FA8D6;--onaccent:#0B1419;--err:#FF8A80;
-    --last:rgba(232,196,60,.45);--dot:rgba(10,16,22,.45);color-scheme:dark;
+    --last:rgba(232,196,60,.45);--lastb:rgba(240,222,120,.24);--dot:rgba(10,16,22,.45);color-scheme:dark;
   }
 }
 /* Dark mode can also be forced with <html data-theme="dark"> */
 :root[data-theme="dark"]{
   --bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;
   --light:#8CA3B9;--dark:#3D5870;--accent:#7FA8D6;--onaccent:#0B1419;--err:#FF8A80;
-  --last:rgba(232,196,60,.45);--dot:rgba(10,16,22,.45);color-scheme:dark;
+  --last:rgba(232,196,60,.45);--lastb:rgba(240,222,120,.24);--dot:rgba(10,16,22,.45);color-scheme:dark;
 }
 
 /* Board colour choices (Options > Board colours), set as <html data-board="…">.
@@ -209,8 +210,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .sq.d{background:var(--dark)}
 
 /* Highlights drawn underneath the piece */
-.sq.last::before,.sq.sel::before,.sq.chk::before{content:"";position:absolute;inset:0}
-.sq.last::before{background:var(--last)}   /* last move, hint, or White's best move */
+.sq.last::before,.sq.lastb::before,.sq.sel::before,.sq.chk::before{content:"";position:absolute;inset:0}
+.sq.last::before{background:var(--last)}   /* White's last move, hint, or White's best move */
+.sq.lastb::before{background:var(--lastb)} /* Black's last move */
 .sq.sel::before{background:var(--sel)}     /* selected piece */
 .sq.chk::before{background:radial-gradient(circle,var(--check),transparent 75%)}  /* king in check */
 
@@ -2368,7 +2370,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.4";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.6";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2543,7 +2545,7 @@ function render(){
       const sq = files[file] + rank, p = c.get(sq);
       const cls = ["sq", (file + rank) % 2 === 1 ? "d" : "l"];             // light or dark square
       if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
-      if (G.last && !G.hint && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push("last");   // White's own move is hidden while its best move is shown
+      if (G.last && !G.hint && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push(c.turn() === "w" ? "lastb" : "last");   // Black's move in pale yellow, White's in yellow   // White's own move is hidden while its best move is shown
       if (G.best && (G.best.from === sq || G.best.to === sq)) cls.push("last"); // White's best move, shown instead of the move played
       if (G.sel === sq) cls.push("sel");
       if (kingSq === sq) cls.push("chk");
