@@ -189,8 +189,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 }
 @media (prefers-reduced-motion:reduce){#tally .rt.pop{animation:none}}
 
-/* Move list: one line, scrolls sideways, latest move in bold */
-#moves{margin:0;width:100%;height:2em;overflow-x:auto;overflow-y:hidden;white-space:pre;scrollbar-width:thin;color:var(--muted);font-size:.9rem;line-height:1.4}
+/* Move list: one line, scrolls sideways, latest move in bold.
+   Hidden from v1.9 (kept up to date in the background; remove display:none to bring it back) */
+#moves{display:none;margin:0;width:100%;height:2em;overflow-x:auto;overflow-y:hidden;white-space:pre;scrollbar-width:thin;color:var(--muted);font-size:.9rem;line-height:1.4}
 #moves b{color:var(--ink);font-weight:700}
 #moves.fade{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 32px);mask-image:linear-gradient(to right,transparent 0,#000 32px)}  /* fades the left edge once scrolled */
 
@@ -406,9 +407,6 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
       <p id="moves"></p>
     </div>
 
-    <!-- Status line: "Your move", "Thinking…", hints, results -->
-    <div id="status" aria-live="polite"></div>
-
     <!-- The board (squares are drawn by render()) and the hidden evaluation bar -->
     <div class="bw">
       <div id="board" role="grid" aria-label="Chess board"></div>
@@ -438,6 +436,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         </button>
       </div>
     </div>
+
+    <!-- Status line: "Your move", "Thinking…", hints, results (under the toolbar) -->
+    <div id="status" aria-live="polite"></div>
 
     <!-- Reopens the result screen after it has been closed -->
     <button class="seeres" id="seeres" type="button" hidden>See result</button>
@@ -2370,7 +2371,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.6";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.9";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2562,16 +2563,7 @@ function render(){
   }
   $("#board").innerHTML = html;
 
-  // Status line
-  let s;
-  if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
-  else if (c.in_stalemate()) s = "Draw by stalemate.";
-  else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
-  else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
-  if (G.busy) s = "Thinking…";
-  // While White's best move is shown, say what it was (or that you found it)
-  if (G.best && !c.game_over()) s = (G.best.same ? "You played the best move." : "Best was " + G.best.san + ".") + " " + s;
-  $("#status").textContent = s;
+  updateStatus();
 
   // Everything else that depends on the position
   requestAnalysis();   // analyse any new position in the background
@@ -2584,7 +2576,38 @@ function render(){
   updateRate();
   updateEval();
   tick();
+  moveList();
+}
 
+/* Status line: "Your move", "Thinking…", the result, and – while White's best
+   move is shown – the rating of White's move, e.g.
+   "Blunder, best move was Nf5. Your move". Also redrawn when analysis arrives. */
+function updateStatus(){
+  const c = G.chess;
+  let s;
+  if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
+  else if (c.in_stalemate()) s = "Draw by stalemate.";
+  else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
+  else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
+  if (G.busy) s = "Thinking…";
+  // While White's best move is shown, say what it was (or that you found it)
+  if (G.best && !c.game_over()) {
+    let b;
+    if (G.best.same) b = "You played the best move.";
+    else {
+      const r = rateAt(G.best.k);   // rating of White's move, once both positions are analysed
+      if (!r) b = "Best move was " + G.best.san + ".";
+      else if (r.cls === "best") b = r.text + ". The engine’s pick was " + G.best.san + ".";
+      else b = r.text + ", best move was " + G.best.san + ".";
+    }
+    s = b + " " + s;
+  }
+  $("#status").textContent = s;
+}
+
+// Move list, latest move bold
+function moveList(){
+  const c = G.chess;
   // Move list in normal notation ("1. e4 e5  2. Nf3 …"), latest move bold
   const h = c.history(); let t = G.st, n = G.sn; const out = [];
   h.forEach((m, i) => {
@@ -2801,7 +2824,7 @@ function findBest(fen, played, ply){
     if (G.ver !== v || G.fens.length !== ply + 1 || !showBest()) return;   // game moved on, or setting turned off
     const m = a && a.best ? uciMove(new Chess(fen), a.best) : null;
     if (!m) return;
-    G.best = {from: m.from, to: m.to, san: m.san, same: m.from === played.from && m.to === played.to};
+    G.best = {from: m.from, to: m.to, san: m.san, same: m.from === played.from && m.to === played.to, k: ply + 1};
     render();
     return new Promise(r => setTimeout(r, BEST_MS));
   });
@@ -3030,7 +3053,16 @@ function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); }
+function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); }
+
+// Rating of the move that reached ply k ({cls, text}), or null while still analysing
+function rateAt(k){
+  if (!G.fens[k]) return null;
+  const a = anAt(k - 1), b = anAt(k);
+  if (!a || !b) return null;
+  const only = new Chess(G.fens[k - 1]).moves().length === 1;
+  return rateLoss(Math.max(0, clampCp(a.s) - clampCp(-b.s)), only);
+}
 
 function rateLoss(loss, only){
   if (only) return {cls: "best", text: "Only move"};
