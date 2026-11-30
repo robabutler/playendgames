@@ -391,6 +391,32 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .pk .nm{font-weight:700;font-size:.9rem;line-height:1.25}
 .pk .tm{font-size:.78rem;color:var(--muted)}
 .pk.own{align-items:center;justify-content:center;min-height:120px;border-style:dashed;text-align:center}
+
+/* --- Board editor: tap a piece in the tray, then tap squares --- */
+#edit{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 64px),9vh) 14px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#edit.show{display:flex}
+#edit .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
+/* On short screens the board and tray shrink so the Play button stays on screen */
+#edit .card{width:min(420px,100%,calc((100vh - 260px) / 1.3));width:min(420px,100%,calc((100svh - 260px) / 1.3));display:flex;flex-direction:column;align-items:center;gap:12px}
+#edit h2{margin:0;font:800 2rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+#ed-board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:3px;overflow:hidden;touch-action:manipulation}
+#ed-board button{position:relative;border:0;margin:0;padding:0;cursor:pointer}
+#ed-board button.l{background:var(--light)} #ed-board button.d{background:var(--dark)}
+#ed-board img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ed-board .co{color:inherit}
+#ed-board button.l .co{color:color-mix(in srgb,var(--dark) 55%,#000)} #ed-board button.d .co{color:color-mix(in srgb,var(--light) 75%,#fff)}
+.ed-tray{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:100%}
+.ed-tray button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:2px;cursor:pointer;display:grid;place-items:center;color:var(--ink)}
+.ed-tray button img{width:100%;height:100%}
+.ed-tray button[aria-pressed="true"]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.ed-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
+.ed-row select{width:auto}
+#edit .ed-sub{margin:-6px 0 0;color:var(--muted);font-size:.9rem}
+.ed-tray button.ed-clear{font:600 .72rem/1 Inter,system-ui,sans-serif}
+#ed-msg{min-height:1.3em;margin:0;font-size:.9rem;font-weight:600;color:var(--muted)}
+#ed-msg.bad{color:var(--err)}
+#ed-fen{font-size:.8rem}
+#edit .st-btn{height:44px}
 </style>
 </head>
 
@@ -506,6 +532,28 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <h2 id="pick-t">Choose endgame</h2>
     <p class="pk-sub">Tap a board to play it</p>
     <div id="pick-grid"></div>   <!-- filled in by script from the Examples list in Settings -->
+  </div>
+</div>
+
+<!-- =====================================================================
+     BOARD EDITOR (last card in Choose endgame). Tap a piece in the tray,
+     then tap squares to place it; tap it again on a square to remove it.
+     ===================================================================== -->
+<div id="edit" role="dialog" aria-modal="true" aria-labelledby="ed-t">
+  <button class="gear ab-x" id="ed-x" type="button" aria-label="Close">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="ed-t">Set up a position</h2>
+    <p class="ed-sub">All positions are white to move.</p>
+    <p id="ed-msg" aria-live="polite">Tap a piece below, then tap squares to place it.</p>
+    <div id="ed-board" role="grid" aria-label="Board editor"></div>
+    <div class="ed-tray" id="ed-tray" aria-label="Pieces"></div>
+    <button class="st-btn st-play" id="ed-play" type="button">Play</button>
+    <div class="ed-row">
+      <input id="ed-fen" readonly aria-label="FEN of this position">
+      <button class="btn" id="ed-copy" type="button">Copy FEN</button>
+    </div>
   </div>
 </div>
 
@@ -2455,7 +2503,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.40";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.44";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3491,6 +3539,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
+  else if ($("#edit").classList.contains("show")) closeEditor();
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
 });
@@ -3508,10 +3557,10 @@ function closeSettings(){
   $("#settings").classList.remove("show");
   if (G.setFrom) G.setFrom.focus();
 }
-function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#start").classList.add("gone"); }); }
+function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
 /* Position picker: built from the Examples list in Settings, so adding an <option> there
-   adds a board here too. The last card opens Settings for typing your own FEN. */
+   adds a board here too. The first two cards open Settings (your own FEN) and the board editor. */
 function miniBoard(fen){
   let html = "", sq = 0;
   for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
@@ -3525,12 +3574,15 @@ function openPick(){
   const g = $("#pick-grid");
   if (!g.children.length) {
     const opts = [...$("#ex").options].filter(o => o.value);
-    g.innerHTML = opts.map(o => `<button class="pk" type="button" data-fen="${o.value}">${miniBoard(o.value)}`
-      + `<span class="nm">${o.textContent}</span><span class="tm">${o.value.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("")
-      + `<button class="pk own" type="button" id="pick-own"><span class="nm">Your own position</span><span class="tm">Paste a FEN in Settings</span></button>`;
+    // The two set-up cards come first, then a board for each example
+    g.innerHTML = `<button class="pk own" type="button" id="pick-own"><span class="nm">Your own position</span><span class="tm">Paste a FEN in Settings</span></button>`
+      + `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces on an empty board</span></button>`
+      + opts.map(o => `<button class="pk" type="button" data-fen="${o.value}">${miniBoard(o.value)}`
+      + `<span class="nm">${o.textContent}</span><span class="tm">${o.value.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
     g.addEventListener("click", e => {
       const b = e.target.closest(".pk"); if (!b) return;
       if (b.id === "pick-own") { $("#pick").classList.remove("show"); openSettings(); return; }
+      if (b.id === "pick-edit") { openEditor(); return; }
       $("#fen").value = b.dataset.fen; loadFen(b.dataset.fen); if (!$("#err").textContent) toBoard();
     });
   }
@@ -3539,6 +3591,103 @@ function openPick(){
   $("#pick-x").focus({preventScroll: true});
 }
 function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); }
+
+/* =====================================================================
+   BOARD EDITOR
+   E.b holds the pieces by square ("e1": "wk"); E.sel is the tray choice
+   ("wq", or "x" for the eraser). Starts empty; kept while the page is open.
+   ===================================================================== */
+const E = {b: {}, sel: null, flip: false};
+const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
+const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
+function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
+function edFen(){
+  let rows = [];
+  for (let r = 8; r >= 1; r--) {
+    let row = "", e = 0;
+    for (const f of "abcdefgh") {
+      const k = E.b[f + r];
+      if (!k) { e++; continue; }
+      if (e) { row += e; e = 0; }
+      row += k[0] === "w" ? k[1].toUpperCase() : k[1];
+    }
+    rows.push(row + (e ? e : ""));
+  }
+  return rows.join("/") + " w - - 0 1";   // all positions are White to move
+}
+// Why the position can't be played yet, or "" if it can
+function edProblem(fen){
+  const v = Object.values(E.b), n = k => v.filter(x => x === k).length;
+  if (n("wk") !== 1 || n("bk") !== 1) return "Each side needs exactly one king.";
+  for (const [sq, k] of Object.entries(E.b)) if (k[1] === "p" && (sq[1] === "1" || sq[1] === "8")) return "Pawns can't stand on the first or last rank.";
+  const ks = Object.keys(E.b).filter(q => E.b[q][1] === "k");
+  if (Math.abs(ks[0].charCodeAt(0) - ks[1].charCodeAt(0)) <= 1 && Math.abs(ks[0][1] - ks[1][1]) <= 1) return "The kings can’t stand next to each other.";
+  const other = fen.replace(/ ([wb]) /, (m, t) => " " + (t === "w" ? "b" : "w") + " ");
+  const c2 = new Chess(); if (c2.load(other) && c2.in_check()) return "Black is in check, but it’s White to move.";
+  const c = new Chess(); if (!c.load(fen)) return "That position isn’t valid.";
+  if (c.in_checkmate()) return "That position is already checkmate.";
+  if (c.in_stalemate()) return "That position is already stalemate.";
+  return "";
+}
+function edRender(){
+  let html = "";
+  for (let ri = 0; ri < 8; ri++) for (let fi = 0; fi < 8; fi++) {
+    const rank = E.flip ? ri + 1 : 8 - ri, file = E.flip ? 7 - fi : fi, sq = "abcdefgh"[file] + rank, k = E.b[sq];
+    html += `<button type="button" class="${(file + rank) % 2 ? "d" : "l"}" data-sq="${sq}" aria-label="${sq} ${k ? (k[0] === "w" ? "white " : "black ") + PNAME[k[1]] : "empty"}">`
+      + (fi === 7 ? `<span class="co r">${rank}</span>` : "") + (ri === 7 ? `<span class="co f">${"abcdefgh"[file]}</span>` : "")
+      + (k ? `<img src="${PIMG[k]}" alt="">` : "") + `</button>`;
+  }
+  $("#ed-board").innerHTML = html;
+  $("#ed-tray").innerHTML = TRAY.map(k => k === "clear" ? `<button type="button" class="ed-clear" id="ed-clear" aria-label="Clear the board">Clear</button>`
+    : `<button type="button" data-k="${k}" aria-pressed="${E.sel === k}" aria-label="${k === "x" ? "Eraser" : (k[0] === "w" ? "White " : "Black ") + PNAME[k[1]]}">`
+      + (k === "x" ? `<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H8.5L3.5 15a2 2 0 0 1 0-2.8l9-9a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 18.3"/><path d="M7 9.5l7.5 7.5"/></svg>` : `<img src="${PIMG[k]}" alt="">`)
+      + `</button>`).join("");
+  const fen = edFen(), pr = edProblem(fen);
+  $("#ed-fen").value = fen;
+  $("#ed-play").disabled = !!pr;
+  $("#ed-play").style.opacity = pr ? ".45" : "";
+  return pr;
+}
+function openEditor(){
+  G.edFrom = document.activeElement;
+  $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
+  edRender();
+  if (!E.sel) edMsg("Tap a piece below, then tap squares to place it.");
+  $("#ed-x").focus({preventScroll: true});
+}
+function closeEditor(){ $("#edit").classList.remove("show"); if (G.edFrom) G.edFrom.focus(); }
+$("#ed-x").addEventListener("click", closeEditor);
+$("#ed-tray").addEventListener("click", e => {
+  if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared."); return; }
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  E.sel = E.sel === b.dataset.k ? null : b.dataset.k;
+  edRender();
+  edMsg(!E.sel ? "Tap a piece below, then tap squares to place it." : E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + ".");
+});
+$("#ed-board").addEventListener("click", e => {
+  const b = e.target.closest("button[data-sq]"); if (!b) return;
+  const sq = b.dataset.sq;
+  if (!E.sel) { if (E.b[sq]) { delete E.b[sq]; edRender(); } else edMsg("Tap a piece below first."); return; }   // no tray choice: tapping a piece removes it
+  if (E.sel === "x" || E.b[sq] === E.sel) delete E.b[sq];                      // eraser, or tap the same piece again: remove
+  else if (E.sel[1] === "p" && (sq[1] === "1" || sq[1] === "8")) { edMsg("Pawns can't go on the first or last rank.", true); return; }
+  else {
+    if (E.sel[1] === "k") for (const s2 in E.b) if (E.b[s2] === E.sel) delete E.b[s2];   // one king per side: move it
+    E.b[sq] = E.sel;
+  }
+  const pr = edRender();
+  edMsg(pr && Object.keys(E.b).length > 1 ? pr : (E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + "."), !!pr && Object.keys(E.b).length > 1);
+});
+$("#ed-copy").addEventListener("click", async () => {
+  const el = $("#ed-fen");
+  try { await navigator.clipboard.writeText(el.value); $("#ed-copy").textContent = "Copied"; } catch (err) { el.select(); $("#ed-copy").textContent = "Select and copy"; }
+  setTimeout(() => $("#ed-copy").textContent = "Copy FEN", 1500);
+});
+$("#ed-play").addEventListener("click", () => {
+  const fen = edFen(), pr = edProblem(fen);
+  if (pr) { edMsg(pr, true); return; }
+  $("#fen").value = fen; loadFen(fen);
+  if (!$("#err").textContent) toBoard(); else edMsg($("#err").textContent, true);
+});
 $("#pick-x").addEventListener("click", closePick);
 $("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePick(); });
 $("#set-x").addEventListener("click", closeSettings);
