@@ -196,6 +196,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #moves.fade{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 32px);mask-image:linear-gradient(to right,transparent 0,#000 32px)}  /* fades the left edge once scrolled */
 
 /* Status line under the panel ("Your move", "Thinking…", hints) */
+/* Move-rating squares under the status line: 🟩 🟨 🟥, wrapping onto a new line when long */
+#mrow{width:calc(var(--sq)*8);min-height:1.4em;font-size:1.05rem;line-height:1.4;letter-spacing:1px;word-break:break-all}
 #status{width:calc(var(--sq)*8);text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
 
 /* =====================================================================
@@ -239,13 +241,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 
 /* =====================================================================
    6. TOOLBAR UNDER THE BOARD
-   Square icon buttons: options (gear), restart, hint, undo.
+   Square icon buttons: home, restart, hint, undo.
    ===================================================================== */
 .head{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:10px;width:calc(var(--sq)*8)}
-.hl{display:flex;align-items:center;gap:14px}
+.hl{display:flex;align-items:center;gap:10px}
 .gear{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-.gear[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}  /* gear turns blue while options are open */
 .gear:disabled{opacity:.4;cursor:default}
+/* Toolbar buttons with a label under the icon */
+.gear.tb{width:auto;min-width:68px;height:56px;padding:6px 8px 5px;grid-template-rows:auto auto;gap:3px;align-content:center}
+.gear.tb .tl{font:600 .72rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
 #undo,#hint{position:relative}
 /* small blue badge showing hints / undos left */
 .ub{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 11px/17px Inter,system-ui,sans-serif;text-align:center;pointer-events:none}
@@ -256,9 +260,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* =====================================================================
    7. SETUP PANEL AND FORM CONTROLS
    FEN box, examples, side, strength, current FEN.
-   Hidden until the gear is pressed (body.hide-opts).
+   Shown on the Settings screen, opened from the start screen.
    ===================================================================== */
-body.hide-opts #ctl,body.hide-opts .panel{display:none}
+/* The panel sits inside the Settings screen (see section 8) */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
@@ -273,7 +277,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* =====================================================================
    8. FULL-SCREEN OVERLAYS  (start screen and end-of-game screen)
    ===================================================================== */
-#start,#end,#about{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#start,#end,#about,#settings{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 
 /* Pill buttons used on both screens */
 .st-btn{width:min(230px,100%);height:48px;border-radius:999px;font:600 1.05rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
@@ -287,7 +291,6 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #start .st-in{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 /* Account button (placeholder until user accounts exist): top-right corner, dark blue outline */
 #start .acct{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
-#start .acct-msg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 24px);right:calc(env(safe-area-inset-right,0px) + 64px);font-size:.85rem;font-weight:600;color:var(--accent)}
 #start #st-line{margin:0 0 28px;font:400 1.5rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.01em}
 #start #st-line b{font-weight:800}
 #start .st-meta{margin-top:34px;line-height:1.5}
@@ -302,7 +305,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end.show{display:flex}
 #end .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 #end .lg-tag{margin-bottom:16px}
-#end h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}         /* "White wins" / "Draw" */
+#end h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}         /* "Win 3rd try" / "Draw 1st try" */
+#end h2 .try{font-weight:300}                   /* try number in the light weight, as "play" in the logo */
 #end #endd{margin:0 0 14px;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}          /* "Checkmate." etc. */
 #end #endbox{width:100%;margin-bottom:14px}
 #endbox .info{width:100%}
@@ -326,6 +330,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
+#endshare{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon */
 
 /* --- About screen: version, credits, collapsible licence texts --- */
 #about{z-index:70;display:none}                 /* sits above every other screen */
@@ -349,30 +354,41 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .ab-lic pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;font:400 .72rem/1.45 Inter,system-ui,sans-serif;color:var(--muted)}
 #about .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #about .st-btn{height:44px}
+
+/* --- Settings screen: same layout as About, holding the setup panel --- */
+#settings{z-index:65;display:none}              /* above the start screen, below About */
+#settings.show{display:flex}
+#settings .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
+#settings .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
+#settings .lg-tag{margin-bottom:16px}
+#settings h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+#settings .set-acct{margin-bottom:16px}
+#settings .panel{width:100%;text-align:left}
+#settings > .card > .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
+#settings .st-btn{height:44px}
 </style>
 </head>
 
-<body class="hide-opts">
+<body>
 
 <!-- =====================================================================
      START SCREEN (covers the page until Play or Choose a position is tapped)
      ===================================================================== -->
 <div id="start" role="dialog" aria-label="Welcome">
-  <!-- Account (placeholder): will open sign-in / your account once accounts exist -->
-  <button class="gear acct" id="acct" type="button" aria-label="Account (coming soon)" title="Account">
+  <!-- Account: opens Settings for now; sign-in / your account will go here once accounts exist -->
+  <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
   </button>
-  <span class="acct-msg" id="acct-msg" aria-live="polite" hidden>Accounts coming soon</span>
   <div class="st-in">
     <!-- Main page heading for search engines; styled to look exactly like the logo -->
     <h1 class="logo">play<span class="lg-b">endgames</span><span class="lg-c">+</span></h1>
     <div class="lg-tag">PRACTISE THE FINISH</div>
     <p id="st-line"></p>  <!-- streak message, filled in by script -->
     <button class="st-btn st-play" id="st-play" type="button">Play</button>
-    <button class="st-btn st-alt" id="st-alt" type="button">Choose a position</button>  <!-- also opens the setup panel -->
+    <button class="st-btn st-alt" id="st-alt" type="button">Choose a position</button>  <!-- opens Settings -->
     <div class="st-meta">
       <div id="st-date"></div>  <!-- today's date -->
-      <div id="st-no"></div>    <!-- today's position, e.g. "Position D1" -->
+      <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
     </div>
     <!-- Plain description: readable by search engines and link previews without running the script -->
     <p class="st-desc">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
@@ -413,25 +429,29 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
       <div id="eval" role="img" aria-label="Evaluation bar"><div id="evw"></div><span id="evt"></span></div>
     </div>
 
-    <!-- Toolbar: options, restart, hint, undo -->
+    <!-- Toolbar: home, restart, hint, undo (settings are on the start screen's account button) -->
     <div class="head">
       <div class="hl">
-        <!-- Options (gear): shows / hides the setup panel -->
-        <button class="gear" id="gear" type="button" aria-label="Show or hide options" aria-expanded="false">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 1 0 0-13.2zM12 8.7a3.3 3.3 0 1 1 0 6.6 3.3 3.3 0 1 1 0-6.6z"/><rect x="10" y="1.5" width="4" height="5" rx="1"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(45 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(90 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(135 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(180 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(225 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(270 12 12)"/><rect x="10" y="1.5" width="4" height="5" rx="1" transform="rotate(315 12 12)"/></svg>
+        <!-- Home: back to the start screen (Play returns to this game; the account button opens Settings) -->
+        <button class="gear tb" id="home" type="button" aria-label="Home" title="Home">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+          <span class="tl">Home</span>
         </button>
-        <!-- Restart: reloads the starting position of this game -->
-        <button class="gear" id="restart" type="button" aria-label="Restart game">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M19 3v4.5h-4.5"/></svg>
+        <!-- Resign (flag icon): for now restarts this game from its starting position -->
+        <button class="gear tb" id="restart" type="button" aria-label="Restart game">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V3.5"/><path d="M5.5 4.5c4.5-2.5 7 2.5 13 0v9c-6 2.5-8.5-2.5-13 0"/></svg>
+          <span class="tl">Resign</span>
         </button>
         <!-- Hint (lightbulb): highlights a good move; 3 per game -->
-        <button class="gear" id="hint" type="button" aria-label="Hint" title="Hint">
+        <button class="gear tb" id="hint" type="button" aria-label="Hint" title="Hint">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg>
+          <span class="tl">Hint</span>
           <span class="ub" id="hbn">3</span>
         </button>
         <!-- Undo (back arrow): takes back your last move; 3 per game -->
-        <button class="gear" id="undo" type="button" aria-label="Undo move (3 left)" title="Undo move">
+        <button class="gear tb" id="undo" type="button" aria-label="Undo move (3 left)" title="Undo move">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
+          <span class="tl">Takeback</span>
           <span class="ub" id="ubn">3</span>
         </button>
       </div>
@@ -439,76 +459,96 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 
     <!-- Status line: "Your move", "Thinking…", hints, results (under the toolbar) -->
     <div id="status" aria-live="polite"></div>
+    <!-- Move-rating squares, one per move you make (same row as the share text) -->
+    <div id="mrow" role="img" aria-label="Move ratings"></div>
 
     <!-- Reopens the result screen after it has been closed -->
     <button class="seeres" id="seeres" type="button" hidden>See result</button>
 
-    <!-- Extra controls, shown with the setup panel -->
-    <div class="row" id="ctl">
-      <button class="btn" id="flip" type="button">Flip board</button>
-    </div>
   </section>
 
-  <!-- ===================================================================
-       SETUP PANEL (hidden until the gear is pressed)
-       =================================================================== -->
-  <section class="panel" aria-label="Setup">
-    <!-- Type or paste a position; the default is a knight vs bishop ending -->
-    <label for="fen">Position (FEN)
-      <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1</textarea>
-    </label>
-    <p id="err" role="alert"></p>  <!-- shows why a FEN could not be loaded -->
-    <div class="row">
-      <button class="btn go" id="load" type="button">Load position</button>
-    </div>
+</main>
 
-    <!-- Ready-made positions: picking one loads it straight away -->
-    <label for="ex">Examples
-      <select id="ex">
-        <option value="">Choose an example…</option>
-        <option value="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1">Starting position</option>
-        <option value="8/8/8/4k3/8/8/4P3/4K3 w - - 0 1">King and pawn endgame</option>
-        <option value="1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1">Lucena position</option>
-        <option value="6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1">Back-rank mate in one</option>
-        <option value="8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1">Knight vs bishop endgame</option>
-      </select>
-    </label>
+<!-- =====================================================================
+     SETTINGS SCREEN (opened from the account button or "Choose a position"
+     on the start screen). Holds the setup panel: position, examples, side,
+     strength, board colours, best move, current FEN, flip board, About.
+     ===================================================================== -->
+<div id="settings" role="dialog" aria-modal="true" aria-labelledby="set-t">
+  <!-- Close (x), pinned to the top-right corner -->
+  <button class="gear ab-x" id="set-x" type="button" aria-label="Close settings">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="card">
+    <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <h2 id="set-t">Settings</h2>
+    <p class="ab-ver set-acct">Accounts coming soon</p>
+    <!-- ===================================================================
+         SETUP PANEL (inside the Settings screen)
+         =================================================================== -->
+    <section class="panel" aria-label="Setup">
+      <!-- Type or paste a position; the default is a knight vs bishop ending -->
+      <label for="fen">Position (FEN)
+        <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1</textarea>
+      </label>
+      <p id="err" role="alert"></p>  <!-- shows why a FEN could not be loaded -->
+      <div class="row">
+        <button class="btn go" id="load" type="button">Load position</button>
+      </div>
 
-    <!-- Which side you play, how strong the engine is, board colours, best-move display -->
-    <div class="opts">
-      <label for="side">You play
-        <select id="side"><option value="w">White</option><option value="b">Black</option><option value="both">Both sides</option></select>
-      </label>
-      <label for="lvl">Opponent strength
-        <select id="lvl"><option value="1500">Easy (1500)</option><option value="2000" selected>Medium (2000)</option><option value="2500">Hard (2500)</option></select>
-      </label>
-      <label for="board-col">Board colours
-        <select id="board-col">
-          <option value="slate">Slate blue</option>
-          <option value="teal-a">Soft teal</option>
-          <option value="teal-b">Deeper teal</option>
-          <option value="green">Green-grey</option>
-          <option value="grey">Grey</option>
-          <option value="news">Newspaper</option>
-          <option value="brown">Brown</option>
+      <!-- Ready-made positions: picking one loads it straight away -->
+      <label for="ex">Examples
+        <select id="ex">
+          <option value="">Choose an example…</option>
+          <option value="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1">Starting position</option>
+          <option value="8/8/8/4k3/8/8/4P3/4K3 w - - 0 1">King and pawn endgame</option>
+          <option value="1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1">Lucena position</option>
+          <option value="6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1">Back-rank mate in one</option>
+          <option value="8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1">Knight vs bishop endgame</option>
         </select>
       </label>
-      <!-- After each White move, highlight the engine's best move for White (saved as "pe-best") -->
-      <label for="bestmv">Show White’s best move
-        <select id="bestmv"><option value="on" selected>On</option><option value="off">Off</option></select>
-      </label>
-    </div>
 
-    <!-- FEN of the position on the board right now, with a copy button -->
-    <label for="cur">Current position
-      <input id="cur" readonly>
-    </label>
+      <!-- Which side you play, how strong the engine is, board colours, best-move display -->
+      <div class="opts">
+        <label for="side">You play
+          <select id="side"><option value="w">White</option><option value="b">Black</option><option value="both">Both sides</option></select>
+        </label>
+        <label for="lvl">Opponent strength
+          <select id="lvl"><option value="1500">Easy (1500)</option><option value="2000" selected>Medium (2000)</option><option value="2500">Hard (2500)</option></select>
+        </label>
+        <label for="board-col">Board colours
+          <select id="board-col">
+            <option value="slate">Slate blue</option>
+            <option value="teal-a">Soft teal</option>
+            <option value="teal-b">Deeper teal</option>
+            <option value="green">Green-grey</option>
+            <option value="grey">Grey</option>
+            <option value="news">Newspaper</option>
+            <option value="brown">Brown</option>
+          </select>
+        </label>
+        <!-- After each White move, highlight the engine's best move for White (saved as "pe-best") -->
+        <label for="bestmv">Show White’s best move
+          <select id="bestmv"><option value="on" selected>On</option><option value="off">Off</option></select>
+        </label>
+      </div>
+
+      <!-- FEN of the position on the board right now, with a copy button -->
+      <label for="cur">Current position
+        <input id="cur" readonly>
+      </label>
+      <div class="row">
+        <button class="btn" id="copy" type="button">Copy FEN</button>
+        <button class="btn" id="flip" type="button">Flip board</button>
+        <button class="btn" id="about-open" type="button">About</button>  <!-- opens the About screen on top -->
+      </div>
+    </section>
     <div class="row">
-      <button class="btn" id="copy" type="button">Copy FEN</button>
-      <button class="btn" id="about-open" type="button">About</button>  <!-- opens the About screen mid-game -->
+      <button class="st-btn st-play" id="set-done" type="button">Done</button>
     </div>
-  </section>
-</main>
+  </div>
+</div>
 
 <!-- =====================================================================
      END-OF-GAME SCREEN (appears just under a second after mate or a draw)
@@ -517,7 +557,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
     <div class="lg-tag">PRACTISE THE FINISH</div>
-    <h2 id="endt"></h2>     <!-- result: "White wins" / "Draw" -->
+    <h2 id="endt"></h2>     <!-- result and try: "Win 3rd try" / "Draw 1st try" / "Loss 2nd try" -->
     <p id="endd"></p>       <!-- reason: "Checkmate." / "Stalemate." … -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
@@ -525,7 +565,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <p id="enda"></p>       <!-- accuracy (hidden, used for sharing) -->
     <p id="ende"></p>       <!-- streak line -->
     <div class="row">
-      <button class="st-btn st-play" id="endshare" type="button">Share result</button>  <!-- main action -->
+      <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
       <button class="st-btn st-alt" id="endagain" type="button">Play again</button>
     </div>
   </div>
@@ -2371,7 +2411,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.10";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.24";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2507,6 +2547,7 @@ function loadFen(raw){
   G.undos = 3; G.hints = 3;
   G.ver = (G.ver || 0) + 1;
   G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
+  G.attempt = readAttempts() + 1;   // which try at today's position this game is
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
   G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;
 
@@ -2577,6 +2618,17 @@ function render(){
   updateEval();
   tick();
   moveList();
+  updateRow();
+}
+
+// Move-rating squares under the status line (updated as each move's rating arrives)
+function updateRow(){
+  const r = moveRow(), el = $("#mrow");
+  if (el.textContent === r) return;
+  el.textContent = r;
+  const n = {"🟩": 0, "🟨": 0, "🟥": 0};
+  for (const ch of r) if (ch in n) n[ch]++;
+  el.setAttribute("aria-label", "Move ratings: " + n["🟩"] + " good, " + n["🟨"] + " inaccurate, " + n["🟥"] + " mistakes or blunders");
 }
 
 /* Status line: "Your move", "Thinking…", the result, and – while White's best
@@ -2677,12 +2729,14 @@ function updateAcc(){
 
 /* +rating: overall score for the game.
    Accuracy, minus 5 points per hint used, minus 5 per takeback used,
-   minus 10 if the game took more than 5 minutes. Never below 0. */
+   minus 10 if the game took more than 5 minutes, minus 1 for each earlier
+   try at today's position (none on the 1st try). Never below 0. */
 function plusRating(a){
   if (a === null || a === undefined) return null;
   const hintsUsed = 3 - G.hints, takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
-  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (sec > 300 ? 10 : 0));
+  const earlierTries = Math.max(0, (G.attempt || 1) - 1);
+  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (sec > 300 ? 10 : 0) - earlierTries);
 }
 function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
@@ -3053,7 +3107,7 @@ function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); }
+function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); }
 
 /* How much worse the move that reached ply k was than the best move, in pawns from the
    mover's side: the evaluation after the best move minus the evaluation after the move played.
@@ -3125,18 +3179,20 @@ function showEnd(c){
 
   // Streak
   recordPlay();
-  G.attempt = recordAttempt();   // 1 for the first finished game at today's position
+  G.attempt = recordAttempt();   // 1 for the first try at today's position
   const sr = readStreak();
   $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak.";
 
   // Result and reason
+  // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
   let t, d;
-  if (c.in_checkmate()) { t = (c.turn() === "w" ? "Black" : "White") + " wins"; d = "Checkmate."; }
+  const me = G.both ? "w" : G.human;
+  if (c.in_checkmate()) { t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate."; }
   else {
     t = "Draw";
     d = c.in_stalemate() ? "Stalemate." : c.insufficient_material() ? "Insufficient material." : c.in_threefold_repetition() ? "Threefold repetition." : "Fifty-move rule.";
   }
-  $("#endt").textContent = t; $("#endd").textContent = d;
+  $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
 
   // Time, moves and accuracy (hidden lines, used by Share result)
   tick();
@@ -3146,6 +3202,7 @@ function showEnd(c){
   const hist = c.history({verbose:true});
   const n = G.both ? hist.length : hist.filter(x => x.color === G.human).length;
   $("#ends").textContent = "Time " + time;
+  G.sec = sec;   // game length in seconds, for the ⚡️ in the share text
   $("#endm").textContent = "Moves " + n;
   const wa = whiteAccuracy();
   $("#enda").textContent = wa === null ? "" : "Accuracy " + wa.toFixed(0) + "%";
@@ -3155,16 +3212,14 @@ function showEnd(c){
   G.endT = setTimeout(() => { if (G.chess.game_over()) { box.classList.add("show"); $("#endshare").focus(); } }, 900);
 }
 
-// Text for "Share result": app name, date, result, stats and rating counts
+// Text for "Share result": site and position, result and try, stats
 /* Example:
-     playendgames+
-     Sunday 29 November 2026
-     Position D1 win 🎉       (win 🎉 · stalemate 🤦‍♂️ · draw 🤦‍♂️ · lose 😱)
-     ♟️accuracy 99%
-     ⏱️time 0:19
-     ➕rating 94% ‼️         (‼️ at 90% or more, ❗ at 80% or more)
-     🔁2nd try                (only after the first finished game of the day)
-     playendgames.com */
+     Playendgames.com D1
+     🎉 win 1st try 🥇        (🎉 win · 🤦‍♂️ draw · 😱 loss; 🥇 only for a win on the 1st try)
+     ♟️ accuracy 92% 🎯       (🎯 at 90% accuracy or more)
+     ⏱️ time 0:55 ⚡️          (⚡️ when the game took under a minute)
+     ➕ rating 92% ‼️         (‼️ at 90% or more, ❗ at 80% or more)
+     🟩🟩🟩🟨🟩🟥🟩           (one square per move you made, see moveRow) */
 const POSITION_ID = "D1";   // placeholder: will come from the positions table
 const SITE = "playendgames.com";
 // "Sunday 29 November 2026" (start screen and share text)
@@ -3173,29 +3228,42 @@ function longDate(d){
     + d.toLocaleDateString("en-GB", {month: "long"}) + " " + d.getFullYear();
 }
 function shareText(){
-  const now = new Date();
-  const date = longDate(now);
-
   // Result from your side (White when you play both sides)
   const c = G.chess, me = G.both ? "w" : G.human;
   let outcome = "";
-  if (c.in_checkmate()) outcome = (c.turn() === me ? "lose 😱" : "win 🎉");   // side to move is the side mated
-  else if (c.in_stalemate()) outcome = "stalemate 🤦‍♂️";
-  else if (c.game_over()) outcome = "draw 🤦‍♂️";
+  if (c.in_checkmate()) outcome = c.turn() === me ? "loss" : "win";   // side to move is the side mated
+  else if (c.game_over()) outcome = "draw";
+  const emoji = {win: "🎉", draw: "🤦‍♂️", loss: "😱"}[outcome] || "";
+  const medal = outcome === "win" && (G.attempt || 1) === 1 ? " 🥇" : "";   // 🥇 for a win on the 1st try
 
   const a = whiteAccuracy(), p = plusRating(a);
   const pr = p === null ? null : Math.round(p);
+  const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
+  const hit = ar !== null && ar >= 90 ? " 🎯" : "";           // accuracy 90% or more
+  const fast = typeof G.sec === "number" && G.sec < 60 ? " ⚡️" : "";   // under a minute
   return [
-    "playendgames+",
-    date,
-    "Position " + POSITION_ID + (outcome ? " " + outcome : ""),
-    "♟️accuracy " + (a === null ? "–" : Math.round(a) + "%"),
-    "⏱️time " + $("#ends").textContent.replace(/^Time /, ""),
-    "➕rating " + (pr === null ? "–" : pr + "%") + flag,
-    G.attempt > 1 ? "🔁" + ordinal(G.attempt) + " try" : "",   // own line, only after the first game of the day
-    SITE
+    "Playendgames.com " + POSITION_ID,
+    outcome ? emoji + " " + outcome + " " + ordinal(G.attempt || 1) + " try" + medal : "",
+    "♟️ accuracy " + (ar === null ? "–" : ar + "%") + hit,
+    "⏱️ time " + $("#ends").textContent.replace(/^Time /, "") + fast,
+    "➕ rating " + (pr === null ? "–" : pr + "%") + flag,
+    moveRow()
   ].filter(Boolean).join("\n");
+}
+
+/* One square per move you made, first move first:
+   🟩 Best / Excellent / Good (and Only move) · 🟨 Inaccuracy · 🟥 Mistake / Blunder
+   ⬜ for a move not yet rated. Your moves only (both sides when you play both). */
+function moveRow(){
+  const out = [];
+  for (let k = 1; k < G.fens.length; k++) {
+    const mover = G.fens[k - 1].split(" ")[1];
+    if (!G.both && mover !== G.human) continue;
+    const r = rateAt(k);
+    out.push(!r ? "⬜" : r.cls === "inacc" ? "🟨" : r.cls === "mist" || r.cls === "blun" ? "🟥" : "🟩");
+  }
+  return out.join("");
 }
 
 /* =====================================================================
@@ -3208,8 +3276,13 @@ function readStreak(){
   return {n: 0, last: null};
 }
 
-/* Attempts: finished games at today's position, saved as "pe-tries" {day, pos, n}.
-   Resets each day or when the position changes. */
+/* Tries: games at today's position that were finished or resigned, saved as
+   "pe-tries" {day, pos, n}. Resets each day or when the position changes. */
+function readAttempts(){
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem("pe-tries") || "null"); } catch (e) {}
+  return r && r.day === dayKey(new Date()) && r.pos === POSITION_ID ? r.n : 0;
+}
 function recordAttempt(){
   const t = dayKey(new Date());
   let r = null;
@@ -3234,13 +3307,21 @@ function recordPlay(){
    ===================================================================== */
 // Board and toolbar
 $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
-$("#restart").addEventListener("click", () => loadFen(G.fen0 || $("#fen").value));
-$("#hint").addEventListener("click", hint);
-$("#undo").addEventListener("click", undo);
-$("#gear").addEventListener("click", () => {
-  const hide = document.body.classList.toggle("hide-opts");
-  $("#gear").setAttribute("aria-expanded", String(!hide));
+// Resign: counts as a try once a move has been played, then starts the position again
+$("#restart").addEventListener("click", () => {
+  if (G.chess && G.chess.history().length && !over()) recordAttempt();
+  loadFen(G.fen0 || $("#fen").value);
 });
+$("#hint").addEventListener("click", hint);
+// Home: show the start screen again; the game stays as it is underneath
+$("#home").addEventListener("click", () => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
+
+// Start screen: "Position D1 · Tried 3 times" (tries at today's position)
+function startMeta(){
+  const n = readAttempts();
+  $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
+}
+$("#undo").addEventListener("click", undo);
 $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); });
 
 // Board colours: switch straight away and remember the choice in this browser
@@ -3266,8 +3347,9 @@ $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); }
 $("#moves").addEventListener("scroll", fadeMoves);
 
 // Setup panel
-$("#load").addEventListener("click", () => loadFen($("#fen").value));
-$("#ex").addEventListener("change", e => { if (e.target.value) { $("#fen").value = e.target.value; loadFen(e.target.value); e.target.value = ""; } });
+// Load position / picking an example: load it and go straight to the board
+$("#load").addEventListener("click", () => { loadFen($("#fen").value); if (!$("#err").textContent) toBoard(); });
+$("#ex").addEventListener("change", e => { if (e.target.value) { $("#fen").value = e.target.value; loadFen(e.target.value); e.target.value = ""; if (!$("#err").textContent) toBoard(); } });
 $("#side").addEventListener("change", () => loadFen($("#fen").value));
 $("#copy").addEventListener("click", async () => {
   const el = $("#cur");
@@ -3283,10 +3365,29 @@ $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
+  else if ($("#settings").classList.contains("show")) closeSettings();
   else $("#end").classList.remove("show");
 });
 
-// About screen: open from the start screen or options panel; Close, Escape or tapping outside closes it
+/* Settings screen: opened from the account button or "Choose a position" on the
+   start screen. Close, Done, Escape or tapping outside goes back to the start screen;
+   Load position or picking an example goes straight to the board. */
+function openSettings(){
+  G.setFrom = document.activeElement;
+  $("#settings").classList.add("show");
+  $("#settings").scrollTop = 0;
+  $("#set-x").focus({preventScroll: true});
+}
+function closeSettings(){
+  $("#settings").classList.remove("show");
+  if (G.setFrom) G.setFrom.focus();
+}
+function toBoard(){ $("#settings").classList.remove("show"); $("#start").classList.add("gone"); }
+$("#set-x").addEventListener("click", closeSettings);
+$("#set-done").addEventListener("click", closeSettings);
+$("#settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
+
+// About screen: open from the start screen or Settings; Close, Escape or tapping outside closes it
 function openAbout(){
   G.aboutFrom = document.activeElement;      // remember the button, to return focus there
   $("#ab-ver").textContent = APP_VERSION;
@@ -3308,7 +3409,8 @@ $("#about").addEventListener("click", e => { if (e.target.id === "about") closeA
 // Share result: phone share sheet if available, otherwise copy to clipboard
 $("#endshare").addEventListener("click", async () => {
   const text = shareText(), btn = $("#endshare");
-  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.textContent = "Share result"; }, 2000); };
+  const label = btn.innerHTML;   // "Share" and its icon, put back after a message
+  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); };
   try { if (navigator.share) { await navigator.share({text: text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   try { await navigator.clipboard.writeText(text); done("Copied to clipboard"); return; } catch (e) {}
   try {   // older browsers
@@ -3329,15 +3431,12 @@ $("#endshare").addEventListener("click", async () => {
   else if (r.last === y) line.innerHTML = "Go ahead, add another day to your " + days(r.n) + " streak.";
   else line.innerHTML = "Go ahead, start a new streak.";
   $("#st-date").textContent = longDate(now);
-  $("#st-no").textContent = "Position " + POSITION_ID;
+  startMeta();
   const close = () => $("#start").classList.add("gone");
-  // Account button (placeholder): shows "Accounts coming soon" for two seconds
-  $("#acct").addEventListener("click", () => {
-    const m = $("#acct-msg"); m.hidden = false;
-    clearTimeout(G.acctT); G.acctT = setTimeout(() => { m.hidden = true; }, 2000);
-  });
+  // Account button: opens Settings (accounts themselves are still to come)
+  $("#acct").addEventListener("click", openSettings);
   $("#st-play").addEventListener("click", close);
-  $("#st-alt").addEventListener("click", () => { close(); if (document.body.classList.contains("hide-opts")) $("#gear").click(); });
+  $("#st-alt").addEventListener("click", openSettings);
   $("#st-play").focus();
 })();
 
