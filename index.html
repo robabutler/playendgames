@@ -130,6 +130,10 @@
    2. PAGE BASICS AND LAYOUT
    ===================================================================== */
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
+/* While screens flip: a shade darker than the page behind the turning page (so its edge shows),
+   page fills the screen and turns about its centre */
+html.flipping{background:color-mix(in srgb,var(--bg) 85%,#000);overflow:hidden}
+html.flipping body{min-height:100vh;transform-origin:50% 50vh;backface-visibility:hidden}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 
@@ -2411,7 +2415,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.27";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.30";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2514,6 +2518,27 @@ const G = {chess:null, sel:null, human:"w", both:false, busy:false, flipped:fals
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
 function setErr(t){ $("#err").textContent = t || ""; }
+
+/* Card-flip between screens: the page turns edge-on (FLIP_MS), the screens are
+   swapped, then the new screen turns back to face you (FLIP_MS).
+   Skipped when the device asks for reduced motion, or while a flip is already running. */
+const FLIP_MS = 320;   // each half of the flip
+function flip(swap){
+  const b = document.body;
+  const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still || G.flipping || !b.animate) { swap(); return; }
+  G.flipping = true;
+  window.scrollTo(0, 0);
+  document.documentElement.classList.add("flipping");
+  const turn = (a, z, ease) => b.animate([{transform: "perspective(1400px) rotateY(" + a + "deg)"},
+                                          {transform: "perspective(1400px) rotateY(" + z + "deg)"}],
+                                         {duration: FLIP_MS, easing: ease, fill: "forwards"}).finished;
+  turn(0, -90, "ease-in")
+    .then(() => { swap(); return new Promise(r => requestAnimationFrame(() => r())); })   // let the new screen draw
+    .then(() => turn(90, 0, "ease-out"))
+    .catch(() => {})
+    .then(() => { b.getAnimations().forEach(a => a.cancel()); document.documentElement.classList.remove("flipping"); G.flipping = false; });
+}
 const over = () => G.chess.game_over();
 const legal = sq => G.chess.moves({square:sq, verbose:true});
 
@@ -3225,7 +3250,7 @@ function showEnd(c){
 
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
-  G.endT = setTimeout(() => { if (G.chess.game_over()) { box.classList.add("show"); $("#endshare").focus(); } }, 900);
+  G.endT = setTimeout(() => { if (G.chess.game_over()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
 }
 
 // Text for "Share result": site and position, result and try, stats
@@ -3330,7 +3355,7 @@ $("#restart").addEventListener("click", () => {
 });
 $("#hint").addEventListener("click", hint);
 // Home: show the start screen again; the game stays as it is underneath
-$("#home").addEventListener("click", () => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
+$("#home").addEventListener("click", () => flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
 
 // Start screen: "Position D1 · Tried 3 times" (tries at today's position)
 function startMeta(){
@@ -3375,8 +3400,8 @@ $("#copy").addEventListener("click", async () => {
 });
 
 // Result screen
-$("#endagain").addEventListener("click", () => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); });
-$("#seeres").addEventListener("click", () => { $("#end").classList.add("show"); $("#endshare").focus(); });
+$("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); }));
+$("#seeres").addEventListener("click", () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); }));
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
@@ -3398,7 +3423,7 @@ function closeSettings(){
   $("#settings").classList.remove("show");
   if (G.setFrom) G.setFrom.focus();
 }
-function toBoard(){ $("#settings").classList.remove("show"); $("#start").classList.add("gone"); }
+function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#start").classList.add("gone"); }); }
 $("#set-x").addEventListener("click", closeSettings);
 $("#set-done").addEventListener("click", closeSettings);
 $("#settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
@@ -3448,7 +3473,7 @@ $("#endshare").addEventListener("click", async () => {
   else line.innerHTML = "Go ahead, start a new streak.";
   $("#st-date").textContent = longDate(now);
   startMeta();
-  const close = () => $("#start").classList.add("gone");
+  const close = () => flip(() => $("#start").classList.add("gone"));
   // Account button: opens Settings (accounts themselves are still to come)
   $("#acct").addEventListener("click", openSettings);
   $("#st-play").addEventListener("click", close);
