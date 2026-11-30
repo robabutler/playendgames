@@ -2415,7 +2415,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.30";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.31";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3289,14 +3289,14 @@ function shareText(){
     "♟️ accuracy " + (ar === null ? "–" : ar + "%") + hit,
     "⏱️ time " + $("#ends").textContent.replace(/^Time /, "") + fast,
     "➕ rating " + (pr === null ? "–" : pr + "%") + flag,
-    moveRow()
+    moveRow(10)   // 10 squares per line, so every chat app wraps them the same way
   ].filter(Boolean).join("\n");
 }
 
 /* One square per move you made, first move first:
    ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·
    🟥 Mistake / Blunder · ⬜ not yet rated. Your moves only (both sides when you play both). */
-function moveRow(){
+function moveRow(perRow){
   const out = [];
   for (let k = 1; k < G.fens.length; k++) {
     const mover = G.fens[k - 1].split(" ")[1];
@@ -3304,7 +3304,10 @@ function moveRow(){
     const r = rateAt(k);
     out.push(!r ? "⬜" : r.cls === "best" ? "✅" : r.cls === "inacc" ? "🟨" : r.cls === "mist" || r.cls === "blun" ? "🟥" : "🟩");
   }
-  return out.join("");
+  if (!perRow) return out.join("");
+  const rows = [];
+  for (let i = 0; i < out.length; i += perRow) rows.push(out.slice(i, i + perRow).join(""));
+  return rows.join("\n");
 }
 
 /* =====================================================================
