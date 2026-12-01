@@ -212,9 +212,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .info{position:relative}
 #slip{position:absolute;top:-1px;left:-1px;right:-1px;min-height:calc(100% + 2px);z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border:2px solid var(--accent);border-radius:10px;background:var(--panel);text-align:center;animation:slipin .25s ease-out}
 #slip[hidden]{display:none}
-#slip .sl-h{margin:0;text-wrap:balance;font:600 1.08rem/1.3 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;color:var(--ink)}
+#slip .sl-h{margin:0;text-wrap:balance;font:700 1.25rem/1.25 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;color:var(--ink)}
 #slip .sl-h svg{display:inline-block;vertical-align:-4px;margin-right:4px;color:var(--accent)}
-#slip .sl-s{margin:-2px 0 2px;text-wrap:balance;font:400 .92rem/1.3 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+#slip .sl-s{margin:-2px 0 2px;text-wrap:balance;font:500 1rem/1.3 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
 #slip .sl-row{display:flex;gap:8px;width:100%;justify-content:center}
 #slip .st-btn{width:auto;flex:1 1 0;max-width:200px;height:42px;margin:0;padding:0 12px;font-size:.95rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 #endbox #slip{display:none}   /* never on the result screen */
@@ -492,15 +492,15 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
            Covers this whole info panel, same size. The button takes the move back,
            or offers Try again when no takebacks are left. -->
       <div id="slip" role="alert" hidden>
-        <p class="sl-h"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg>Oops! That one lets the win slip away.</p>
-        <p class="sl-s" id="slip-s">Can you see why?</p>
+        <p class="sl-h"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg><span id="slip-h">Oops… that’s a mistake</span></p>
+        <p class="sl-s" id="slip-s"></p>
         <div class="sl-row">
           <button class="st-btn st-play" id="slip-b" type="button">
             <svg id="slip-i1" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
             <svg id="slip-i2" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
             <span id="slip-l">Takeback</span>
           </button>
-          <button class="st-btn st-alt" id="slip-on" type="button">Play on</button>
+          <button class="st-btn st-alt" id="slip-on" type="button">Continue</button>
         </div>
       </div>
     </div>
@@ -2534,7 +2534,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.49 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.50 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2691,7 +2691,7 @@ function loadFen(raw){
   G.undos = 3; G.hints = 3;
   G.ver = (G.ver || 0) + 1;
   G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
-  G.forceEnd = false; G.slipOff = null;   // v1.45: result screen not forced open; "Oh no" box not closed
+  G.forceEnd = false; G.slipOff = null; G.paused = false;   // v1.45: result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
   G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;
@@ -2970,7 +2970,7 @@ function updateUndo(){
 function tick(){
   const c = G.chess; if (!c) return;
   if (G.t0 !== null) {
-    if (c.game_over()) { if (G.tEnd === null) G.tEnd = Date.now(); }
+    if (c.game_over() || G.paused) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end, paused while the Oops box shows
     else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
@@ -3299,17 +3299,21 @@ function requestAnalysis(){
 function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
 
 /* =====================================================================
-   7a. THROWN-AWAY WIN  (v1.45)
-   Uses the Stockfish evaluation only (no tablebase yet). If the position
-   before your latest move was winning for you (WIN_CP or better, or a
-   forced mate) and the position after it is below HOLD_CP for you (a draw
-   or worse, including a stalemate), the "Oops!" box covers the info panel
-   at the top. Its button takes the move back (using one of your 3
-   takebacks), or offers Try again (start the position over) when none are
-   left. Play on closes it. It also goes away once you make another move.
+   7a. OOPS BOX  (v1.45, trigger changed in v1.50)
+   When one of your moves is rated Inaccuracy, Mistake or Blunder, the box
+   covers the info panel at the top once Black has replied (straight away
+   if the game ended on your move, or when you play both sides), and the
+   clock is paused while it shows.
+     Line 1: "Oops… that’s an inaccuracy / a mistake / a blunder"
+     Line 2: from the evaluation after Black's reply, from your side:
+             over +1.5 still winning · under −1.0 lost · otherwise a likely draw
+   Takeback (with the count left) takes your move and Black's reply back;
+   Try again (start over) replaces it when no takebacks are left. Continue
+   closes the box. It also goes away once you make another move.
    ===================================================================== */
-const WIN_CP = 300;    // +3.0 or better counts as a winning position
-const HOLD_CP = 150;   // under +1.5 after your move counts as a draw or a loss
+const OOPS = {inacc: "an inaccuracy", mist: "a mistake", blun: "a blunder"};
+const STILL_WIN_CP = 150;   // over +1.5 after Black's reply: still winning
+const LOST_CP = -100;       // under −1.0 after Black's reply: lost
 
 // Ply reached by your most recent move (0 if you haven't moved yet)
 function myLastPly(){
@@ -3319,26 +3323,37 @@ function myLastPly(){
   return 0;
 }
 
-// True if the move that reached ply k threw away a winning position
-function threwWin(k){
-  if (!k) return false;
-  const a = anAt(k - 1), b = anAt(k);
-  if (!a || !b) return false;                 // still analysing
-  return a.s >= WIN_CP && -b.s < HOLD_CP;     // both from the mover's side
+/* What the box should say for your latest move, or null if it shouldn't show
+   (good move, still analysing, Black hasn't replied yet, or closed with Continue) */
+function oops(){
+  const k = myLastPly(), L = G.fens.length - 1;
+  if (!k || G.slipOff === k) return null;
+  const r = rateAt(k);
+  if (!r || !OOPS[r.cls]) return null;
+  if (!G.both && k === L && !over()) return null;   // wait for Black's reply
+  const a = anAt(L);
+  if (!a) return null;                              // reply still being analysed
+  const me = G.fens[k - 1].split(" ")[1];           // the side that made the move
+  const sc = G.fens[L].split(" ")[1] === me ? a.s : -a.s;
+  return {what: OOPS[r.cls],
+          line: sc > STILL_WIN_CP ? "You are still in a winning position"
+              : sc < LOST_CP ? "Your game is now lost" : "Your game is a likely draw"};
 }
 
-// Hold back the result screen while the "Oh no…" box is up (until "See result" is tapped)
-function holdEnd(){ const k = myLastPly(); return !G.forceEnd && G.slipOff !== k && threwWin(k); }
+// Hold back the result screen while the box is up (until "See result" or Continue is tapped)
+function holdEnd(){ return !G.forceEnd && !!oops(); }
 
 function updateSlip(){
   const box = $("#slip");
   if (!box || !G.chess) return;
-  const k = myLastPly(), show = G.slipOff !== k && threwWin(k);   // G.slipOff: closed with Play on
-  box.hidden = !show;
-  if (!show) return;
+  const o = oops();
+  box.hidden = !o;
+  G.paused = !!o;   // the clock stands still while the box shows (see tick)
+  if (!o) return;
+  $("#slip-h").textContent = "Oops… that’s " + o.what;
+  $("#slip-s").textContent = o.line;
   const tb = G.undos > 0;
   $("#slip-l").textContent = tb ? "Takeback (" + G.undos + " left)" : "Try again";
-  $("#slip-s").textContent = tb ? "Can you see why?" : "No takebacks left, but you can start fresh with a new idea.";
   $("#slip-i1").style.display = tb ? "" : "none";
   $("#slip-i2").style.display = tb ? "none" : "";
   $("#slip-b").setAttribute("aria-label", tb ? "Takeback (" + G.undos + " left)" : "Try again from the start");
@@ -3584,7 +3599,7 @@ $("#slip-b").addEventListener("click", () => {
   if (G.chess.history().length && !G.endShown) recordAttempt();   // a held-back result still counts as a try
   loadFen(G.fen0 || $("#fen").value);
 });
-// "Play on": close the box and carry on from here (if the game is already over, show the result)
+// "Continue": close the box and carry on from here (if the game is already over, show the result)
 $("#slip-on").addEventListener("click", () => {
   G.slipOff = myLastPly();
   updateSlip();
