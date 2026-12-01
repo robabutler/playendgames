@@ -340,7 +340,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 /* Hints / takebacks used: two equal halves, each centred. Result screen only. */
 .used{display:none;grid-template-columns:1fr;width:100%;padding:4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
 .used b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
-#endbox .used{display:grid}
+#endbox .used{display:none}   /* v1.55: takebacks shown in the reason line instead ("Checkmate with 2 takebacks.") */
 #endbox .ev{display:none}                              /* evaluation repeats the result, so hidden here */
 #endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr))}
 /* +rating: overall game score, first row of the result box. Result screen only. */
@@ -2554,7 +2554,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.54 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.55 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3472,7 +3472,12 @@ function showEnd(c){
   // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
   let t, d;
   const me = G.both ? "w" : G.human;
-  if (c.in_checkmate()) { t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate."; }
+  if (c.in_checkmate()) {
+    t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate.";
+    // v1.55: a win says how many takebacks were used, e.g. "Checkmate with 2 takebacks."
+    const tbu = 3 - G.undos;
+    if (t === "Win" && tbu > 0) d = "Checkmate with " + tbu + (tbu === 1 ? " takeback." : " takebacks.");
+  }
   else {
     t = "Draw";
     d = c.in_stalemate() ? "Stalemate." : c.insufficient_material() ? "Insufficient material." : c.in_threefold_repetition() ? "Threefold repetition." : "Fifty-move rule.";
