@@ -208,7 +208,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #status{width:calc(var(--sq)*8);text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
 
 /* "Oh no…" box (v1.45): covers the info panel at the top, same size, when your move turns
-   a winning position into a draw or a loss. Takeback button (Try again once none are left). */
+   a winning position into a draw or a loss. Takeback button (Restart once none are left). */
 .info{position:relative}
 #slip{position:absolute;top:-1px;left:-1px;right:-1px;min-height:calc(100% + 2px);z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border:2px solid var(--accent);border-radius:10px;background:var(--panel);text-align:center;animation:slipin .25s ease-out}
 #slip[hidden]{display:none}
@@ -490,7 +490,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
       <p id="moves"></p>
       <!-- "Oh no…" box (v1.45): your move turned a winning position into a draw or a loss.
            Covers this whole info panel, same size. The button takes the move back,
-           or offers Try again when no takebacks are left. -->
+           or offers Restart when no takebacks are left. -->
       <div id="slip" role="alert" hidden>
         <p class="sl-h"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg><span id="slip-h">Oops… that’s a mistake</span></p>
         <p class="sl-s" id="slip-s"></p>
@@ -500,7 +500,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
             <svg id="slip-i2" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
             <span id="slip-l">Takeback</span>
           </button>
-          <button class="st-btn st-alt" id="slip-on" type="button">Continue</button>
+          <button class="st-btn st-alt" id="slip-on" type="button">Play on</button>
         </div>
       </div>
     </div>
@@ -2534,7 +2534,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.50 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.51 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3308,7 +3308,7 @@ function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTa
      Line 2: from the evaluation after Black's reply, from your side:
              over +1.5 still winning · under −1.0 lost · otherwise a likely draw
    Takeback (with the count left) takes your move and Black's reply back;
-   Try again (start over) replaces it when no takebacks are left. Continue
+   Restart (start over) replaces it when no takebacks are left. Play on
    closes the box. It also goes away once you make another move.
    ===================================================================== */
 const OOPS = {inacc: "an inaccuracy", mist: "a mistake", blun: "a blunder"};
@@ -3324,7 +3324,7 @@ function myLastPly(){
 }
 
 /* What the box should say for your latest move, or null if it shouldn't show
-   (good move, still analysing, Black hasn't replied yet, or closed with Continue) */
+   (good move, still analysing, Black hasn't replied yet, or closed with Play on) */
 function oops(){
   const k = myLastPly(), L = G.fens.length - 1;
   if (!k || G.slipOff === k) return null;
@@ -3340,7 +3340,7 @@ function oops(){
               : sc < LOST_CP ? "Your game is now lost" : "Your game is a likely draw"};
 }
 
-// Hold back the result screen while the box is up (until "See result" or Continue is tapped)
+// Hold back the result screen while the box is up (until "See result" or Play on is tapped)
 function holdEnd(){ return !G.forceEnd && !!oops(); }
 
 function updateSlip(){
@@ -3353,10 +3353,10 @@ function updateSlip(){
   $("#slip-h").textContent = "Oops… that’s " + o.what;
   $("#slip-s").textContent = o.line;
   const tb = G.undos > 0;
-  $("#slip-l").textContent = tb ? "Takeback (" + G.undos + " left)" : "Try again";
+  $("#slip-l").textContent = tb ? "Takeback (" + G.undos + " left)" : "Restart";
   $("#slip-i1").style.display = tb ? "" : "none";
   $("#slip-i2").style.display = tb ? "none" : "";
-  $("#slip-b").setAttribute("aria-label", tb ? "Takeback (" + G.undos + " left)" : "Try again from the start");
+  $("#slip-b").setAttribute("aria-label", tb ? "Takeback (" + G.undos + " left)" : "Restart from the start position");
 }
 
 /* How much worse the move that reached ply k was than the best move, in pawns from the
@@ -3599,7 +3599,7 @@ $("#slip-b").addEventListener("click", () => {
   if (G.chess.history().length && !G.endShown) recordAttempt();   // a held-back result still counts as a try
   loadFen(G.fen0 || $("#fen").value);
 });
-// "Continue": close the box and carry on from here (if the game is already over, show the result)
+// "Play on": close the box and carry on from here (if the game is already over, show the result)
 $("#slip-on").addEventListener("click", () => {
   G.slipOff = myLastPly();
   updateSlip();
