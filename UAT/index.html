@@ -458,7 +458,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <h1 class="logo">play<span class="lg-b">endgames</span><span class="lg-c">+</span></h1>
     <div class="lg-tag">PRACTISE THE FINISH</div>
     <p id="st-line"></p>  <!-- streak message, filled in by script -->
-    <button class="st-btn st-play" id="st-play" type="button">Daily endgame</button>
+    <button class="st-btn st-play" id="st-play" type="button">Today’s endgame</button>
     <button class="st-btn st-alt" id="st-alt" type="button">Choose endgame</button>  <!-- opens the position picker -->
     <div class="st-meta">
       <div id="st-date"></div>  <!-- today's position, described (v1.62; was the date) -->
@@ -483,7 +483,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <!-- Info panel: stats row, rating tally, move list.
          The script moves this whole panel onto the result screen when a game ends. -->
     <!-- Top bar (v1.52): Home button in the top-right corner, above the info panel.
-         Home goes back to the start screen (Daily endgame returns to this game). -->
+         Home goes back to the start screen (Today’s endgame starts today’s position fresh). -->
     <div class="topbar">
       <!-- Restart (v1.54): asks first, then starts this position again (counts as a try once a move is played) -->
       <button class="gear" id="rs" type="button" aria-label="Restart this position" title="Restart">
@@ -2560,7 +2560,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.63 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.64 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3924,7 +3924,7 @@ $("#endshare").addEventListener("click", async () => {
   const close = () => flip(() => $("#start").classList.add("gone"));
   // Account button: opens Settings (accounts themselves are still to come)
   $("#acct").addEventListener("click", openSettings);
-  // Daily endgame (v1.56): always starts today's position fresh, even after a finished game
+  // Today’s endgame (v1.56, renamed from Daily endgame in v1.64): always starts today's position fresh, even after a finished game
   // or a different position from Choose endgame. A game left part-way counts as a try.
   $("#st-play").addEventListener("click", () => {
     const daily = $("#fen").defaultValue;   // the position written into the page (today's position)
