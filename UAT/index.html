@@ -316,8 +316,10 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #start .st-in{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 /* Account button (placeholder until user accounts exist): top-right corner, dark blue outline */
 #start .acct{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
-#start #st-line{margin:0 0 28px;font:400 1.5rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.01em}
-#start #st-line b{font-weight:800}
+/* v1.63: the big streak sentence is gone; a small streak line sits under the position instead */
+#start #st-line{display:none}
+#st-streak{margin-top:2px;font-size:.95rem;color:var(--muted)}
+#st-streak.due{color:var(--ink);font-weight:700}   /* not played yet today: a gentle nudge */
 #start .st-meta{margin-top:34px;line-height:1.5}
 #st-date{font-weight:600}
 /* v1.62: the start-screen description is hidden on screen but kept for search engines and screen readers */
@@ -461,6 +463,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <div class="st-meta">
       <div id="st-date"></div>  <!-- today's position, described (v1.62; was the date) -->
       <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
+      <div id="st-streak" hidden></div>  <!-- v1.63: "5 day streak", shown from 2 days -->
     </div>
     <!-- Plain description: readable by search engines and link previews without running the script -->
     <p class="st-desc sr-only">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
@@ -2557,7 +2560,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.62 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.63 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3621,6 +3624,13 @@ $("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.
 
 // Start screen: "Position D1 · Tried 3 times" (tries at today's position)
 function startMeta(){
+  // Streak line (v1.63): only from a 2-day streak that is still alive (played today or yesterday).
+  // Bold while today's game is still to play, muted once it's done.
+  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const r = readStreak(), el = $("#st-streak"), alive = r.last === t || r.last === y;
+  el.hidden = !(alive && r.n >= 2);
+  el.textContent = r.n + " day streak";
+  el.classList.toggle("due", r.last !== t);
   const n = readAttempts();
   $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
@@ -3908,11 +3918,6 @@ $("#endshare").addEventListener("click", async () => {
 // Start screen: streak message, date and day number
 (function startScreen(){
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const r = readStreak(), line = $("#st-line");
-  const days = k => "<b>" + k + (k === 1 ? " day" : " days") + "</b>";
-  if (r.last === t) line.innerHTML = "Nice work. You’re on a " + days(r.n) + " streak.";
-  else if (r.last === y) line.innerHTML = "Go ahead, add another day to your " + days(r.n) + " streak.";
-  else line.innerHTML = "Go ahead, start a new streak.";
   $("#st-date").textContent = POSITION_NAME;   // v1.62: the position's description instead of the date
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v1.49" or "About v1.49 (UAT)"
   startMeta();
