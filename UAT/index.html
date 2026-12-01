@@ -320,6 +320,8 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #start #st-line b{font-weight:800}
 #start .st-meta{margin-top:34px;line-height:1.5}
 #st-date{font-weight:600}
+/* v1.62: the start-screen description is hidden on screen but kept for search engines and screen readers */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #st-no{color:var(--muted)}
 #start .st-about{margin-top:18px;font-size:.9rem}   /* "About" link under the description */
 h1.logo{margin-top:0}                                 /* h1 keeps the logo's size and spacing */
@@ -457,11 +459,11 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <button class="st-btn st-play" id="st-play" type="button">Daily endgame</button>
     <button class="st-btn st-alt" id="st-alt" type="button">Choose endgame</button>  <!-- opens the position picker -->
     <div class="st-meta">
-      <div id="st-date"></div>  <!-- today's date -->
+      <div id="st-date"></div>  <!-- today's position, described (v1.62; was the date) -->
       <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
     </div>
     <!-- Plain description: readable by search engines and link previews without running the script -->
-    <p class="st-desc">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
+    <p class="st-desc sr-only">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
     <noscript><p class="st-desc">playendgames+ needs JavaScript turned on to play.</p></noscript>
     <!-- Opens the About screen (credits and licences) -->
     <button class="st-share st-about" id="st-about" type="button">About</button>
@@ -2555,7 +2557,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.61 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.62 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3516,7 +3518,8 @@ function showEnd(c){
      ⏱️ time 0:10
      🔁 2 ⬅️ 1                (🔁 which try this was at today's position · ⬅️ takebacks used)
      ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
-const POSITION_ID = "D1";   // placeholder: will come from the positions table
+const POSITION_ID = "D1";
+const POSITION_NAME = "Knight+2 pawns vs Bishop";   // v1.62: shown on the start screen; will come from the positions table   // placeholder: will come from the positions table
 const SITE = "playendgames.com";
 // "Sunday 29 November 2026" (start screen and share text)
 function longDate(d){
@@ -3910,7 +3913,7 @@ $("#endshare").addEventListener("click", async () => {
   if (r.last === t) line.innerHTML = "Nice work. You’re on a " + days(r.n) + " streak.";
   else if (r.last === y) line.innerHTML = "Go ahead, add another day to your " + days(r.n) + " streak.";
   else line.innerHTML = "Go ahead, start a new streak.";
-  $("#st-date").textContent = longDate(now);
+  $("#st-date").textContent = POSITION_NAME;   // v1.62: the position's description instead of the date
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v1.49" or "About v1.49 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));
