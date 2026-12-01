@@ -2554,7 +2554,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.56 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.57 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3502,14 +3502,15 @@ function showEnd(c){
   G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
 }
 
-// Text for "Share result": site and position, result and try, stats
+// Text for "Share result" (v1.57)
 /* Example:
-     playendgames.com D1
-     🎉 win 1st try 🥇        (🎉 win · 🤦‍♂️ draw · 😱 loss; 🥇 only for a win on the 1st try)
-     ♟️ accuracy 92% 🎯       (🎯 at 90% accuracy or more)
-     ⏱️ time 0:55 ⚡️          (⚡️ when the game took under a minute)
-     ➕ rating 92% ‼️         (‼️ at 90% or more, ❗ at 80% or more)
-     ✅🟩✅🟨✅🟥✅           (one square per move you made, see moveRow) */
+     playendgames.com
+     ➕rating 72%             (‼️ added at 90% or more, ❗ at 80% or more)
+     position D1
+     🎯 accuracy 100%
+     ⏱️ time 0:10
+     🔁 2 ⬅️ 1                (🔁 which try this was at today's position · ⬅️ takebacks used)
+     ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
 const POSITION_ID = "D1";   // placeholder: will come from the positions table
 const SITE = "playendgames.com";
 // "Sunday 29 November 2026" (start screen and share text)
@@ -3518,26 +3519,17 @@ function longDate(d){
     + d.toLocaleDateString("en-GB", {month: "long"}) + " " + d.getFullYear();
 }
 function shareText(){
-  // Result from your side (White when you play both sides)
-  const c = G.chess, me = G.both ? "w" : G.human;
-  let outcome = "";
-  if (c.in_checkmate()) outcome = c.turn() === me ? "loss" : "win";   // side to move is the side mated
-  else if (c.game_over()) outcome = "draw";
-  const emoji = {win: "🎉", draw: "🤦‍♂️", loss: "😱"}[outcome] || "";
-  const medal = outcome === "win" && (G.attempt || 1) === 1 ? " 🥇" : "";   // 🥇 for a win on the 1st try
-
   const a = whiteAccuracy(), p = plusRating(a);
   const pr = p === null ? null : Math.round(p);
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
-  const hit = ar !== null && ar >= 90 ? " 🎯" : "";           // accuracy 90% or more
-  const fast = typeof G.sec === "number" && G.sec < 60 ? " ⚡️" : "";   // under a minute
   return [
-    "playendgames.com " + POSITION_ID,
-    outcome ? emoji + " " + outcome + " " + ordinal(G.attempt || 1) + " try" + medal : "",
-    "♟️ accuracy " + (ar === null ? "–" : ar + "%") + hit,
-    "⏱️ time " + $("#ends").textContent.replace(/^Time /, "") + fast,
-    "➕ rating " + (pr === null ? "–" : pr + "%") + flag,
+    SITE,
+    "➕rating " + (pr === null ? "–" : pr + "%") + flag,
+    "position " + POSITION_ID,
+    "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
+    "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),
+    "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos),
     moveRow(8)    // 8 squares per line, like a chessboard; fixed lines so every chat app shows them the same way
   ].filter(Boolean).join("\n");
 }
