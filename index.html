@@ -205,6 +205,20 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #mrow{width:calc(var(--sq)*8);min-height:1.4em;font-size:1.05rem;line-height:1.4;letter-spacing:1px;word-break:break-all}
 #status{width:calc(var(--sq)*8);text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
 
+/* "Oh no…" box (v1.45): covers the info panel at the top, same size, when your move turns
+   a winning position into a draw or a loss. Takeback button (Restart once none are left). */
+.info{position:relative}
+#slip,#rsc{position:absolute;top:-1px;left:-1px;right:-1px;min-height:calc(100% + 2px);z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border:2px solid var(--accent);border-radius:10px;background:var(--panel);text-align:center;animation:slipin .25s ease-out}
+#slip[hidden],#rsc[hidden]{display:none}
+#slip .sl-h,#rsc .sl-h{margin:0;text-wrap:balance;font:700 1.25rem/1.25 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;color:var(--ink)}
+#slip .sl-h svg{display:inline-block;vertical-align:-4px;margin-right:4px;color:var(--accent)}
+#slip .sl-s,#rsc .sl-s{margin:-2px 0 2px;text-wrap:balance;font:500 1rem/1.3 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+#slip .sl-row,#rsc .sl-row{display:flex;gap:8px;width:100%;justify-content:center}
+#slip .st-btn,#rsc .st-btn{width:auto;flex:1 1 0;max-width:200px;height:42px;margin:0;padding:0 12px;font-size:.95rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+#endbox #slip,#endbox #rsc{display:none}   /* never on the result screen */
+@keyframes slipin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#slip{animation:none}}
+
 /* =====================================================================
    5. BOARD
    An 8 x 8 grid of buttons, one per square. Pieces are SVG images.
@@ -249,14 +263,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
    6. TOOLBAR UNDER THE BOARD
    Square icon buttons: home, restart, hint, undo.
    ===================================================================== */
-.head{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:10px;width:calc(var(--sq)*8)}
+.head{display:none;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:10px;width:calc(var(--sq)*8)}
 .hl{display:flex;align-items:center;gap:10px}
+/* Top bar above the info panel (v1.52): Home on the right, dark blue outline like the start screen's account button */
+.topbar{width:calc(var(--sq)*8);display:flex;justify-content:space-between}   /* Restart on the left, Home on the right (v1.54) */
+.topbar .gear{border-color:var(--accent);color:var(--accent)}
 .gear{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 .gear:disabled{opacity:.4;cursor:default}
 /* Toolbar buttons with a label under the icon */
 .gear.tb{width:auto;min-width:68px;height:56px;padding:6px 8px 5px;grid-template-rows:auto auto;gap:3px;align-content:center}
 .gear.tb .tl{font:600 .72rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
-#undo,#hint{position:relative}
+#undo,#hint,#rs{position:relative}
 /* small blue badge showing hints / undos left */
 .ub{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 11px/17px Inter,system-ui,sans-serif;text-align:center;pointer-events:none}
 
@@ -319,9 +336,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #endbox .info{width:100%}
 #endbox #moves{display:none}                    /* move list hidden on the result screen */
 /* Hints / takebacks used: two equal halves, each centred. Result screen only. */
-.used{display:none;grid-template-columns:1fr 1fr;width:100%;padding:4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
+.used{display:none;grid-template-columns:1fr;width:100%;padding:4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
 .used b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
-#endbox .used{display:grid}
+#endbox .used{display:none}   /* v1.55: takebacks shown in the reason line instead ("Checkmate with 2 takebacks.") */
 #endbox .ev{display:none}                              /* evaluation repeats the result, so hidden here */
 #endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr))}
 /* +rating: overall game score, first row of the result box. Result screen only. */
@@ -458,6 +475,18 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 
     <!-- Info panel: stats row, rating tally, move list.
          The script moves this whole panel onto the result screen when a game ends. -->
+    <!-- Top bar (v1.52): Home button in the top-right corner, above the info panel.
+         Home goes back to the start screen (Daily endgame returns to this game). -->
+    <div class="topbar">
+      <!-- Restart (v1.54): asks first, then starts this position again (counts as a try once a move is played) -->
+      <button class="gear" id="rs" type="button" aria-label="Restart this position" title="Restart">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
+        <span class="ub" id="rsn" hidden>0</span>   <!-- v1.60: completed tries at today's position -->
+      </button>
+      <button class="gear" id="home" type="button" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+      </button>
+    </div>
     <div class="info">
       <!-- +rating: overall score (shown on the result screen only) -->
       <div class="plus" role="img" aria-label="Plus rating"><span class="lb"><span class="pl">+</span>rating</span><span id="plusn">–</span></div>
@@ -469,9 +498,33 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
       </div>
       <div class="srow"><div id="rate">Move rating</div></div>  <!-- hidden -->
       <!-- Hints and takebacks used (shown on the result screen only) -->
-      <div class="used"><span>Hints used <b id="hused">0/3</b></span><span>Takebacks used <b id="tused">0/3</b></span></div>
+      <div class="used"><span hidden>Hints used <b id="hused">0/3</b></span><span>Takebacks used <b id="tused">0/3</b></span></div>
       <div id="tally" aria-label="Move ratings this game"></div>
       <p id="moves"></p>
+      <!-- "Oh no…" box (v1.45): your move turned a winning position into a draw or a loss.
+           Covers this whole info panel, same size. The button takes the move back,
+           or offers Restart when no takebacks are left. -->
+      <div id="slip" role="alert" hidden>
+        <p class="sl-h"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg><span id="slip-h">Oops… that’s a mistake</span></p>
+        <p class="sl-s" id="slip-s"></p>
+        <div class="sl-row">
+          <button class="st-btn st-play" id="slip-b" type="button">
+            <svg id="slip-i1" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
+            <svg id="slip-i2" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
+            <span id="slip-l">Takeback</span>
+          </button>
+          <button class="st-btn st-alt" id="slip-on" type="button">Play on</button>
+        </div>
+      </div>
+      <!-- Restart confirm (v1.54): covers the info panel like the Oops box; the clock pauses -->
+      <div id="rsc" role="dialog" aria-label="Restart" hidden>
+        <p class="sl-h">Start this position again?</p>
+        <p class="sl-s">It counts as a try.</p>
+        <div class="sl-row">
+          <button class="st-btn st-play" id="rsc-y" type="button">Restart</button>
+          <button class="st-btn st-alt" id="rsc-n" type="button">Cancel</button>
+        </div>
+      </div>
     </div>
 
     <!-- The board (squares are drawn by render()) and the hidden evaluation bar -->
@@ -481,13 +534,10 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     </div>
 
     <!-- Toolbar: home, restart, hint, undo (settings are on the start screen's account button) -->
+    <!-- Toolbar under the board: hidden from v1.52 (Resign, Hint and Takeback kept in the page,
+         so the code that updates them still works; remove "display:none" from .head to bring it back) -->
     <div class="head">
       <div class="hl">
-        <!-- Home: back to the start screen (Play returns to this game; the account button opens Settings) -->
-        <button class="gear tb" id="home" type="button" aria-label="Home" title="Home">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
-          <span class="tl">Home</span>
-        </button>
         <!-- Resign (flag icon): for now restarts this game from its starting position -->
         <button class="gear tb" id="restart" type="button" aria-label="Restart game">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V3.5"/><path d="M5.5 4.5c4.5-2.5 7 2.5 13 0v9c-6 2.5-8.5-2.5-13 0"/></svg>
@@ -2503,7 +2553,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.44";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.60";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2660,6 +2710,7 @@ function loadFen(raw){
   G.undos = 3; G.hints = 3;
   G.ver = (G.ver || 0) + 1;
   G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
+  G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // v1.45: result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
   G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;
@@ -2734,6 +2785,7 @@ function render(){
   tick();
   moveList();
   updateRow();
+  updateSlip();
 }
 
 // Move-rating squares under the status line (updated as each move's rating arrives)
@@ -2925,6 +2977,10 @@ function updateUndo(){
   $("#hbn").textContent = G.hints;
   hb.disabled = G.hints <= 0;
   hb.setAttribute("aria-label", "Hint (" + G.hints + " left)");
+  // Restart badge (v1.60): completed tries at today's position, shown from 1
+  const tries = readAttempts();
+  $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
+  $("#rs").setAttribute("aria-label", "Restart this position" + (tries ? " (" + tries + (tries === 1 ? " try" : " tries") + " so far)" : ""));
   // Result-screen row: how many of the 3 hints and 3 takebacks were used
   $("#hused").textContent = (3 - G.hints) + "/3";
   $("#tused").textContent = (3 - G.undos) + "/3";
@@ -2937,7 +2993,7 @@ function updateUndo(){
 function tick(){
   const c = G.chess; if (!c) return;
   if (G.t0 !== null) {
-    if (c.game_over()) { if (G.tEnd === null) G.tEnd = Date.now(); }
+    if (c.game_over() || G.paused || G.confirming) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end, paused while the Oops box shows
     else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
@@ -3034,7 +3090,7 @@ function findBest(fen, played, ply){
 // Undo: takes back your move (and the engine's reply). 3 per game.
 function undo(){
   if (G.busy || G.undos <= 0 || !G.chess.history().length) return;
-  G.undos--; G.ver++;
+  G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
   G.chess.undo();
   if (!G.both && G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
   G.fens.length = G.chess.history().length + 1;
@@ -3263,7 +3319,68 @@ function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); }
+function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
+
+/* =====================================================================
+   7a. OOPS BOX  (v1.45, trigger changed in v1.50)
+   When one of your moves is rated Inaccuracy, Mistake or Blunder, the box
+   covers the info panel at the top once Black has replied (straight away
+   if the game ended on your move, or when you play both sides), and the
+   clock is paused while it shows.
+     Line 1: "Oops… that’s an inaccuracy / a mistake / a blunder"
+     Line 2: from the evaluation after Black's reply, from your side:
+             over +1.5 still winning · under −1.0 lost · otherwise a likely draw
+   Takeback (with the count left) takes your move and Black's reply back;
+   Restart (start over) replaces it when no takebacks are left. Play on
+   closes the box. It also goes away once you make another move.
+   ===================================================================== */
+const OOPS = {inacc: "an inaccuracy", mist: "a mistake", blun: "a blunder"};
+const STILL_WIN_CP = 150;   // over +1.5 after Black's reply: still winning
+const LOST_CP = -100;       // under −1.0 after Black's reply: lost
+
+// Ply reached by your most recent move (0 if you haven't moved yet)
+function myLastPly(){
+  for (let k = G.fens.length - 1; k >= 1; k--) {
+    if (G.both || G.fens[k - 1].split(" ")[1] === G.human) return k;
+  }
+  return 0;
+}
+
+/* What the box should say for your latest move, or null if it shouldn't show
+   (good move, still analysing, Black hasn't replied yet, or closed with Play on) */
+function oops(){
+  const k = myLastPly(), L = G.fens.length - 1;
+  if (!k || G.slipOff === k) return null;
+  const r = rateAt(k);
+  if (!r || !OOPS[r.cls]) return null;
+  if (!G.both && k === L && !over()) return null;   // wait for Black's reply
+  const a = anAt(L);
+  if (!a) return null;                              // reply still being analysed
+  const me = G.fens[k - 1].split(" ")[1];           // the side that made the move
+  const sc = G.fens[L].split(" ")[1] === me ? a.s : -a.s;
+  return {what: OOPS[r.cls],
+          line: sc > STILL_WIN_CP ? "You are still in a winning position"
+              : sc < LOST_CP ? "Your game is now lost" : "Your game is a likely draw"};
+}
+
+// Hold back the result screen while the box is up (until "See result" or Play on is tapped)
+function holdEnd(){ return !G.forceEnd && !!oops(); }
+
+function updateSlip(){
+  const box = $("#slip");
+  if (!box || !G.chess) return;
+  const o = oops();
+  box.hidden = !o;
+  G.paused = !!o;   // the clock stands still while the box shows (see tick)
+  if (!o) return;
+  $("#slip-h").textContent = "Oops… that’s " + o.what;
+  $("#slip-s").textContent = o.line;
+  const tb = G.undos > 0;
+  $("#slip-l").textContent = tb ? "Takeback (" + G.undos + " left)" : "Restart";
+  $("#slip-i1").style.display = tb ? "" : "none";
+  $("#slip-i2").style.display = tb ? "none" : "";
+  $("#slip-b").setAttribute("aria-label", tb ? "Takeback (" + G.undos + " left)" : "Restart from the start position");
+}
 
 /* How much worse the move that reached ply k was than the best move, in pawns from the
    mover's side: the evaluation after the best move minus the evaluation after the move played.
@@ -3343,6 +3460,9 @@ function showEnd(c){
   if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
   see.hidden = false;
   if (G.endShown) return;   // only fill it in once per game
+  // v1.45: the game ended on a move that threw away a win. Hold the result screen (and the
+  // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
+  if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
 
   // Streak
@@ -3355,7 +3475,12 @@ function showEnd(c){
   // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
   let t, d;
   const me = G.both ? "w" : G.human;
-  if (c.in_checkmate()) { t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate."; }
+  if (c.in_checkmate()) {
+    t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate.";
+    // v1.55: a win says how many takebacks were used, e.g. "Checkmate with 2 takebacks."
+    const tbu = 3 - G.undos;
+    if (t === "Win" && tbu > 0) d = "Checkmate with " + tbu + (tbu === 1 ? " takeback." : " takebacks.");
+  }
   else {
     t = "Draw";
     d = c.in_stalemate() ? "Stalemate." : c.insufficient_material() ? "Insufficient material." : c.in_threefold_repetition() ? "Threefold repetition." : "Fifty-move rule.";
@@ -3377,17 +3502,18 @@ function showEnd(c){
 
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
-  G.endT = setTimeout(() => { if (G.chess.game_over()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
+  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
 }
 
-// Text for "Share result": site and position, result and try, stats
+// Text for "Share result" (v1.57)
 /* Example:
-     playendgames.com D1
-     🎉 win 1st try 🥇        (🎉 win · 🤦‍♂️ draw · 😱 loss; 🥇 only for a win on the 1st try)
-     ♟️ accuracy 92% 🎯       (🎯 at 90% accuracy or more)
-     ⏱️ time 0:55 ⚡️          (⚡️ when the game took under a minute)
-     ➕ rating 92% ‼️         (‼️ at 90% or more, ❗ at 80% or more)
-     ✅🟩✅🟨✅🟥✅           (one square per move you made, see moveRow) */
+     playendgames.com
+     ➕rating 72%             (‼️ added at 90% or more, ❗ at 80% or more)
+     position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
+     🎯 accuracy 100%
+     ⏱️ time 0:10
+     🔁 2 ⬅️ 1                (🔁 which try this was at today's position · ⬅️ takebacks used)
+     ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
 const POSITION_ID = "D1";   // placeholder: will come from the positions table
 const SITE = "playendgames.com";
 // "Sunday 29 November 2026" (start screen and share text)
@@ -3396,26 +3522,22 @@ function longDate(d){
     + d.toLocaleDateString("en-GB", {month: "long"}) + " " + d.getFullYear();
 }
 function shareText(){
-  // Result from your side (White when you play both sides)
+  // Result from your side (White when you play both sides); the side to move is the side mated
   const c = G.chess, me = G.both ? "w" : G.human;
-  let outcome = "";
-  if (c.in_checkmate()) outcome = c.turn() === me ? "loss" : "win";   // side to move is the side mated
-  else if (c.game_over()) outcome = "draw";
-  const emoji = {win: "🎉", draw: "🤦‍♂️", loss: "😱"}[outcome] || "";
-  const medal = outcome === "win" && (G.attempt || 1) === 1 ? " 🥇" : "";   // 🥇 for a win on the 1st try
-
+  let res = "";
+  if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
+  else if (c.game_over()) res = "draw 🤦‍♂️";
   const a = whiteAccuracy(), p = plusRating(a);
   const pr = p === null ? null : Math.round(p);
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
-  const hit = ar !== null && ar >= 90 ? " 🎯" : "";           // accuracy 90% or more
-  const fast = typeof G.sec === "number" && G.sec < 60 ? " ⚡️" : "";   // under a minute
   return [
-    "playendgames.com " + POSITION_ID,
-    outcome ? emoji + " " + outcome + " " + ordinal(G.attempt || 1) + " try" + medal : "",
-    "♟️ accuracy " + (ar === null ? "–" : ar + "%") + hit,
-    "⏱️ time " + $("#ends").textContent.replace(/^Time /, "") + fast,
-    "➕ rating " + (pr === null ? "–" : pr + "%") + flag,
+    SITE,
+    "➕rating " + (pr === null ? "–" : pr + "%") + flag,
+    "position " + POSITION_ID + (res ? " " + res : ""),
+    "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
+    "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),
+    "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos),
     moveRow(8)    // 8 squares per line, like a chessboard; fixed lines so every chat app shows them the same way
   ].filter(Boolean).join("\n");
 }
@@ -3495,6 +3617,35 @@ function startMeta(){
   $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
 $("#undo").addEventListener("click", undo);
+// "Oh no…" box button: take the move back even if the engine is still replying
+// (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
+$("#slip-b").addEventListener("click", () => {
+  if (G.undos > 0) { G.busy = false; G.forceEnd = false; undo(); return; }
+  if (G.chess.history().length && !G.endShown) recordAttempt();   // a held-back result still counts as a try
+  loadFen(G.fen0 || $("#fen").value);
+});
+// "Play on": close the box and carry on from here (if the game is already over, show the result)
+$("#slip-on").addEventListener("click", () => {
+  G.slipOff = myLastPly();
+  updateSlip();
+  if (over() && !G.endShown) showEnd(G.chess);
+});
+
+/* Restart (v1.54): top-left of the game screen. Asks first if a move has been played,
+   then starts the position again. Counts as a try, like Resign did. */
+function restartGame(){
+  closeRestart();
+  if (G.chess.history().length && !G.endShown) recordAttempt();
+  loadFen(G.fen0 || $("#fen").value);
+}
+function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
+$("#rs").addEventListener("click", () => {
+  if (!G.chess.history().length) { restartGame(); return; }   // nothing played yet: just start again
+  $("#slip").hidden = true;
+  G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
+});
+$("#rsc-y").addEventListener("click", restartGame);
+$("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); });
 
 // Board colours: switch straight away and remember the choice in this browser
@@ -3533,7 +3684,11 @@ $("#copy").addEventListener("click", async () => {
 
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); }));
-$("#seeres").addEventListener("click", () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); }));
+$("#seeres").addEventListener("click", () => {
+  if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
+  seeResult();
+});
+const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); });
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
@@ -3738,11 +3893,20 @@ $("#endshare").addEventListener("click", async () => {
   else if (r.last === y) line.innerHTML = "Go ahead, add another day to your " + days(r.n) + " streak.";
   else line.innerHTML = "Go ahead, start a new streak.";
   $("#st-date").textContent = longDate(now);
+  $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v1.49" or "About v1.49 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));
   // Account button: opens Settings (accounts themselves are still to come)
   $("#acct").addEventListener("click", openSettings);
-  $("#st-play").addEventListener("click", close);
+  // Daily endgame (v1.56): always starts today's position fresh, even after a finished game
+  // or a different position from Choose endgame. A game left part-way counts as a try.
+  $("#st-play").addEventListener("click", () => {
+    const daily = $("#fen").defaultValue;   // the position written into the page (today's position)
+    if (G.chess && G.chess.history().length && !G.endShown && !over()) recordAttempt();
+    $("#end").classList.remove("show");
+    $("#fen").value = daily; loadFen(daily);
+    close();
+  });
   $("#st-alt").addEventListener("click", openPick);   // boards to pick from
   $("#st-play").focus();
 })();
@@ -3752,7 +3916,7 @@ $("#endshare").addEventListener("click", async () => {
   const end = $("#end"), info = $(".info"), home = info.parentNode, host = $("#endbox");
   new MutationObserver(() => {
     if (end.classList.contains("show")) { if (info.parentNode !== host) host.appendChild(info); }
-    else if (info.parentNode !== home) home.insertBefore(info, home.firstChild);
+    else if (info.parentNode !== home) home.insertBefore(info, $(".topbar").nextSibling);   // back under the Home bar (v1.53)
     $("#moves").scrollLeft = $("#moves").scrollWidth; fadeMoves();
   }).observe(end, {attributes: true, attributeFilter: ["class"]});
 })();
