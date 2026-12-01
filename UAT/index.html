@@ -2554,7 +2554,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.58 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.59 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3506,7 +3506,7 @@ function showEnd(c){
 /* Example:
      playendgames.com
      ➕rating 72%             (‼️ added at 90% or more, ❗ at 80% or more)
-     position D1 🎉 checkmate 🥇   (🎉 checkmate · 🤦‍♂️ draw · 😱 loss; 🥇 only for a win on the 1st try)
+     position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
      🎯 accuracy 100%
      ⏱️ time 0:10
      🔁 2 ⬅️ 1                (🔁 which try this was at today's position · ⬅️ takebacks used)
@@ -3522,8 +3522,8 @@ function shareText(){
   // Result from your side (White when you play both sides); the side to move is the side mated
   const c = G.chess, me = G.both ? "w" : G.human;
   let res = "";
-  if (c.in_checkmate()) res = c.turn() === me ? "😱 loss" : "🎉 checkmate" + ((G.attempt || 1) === 1 ? " 🥇" : "");
-  else if (c.game_over()) res = "🤦‍♂️ draw";
+  if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
+  else if (c.game_over()) res = "draw 🤦‍♂️";
   const a = whiteAccuracy(), p = plusRating(a);
   const pr = p === null ? null : Math.round(p);
   const ar = a === null ? null : Math.round(a);
