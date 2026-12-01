@@ -2554,7 +2554,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.55 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.56 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3898,7 +3898,15 @@ $("#endshare").addEventListener("click", async () => {
   const close = () => flip(() => $("#start").classList.add("gone"));
   // Account button: opens Settings (accounts themselves are still to come)
   $("#acct").addEventListener("click", openSettings);
-  $("#st-play").addEventListener("click", close);
+  // Daily endgame (v1.56): always starts today's position fresh, even after a finished game
+  // or a different position from Choose endgame. A game left part-way counts as a try.
+  $("#st-play").addEventListener("click", () => {
+    const daily = $("#fen").defaultValue;   // the position written into the page (today's position)
+    if (G.chess && G.chess.history().length && !G.endShown && !over()) recordAttempt();
+    $("#end").classList.remove("show");
+    $("#fen").value = daily; loadFen(daily);
+    close();
+  });
   $("#st-alt").addEventListener("click", openPick);   // boards to pick from
   $("#st-play").focus();
 })();
