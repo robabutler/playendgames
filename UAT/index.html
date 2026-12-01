@@ -265,8 +265,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
    6. TOOLBAR UNDER THE BOARD
    Square icon buttons: home, restart, hint, undo.
    ===================================================================== */
-.head{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:10px;width:calc(var(--sq)*8)}
+.head{display:none;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:10px;width:calc(var(--sq)*8)}
 .hl{display:flex;align-items:center;gap:10px}
+/* Top bar above the info panel (v1.52): Home on the right, dark blue outline like the start screen's account button */
+.topbar{width:calc(var(--sq)*8);display:flex;justify-content:flex-end}
+.topbar .gear{border-color:var(--accent);color:var(--accent)}
 .gear{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 .gear:disabled{opacity:.4;cursor:default}
 /* Toolbar buttons with a label under the icon */
@@ -474,6 +477,13 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 
     <!-- Info panel: stats row, rating tally, move list.
          The script moves this whole panel onto the result screen when a game ends. -->
+    <!-- Top bar (v1.52): Home button in the top-right corner, above the info panel.
+         Home goes back to the start screen (Daily endgame returns to this game). -->
+    <div class="topbar">
+      <button class="gear" id="home" type="button" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+      </button>
+    </div>
     <div class="info">
       <!-- +rating: overall score (shown on the result screen only) -->
       <div class="plus" role="img" aria-label="Plus rating"><span class="lb"><span class="pl">+</span>rating</span><span id="plusn">–</span></div>
@@ -512,13 +522,10 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     </div>
 
     <!-- Toolbar: home, restart, hint, undo (settings are on the start screen's account button) -->
+    <!-- Toolbar under the board: hidden from v1.52 (Resign, Hint and Takeback kept in the page,
+         so the code that updates them still works; remove "display:none" from .head to bring it back) -->
     <div class="head">
       <div class="hl">
-        <!-- Home: back to the start screen (Play returns to this game; the account button opens Settings) -->
-        <button class="gear tb" id="home" type="button" aria-label="Home" title="Home">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
-          <span class="tl">Home</span>
-        </button>
         <!-- Resign (flag icon): for now restarts this game from its starting position -->
         <button class="gear tb" id="restart" type="button" aria-label="Restart game">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V3.5"/><path d="M5.5 4.5c4.5-2.5 7 2.5 13 0v9c-6 2.5-8.5-2.5-13 0"/></svg>
@@ -2534,7 +2541,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.51 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.52 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
