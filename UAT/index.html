@@ -17,14 +17,15 @@
 <head>
 <meta charset="utf-8">
 <!-- Fit the screen on phones, including notched iPhones (viewport-fit=cover) -->
-<!-- UAT test copy: kept out of search results -->
-<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
 <!-- Inter font from Google Fonts (the only typeface used for text) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap">
+
+<!-- UAT test copy: kept out of search results -->
+<meta name="robots" content="noindex, nofollow">
 
 <title>UAT · playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -361,6 +362,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
 #endshare{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon */
+#end .st-watch{margin-top:10px;font-size:.9rem}   /* v1.74: "Watch solution" text link, styled like "About" on the start screen */
+#end .st-watch[hidden]{display:none}
 
 /* --- About screen: version, credits, collapsible licence texts --- */
 #about{z-index:70;display:none}                 /* sits above every other screen */
@@ -726,6 +729,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
       <button class="st-btn st-alt" id="endagain" type="button">Play again</button>
+      <!-- v1.74: the engine at full strength plays both sides from the start position to the end.
+           Shown or hidden by watchAvailable() (always shown for now). -->
+      <button class="st-share st-watch" id="endwatch" type="button">Watch solution</button>
     </div>
   </div>
 </div>
@@ -2570,7 +2576,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.73 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.74 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2668,7 +2674,8 @@ for (const k in PIECES) PIMG[k] = "data:image/svg+xml;charset=utf-8," + encodeUR
    ver     – bumped on every reload/undo so late background work is ignored
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
-   fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests) */
+   fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
+   watch   – v1.74: true while "Watch solution" is playing (the engine plays both sides) */
 const G = {chess:null, sel:null, human:"w", both:false, busy:false, flipped:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
@@ -2726,6 +2733,7 @@ function loadFen(raw){
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3; G.hints = 3;
   G.ver = (G.ver || 0) + 1;
+  G.watch = false;   // v1.74: any reload ends "Watch solution"
   G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // v1.45: result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
@@ -2826,6 +2834,8 @@ function updateStatus(){
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
+  // v1.74: while watching the solution, say so; at the end, show the result
+  if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching the solution: engine at full strength plays both sides…"; return; }
   if (G.pre) s += " Premove set.";
   // While White's best move is shown, say what it was (or that you found it)
   if (G.best && !c.game_over()) {
@@ -2908,7 +2918,7 @@ function whiteAccuracy(){
 function updateAcc(){
   const a = whiteAccuracy();
   $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? "–" : a.toFixed(0) + "%") + "</span>";
-  if (G.chess.game_over()) $("#enda").textContent = a === null ? "" : "Accuracy " + a.toFixed(0) + "%";
+  if (G.chess.game_over() && !G.watch) $("#enda").textContent = a === null ? "" : "Accuracy " + a.toFixed(0) + "%";
   updatePlus(a);
 }
 
@@ -3027,6 +3037,7 @@ setInterval(tick, 100);   // update the clock ten times a second
    each move is rated once the positions before and after it are known.
    ===================================================================== */
 function click(sq){
+  if (G.watch) return;   // v1.74: no moves while the solution is playing
   if (over()) return;
   if (!G.both && G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
   if (G.busy) return;
@@ -3388,7 +3399,7 @@ function holdEnd(){ return !G.forceEnd && !!oops(); }
 function updateSlip(){
   const box = $("#slip");
   if (!box || !G.chess) return;
-  const o = oops();
+  const o = G.watch ? null : oops();   // v1.74: never while watching the solution
   box.hidden = !o;
   G.paused = !!o;   // the clock stands still while the box shows (see tick)
   if (!o) return;
@@ -3476,6 +3487,9 @@ function recompute(){
    ===================================================================== */
 function showEnd(c){
   const box = $("#end"), see = $("#seeres");
+  // v1.74: while the solution plays (and once it has finished) there is no result screen,
+  // and no streak or try is counted. Restart, Home or Today's endgame leave it.
+  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); see.hidden = true; return; }
   if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
   see.hidden = false;
   if (G.endShown) return;   // only fill it in once per game
@@ -3505,6 +3519,7 @@ function showEnd(c){
     d = c.in_stalemate() ? "Stalemate." : c.insufficient_material() ? "Insufficient material." : c.in_threefold_repetition() ? "Threefold repetition." : "Fifty-move rule.";
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
+  $("#endwatch").hidden = !watchAvailable();   // v1.74: "Watch solution" link
 
   // Time, moves and accuracy (hidden lines, used by Share result)
   tick();
@@ -3522,6 +3537,48 @@ function showEnd(c){
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
   G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
+}
+
+/* =====================================================================
+   8a. WATCH SOLUTION  (v1.74, link on the result screen under Play again)
+   The board goes back to the starting position and Stockfish at full
+   strength plays both White and Black, one move every WATCH_MS or so,
+   until mate or a draw. You can't move meanwhile; it doesn't count as a
+   try and doesn't touch the streak. Restart, Home or Today's endgame
+   stop it.
+   watchAvailable() decides whether the link is shown. Always true for now:
+   the rules for when it is and isn't offered will go in here.
+   ===================================================================== */
+const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
+function watchAvailable(){ return true; }
+
+function watchSolution(){
+  flip(() => {
+    $("#end").classList.remove("show");
+    loadFen(G.fen0 || $("#fen").value);
+    G.watch = true; G.endShown = true;   // endShown: leaving part-way never counts as a try
+    render();
+    watchStep(G.ver);
+  });
+}
+
+// Play one engine move for the side to move, then the next, until the game is over
+function watchStep(v){
+  if (G.ver !== v || !G.watch || !G.chess) return;
+  if (over()) { G.busy = false; render(); return; }
+  G.busy = true; updateStatus();
+  const fen = G.chess.fen();
+  Promise.all([Engine.play(fen, Infinity), new Promise(r => setTimeout(r, WATCH_MS))]).then(([uci]) => {
+    if (G.ver !== v || !G.watch || G.chess.fen() !== fen) return;   // stopped or reloaded meanwhile
+    const m = uci ? uciMove(G.chess, uci) : null;
+    G.busy = false;
+    if (!m) { render(); return; }
+    G.chess.move({from: m.from, to: m.to, promotion: m.promotion});
+    G.fens.push(G.chess.fen());
+    G.last = [m.from, m.to];
+    render();
+    watchStep(v);
+  });
 }
 
 // Text for "Share result" (v1.57)
@@ -3629,14 +3686,16 @@ function recordPlay(){
 $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
 // Resign: counts as a try once a move has been played, then starts the position again
 $("#restart").addEventListener("click", () => {
-  if (G.chess && G.chess.history().length && !over()) recordAttempt();
+  if (G.chess && G.chess.history().length && !over() && !G.watch) recordAttempt();
   loadFen(G.fen0 || $("#fen").value);
 });
 $("#hint").addEventListener("click", hint);
 // Home (v1.73): back to the start screen. A game left with at least one move played (and no
 // result yet) counts as a try, and the board goes back to the position's starting point.
+// v1.74: leaving "Watch solution" stops it and resets the board (not a try).
 $("#home").addEventListener("click", () => {
-  if (G.chess && G.chess.history().length && !G.endShown) {
+  if (G.watch) loadFen(G.fen0 || $("#fen").value);
+  else if (G.chess && G.chess.history().length && !G.endShown) {
     recordAttempt();
     loadFen(G.fen0 || $("#fen").value);
   }
@@ -3681,7 +3740,7 @@ function restartGame(){
 }
 function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
 $("#rs").addEventListener("click", () => {
-  if (!G.chess.history().length) { restartGame(); return; }   // nothing played yet: just start again
+  if (!G.chess.history().length || G.watch) { restartGame(); return; }   // nothing played yet, or watching the solution: just start again
   $("#slip").hidden = true;
   G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
 });
@@ -3726,6 +3785,7 @@ $("#copy").addEventListener("click", async () => {
 
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); }));
+$("#endwatch").addEventListener("click", watchSolution);   // v1.74
 $("#seeres").addEventListener("click", () => {
   if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
   seeResult();
