@@ -439,6 +439,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #ed-msg{min-height:1.3em;margin:0;font-size:.9rem;font-weight:600;color:var(--muted)}
 #ed-msg.bad{color:var(--err)}
 #ed-fen{font-size:.8rem}
+/* v1.67: paste a FEN straight onto the editor board */
+.ed-lbl{width:100%;margin:4px 0 -2px;text-align:left;font-size:.85rem;color:var(--muted)}
 #edit .st-btn{height:44px}
 </style>
 </head>
@@ -607,8 +609,12 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <div id="ed-board" role="grid" aria-label="Board editor"></div>
     <div class="ed-tray" id="ed-tray" aria-label="Pieces"></div>
     <button class="st-btn st-play" id="ed-play" type="button">Play</button>
+    <!-- v1.67: the FEN box is editable. Paste a FEN (or type one and tap Load FEN) to put
+         that position on the board above; it always shows the board's current FEN otherwise. -->
+    <label class="ed-lbl" for="ed-fen">Paste a FEN to set up the board</label>
     <div class="ed-row">
-      <input id="ed-fen" readonly aria-label="FEN of this position">
+      <input id="ed-fen" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="go" aria-label="FEN: paste one to set up the board">
+      <button class="btn" id="ed-load" type="button">Load FEN</button>
       <button class="btn" id="ed-copy" type="button">Copy FEN</button>
     </div>
   </div>
@@ -2560,7 +2566,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.66 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.67 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3749,7 +3755,7 @@ function openPick(){
     const opts = [...$("#ex").options].filter(o => o.value);
     // The two set-up cards come first, then a board for each example
     g.innerHTML = `<button class="pk own" type="button" id="pick-own"><span class="nm">Your own position</span><span class="tm">Paste a FEN in Settings</span></button>`
-      + `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces on an empty board</span></button>`
+      + `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
       + opts.map(o => `<button class="pk" type="button" data-fen="${o.value}">${miniBoard(o.value)}`
       + `<span class="nm">${o.textContent}</span><span class="tm">${o.value.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
     g.addEventListener("click", e => {
@@ -3850,6 +3856,39 @@ $("#ed-board").addEventListener("click", e => {
   const pr = edRender();
   edMsg(pr && Object.keys(E.b).length > 1 ? pr : (E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + "."), !!pr && Object.keys(E.b).length > 1);
 });
+/* v1.67: paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
+   The pieces go on the board so they can be checked or changed before Play; positions are
+   always White to move, so a Black-to-move FEN is switched to White (with a note). */
+function edLoadFen(raw){
+  let f = String(raw || "").trim().replace(/\s+/g, " ");
+  if (!f) { edMsg("Paste a FEN first.", true); return; }
+  const parts = f.split(" ");
+  if (parts.length === 1) f += " w - - 0 1";
+  else if (parts.length === 2) f += " - - 0 1";
+  else if (parts.length === 3) f += " - 0 1";
+  else if (parts.length === 4) f += " 0 1";
+  else if (parts.length === 5) f += " 1";
+  const v = new Chess().validate_fen(f);
+  if (!v.valid) { edMsg("That FEN isn’t valid. Check it and try again.", true); return; }
+  const b = {}, rows = f.split(" ")[0].split("/");
+  rows.forEach((row, i) => {
+    let fi = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) { fi += +ch; continue; }
+      b["abcdefgh"[fi] + (8 - i)] = (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase();
+      fi++;
+    }
+  });
+  E.b = b; E.sel = null;
+  const pr = edRender();
+  const note = f.split(" ")[1] === "b" ? " Changed to White to move." : "";
+  if (pr) edMsg(pr + note, true);
+  else edMsg("Position loaded." + note + " Tap Play, or change the pieces first.");
+}
+$("#ed-load").addEventListener("click", () => edLoadFen($("#ed-fen").value));
+$("#ed-fen").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); edLoadFen($("#ed-fen").value); } });
+$("#ed-fen").addEventListener("paste", () => setTimeout(() => edLoadFen($("#ed-fen").value), 0));   // load as soon as it's pasted
+$("#ed-fen").addEventListener("focus", () => $("#ed-fen").select());   // tap the box to replace what's there
 $("#ed-copy").addEventListener("click", async () => {
   const el = $("#ed-fen");
   try { await navigator.clipboard.writeText(el.value); $("#ed-copy").textContent = "Copied"; } catch (err) { el.select(); $("#ed-copy").textContent = "Select and copy"; }
