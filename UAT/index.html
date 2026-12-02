@@ -685,7 +685,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         </label>
         <!-- After each White move, highlight the engine's best move for White (saved as "pe-best") -->
         <label for="bestmv">Show White’s best move
-          <select id="bestmv"><option value="on" selected>On</option><option value="off">Off</option></select>
+          <select id="bestmv"><option value="on">On</option><option value="off" selected>Off</option></select>
         </label>
       </div>
 
@@ -2570,7 +2570,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.69 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.70 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3086,7 +3086,7 @@ function play(m){
    before it is highlighted instead of the move played (same shading). The
    engine waits BEST_MS after the highlight appears before it replies,
    so there is time to see it, and it stays shown after Black replies until
-   White moves again. On by default; "Off" is saved in this browser as "pe-best".
+   White moves again. Off by default (v1.70); "On" is saved in this browser as "pe-best".
    ===================================================================== */
 const BEST_MS = 1200;
 function showBest(){ return $("#bestmv").value === "on"; }
@@ -3687,12 +3687,13 @@ $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); }
   });
 })();
 
-// Show White's best move: On by default, remembered in this browser ("pe-best")
+// Show White's best move: Off by default (v1.70), remembered in this browser ("pe-best" = "on")
 (function(){
   const sel = $("#bestmv");
-  try { if (localStorage.getItem("pe-best") === "off") sel.value = "off"; } catch (e) {}
+  sel.value = "off";
+  try { if (localStorage.getItem("pe-best") === "on") sel.value = "on"; } catch (e) {}
   sel.addEventListener("change", () => {
-    try { if (sel.value === "off") localStorage.setItem("pe-best", "off"); else localStorage.removeItem("pe-best"); } catch (e) {}
+    try { if (sel.value === "on") localStorage.setItem("pe-best", "on"); else localStorage.removeItem("pe-best"); } catch (e) {}
     if (sel.value === "off" && G.best) { G.best = null; render(); }   // clear a highlight that is showing
   });
 })();
