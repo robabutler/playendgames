@@ -670,7 +670,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
           <select id="side"><option value="w">White</option><option value="b">Black</option><option value="both">Both sides</option></select>
         </label>
         <label for="lvl">Opponent strength
-          <select id="lvl"><option value="2500">Easy (2500)</option><option value="3000" selected>Medium (3000)</option><option value="full">Hard (full strength)</option></select>
+          <select id="lvl"><option value="1200">Beginner (1200)</option><option value="1700">Intermediate (1700)</option><option value="2200" selected>Master (2200)</option><option value="full">Grand Master (full strength)</option></select>   <!-- v1.71 -->
         </label>
         <label for="board-col">Board colours
           <select id="board-col">
@@ -2570,7 +2570,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.70 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.71 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3157,9 +3157,9 @@ function engineMove(wait){
   });
 }
 
-// Opponent strength in Elo, from the Settings screen (Medium 3000 is the default)
+// Opponent strength in Elo, from the Settings screen (v1.71: Master 2200 is the default)
 // "full" (Hard) means no limit: Stockfish plays at full strength
-function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 3000); }
+function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 2200); }
 
 // Turn an engine move such as "e7e8q" into a chess.js move (with its SAN) for this position
 function uciMove(c, uci){
@@ -3231,11 +3231,13 @@ const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
     const play = sfWorker(["setoption name UCI_LimitStrength value true", "setoption name UCI_Elo value 2000"]);
     const an = sfWorker(["setoption name UCI_LimitStrength value false"]);
     Engine.ready = Promise.all([play.ready, an.ready]).then(() => { Engine.kind = "stockfish"; showEngine(); });
-    // Easy / Medium: limited to the chosen Elo (Stockfish allows 1320–3190). Hard: no limit.
+    // Beginner / Intermediate / Master: limited to the chosen Elo (Stockfish allows 1320–3190).
+    // Grand Master: no limit. v1.71: Stockfish can't go below 1320, so Beginner (1200) plays at
+    // 1320 with a tenth of the thinking time (100 ms), which makes it a little weaker again.
     Engine.play = (fen, elo) => Engine.ready.then(() => play.run((elo === Infinity
         ? ["setoption name UCI_LimitStrength value false"]
         : ["setoption name UCI_LimitStrength value true", "setoption name UCI_Elo value " + Math.max(1320, Math.min(3190, elo))])
-      .concat(["position fen " + fen, "go movetime " + SF_PLAY_MS])))
+      .concat(["position fen " + fen, "go movetime " + (elo < 1320 ? 100 : SF_PLAY_MS)])))
       .then(r => parseSearch(r).best, () => builtinPlay(fen, elo));
     Engine.analyse = fen => Engine.ready.then(() => an.run(["position fen " + fen, SF_ANALYSE]))
       .then(parseSearch, () => builtinAnalyse(fen));
