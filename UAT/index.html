@@ -2566,7 +2566,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.67 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.68 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3754,13 +3754,12 @@ function openPick(){
   if (!g.children.length) {
     const opts = [...$("#ex").options].filter(o => o.value);
     // The two set-up cards come first, then a board for each example
-    g.innerHTML = `<button class="pk own" type="button" id="pick-own"><span class="nm">Your own position</span><span class="tm">Paste a FEN in Settings</span></button>`
-      + `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
+    // v1.68: "Your own position" removed (paste a FEN in Set up a position instead)
+    g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
       + opts.map(o => `<button class="pk" type="button" data-fen="${o.value}">${miniBoard(o.value)}`
       + `<span class="nm">${o.textContent}</span><span class="tm">${o.value.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
     g.addEventListener("click", e => {
       const b = e.target.closest(".pk"); if (!b) return;
-      if (b.id === "pick-own") { $("#pick").classList.remove("show"); openSettings(); return; }
       if (b.id === "pick-edit") { openEditor(); return; }
       $("#fen").value = b.dataset.fen; loadFen(b.dataset.fen); if (!$("#err").textContent) toBoard();
     });
@@ -3774,7 +3773,7 @@ function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pic
 /* =====================================================================
    BOARD EDITOR
    E.b holds the pieces by square ("e1": "wk"); E.sel is the tray choice
-   ("wq", or "x" for the eraser). Starts empty; kept while the page is open.
+   ("wq", or "x" for the eraser). Cleared every time the editor opens (v1.68).
    ===================================================================== */
 const E = {b: {}, sel: null, flip: false};
 const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
@@ -3829,6 +3828,7 @@ function edRender(){
 }
 function openEditor(){
   G.edFrom = document.activeElement;
+  E.b = {}; E.sel = null;   // v1.68: always start with an empty board
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
   edRender();
   if (!E.sel) edMsg("Tap a piece below, then tap squares to place it.");
