@@ -314,10 +314,14 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #start .st-in{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 /* Account button (placeholder until user accounts exist): top-right corner, dark blue outline */
 #start .acct{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
-#start #st-line{margin:0 0 28px;font:400 1.5rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.01em}
-#start #st-line b{font-weight:800}
+/* v1.63: the big streak sentence is gone; a small streak line sits under the position instead */
+#start #st-line{display:none}
+#st-streak{margin-top:2px;font-size:.95rem;color:var(--muted)}
+#st-streak.due{color:var(--ink);font-weight:700}   /* not played yet today: a gentle nudge */
 #start .st-meta{margin-top:34px;line-height:1.5}
 #st-date{font-weight:600}
+/* v1.62: the start-screen description is hidden on screen but kept for search engines and screen readers */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #st-no{color:var(--muted)}
 #start .st-about{margin-top:18px;font-size:.9rem}   /* "About" link under the description */
 h1.logo{margin-top:0}                                 /* h1 keeps the logo's size and spacing */
@@ -388,6 +392,10 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #settings h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
 #settings .set-acct{margin-bottom:16px}
 #settings .panel{width:100%;text-align:left}
+/* v1.69: simpler Settings. Only Opponent strength, Board colours and Show White's best move are shown,
+   one per line. The rest stays in the page (hidden) because the game code still uses it. */
+.set-hide{display:none!important}
+#settings .opts{grid-template-columns:1fr;gap:12px}
 #settings > .card > .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #settings .st-btn{height:44px}
 
@@ -433,6 +441,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #ed-msg{min-height:1.3em;margin:0;font-size:.9rem;font-weight:600;color:var(--muted)}
 #ed-msg.bad{color:var(--err)}
 #ed-fen{font-size:.8rem}
+/* v1.67: paste a FEN straight onto the editor board */
+.ed-lbl{width:100%;margin:4px 0 -2px;text-align:left;font-size:.85rem;color:var(--muted)}
 #edit .st-btn{height:44px}
 </style>
 </head>
@@ -450,16 +460,17 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
   <div class="st-in">
     <!-- Main page heading for search engines; styled to look exactly like the logo -->
     <h1 class="logo">play<span class="lg-b">endgames</span><span class="lg-c">+</span></h1>
-    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <div class="lg-tag">MASTER THE FINISH · DAILY</div>
     <p id="st-line"></p>  <!-- streak message, filled in by script -->
-    <button class="st-btn st-play" id="st-play" type="button">Daily endgame</button>
+    <button class="st-btn st-play" id="st-play" type="button">Today’s endgame</button>
     <button class="st-btn st-alt" id="st-alt" type="button">Choose endgame</button>  <!-- opens the position picker -->
     <div class="st-meta">
-      <div id="st-date"></div>  <!-- today's date -->
+      <div id="st-date"></div>  <!-- today's position, described (v1.62; was the date) -->
       <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
+      <div id="st-streak" hidden></div>  <!-- v1.63: "5 day streak", shown from 2 days -->
     </div>
     <!-- Plain description: readable by search engines and link previews without running the script -->
-    <p class="st-desc">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
+    <p class="st-desc sr-only">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
     <noscript><p class="st-desc">playendgames+ needs JavaScript turned on to play.</p></noscript>
     <!-- Opens the About screen (credits and licences) -->
     <button class="st-share st-about" id="st-about" type="button">About</button>
@@ -476,7 +487,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <!-- Info panel: stats row, rating tally, move list.
          The script moves this whole panel onto the result screen when a game ends. -->
     <!-- Top bar (v1.52): Home button in the top-right corner, above the info panel.
-         Home goes back to the start screen (Daily endgame returns to this game). -->
+         Home goes back to the start screen (Today’s endgame starts today’s position fresh). -->
     <div class="topbar">
       <!-- Restart (v1.54): asks first, then starts this position again (counts as a try once a move is played) -->
       <button class="gear" id="rs" type="button" aria-label="Restart this position" title="Restart">
@@ -600,8 +611,12 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <div id="ed-board" role="grid" aria-label="Board editor"></div>
     <div class="ed-tray" id="ed-tray" aria-label="Pieces"></div>
     <button class="st-btn st-play" id="ed-play" type="button">Play</button>
+    <!-- v1.67: the FEN box is editable. Paste a FEN (or type one and tap Load FEN) to put
+         that position on the board above; it always shows the board's current FEN otherwise. -->
+    <label class="ed-lbl" for="ed-fen">Paste a FEN to set up the board</label>
     <div class="ed-row">
-      <input id="ed-fen" readonly aria-label="FEN of this position">
+      <input id="ed-fen" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="go" aria-label="FEN: paste one to set up the board">
+      <button class="btn" id="ed-load" type="button">Load FEN</button>
       <button class="btn" id="ed-copy" type="button">Copy FEN</button>
     </div>
   </div>
@@ -619,7 +634,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
-    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <div class="lg-tag">MASTER THE FINISH · DAILY</div>
     <h2 id="set-t">Settings</h2>
     <p class="ab-ver set-acct">Accounts coming soon</p>
     <!-- ===================================================================
@@ -627,16 +642,16 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
          =================================================================== -->
     <section class="panel" aria-label="Setup">
       <!-- Type or paste a position; the default is a knight vs bishop ending -->
-      <label for="fen">Position (FEN)
+      <label for="fen" class="set-hide">Position (FEN)
         <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1</textarea>
       </label>
-      <p id="err" role="alert"></p>  <!-- shows why a FEN could not be loaded -->
-      <div class="row">
+      <p id="err" role="alert" class="set-hide"></p>  <!-- shows why a FEN could not be loaded -->
+      <div class="row set-hide">
         <button class="btn go" id="load" type="button">Load position</button>
       </div>
 
       <!-- Ready-made positions: picking one loads it straight away -->
-      <label for="ex">Examples
+      <label for="ex" class="set-hide">Examples   <!-- hidden v1.69; still feeds the Choose endgame boards -->
         <select id="ex">
           <option value="">Choose an example…</option>
             <option value="8/8/8/4k3/8/8/4P3/4K3 w - - 0 1">King and pawn endgame</option>
@@ -649,11 +664,11 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 
       <!-- Which side you play, how strong the engine is, board colours, best-move display -->
       <div class="opts">
-        <label for="side">You play
+        <label for="side" class="set-hide">You play   <!-- hidden v1.69: you always play White -->
           <select id="side"><option value="w">White</option><option value="b">Black</option><option value="both">Both sides</option></select>
         </label>
         <label for="lvl">Opponent strength
-          <select id="lvl"><option value="2500">Easy (2500)</option><option value="3000" selected>Medium (3000)</option><option value="full">Hard (full strength)</option></select>
+          <select id="lvl"><option value="1200">Beginner (1200)</option><option value="1700">Intermediate (1700)</option><option value="2200" selected>Master (2200)</option><option value="full">Grandmaster (full strength)</option></select>   <!-- v1.71 -->
         </label>
         <label for="board-col">Board colours
           <select id="board-col">
@@ -668,15 +683,15 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         </label>
         <!-- After each White move, highlight the engine's best move for White (saved as "pe-best") -->
         <label for="bestmv">Show White’s best move
-          <select id="bestmv"><option value="on" selected>On</option><option value="off">Off</option></select>
+          <select id="bestmv"><option value="on">On</option><option value="off" selected>Off</option></select>
         </label>
       </div>
 
       <!-- FEN of the position on the board right now, with a copy button -->
-      <label for="cur">Current position
+      <label for="cur" class="set-hide">Current position
         <input id="cur" readonly>
       </label>
-      <div class="row">
+      <div class="row set-hide">
         <button class="btn" id="copy" type="button">Copy FEN</button>
         <button class="btn" id="flip" type="button">Flip board</button>
         <button class="btn" id="about-open" type="button">About</button>  <!-- opens the About screen on top -->
@@ -698,7 +713,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
-    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <div class="lg-tag">MASTER THE FINISH · DAILY</div>
     <h2 id="endt"></h2>     <!-- result and try: "Win 3rd try" / "Draw 1st try" / "Loss 2nd try" -->
     <p id="endd"></p>       <!-- reason: "Checkmate." / "Stalemate." … -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
@@ -724,7 +739,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
-    <div class="lg-tag">PRACTISE THE FINISH</div>
+    <div class="lg-tag">MASTER THE FINISH · DAILY</div>
     <h2 id="about-t">About</h2>
     <p class="ab-lead">Load any position, play it out against the engine, and see how accurately you finished it.</p>
     <p class="ab-ver">Version <span id="ab-ver"></span></p>
@@ -2553,7 +2568,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.60";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.73";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3069,7 +3084,7 @@ function play(m){
    before it is highlighted instead of the move played (same shading). The
    engine waits BEST_MS after the highlight appears before it replies,
    so there is time to see it, and it stays shown after Black replies until
-   White moves again. On by default; "Off" is saved in this browser as "pe-best".
+   White moves again. Off by default (v1.70); "On" is saved in this browser as "pe-best".
    ===================================================================== */
 const BEST_MS = 1200;
 function showBest(){ return $("#bestmv").value === "on"; }
@@ -3140,9 +3155,9 @@ function engineMove(wait){
   });
 }
 
-// Opponent strength in Elo, from the Settings screen (Medium 3000 is the default)
+// Opponent strength in Elo, from the Settings screen (v1.71: Master 2200 is the default)
 // "full" (Hard) means no limit: Stockfish plays at full strength
-function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 3000); }
+function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 2200); }
 
 // Turn an engine move such as "e7e8q" into a chess.js move (with its SAN) for this position
 function uciMove(c, uci){
@@ -3214,11 +3229,13 @@ const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
     const play = sfWorker(["setoption name UCI_LimitStrength value true", "setoption name UCI_Elo value 2000"]);
     const an = sfWorker(["setoption name UCI_LimitStrength value false"]);
     Engine.ready = Promise.all([play.ready, an.ready]).then(() => { Engine.kind = "stockfish"; showEngine(); });
-    // Easy / Medium: limited to the chosen Elo (Stockfish allows 1320–3190). Hard: no limit.
+    // Beginner / Intermediate / Master: limited to the chosen Elo (Stockfish allows 1320–3190).
+    // Grandmaster: no limit. v1.71: Stockfish can't go below 1320, so Beginner (1200) plays at
+    // 1320 with a tenth of the thinking time (100 ms), which makes it a little weaker again.
     Engine.play = (fen, elo) => Engine.ready.then(() => play.run((elo === Infinity
         ? ["setoption name UCI_LimitStrength value false"]
         : ["setoption name UCI_LimitStrength value true", "setoption name UCI_Elo value " + Math.max(1320, Math.min(3190, elo))])
-      .concat(["position fen " + fen, "go movetime " + SF_PLAY_MS])))
+      .concat(["position fen " + fen, "go movetime " + (elo < 1320 ? 100 : SF_PLAY_MS)])))
       .then(r => parseSearch(r).best, () => builtinPlay(fen, elo));
     Engine.analyse = fen => Engine.ready.then(() => an.run(["position fen " + fen, SF_ANALYSE]))
       .then(parseSearch, () => builtinAnalyse(fen));
@@ -3512,15 +3529,20 @@ function showEnd(c){
      position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
      🎯 accuracy 100%
      ⏱️ time 0:10
-     🔁 2 ⬅️ 1                (🔁 which try this was at today's position · ⬅️ takebacks used)
+     🔁 2 ⬅️ 1 🎚️ 3           (🔁 which try this was at today's position · ⬅️ takebacks used ·
+                              🎚️ opponent level, v1.72: 1 Beginner · 2 Intermediate · 3 Master · 4 Grandmaster)
      ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
-const POSITION_ID = "D1";   // placeholder: will come from the positions table
+const POSITION_ID = "D1";
+const POSITION_NAME = "Knight+2 pawns vs Bishop";   // v1.62: shown on the start screen; will come from the positions table   // placeholder: will come from the positions table
 const SITE = "playendgames.com";
 // "Sunday 29 November 2026" (start screen and share text)
 function longDate(d){
   return d.toLocaleDateString("en-GB", {weekday: "long"}) + " " + d.getDate() + " "
     + d.toLocaleDateString("en-GB", {month: "long"}) + " " + d.getFullYear();
 }
+/* Line break for the share text (v1.61): CR LF, the standard for email, so line breaks
+   survive when the text is pasted or shared into a mail app (plain "\n" was being lost). */
+const NL = "\r\n";
 function shareText(){
   // Result from your side (White when you play both sides); the side to move is the side mated
   const c = G.chess, me = G.both ? "w" : G.human;
@@ -3537,10 +3559,13 @@ function shareText(){
     "position " + POSITION_ID + (res ? " " + res : ""),
     "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
     "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),
-    "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos),
+    "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos) + " 🎚️ " + levelNo(),
     moveRow(8)    // 8 squares per line, like a chessboard; fixed lines so every chat app shows them the same way
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join(NL);
 }
+
+// Opponent level 1–4 for the share text (v1.72), from Opponent strength in Settings
+function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[$("#lvl").value] || 3; }
 
 /* One square per move you made, first move first:
    ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·
@@ -3556,7 +3581,7 @@ function moveRow(perRow){
   if (!perRow) return out.join("");
   const rows = [];
   for (let i = 0; i < out.length; i += perRow) rows.push(out.slice(i, i + perRow).join(""));
-  return rows.join("\n");
+  return rows.join(NL);
 }
 
 /* =====================================================================
@@ -3606,13 +3631,27 @@ $("#restart").addEventListener("click", () => {
   loadFen(G.fen0 || $("#fen").value);
 });
 $("#hint").addEventListener("click", hint);
-// Home: show the start screen again; the game stays as it is underneath
-$("#home").addEventListener("click", () => flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
+// Home (v1.73): back to the start screen. A game left with at least one move played (and no
+// result yet) counts as a try, and the board goes back to the position's starting point.
+$("#home").addEventListener("click", () => {
+  if (G.chess && G.chess.history().length && !G.endShown) {
+    recordAttempt();
+    loadFen(G.fen0 || $("#fen").value);
+  }
+  flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
+});
 // Home on the result screen: close it and go back to the start screen
 $("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
 
 // Start screen: "Position D1 · Tried 3 times" (tries at today's position)
 function startMeta(){
+  // Streak line (v1.63): only from a 2-day streak that is still alive (played today or yesterday).
+  // Bold while today's game is still to play, muted once it's done.
+  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const r = readStreak(), el = $("#st-streak"), alive = r.last === t || r.last === y;
+  el.hidden = !(alive && r.n >= 2);
+  el.textContent = r.n + " day streak";
+  el.classList.toggle("due", r.last !== t);
   const n = readAttempts();
   $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
@@ -3659,12 +3698,13 @@ $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); }
   });
 })();
 
-// Show White's best move: On by default, remembered in this browser ("pe-best")
+// Show White's best move: Off by default (v1.70), remembered in this browser ("pe-best" = "on")
 (function(){
   const sel = $("#bestmv");
-  try { if (localStorage.getItem("pe-best") === "off") sel.value = "off"; } catch (e) {}
+  sel.value = "off";
+  try { if (localStorage.getItem("pe-best") === "on") sel.value = "on"; } catch (e) {}
   sel.addEventListener("change", () => {
-    try { if (sel.value === "off") localStorage.setItem("pe-best", "off"); else localStorage.removeItem("pe-best"); } catch (e) {}
+    try { if (sel.value === "on") localStorage.setItem("pe-best", "on"); else localStorage.removeItem("pe-best"); } catch (e) {}
     if (sel.value === "off" && G.best) { G.best = null; render(); }   // clear a highlight that is showing
   });
 })();
@@ -3730,13 +3770,12 @@ function openPick(){
   if (!g.children.length) {
     const opts = [...$("#ex").options].filter(o => o.value);
     // The two set-up cards come first, then a board for each example
-    g.innerHTML = `<button class="pk own" type="button" id="pick-own"><span class="nm">Your own position</span><span class="tm">Paste a FEN in Settings</span></button>`
-      + `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces on an empty board</span></button>`
+    // v1.68: "Your own position" removed (paste a FEN in Set up a position instead)
+    g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
       + opts.map(o => `<button class="pk" type="button" data-fen="${o.value}">${miniBoard(o.value)}`
       + `<span class="nm">${o.textContent}</span><span class="tm">${o.value.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
     g.addEventListener("click", e => {
       const b = e.target.closest(".pk"); if (!b) return;
-      if (b.id === "pick-own") { $("#pick").classList.remove("show"); openSettings(); return; }
       if (b.id === "pick-edit") { openEditor(); return; }
       $("#fen").value = b.dataset.fen; loadFen(b.dataset.fen); if (!$("#err").textContent) toBoard();
     });
@@ -3750,7 +3789,7 @@ function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pic
 /* =====================================================================
    BOARD EDITOR
    E.b holds the pieces by square ("e1": "wk"); E.sel is the tray choice
-   ("wq", or "x" for the eraser). Starts empty; kept while the page is open.
+   ("wq", or "x" for the eraser). Cleared every time the editor opens (v1.68).
    ===================================================================== */
 const E = {b: {}, sel: null, flip: false};
 const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
@@ -3805,6 +3844,7 @@ function edRender(){
 }
 function openEditor(){
   G.edFrom = document.activeElement;
+  E.b = {}; E.sel = null;   // v1.68: always start with an empty board
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
   edRender();
   if (!E.sel) edMsg("Tap a piece below, then tap squares to place it.");
@@ -3832,6 +3872,39 @@ $("#ed-board").addEventListener("click", e => {
   const pr = edRender();
   edMsg(pr && Object.keys(E.b).length > 1 ? pr : (E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + "."), !!pr && Object.keys(E.b).length > 1);
 });
+/* v1.67: paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
+   The pieces go on the board so they can be checked or changed before Play; positions are
+   always White to move, so a Black-to-move FEN is switched to White (with a note). */
+function edLoadFen(raw){
+  let f = String(raw || "").trim().replace(/\s+/g, " ");
+  if (!f) { edMsg("Paste a FEN first.", true); return; }
+  const parts = f.split(" ");
+  if (parts.length === 1) f += " w - - 0 1";
+  else if (parts.length === 2) f += " - - 0 1";
+  else if (parts.length === 3) f += " - 0 1";
+  else if (parts.length === 4) f += " 0 1";
+  else if (parts.length === 5) f += " 1";
+  const v = new Chess().validate_fen(f);
+  if (!v.valid) { edMsg("That FEN isn’t valid. Check it and try again.", true); return; }
+  const b = {}, rows = f.split(" ")[0].split("/");
+  rows.forEach((row, i) => {
+    let fi = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) { fi += +ch; continue; }
+      b["abcdefgh"[fi] + (8 - i)] = (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase();
+      fi++;
+    }
+  });
+  E.b = b; E.sel = null;
+  const pr = edRender();
+  const note = f.split(" ")[1] === "b" ? " Changed to White to move." : "";
+  if (pr) edMsg(pr + note, true);
+  else edMsg("Position loaded." + note + " Tap Play, or change the pieces first.");
+}
+$("#ed-load").addEventListener("click", () => edLoadFen($("#ed-fen").value));
+$("#ed-fen").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); edLoadFen($("#ed-fen").value); } });
+$("#ed-fen").addEventListener("paste", () => setTimeout(() => edLoadFen($("#ed-fen").value), 0));   // load as soon as it's pasted
+$("#ed-fen").addEventListener("focus", () => $("#ed-fen").select());   // tap the box to replace what's there
 $("#ed-copy").addEventListener("click", async () => {
   const el = $("#ed-fen");
   try { await navigator.clipboard.writeText(el.value); $("#ed-copy").textContent = "Copied"; } catch (err) { el.select(); $("#ed-copy").textContent = "Select and copy"; }
@@ -3874,6 +3947,19 @@ $("#endshare").addEventListener("click", async () => {
   const label = btn.innerHTML;   // "Share" and its icon, put back after a message
   const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); };
   try { if (navigator.share) { await navigator.share({text: text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  // Copy as both plain text and HTML (each line ending in <br>), so mail apps that paste
+  // the formatted version keep the line breaks too (v1.61)
+  try {
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const html = text.split(NL).map(esc).join("<br>");
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob([text], {type: "text/plain"}),
+        "text/html": new Blob([html], {type: "text/html"})
+      })]);
+      done("Copied to clipboard"); return;
+    }
+  } catch (e) {}
   try { await navigator.clipboard.writeText(text); done("Copied to clipboard"); return; } catch (e) {}
   try {   // older browsers
     const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
@@ -3887,18 +3973,13 @@ $("#endshare").addEventListener("click", async () => {
 // Start screen: streak message, date and day number
 (function startScreen(){
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const r = readStreak(), line = $("#st-line");
-  const days = k => "<b>" + k + (k === 1 ? " day" : " days") + "</b>";
-  if (r.last === t) line.innerHTML = "Nice work. You’re on a " + days(r.n) + " streak.";
-  else if (r.last === y) line.innerHTML = "Go ahead, add another day to your " + days(r.n) + " streak.";
-  else line.innerHTML = "Go ahead, start a new streak.";
-  $("#st-date").textContent = longDate(now);
+  $("#st-date").textContent = POSITION_NAME;   // v1.62: the position's description instead of the date
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v1.49" or "About v1.49 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));
   // Account button: opens Settings (accounts themselves are still to come)
   $("#acct").addEventListener("click", openSettings);
-  // Daily endgame (v1.56): always starts today's position fresh, even after a finished game
+  // Today’s endgame (v1.56, renamed from Daily endgame in v1.64): always starts today's position fresh, even after a finished game
   // or a different position from Choose endgame. A game left part-way counts as a try.
   $("#st-play").addEventListener("click", () => {
     const daily = $("#fen").defaultValue;   // the position written into the page (today's position)
