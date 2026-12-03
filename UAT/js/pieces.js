@@ -1,15 +1,15 @@
 /* playendgames+ – js/pieces.js
    Piece images: the "cburnett" set (Colin M.L. Burnett, BSD), and piece names for screen readers.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
 
-const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
+export const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
 /* Piece images: the "cburnett" set used by Lichess.
    Artwork by Colin M.L. Burnett (Wikimedia Commons), available under GPLv2+ / GFDL / BSD.
    Keys are colour + type: "wk" = white king, "bp" = black pawn, etc.
    Each entry is the inside of a 45 x 45 SVG; PIMG turns them into image URLs once at start-up. */
-const S = "stroke:#000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;fill-rule:evenodd";
-const PIECES = {
+export const S = "stroke:#000;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;fill-rule:evenodd";
+export const PIECES = {
   wp: `<path d="m22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03C15.41 27.09 11 31.58 11 39.5h23c0-7.92-4.41-12.41-7.41-13.47C28.06 24.84 29 23.03 29 21c0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" style="fill:#fff;${S};stroke-linecap:round"/>`,
   bp: `<path d="m22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03C15.41 27.09 11 31.58 11 39.5h23c0-7.92-4.41-12.41-7.41-13.47C28.06 24.84 29 23.03 29 21c0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" style="fill:#000;${S}"/>`,
   wn: `<g style="fill:none;${S}" transform="translate(0,.3)">
@@ -82,5 +82,5 @@ const PIECES = {
         <path d="M12.5 30c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0" style="stroke:#fff"/>
       </g>`
 };
-const PIMG = {};
+export const PIMG = {};
 for (const k in PIECES) PIMG[k] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">${PIECES[k]}</svg>`);

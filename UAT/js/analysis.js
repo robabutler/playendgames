@@ -1,6 +1,12 @@
 /* playendgames+ – js/analysis.js
    Analysis, move ratings and the Oops box.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { G, over } from "./state.js";
+import { updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./screen.js";
+import { uciMove } from "./moves.js";
+import { Engine } from "./engine.js";
 
 /* =====================================================================
    7. ANALYSIS AND MOVE RATING
@@ -10,31 +16,31 @@
    side. Centipawns lost:  ≤5 Best · ≤30 Excellent · ≤70 Good ·
                            ≤150 Inaccuracy · ≤320 Mistake · more = Blunder
    ===================================================================== */
-const fenKey = f => f.split(" ").slice(0, 4).join(" ");   // ignore the move counters
-const clampCp = x => Math.max(-1500, Math.min(1500, x));   // cap mate scores so they compare sensibly
+export const fenKey = f => f.split(" ").slice(0, 4).join(" ");   // ignore the move counters
+export const clampCp = x => Math.max(-1500, Math.min(1500, x));   // cap mate scores so they compare sensibly
 
 // Analysis of a position (a Promise, started once per position)
-function analyse(fen){
+export function analyse(fen){
   const k = fenKey(fen);
   if (!G.anP[k]) G.anP[k] = Engine.analyse(fen).then(a => { G.an[k] = a; onAnalysis(); return a; });
   return G.anP[k];
 }
 
 // Known analysis of ply i of this game (0 = start position), or null if still running
-function anAt(i){
+export function anAt(i){
   const L = G.fens.length - 1;
   if (i === L && G.chess.rulesOver()) return {s: G.chess.in_checkmate() ? -100000 : 0, best: null};   // RulesOver, so a loss on time still rates the last move   // final position
   return G.an[fenKey(G.fens[i])] || null;
 }
 
 // Ask for every position of this game that hasn't been analysed yet
-function requestAnalysis(){
+export function requestAnalysis(){
   const L = G.fens.length - 1;
   for (let i = L; i >= 0; i--) if (!(i === L && G.chess.rulesOver())) analyse(G.fens[i]);
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
+export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
 
 /* =====================================================================
    7a. OOPS BOX  
@@ -49,12 +55,12 @@ function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateA
    Restart (start over) replaces it when no takebacks are left. Play on
    closes the box. It also goes away once you make another move.
    ===================================================================== */
-const OOPS = {inacc: "an inaccuracy", mist: "a mistake", blun: "a blunder"};
-const STILL_WIN_CP = 150;   // over +1.5 after Black's reply: still winning
-const LOST_CP = -100;       // under −1.0 after Black's reply: lost
+export const OOPS = {inacc: "an inaccuracy", mist: "a mistake", blun: "a blunder"};
+export const STILL_WIN_CP = 150;   // over +1.5 after Black's reply: still winning
+export const LOST_CP = -100;       // under −1.0 after Black's reply: lost
 
 // Ply reached by your most recent move (0 if you haven't moved yet)
-function myLastPly(){
+export function myLastPly(){
   for (let k = G.fens.length - 1; k >= 1; k--) {
     if (G.fens[k - 1].split(" ")[1] === G.human) return k;
   }
@@ -63,7 +69,7 @@ function myLastPly(){
 
 /* What the box should say for your latest move, or null if it shouldn't show
    (good move, still analysing, Black hasn't replied yet, or closed with Play on) */
-function oops(){
+export function oops(){
   if (G.timeUp) return null;   // No takeback offer once time is up
   const k = myLastPly(), L = G.fens.length - 1;
   if (!k || G.slipOff === k) return null;
@@ -80,9 +86,9 @@ function oops(){
 }
 
 // Hold back the result screen while the box is up (until "See result" or Play on is tapped)
-function holdEnd(){ return !G.forceEnd && !!oops(); }
+export function holdEnd(){ return !G.forceEnd && !!oops(); }
 
-function updateSlip(){
+export function updateSlip(){
   const box = $("#slip");
   if (!box || !G.chess) return;
   const o = G.watch ? null : oops();   // Never while watching the solution
@@ -101,7 +107,7 @@ function updateSlip(){
 /* How much worse the move that reached ply k was than the best move, in pawns from the
    mover's side: the evaluation after the best move minus the evaluation after the move played.
    Shown as "−1.8"; forced mates are named instead ("missed mate in 3", "allows mate in 2"). */
-function lossText(k){
+export function lossText(k){
   const a = anAt(k - 1), b = anAt(k);
   if (!a || !b) return "";
   const best = a.s, played = -b.s, M = 90000;
@@ -116,7 +122,7 @@ function lossText(k){
 /* True if the move that reached ply k is the engine's own top move in the position before it.
    That move always rates Best: the separate searches before and after a move can disagree
    slightly, which would otherwise mark the engine's own choice down. */
-function isTop(k){
+export function isTop(k){
   const a = anAt(k - 1);
   if (!a || !a.best) return false;
   const before = new Chess(G.fens[k - 1]), m = uciMove(before, a.best);
@@ -126,7 +132,7 @@ function isTop(k){
 }
 
 // Rating of the move that reached ply k ({cls, text}), or null while still analysing
-function rateAt(k){
+export function rateAt(k){
   if (!G.fens[k]) return null;
   const a = anAt(k - 1), b = anAt(k);
   if (!a || !b) return null;
@@ -134,7 +140,7 @@ function rateAt(k){
   return rateLoss(isTop(k) ? 0 : Math.max(0, clampCp(a.s) - clampCp(-b.s)), only);
 }
 
-function rateLoss(loss, only){
+export function rateLoss(loss, only){
   if (only) return {cls: "best", text: "Only move"};
   if (loss <= 5) return {cls: "best", text: "Best"};
   if (loss <= 30) return {cls: "exc", text: "Excellent"};
@@ -145,7 +151,7 @@ function rateLoss(loss, only){
 }
 
 // Rebuild ratings (G.rated, G.scored) and evaluations (G.evs) from the analysis so far
-function recompute(){
+export function recompute(){
   const L = G.fens.length - 1, h = G.chess.history();
   G.rated = []; G.scored = []; G.evs = [];
   for (let i = 0; i <= L; i++) {

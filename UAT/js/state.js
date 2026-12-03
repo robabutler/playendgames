@@ -1,11 +1,16 @@
 /* playendgames+ – js/state.js
    Shared state and helpers, loading a position.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { render } from "./screen.js";
+import { clockLimit } from "./clock.js";
+import { engineMove } from "./moves.js";
+import { readAttempts } from "./storage.js";
 
 /* =====================================================================
    1. SHARED STATE AND HELPERS
    ===================================================================== */
-const $ = s => document.querySelector(s);   // shorthand for finding an element
 
 
 /* G holds everything about the game in progress:
@@ -23,19 +28,19 @@ const $ = s => document.querySelector(s);   // shorthand for finding an element
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
    fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
    watch   – true while "Watch a solution" is playing (the engine plays both sides) */
-const G = {chess:null, sel:null, human:"w", busy:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
+export const G = {chess:null, sel:null, human:"w", busy:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
 // Why the last position couldn't be loaded ("" if it loaded), kept in G.err
-function setErr(t){ G.err = t || ""; }
+export function setErr(t){ G.err = t || ""; }
 
 /* Card-flip between screens: the page turns edge-on (FLIP_MS), the screens are
    swapped, then the new screen turns back to face you (FLIP_MS).
    Skipped when the device asks for reduced motion, on screens wider than FLIP_MAX_W
    (iPads and laptops), or while a flip is already running. */
-const FLIP_MS = 320;   // each half of the flip
-const FLIP_MAX_W = 600;   // The flip only plays on screens up to this wide (phones)
-function flip(swap){
+export const FLIP_MS = 320;   // each half of the flip
+export const FLIP_MAX_W = 600;   // The flip only plays on screens up to this wide (phones)
+export function flip(swap){
   const b = document.body;
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Phone-sized screens only; on an iPad or laptop the screens just change
@@ -53,15 +58,15 @@ function flip(swap){
     .catch(() => {})
     .then(() => { b.getAnimations().forEach(a => a.cancel()); document.documentElement.classList.remove("flipping"); G.flipping = false; });
 }
-const over = () => G.chess.game_over();
-const legal = sq => G.chess.moves({square:sq, verbose:true});
+export const over = () => G.chess.game_over();
+export const legal = sq => G.chess.moves({square:sq, verbose:true});
 
 /* =====================================================================
    2. LOADING A POSITION
    Checks the FEN, resets the game state, and lets the engine move first
    if it is the engine's turn.
    ===================================================================== */
-function loadFen(raw){
+export function loadFen(raw){
   if (typeof Chess === "undefined") { setErr("The rules library didn’t load. Check your connection and reload."); return; }
 
   // Tidy spaces and fill in missing move counters (a 4- or 5-part FEN is accepted)

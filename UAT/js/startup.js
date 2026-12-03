@@ -1,6 +1,13 @@
 /* playendgames+ – js/startup.js
    Start-up: the start screen and the first position.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { POSITION_NAME, TODAY } from "./positions.js";
+import { flip, G, loadFen, over } from "./state.js";
+import { click, play } from "./moves.js";
+import { dayKey, recordAttempt } from "./storage.js";
+import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
 
 /* =====================================================================
    11. START-UP
