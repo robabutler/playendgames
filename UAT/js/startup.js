@@ -1,4 +1,4 @@
-/* playendgames+ – js/startup.js (v2.3)
+/* playendgames+ – js/startup.js (v2.4)
    Start-up: the start screen and the first position.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -17,10 +17,10 @@
   // Today’s endgame (v1.56, renamed from Daily endgame in v1.64): always starts today's position fresh, even after a finished game
   // or a different position from Choose endgame. A game left part-way counts as a try.
   $("#st-play").addEventListener("click", () => {
-    const daily = $("#fen").defaultValue;   // the position written into the page (today's position)
+    const daily = TODAY.fen;   // today's position, from js/positions.js
     if (G.chess && G.chess.history().length && !G.endShown && !over()) recordAttempt();
     $("#end").classList.remove("show");
-    $("#fen").value = daily; loadFen(daily);
+    loadFen(daily);
     close();
   });
   $("#st-alt").addEventListener("click", openPick);   // boards to pick from
@@ -41,4 +41,4 @@
 })();
 
 // Load the default position from the FEN box
-loadFen($("#fen").value);
+loadFen(TODAY.fen);

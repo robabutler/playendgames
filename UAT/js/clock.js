@@ -1,4 +1,4 @@
-/* playendgames+ – js/clock.js (v2.3)
+/* playendgames+ – js/clock.js (v2.4)
    The game clock.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -31,7 +31,7 @@ function tick(){
   const c = G.chess; if (!c) return;
   if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }   // v1.74/v1.75
   // v1.77: is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
-  const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy && !G.both;
+  const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy;
   const held = G.paused || G.confirming || blackMove;
   // v1.75: time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
   if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()

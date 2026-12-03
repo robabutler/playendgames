@@ -63,7 +63,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
 <!-- All the page's styles (v2.1: moved out of this page into style.css; "?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=2.3">
+<link rel="stylesheet" href="style.css?v=2.4">
 </head>
 
 <body>
@@ -230,32 +230,12 @@
     <h2 id="set-t">Settings</h2>
     <p class="ab-ver set-acct">Accounts coming soon</p>
     <!-- ===================================================================
-         SETUP PANEL (inside the Settings screen)
+         SETTINGS PANEL. v2.4: today's position and the Choose endgame boards
+         are in js/positions.js (they used to be hidden here).
          =================================================================== -->
     <section class="panel" aria-label="Setup">
-      <!-- Type or paste a position; the default is a knight vs bishop ending -->
-      <label for="fen" class="set-hide">Position (FEN)
-        <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1</textarea>
-      </label>
-      <p id="err" role="alert" class="set-hide"></p>  <!-- shows why a FEN could not be loaded -->
-
-      <!-- Ready-made positions: picking one loads it straight away -->
-      <label for="ex" class="set-hide">Examples   <!-- hidden v1.69; still feeds the Choose endgame boards -->
-        <select id="ex">
-          <option value="">Choose an example…</option>
-            <option value="8/8/8/4k3/8/8/4P3/4K3 w - - 0 1">King and pawn endgame</option>
-          <option value="1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1">Lucena position</option>
-          <option value="6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1">Back-rank mate in one</option>
-          <option value="8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1">Knight vs bishop endgame</option>
-          <option value="8/5k2/8/8/8/K7/3R4/2R5 w - - 0 1">Ladder mate</option>
-        </select>
-      </label>
-
-      <!-- Which side you play, how strong the engine is, board colours, best-move display -->
+      <!-- How strong the engine is, board colours, best-move display, time (you always play White) -->
       <div class="opts">
-        <label for="side" class="set-hide">You play   <!-- hidden v1.69: you always play White -->
-          <select id="side"><option value="w">White</option><option value="b">Black</option><option value="both">Both sides</option></select>
-        </label>
         <label for="lvl">Opponent strength
           <select id="lvl"><option value="1200">Beginner (1200)</option><option value="1700">Intermediate (1700)</option><option value="2200" selected>Master (2200)</option><option value="full">Grandmaster (full strength)</option></select>   <!-- v1.71 -->
         </label>
@@ -427,28 +407,29 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      v2.1: in its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=2.3"></script>
+<script src="chess.js?v=2.4"></script>
 
 <!-- Settings that differ between the live site and the UAT copy, and the version number.
      Kept here in the page (not in the script files) so the UAT copy and the version tagger only
      ever need this one file. -->
 <script>
-const APP_VERSION = "2.3 (UAT)";   // v2.3: app code split into js/ files                           // shown on the About screen; update with each build
+const APP_VERSION = "2.4 (UAT)";   // v2.4: positions in js/positions.js; you always play White                           // shown on the About screen; update with each build
 const SF_FILE = "../stockfish-18-lite-single.js";   // UAT: engine files live in the folder above   // Stockfish engine file (js/engine.js uses it)
 </script>
 <!-- The app's own code (v2.3: split out of this page into js/, by job). They must load in this order:
      each file can use what the files above it set up. The "?v=" makes browsers fetch the new
      files after each version: update it with APP_VERSION. -->
-<script src="js/pieces.js?v=2.3"></script>
-<script src="js/state.js?v=2.3"></script>
-<script src="js/screen.js?v=2.3"></script>
-<script src="js/clock.js?v=2.3"></script>
-<script src="js/moves.js?v=2.3"></script>
-<script src="js/engine.js?v=2.3"></script>
-<script src="js/analysis.js?v=2.3"></script>
-<script src="js/results.js?v=2.3"></script>
-<script src="js/storage.js?v=2.3"></script>
-<script src="js/controls.js?v=2.3"></script>
-<script src="js/startup.js?v=2.3"></script>
+<script src="js/pieces.js?v=2.4"></script>
+<script src="js/positions.js?v=2.4"></script>
+<script src="js/state.js?v=2.4"></script>
+<script src="js/screen.js?v=2.4"></script>
+<script src="js/clock.js?v=2.4"></script>
+<script src="js/moves.js?v=2.4"></script>
+<script src="js/engine.js?v=2.4"></script>
+<script src="js/analysis.js?v=2.4"></script>
+<script src="js/results.js?v=2.4"></script>
+<script src="js/storage.js?v=2.4"></script>
+<script src="js/controls.js?v=2.4"></script>
+<script src="js/startup.js?v=2.4"></script>
 </body>
 </html>

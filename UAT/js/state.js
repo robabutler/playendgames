@@ -1,4 +1,4 @@
-/* playendgames+ – js/state.js (v2.3)
+/* playendgames+ – js/state.js (v2.4)
    Shared state and helpers, loading a position.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -10,8 +10,8 @@ const $ = s => document.querySelector(s);   // shorthand for finding an element
 
 /* G holds everything about the game in progress:
    chess   – the chess.js game          sel    – selected square (e.g. "e2")
-   human   – side you play ("w"/"b")    both   – true if you play both sides
-   busy    – engine is thinking         flipped – board shown from Black's side
+   human   – side you play: always "w" (White; v2.4: Black and both-sides play removed)
+   busy    – engine is thinking
    last    – [from, to] of last move    hint   – [from, to] of the hint
    best    – White's best move in the position before White's last move
              ({from, to, san, same}), shown when "Show White's best move" is on
@@ -23,10 +23,11 @@ const $ = s => document.querySelector(s);   // shorthand for finding an element
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
    fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
    watch   – v1.74: true while "Watch solution" is playing (the engine plays both sides) */
-const G = {chess:null, sel:null, human:"w", both:false, busy:false, flipped:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
+const G = {chess:null, sel:null, human:"w", busy:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
-function setErr(t){ $("#err").textContent = t || ""; }
+// Why the last position couldn't be loaded ("" if it loaded). v2.4: kept in G.err (was a hidden box)
+function setErr(t){ G.err = t || ""; }
 
 /* Card-flip between screens: the page turns edge-on (FLIP_MS), the screens are
    swapped, then the new screen turns back to face you (FLIP_MS).
@@ -98,12 +99,8 @@ function loadFen(raw){
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
   G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;
 
-  // Apply "You play" setting and turn the board to face you
-  const s = $("#side").value;
-  G.both = s === "both";
-  G.human = G.both ? c.turn() : s;
-  G.flipped = G.both ? c.turn() === "b" : s === "b";
+  G.human = "w";   // you always play White, the computer Black (v2.4: the hidden "You play" setting removed)
 
   render();
-  if (!G.both && !over() && c.turn() !== G.human) engineMove();
+  if (!over() && c.turn() !== G.human) engineMove();   // Black to move first: the engine starts
 }

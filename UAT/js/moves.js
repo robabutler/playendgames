@@ -1,4 +1,4 @@
-/* playendgames+ – js/moves.js (v2.3)
+/* playendgames+ – js/moves.js (v2.4)
    Playing moves, premoves and White's best move.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -11,7 +11,7 @@
 function click(sq){
   if (G.watch) return;   // v1.74: no moves while the solution is playing
   if (over()) return;
-  if (!G.both && G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
+  if (G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
   if (G.busy) return;
   // If a piece is selected and this square is a legal destination, play the move
   if (G.sel) { const m = legal(G.sel).find(x => x.to === sq); if (m) { play(m); return; } }
@@ -60,7 +60,7 @@ function play(m){
   // "Show White's best move": look up the best move in the position before this White move
   const wait = mv && mv.color === "w" && showBest() ? findBest(before, mv, ply) : null;
   render();
-  if (!G.both && !over()) engineMove(wait);
+  if (!over()) engineMove(wait);
 }
 
 /* =====================================================================
@@ -92,12 +92,12 @@ function undo(){
   if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // v1.75: no takeback once time is up
   G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
   G.chess.undo();
-  if (!G.both && G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
+  if (G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
   G.fens.length = G.chess.history().length + 1;
   const h = G.chess.history({verbose:true}), l = h[h.length - 1];
   G.last = l ? [l.from, l.to] : null; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
   render();
-  if (!G.both && !over() && G.chess.turn() !== G.human) engineMove();
+  if (!over() && G.chess.turn() !== G.human) engineMove();
 }
 
 // Engine plays its move (a short minimum pause so "Thinking…" shows).

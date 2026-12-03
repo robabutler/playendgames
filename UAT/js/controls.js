@@ -1,4 +1,4 @@
-/* playendgames+ – js/controls.js (v2.3)
+/* playendgames+ – js/controls.js (v2.4)
    Buttons, screens (Settings, Choose endgame, board editor, About, How to play) and sharing.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -11,10 +11,10 @@ $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); 
 // result yet) counts as a try, and the board goes back to the position's starting point.
 // v1.74: leaving "Watch solution" stops it and resets the board (not a try).
 $("#home").addEventListener("click", () => {
-  if (G.watch) loadFen(G.fen0 || $("#fen").value);
+  if (G.watch) loadFen(G.fen0 || TODAY.fen);
   else if (G.chess && G.chess.history().length && !G.endShown) {
     recordAttempt();
-    loadFen(G.fen0 || $("#fen").value);
+    loadFen(G.fen0 || TODAY.fen);
   }
   flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
 });
@@ -38,7 +38,7 @@ function startMeta(){
 $("#slip-b").addEventListener("click", () => {
   if (G.undos > 0) { G.busy = false; G.forceEnd = false; undo(); return; }
   if (G.chess.history().length && !G.endShown) recordAttempt();   // a held-back result still counts as a try
-  loadFen(G.fen0 || $("#fen").value);
+  loadFen(G.fen0 || TODAY.fen);
 });
 // "Play on": close the box and carry on from here (if the game is already over, show the result)
 $("#slip-on").addEventListener("click", () => {
@@ -52,7 +52,7 @@ $("#slip-on").addEventListener("click", () => {
 function restartGame(){
   closeRestart();
   if (G.chess.history().length && !G.endShown) recordAttempt();
-  loadFen(G.fen0 || $("#fen").value);
+  loadFen(G.fen0 || TODAY.fen);
 }
 function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
 $("#rs").addEventListener("click", () => {
@@ -98,11 +98,9 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 
 // Setup panel
 // Load position / picking an example: load it and go straight to the board
-$("#ex").addEventListener("change", e => { if (e.target.value) { $("#fen").value = e.target.value; loadFen(e.target.value); e.target.value = ""; if (!$("#err").textContent) toBoard(); } });
-$("#side").addEventListener("change", () => loadFen($("#fen").value));
 
 // Result screen
-$("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); }));
+$("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || TODAY.fen); }));
 $("#endwatch").addEventListener("click", watchSolution);   // v1.74
 $("#seeres").addEventListener("click", () => {
   if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
@@ -149,16 +147,16 @@ function miniBoard(fen){
 function openPick(){
   const g = $("#pick-grid");
   if (!g.children.length) {
-    const opts = [...$("#ex").options].filter(o => o.value);
+    const opts = EXAMPLES;   // v2.4: from js/positions.js (was a hidden list in Settings)
     // The two set-up cards come first, then a board for each example
     // v1.68: "Your own position" removed (paste a FEN in Set up a position instead)
     g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
-      + opts.map(o => `<button class="pk" type="button" data-fen="${o.value}">${miniBoard(o.value)}`
-      + `<span class="nm">${o.textContent}</span><span class="tm">${o.value.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
+      + opts.map(o => `<button class="pk" type="button" data-fen="${o.fen}">${miniBoard(o.fen)}`
+      + `<span class="nm">${o.name}</span><span class="tm">${o.fen.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
     g.addEventListener("click", e => {
       const b = e.target.closest(".pk"); if (!b) return;
       if (b.id === "pick-edit") { openEditor(); return; }
-      $("#fen").value = b.dataset.fen; loadFen(b.dataset.fen); if (!$("#err").textContent) toBoard();
+      loadFen(b.dataset.fen); if (!G.err) toBoard();
     });
   }
   G.pickFrom = document.activeElement;
@@ -294,8 +292,8 @@ $("#ed-copy").addEventListener("click", async () => {
 $("#ed-play").addEventListener("click", () => {
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edMsg(pr, true); return; }
-  $("#fen").value = fen; loadFen(fen);
-  if (!$("#err").textContent) toBoard(); else edMsg($("#err").textContent, true);
+  loadFen(fen);
+  if (!G.err) toBoard(); else edMsg(G.err, true);
 });
 /* v1.81: the corner buttons on Settings, Choose endgame and About are Home buttons: they close
    every screen opened from the start screen (How to play, About, Settings, the editor, Choose endgame)
