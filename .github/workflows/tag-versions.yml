@@ -12,7 +12,7 @@ name: Tag versions
 on:
   push:
     branches: [main]
-    paths: [UAT/index.html]
+    paths: [UAT/index.html, .github/workflows/tag-versions.yml]   # also runs once when this file is first merged, to tag past versions
   workflow_dispatch:
 
 permissions:
