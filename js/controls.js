@@ -7,7 +7,7 @@ import { PIMG } from "./pieces.js";
 import { EXAMPLES, POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { render } from "./screen.js";
-import { click, play, undo } from "./moves.js";
+import { click, undo } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, watchSolution } from "./results.js";
@@ -107,9 +107,6 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
-// Setup panel
-// Load position / picking an example: load it and go straight to the board
-
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || TODAY.fen); }));
 $("#endwatch").addEventListener("click", watchSolution);
@@ -129,9 +126,8 @@ document.addEventListener("keydown", e => {
   else $("#end").classList.remove("show");
 });
 
-/* Settings screen: opened from the account button or "Choose a position" on the
-   start screen. Close, Done, Escape or tapping outside goes back to the start screen;
-   Load position or picking an example goes straight to the board. */
+/* Settings screen: opened from the account button on the start screen.
+   Done, Escape or tapping outside closes it; Home goes back to the start screen. */
 export function openSettings(){
   G.setFrom = document.activeElement;
   $("#settings").classList.add("show");
@@ -144,8 +140,8 @@ export function closeSettings(){
 }
 export function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
-/* Position picker: built from the Examples list in Settings, so adding an <option> there
-   adds a board here too. The first two cards open Settings (your own FEN) and the board editor. */
+/* Position picker (Choose endgame): one board for each entry in EXAMPLES (js/positions.js),
+   so adding a line there adds a board here too. The first card opens the board editor. */
 export function miniBoard(fen){
   let html = "", sq = 0;
   for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
@@ -158,8 +154,8 @@ export function miniBoard(fen){
 export function openPick(){
   const g = $("#pick-grid");
   if (!g.children.length) {
-    const opts = EXAMPLES;   // From js/positions.js (was a hidden list in Settings)
-    // The two set-up cards come first, then a board for each example
+    const opts = EXAMPLES;   // from js/positions.js
+    // The Set up a position card comes first, then a board for each example
     g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
       + opts.map(o => `<button class="pk" type="button" data-fen="${o.fen}">${miniBoard(o.fen)}`
       + `<span class="nm">${o.name}</span><span class="tm">${o.fen.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
