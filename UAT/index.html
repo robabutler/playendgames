@@ -142,8 +142,9 @@ html.flipping body{min-height:100vh;transform-origin:50% 50vh;backface-visibilit
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 
 /* Main area: board column, then setup panel (side by side on wide screens) */
-.wrap{max-width:980px;margin:0 auto;padding:20px 14px 40px;display:grid;gap:22px}
-@media (min-width:860px){.wrap{grid-template-columns:auto 1fr;align-items:start}}
+/* v1.83: the board column is centred on every screen size (the old two-column layout for wide
+   screens left room for a setup panel that now lives in Settings, so the board sat left of centre) */
+.wrap{max-width:980px;margin:0 auto;padding:20px 14px 40px;display:grid;gap:22px;justify-content:center}
 .board-col{display:grid;gap:10px;justify-items:start}
 
 /* Keyboard focus ring, in the accent colour */
@@ -466,6 +467,14 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 /* v1.67: paste a FEN straight onto the editor board */
 .ed-lbl{width:100%;margin:4px 0 -2px;text-align:left;font-size:.85rem;color:var(--muted)}
 #edit .st-btn{height:44px}
+
+/* v1.83: corner buttons line up with the game screen's Restart and Home buttons on every screen:
+   the same distance from the top, and at the edges of a board-wide strip in the middle of the
+   screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
+   they were before. */
+#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{right:calc(50% - var(--sq) * 4)}
+#start .help{left:calc(50% - var(--sq) * 4)}
 </style>
 </head>
 
@@ -2632,7 +2641,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.82 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.83 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2739,12 +2748,16 @@ function setErr(t){ $("#err").textContent = t || ""; }
 
 /* Card-flip between screens: the page turns edge-on (FLIP_MS), the screens are
    swapped, then the new screen turns back to face you (FLIP_MS).
-   Skipped when the device asks for reduced motion, or while a flip is already running. */
+   Skipped when the device asks for reduced motion, on screens wider than FLIP_MAX_W
+   (iPads and laptops, v1.83), or while a flip is already running. */
 const FLIP_MS = 320;   // each half of the flip
+const FLIP_MAX_W = 600;   // v1.83: the flip only plays on screens up to this wide (phones)
 function flip(swap){
   const b = document.body;
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (still || G.flipping || !b.animate) { swap(); return; }
+  // v1.83: phone-sized screens only; on an iPad or laptop the screens just change
+  const phone = window.matchMedia && matchMedia("(max-width: " + FLIP_MAX_W + "px)").matches;
+  if (still || !phone || G.flipping || !b.animate) { swap(); return; }
   G.flipping = true;
   window.scrollTo(0, 0);
   document.documentElement.classList.add("flipping");
