@@ -3,15 +3,15 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
-import { play } from "./moves.js";
 
 /* =====================================================================
    6. ENGINE
    Stockfish 18 (lite, single-threaded WebAssembly build) runs in two Web
    Workers, talking UCI:
-     • "play"    – the opponent: limited to the chosen Elo (UCI_Elo) on Easy and
-                   Medium, full strength on Hard; thinks for SF_PLAY_MS per move
-     • "analyse" – full strength, for the evaluation, hints and move ratings
+     • "play"    – the opponent: limited to the chosen Elo (UCI_Elo) on Beginner,
+                   Intermediate and Master, full strength on Grandmaster;
+                   thinks for SF_PLAY_MS per move
+     • "analyse" – full strength, for the evaluation and move ratings
    The files stockfish-18-lite-single.js / .wasm sit next to this page.
    If Stockfish can't start (for example when this file is opened on its
    own, not from the website), the small built-in engine is used instead.

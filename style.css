@@ -4,6 +4,19 @@
    with "?v=" + the version, so a new version is always fetched fresh.
    ===================================================================== */
 /* =====================================================================
+   0. INTER FONT
+   The only typeface, served from the fonts/ folder (see fonts/README.md),
+   one file per weight. A browser only downloads the weights a screen uses.
+   "?v=4.0" is Inter's version: change it only if the font files change.
+   ===================================================================== */
+@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=4.0) format("woff")}  /* light: logo "play", try number */
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=4.0) format("woff")}  /* regular: body text */
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-500.woff?v=4.0) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=4.0) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-700.woff?v=4.0) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=4.0) format("woff")}  /* extrabold: logo "endgames" */
+
+/* =====================================================================
    1. THEME COLOURS
    All colours live in CSS variables so light and dark mode only need
    to swap values here. --accent is the dark blue brand colour.

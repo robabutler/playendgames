@@ -1,4 +1,5 @@
-# Runs the automatic checks (tests/check.py) on every pull request.
+# Runs the automatic checks (tests/check.py) on every pull request: new versions into the
+# "uat" branch (the test copy) and "make it live" into "main" (the live site).
 #
 # It compares the version in the pull request with the version it would replace (the base
 # of the pull request): screenshots of every screen at phone and laptop sizes, play-throughs
@@ -12,7 +13,7 @@ name: Checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, uat]
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
@@ -43,9 +44,10 @@ jobs:
         env:
           ALLOW_VISUAL_CHANGES: ${{ contains(github.event.pull_request.labels.*.name, 'expected-visual-change') && '1' || '0' }}
         run: |
-          # The page being tested: the UAT copy while it lives in UAT/, otherwise the site itself
-          if [ -f new/UAT/index.html ]; then PAGE=/UAT/; else PAGE=/; fi
-          python new/tests/check.py --site new --base old --page "$PAGE"
+          # Where the page is in each version: at the top, or in UAT/ (up to v2.7, before the uat branch)
+          if [ -f new/js/main.js ] || [ ! -f new/UAT/index.html ]; then PAGE=/; else PAGE=/UAT/; fi
+          if [ -f old/js/main.js ] || [ ! -f old/UAT/index.html ]; then BASE_PAGE=/; else BASE_PAGE=/UAT/; fi
+          python new/tests/check.py --site new --base old --page "$PAGE" --base-page "$BASE_PAGE"
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

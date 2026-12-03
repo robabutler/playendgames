@@ -5,16 +5,14 @@
 import { $ } from "./dom.js";
 import { POSITION_NAME, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
-import { click, play } from "./moves.js";
-import { dayKey, recordAttempt } from "./storage.js";
+import { recordAttempt } from "./storage.js";
 import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
 
 /* =====================================================================
    11. START-UP
    ===================================================================== */
-// Start screen: streak message, date and day number
+// Start screen: today's position, the version, tries and streak, and the buttons
 (function startScreen(){
-  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   $("#st-date").textContent = POSITION_NAME;   // The position's description instead of the date
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v2.5" or "About v2.5 (UAT)"
   startMeta();
@@ -47,5 +45,5 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
   }).observe(end, {attributes: true, attributeFilter: ["class"]});
 })();
 
-// Load the default position from the FEN box
+// Load today's position (from js/positions.js)
 loadFen(TODAY.fen);
