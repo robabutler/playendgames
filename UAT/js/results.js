@@ -1,12 +1,22 @@
 /* playendgames+ – js/results.js
    End of game, Watch a solution and the share text.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { POSITION_ID, TODAY } from "./positions.js";
+import { flip, G, loadFen, over } from "./state.js";
+import { plusRating, render, updateStatus, whiteAccuracy } from "./screen.js";
+import { tick } from "./clock.js";
+import { uciMove } from "./moves.js";
+import { Engine } from "./engine.js";
+import { holdEnd, rateAt } from "./analysis.js";
+import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
 
 /* =====================================================================
    8. END OF GAME
    Fills in the result screen and shows it 0.9 s after mate or a draw.
    ===================================================================== */
-function showEnd(c){
+export function showEnd(c){
   const box = $("#end"), see = $("#seeres");
   // While the solution plays (and once it has finished) there is no result screen,
   // and no streak or try is counted. Restart, Home or Today's endgame leave it.
@@ -67,10 +77,10 @@ function showEnd(c){
    watchAvailable() decides whether the link is shown. Always true for now:
    the rules for when it is and isn't offered will go in here.
    ===================================================================== */
-const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
-function watchAvailable(){ return true; }
+export const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
+export function watchAvailable(){ return true; }
 
-function watchSolution(){
+export function watchSolution(){
   flip(() => {
     $("#end").classList.remove("show");
     loadFen(G.fen0 || TODAY.fen);
@@ -81,7 +91,7 @@ function watchSolution(){
 }
 
 // Play one engine move for the side to move, then the next, until the game is over
-function watchStep(v){
+export function watchStep(v){
   if (G.ver !== v || !G.watch || !G.chess) return;
   if (over()) { G.busy = false; render(); return; }
   G.busy = true; updateStatus();
@@ -110,11 +120,11 @@ function watchStep(v){
                               🎚️ opponent level: 1 Beginner · 2 Intermediate · 3 Master · 4 Grandmaster)
      ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
 // POSITION_ID and POSITION_NAME: today's position, from js/positions.js
-const SITE = "playendgames.com";
+export const SITE = "playendgames.com";
 /* Line break for the share text: CR LF, the standard for email, so line breaks
    survive when the text is pasted or shared into a mail app. */
-const NL = "\r\n";
-function shareText(){
+export const NL = "\r\n";
+export function shareText(){
   // Result from your side (White when you play both sides); the side to move is the side mated
   const c = G.chess, me = G.human;
   let res = "";
@@ -137,12 +147,12 @@ function shareText(){
 }
 
 // Opponent level 1–4 for the share text, from Opponent strength in Settings
-function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[$("#lvl").value] || 3; }
+export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[$("#lvl").value] || 3; }
 
 /* One square per move you made, first move first:
    ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·
    🟥 Mistake / Blunder · ⬜ not yet rated. Your moves only (both sides when you play both). */
-function moveRow(perRow){
+export function moveRow(perRow){
   const out = [];
   for (let k = 1; k < G.fens.length; k++) {
     const mover = G.fens[k - 1].split(" ")[1];

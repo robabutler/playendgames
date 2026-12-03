@@ -1,6 +1,10 @@
 /* playendgames+ – js/clock.js
    The game clock.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { G } from "./state.js";
+import { render } from "./screen.js";
 
 /* =====================================================================
    4. GAME CLOCK
@@ -18,16 +22,16 @@
    is then ignored and every game has no limit. To change the length, change CLOCK_LIMIT
    (and the "With 5 minute clock" wording in Settings).
    ===================================================================== */
-const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
-const CLOCK_LOW = 30;      // seconds left when the clock turns red
+export const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
+export const CLOCK_LOW = 30;      // seconds left when the clock turns red
 /* The clock stops while Black (the engine) is thinking, so it only counts your own
    thinking time. Applies to both Time settings. While stopped for any reason (Black's move,
    the Oops box, the Restart question) the label above the figure reads "Paused" and the
    figure is dimmed. Set to false to let the clock run during Black's moves again. */
-const CLOCK_PAUSE_FOR_BLACK = true;
+export const CLOCK_PAUSE_FOR_BLACK = true;
 // Time limit for a new game, in seconds (0 = no limit), from Settings > Time
-function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
-function tick(){
+export function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
+export function tick(){
   const c = G.chess; if (!c) return;
   if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }
   // Is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question

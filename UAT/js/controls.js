@@ -1,6 +1,17 @@
 /* playendgames+ – js/controls.js
    Buttons, screens (Settings, Choose endgame, board editor, About, How to play) and sharing.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { PIMG } from "./pieces.js";
+import { EXAMPLES, POSITION_ID, TODAY } from "./positions.js";
+import { flip, G, loadFen, over } from "./state.js";
+import { render } from "./screen.js";
+import { click, play, undo } from "./moves.js";
+import { showEngine } from "./engine.js";
+import { myLastPly, updateSlip } from "./analysis.js";
+import { NL, shareText, showEnd, watchSolution } from "./results.js";
+import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -22,7 +33,7 @@ $("#home").addEventListener("click", () => {
 $("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
 
 // Start screen: "Position D1 · Tried 3 times" (tries at today's position)
-function startMeta(){
+export function startMeta(){
   // Streak line: only from a 2-day streak that is still alive (played today or yesterday).
   // Bold while today's game is still to play, muted once it's done.
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
@@ -49,12 +60,12 @@ $("#slip-on").addEventListener("click", () => {
 
 /* Restart: top-left of the game screen. Asks first if a move has been played,
    then starts the position again. Counts as a try, like Resign did. */
-function restartGame(){
+export function restartGame(){
   closeRestart();
   if (G.chess.history().length && !G.endShown) recordAttempt();
   loadFen(G.fen0 || TODAY.fen);
 }
-function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
+export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
 $("#rs").addEventListener("click", () => {
   if (!G.chess.history().length || G.watch) { restartGame(); return; }   // nothing played yet, or watching the solution: just start again
   $("#slip").hidden = true;
@@ -106,7 +117,7 @@ $("#seeres").addEventListener("click", () => {
   if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
   seeResult();
 });
-const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); });
+export const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); });
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
@@ -121,21 +132,21 @@ document.addEventListener("keydown", e => {
 /* Settings screen: opened from the account button or "Choose a position" on the
    start screen. Close, Done, Escape or tapping outside goes back to the start screen;
    Load position or picking an example goes straight to the board. */
-function openSettings(){
+export function openSettings(){
   G.setFrom = document.activeElement;
   $("#settings").classList.add("show");
   $("#settings").scrollTop = 0;
   $("#set-x").focus({preventScroll: true});
 }
-function closeSettings(){
+export function closeSettings(){
   $("#settings").classList.remove("show");
   if (G.setFrom) G.setFrom.focus();
 }
-function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
+export function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
 /* Position picker: built from the Examples list in Settings, so adding an <option> there
    adds a board here too. The first two cards open Settings (your own FEN) and the board editor. */
-function miniBoard(fen){
+export function miniBoard(fen){
   let html = "", sq = 0;
   for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
     if (/\d/.test(ch)) { for (let i = 0; i < +ch; i++, sq++) html += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}"></i>`; }
@@ -144,7 +155,7 @@ function miniBoard(fen){
   }
   return `<span class="mb" aria-hidden="true">${html}</span>`;
 }
-function openPick(){
+export function openPick(){
   const g = $("#pick-grid");
   if (!g.children.length) {
     const opts = EXAMPLES;   // From js/positions.js (was a hidden list in Settings)
@@ -162,18 +173,18 @@ function openPick(){
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
 }
-function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); }
+export function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); }
 
 /* =====================================================================
    BOARD EDITOR
    E.b holds the pieces by square ("e1": "wk"); E.sel is the tray choice
    ("wq", or "x" for the eraser). Cleared every time the editor opens.
    ===================================================================== */
-const E = {b: {}, sel: null, flip: false};
-const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
-const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
-function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
-function edFen(){
+export const E = {b: {}, sel: null, flip: false};
+export const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
+export const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
+export function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
+export function edFen(){
   let rows = [];
   for (let r = 8; r >= 1; r--) {
     let row = "", e = 0;
@@ -188,7 +199,7 @@ function edFen(){
   return rows.join("/") + " w - - 0 1";   // all positions are White to move
 }
 // Why the position can't be played yet, or "" if it can
-function edProblem(fen){
+export function edProblem(fen){
   const v = Object.values(E.b), n = k => v.filter(x => x === k).length;
   if (n("wk") !== 1 || n("bk") !== 1) return "Each side needs exactly one king.";
   for (const [sq, k] of Object.entries(E.b)) if (k[1] === "p" && (sq[1] === "1" || sq[1] === "8")) return "Pawns can't stand on the first or last rank.";
@@ -201,7 +212,7 @@ function edProblem(fen){
   if (c.in_stalemate()) return "That position is already stalemate.";
   return "";
 }
-function edRender(){
+export function edRender(){
   let html = "";
   for (let ri = 0; ri < 8; ri++) for (let fi = 0; fi < 8; fi++) {
     const rank = E.flip ? ri + 1 : 8 - ri, file = E.flip ? 7 - fi : fi, sq = "abcdefgh"[file] + rank, k = E.b[sq];
@@ -220,7 +231,7 @@ function edRender(){
   $("#ed-play").style.opacity = pr ? ".45" : "";
   return pr;
 }
-function openEditor(){
+export function openEditor(){
   G.edFrom = document.activeElement;
   E.b = {}; E.sel = null;   // Always start with an empty board
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
@@ -228,7 +239,7 @@ function openEditor(){
   if (!E.sel) edMsg("Tap a piece below, then tap squares to place it.");
   $("#ed-x").focus({preventScroll: true});
 }
-function closeEditor(){ $("#edit").classList.remove("show"); if (G.edFrom) G.edFrom.focus(); }
+export function closeEditor(){ $("#edit").classList.remove("show"); if (G.edFrom) G.edFrom.focus(); }
 $("#ed-x").addEventListener("click", closeEditor);
 $("#ed-tray").addEventListener("click", e => {
   if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared."); return; }
@@ -253,7 +264,7 @@ $("#ed-board").addEventListener("click", e => {
 /* Paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
    The pieces go on the board so they can be checked or changed before Play; positions are
    always White to move, so a Black-to-move FEN is switched to White (with a note). */
-function edLoadFen(raw){
+export function edLoadFen(raw){
   let f = String(raw || "").trim().replace(/\s+/g, " ");
   if (!f) { edMsg("Paste a FEN first.", true); return; }
   const parts = f.split(" ");
@@ -298,7 +309,7 @@ $("#ed-play").addEventListener("click", () => {
    every screen opened from the start screen (How to play, About, Settings, the editor, Choose endgame)
    and show the start screen. Set up a position has a back arrow instead (back to Choose endgame);
    How to play keeps its ✕ because it is a pop-up. */
-function goHome(){
+export function goHome(){
   ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
   if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
   $("#st-play").focus();
@@ -310,7 +321,7 @@ $("#set-done").addEventListener("click", closeSettings);
 $("#settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
 
 // About screen: open from the start screen or Settings; Close, Escape or tapping outside closes it
-function openAbout(){
+export function openAbout(){
   G.aboutFrom = document.activeElement;      // remember the button, to return focus there
   $("#ab-ver").textContent = APP_VERSION;
   showEngine();
@@ -318,7 +329,7 @@ function openAbout(){
   $("#about").scrollTop = 0;                 // always open at the top
   $("#about-x").focus({preventScroll: true});  // focus the top "x" (focusing Close at the bottom made it jump down)
 }
-function closeAbout(){
+export function closeAbout(){
   $("#about").classList.remove("show");
   if (G.aboutFrom) G.aboutFrom.focus();
 }
@@ -330,14 +341,14 @@ $("#about").addEventListener("click", e => { if (e.target.id === "about") closeA
 /* How to play: open from the "?" button on the start screen or the link on About;
    Got it, the x, Escape or tapping outside closes it. Opening it marks it as seen in this
    browser ("pe-howto"), so it only opens by itself on the first visit. */
-function openHowto(){
+export function openHowto(){
   G.howFrom = document.activeElement;
   try { localStorage.setItem("pe-howto", "seen"); } catch (e) {}
   $("#howto").classList.add("show");
   $("#howto").scrollTop = 0;
   $("#howto-x").focus({preventScroll: true});
 }
-function closeHowto(){
+export function closeHowto(){
   $("#howto").classList.remove("show");
   if (G.howFrom && G.howFrom !== document.body) G.howFrom.focus(); else $("#st-play").focus();
 }

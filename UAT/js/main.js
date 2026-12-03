@@ -1,0 +1,24 @@
+/* playendgames+ – js/main.js
+   The app's starting point: index.html loads only this file, and it loads the others.
+   Each file says at its top what it uses from the others ("import") and marks what it shares
+   ("export"), so the browser works out the loading order itself. They are listed here in the
+   order they are set up; the last two set up the buttons and the start screen. */
+
+import "./dom.js";
+import "./pieces.js";
+import { TODAY } from "./positions.js";
+import { G } from "./state.js";
+import "./screen.js";
+import "./clock.js";
+import "./moves.js";
+import { Engine } from "./engine.js";
+import "./analysis.js";
+import { shareText } from "./results.js";
+import "./storage.js";
+import "./controls.js";
+import "./startup.js";
+
+/* A few parts of the app, reachable from the browser's developer console and used by the
+   automatic checks (tests/check.py): PE.G is the game in progress, PE.TODAY today's position,
+   PE.Engine the engine, PE.shareText() the share text. */
+window.PE = { G, TODAY, Engine, shareText };

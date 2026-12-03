@@ -1,6 +1,12 @@
 /* playendgames+ – js/moves.js
    Playing moves, premoves and White's best move.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { G, legal, over } from "./state.js";
+import { render } from "./screen.js";
+import { Engine } from "./engine.js";
+import { analyse } from "./analysis.js";
 
 /* =====================================================================
    5. PLAYING MOVES
@@ -8,7 +14,7 @@
    Every position reached is analysed in the background (section 7), and
    each move is rated once the positions before and after it are known.
    ===================================================================== */
-function click(sq){
+export function click(sq){
   if (G.watch) return;   // No moves while the solution is playing
   if (over()) return;
   if (G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
@@ -28,7 +34,7 @@ function click(sq){
    at once if it is legal in the new position; otherwise it is dropped.
    Tap the piece again, or an empty square, to cancel. One premove at a time.
    ===================================================================== */
-function premoveClick(sq){
+export function premoveClick(sq){
   const p = G.chess.get(sq);
   if (G.preSel && sq !== G.preSel && preTargets(G.preSel).some(m => m.to === sq)) { G.pre = {from: G.preSel, to: sq}; G.preSel = null; }
   else if (p && p.color === G.human && G.preSel !== sq && !(G.pre && G.pre.from === sq)) { G.preSel = sq; G.pre = null; }
@@ -36,7 +42,7 @@ function premoveClick(sq){
   render();
 }
 // Squares a piece could reach if it were your turn now (checked properly when the premove is played)
-function preTargets(sq){
+export function preTargets(sq){
   const f = G.chess.fen().split(" ");
   f[1] = G.human; f[3] = "-";
   const c = new Chess();
@@ -44,7 +50,7 @@ function preTargets(sq){
   return c.moves({square: sq, verbose: true, legal: false});
 }
 // After the engine's reply: play the premove if it is legal now
-function runPremove(){
+export function runPremove(){
   const pm = G.pre; G.pre = null; G.preSel = null;
   if (!pm || over() || G.chess.turn() !== G.human) { render(); return; }
   const m = legal(pm.from).find(x => x.to === pm.to);
@@ -52,7 +58,7 @@ function runPremove(){
 }
 
 // Play your move, then let the engine reply
-function play(m){
+export function play(m){
   const before = G.chess.fen(), ply = G.fens.length;
   const mv = G.chess.move({from:m.from, to:m.to, promotion:"q"});
   G.fens.push(G.chess.fen());
@@ -71,11 +77,11 @@ function play(m){
    so there is time to see it, and it stays shown after Black replies until
    White moves again. Off by default; "On" is saved in this browser as "pe-best".
    ===================================================================== */
-const BEST_MS = 1200;
-function showBest(){ return $("#bestmv").value === "on"; }
+export const BEST_MS = 1200;
+export function showBest(){ return $("#bestmv").value === "on"; }
 
 // Returns a Promise that settles once the best move has been shown for BEST_MS
-function findBest(fen, played, ply){
+export function findBest(fen, played, ply){
   const v = G.ver;
   return analyse(fen).then(a => {
     if (G.ver !== v || G.fens.length !== ply + 1 || !showBest()) return;   // game moved on, or setting turned off
@@ -88,7 +94,7 @@ function findBest(fen, played, ply){
 }
 
 // Undo: takes back your move (and the engine's reply). 3 per game.
-function undo(){
+export function undo(){
   if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // No takeback once time is up
   G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
   G.chess.undo();
@@ -102,7 +108,7 @@ function undo(){
 
 // Engine plays its move (a short minimum pause so "Thinking…" shows).
 // "wait" (optional) holds the reply back, e.g. while White's best move is on show.
-function engineMove(wait){
+export function engineMove(wait){
   G.busy = true; render();
   const v = G.ver, fen = G.chess.fen();
   Promise.all([Engine.play(fen, opponentElo()), new Promise(r => setTimeout(r, 350)), wait]).then(([uci]) => {
@@ -124,10 +130,10 @@ function engineMove(wait){
 
 // Opponent strength in Elo, from the Settings screen (Master 2200 is the default)
 // "full" (Hard) means no limit: Stockfish plays at full strength
-function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 2200); }
+export function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 2200); }
 
 // Turn an engine move such as "e7e8q" into a chess.js move (with its SAN) for this position
-function uciMove(c, uci){
+export function uciMove(c, uci){
   const from = uci.slice(0, 2), to = uci.slice(2, 4), promo = uci[4];
   return c.moves({verbose:true}).find(x => x.from === from && x.to === to && (!x.promotion || x.promotion === (promo || "q"))) || null;
 }

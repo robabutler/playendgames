@@ -1,6 +1,9 @@
 /* playendgames+ – js/engine.js
    Stockfish and the built-in engine.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { play } from "./moves.js";
 
 /* =====================================================================
    6. ENGINE
@@ -13,11 +16,11 @@
    If Stockfish can't start (for example when this file is opened on its
    own, not from the website), the small built-in engine is used instead.
    ===================================================================== */
-const SF_PLAY_MS = 1000;                      // opponent's thinking time per move (1 second)
-const SF_ANALYSE = "go depth 18 movetime 700";  // analysis per position (whichever limit comes first)
+export const SF_PLAY_MS = 1000;                      // opponent's thinking time per move (1 second)
+export const SF_ANALYSE = "go depth 18 movetime 700";  // analysis per position (whichever limit comes first)
 
 // One Stockfish worker with a simple queue: one search at a time
-function sfWorker(options){
+export function sfWorker(options){
   const w = new Worker(SF_FILE);
   let wait = null, lines = [], broken = false;
   w.onmessage = e => {
@@ -48,7 +51,7 @@ function sfWorker(options){
 }
 
 // Read the last score and the best move from a search's output (score from the side to move)
-function parseSearch(res){
+export function parseSearch(res){
   let s = 0, mate = null;
   for (const l of res.lines) {
     const m = l.match(/ score (cp|mate) (-?\d+)/);
@@ -58,7 +61,7 @@ function parseSearch(res){
   return {s, mate, best: b && b !== "(none)" ? b : null};
 }
 
-const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
+export const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
 (function startEngine(){
   try {
     if (typeof Worker === "undefined" || location.protocol === "file:") throw new Error("no workers here");
@@ -80,21 +83,21 @@ const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
 })();
 
 // Fall back to the built-in engine
-function useBuiltin(){
+export function useBuiltin(){
   Engine.kind = "builtin"; Engine.name = "built-in engine";
   Engine.ready = Promise.resolve();
   Engine.play = (fen, elo) => Promise.resolve(builtinPlay(fen, elo));
   Engine.analyse = fen => new Promise(r => setTimeout(() => r(builtinAnalyse(fen)), 0));
   showEngine();
 }
-function showEngine(){ const e = $("#ab-eng"); if (e) e.textContent = Engine.kind === "builtin" ? "built-in (Stockfish not loaded)" : Engine.name; }
+export function showEngine(){ const e = $("#ab-eng"); if (e) e.textContent = Engine.kind === "builtin" ? "built-in (Stockfish not loaded)" : Engine.name; }
 
 /* --- Built-in engine (fallback only) -------------------------------------
    A small minimax search with alpha-beta pruning. */
-const V = {p:100, n:320, b:330, r:500, q:900, k:0};   // piece values in centipawns
+export const V = {p:100, n:320, b:330, r:500, q:900, k:0};   // piece values in centipawns
 
 // Static score from White's side: material, a bonus for central pieces, and for advanced pawns
-function evalPos(c){
+export function evalPos(c){
   let s = 0; const b = c.board();
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
     const p = b[r][f]; if (!p) continue;
@@ -107,7 +110,7 @@ function evalPos(c){
 }
 
 // Negamax search to depth d (score from the side to move). Captures are tried first.
-function search(c, d, a, b){
+export function search(c, d, a, b){
   if (d === 0) return (c.turn() === "w" ? 1 : -1) * evalPos(c);
   const ms = c.moves({verbose:true});
   if (!ms.length) return c.in_check() ? -99999 - d : 0;   // mate or stalemate
@@ -125,7 +128,7 @@ function search(c, d, a, b){
 }
 
 // Best move and score (side to move) at a given depth, with optional random noise
-function builtinSearch(fen, depth, noise){
+export function builtinSearch(fen, depth, noise){
   const c = new Chess(fen); let best = null, bs = -Infinity, raw = 0;
   for (const m of c.moves({verbose:true})) {
     c.move({from:m.from, to:m.to, promotion:m.promotion});
@@ -136,6 +139,6 @@ function builtinSearch(fen, depth, noise){
   }
   return {s: raw, best: best ? best.from + best.to + (best.promotion || "") : null};
 }
-function builtinAnalyse(fen){ return builtinSearch(fen, 3, 0); }
+export function builtinAnalyse(fen){ return builtinSearch(fen, 3, 0); }
 // Elo → depth and noise: under 1800 depth 1 (lots of noise), under 2300 depth 2, else depth 3
-function builtinPlay(fen, elo){ const d = elo < 1800 ? 1 : elo < 2300 ? 2 : 3; return builtinSearch(fen, d, [0, 160, 30, 0][d]).best; }
+export function builtinPlay(fen, elo){ const d = elo < 1800 ? 1 : elo < 2300 ? 2 : 3; return builtinSearch(fen, d, [0, 160, 30, 0][d]).best; }

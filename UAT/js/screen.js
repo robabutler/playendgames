@@ -1,13 +1,22 @@
 /* playendgames+ – js/screen.js
    Drawing the screen and every readout.
-   One of the app's script files, loaded in order by index.html (see the list there). */
+   One of the app's script files (modules): what it uses from the others is listed below. */
+
+import { $ } from "./dom.js";
+import { NAMES, PIMG } from "./pieces.js";
+import { G, legal } from "./state.js";
+import { tick } from "./clock.js";
+import { preTargets } from "./moves.js";
+import { anAt, lossText, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
+import { moveRow, showEnd } from "./results.js";
+import { readAttempts } from "./storage.js";
 
 /* =====================================================================
    3. DRAWING THE SCREEN
    render() redraws the board and updates every readout. It runs after
    every move, selection, undo and reload.
    ===================================================================== */
-function render(){
+export function render(){
   const c = G.chess, files = "abcdefgh", bd = c.board();
 
   // Find the king in check, if any
@@ -63,7 +72,7 @@ function render(){
 }
 
 // Move-rating squares under the status line (updated as each move's rating arrives)
-function updateRow(){
+export function updateRow(){
   const r = moveRow(), el = $("#mrow");
   if (el.textContent === r) return;
   el.textContent = r;
@@ -75,7 +84,7 @@ function updateRow(){
 /* Status line: "Your move", "Thinking…", the result, and – while White's best
    move is shown – the rating of White's move, e.g.
    "Blunder, best move was Nf5. Your move". Also redrawn when analysis arrives. */
-function updateStatus(){
+export function updateStatus(){
   const c = G.chess;
   let s;
   if (G.timeUp) s = "Time’s up. You lose on time.";
@@ -103,13 +112,13 @@ function updateStatus(){
 }
 
 // "Moves" stat: number of moves White has made (0 before the first move)
-function moveList(){
+export function moveList(){
   $("#wcn").textContent = G.chess.history({verbose:true}).filter(x => x.color === "w").length;
 }
 
 /* Accuracy stat (White's moves only). Turns each move's score loss into a
    0–100% accuracy and averages them in the style of Lichess accuracy. */
-function whiteAccuracy(){
+export function whiteAccuracy(){
   const L = G.chess.history().length, evs = (G.evs || []).slice(0, L + 1);
   if (L < 1 || evs.length < L + 1) return null;
   for (let i = 0; i <= L; i++) if (evs[i] === undefined) return null;   // still analysing
@@ -148,7 +157,7 @@ function whiteAccuracy(){
   return (wm + hm) / 2;
 }
 
-function updateAcc(){
+export function updateAcc(){
   const a = whiteAccuracy();
   // 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
   const none = !G.chess.history({verbose:true}).some(x => x.color === "w");
@@ -161,21 +170,21 @@ function updateAcc(){
    minus 10 if the game took more than 5 minutes (only in a game with No clock;
    A 5-minute clock game has no time penalty), minus 1 for each earlier
    try at today's position (none on the 1st try). Never below 0. */
-function plusRating(a){
+export function plusRating(a){
   if (a === null || a === undefined) return null;
   const takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
   return Math.max(0, a - 5 * takebacksUsed - (!G.limit && sec > 300 ? 10 : 0) - earlierTries);
 }
-function updatePlus(a){
+export function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
   $("#plusn").textContent = p === null ? "–" : p.toFixed(0) + "%";
   $(".plus").setAttribute("aria-label", "Plus rating " + $("#plusn").textContent);
 }
 
 // Rating tally pills. Only redrawn when a count changes, so the "pop" plays once.
-function updateTally(){
+export function updateTally(){
   const n = {};
   (G.rated || []).forEach(r => n[r.cls] = (n[r.cls] || 0) + 1);
   const L = [["best","Best"],["exc","Excellent"],["good","Good"],["inacc","Inaccuracy"],["mist","Mistake"],["blun","Blunder"]];
@@ -188,7 +197,7 @@ function updateTally(){
 
 /* Evaluation stat: the engine's score for the current position from White's point of view,
    shown as +1.2 / −0.5 / +M3 (mate in 3) / 1–0 / ½, or "…" while it is still being worked out. */
-function updateEval(){
+export function updateEval(){
   const c = G.chess, a = anAt(G.fens.length - 1); let txt = "…";
   if (c.in_checkmate()) txt = c.turn() === "b" ? "1–0" : "0–1";
   else if (G.timeUp) txt = "0–1";   // Lost on time (you play White)
@@ -211,7 +220,7 @@ function updateEval(){
 }
 
 // Restart button badge: tries so far at today's position
-function updateUndo(){
+export function updateUndo(){
   // Restart badge: completed tries at today's position, shown from 1
   const tries = readAttempts();
   $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
