@@ -1,4 +1,4 @@
-/* playendgames+ – js/state.js (v2.4)
+/* playendgames+ – js/state.js
    Shared state and helpers, loading a position.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -10,7 +10,7 @@ const $ = s => document.querySelector(s);   // shorthand for finding an element
 
 /* G holds everything about the game in progress:
    chess   – the chess.js game          sel    – selected square (e.g. "e2")
-   human   – side you play: always "w" (White; v2.4: Black and both-sides play removed)
+   human   – side you play: always "w" (White)
    busy    – engine is thinking
    last    – [from, to] of last move    hint   – [from, to] of the hint
    best    – White's best move in the position before White's last move
@@ -22,23 +22,23 @@ const $ = s => document.querySelector(s);   // shorthand for finding an element
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
    fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
-   watch   – v1.74: true while "Watch solution" is playing (the engine plays both sides) */
+   watch   – true while "Watch a solution" is playing (the engine plays both sides) */
 const G = {chess:null, sel:null, human:"w", busy:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
-// Why the last position couldn't be loaded ("" if it loaded). v2.4: kept in G.err (was a hidden box)
+// Why the last position couldn't be loaded ("" if it loaded), kept in G.err
 function setErr(t){ G.err = t || ""; }
 
 /* Card-flip between screens: the page turns edge-on (FLIP_MS), the screens are
    swapped, then the new screen turns back to face you (FLIP_MS).
    Skipped when the device asks for reduced motion, on screens wider than FLIP_MAX_W
-   (iPads and laptops, v1.83), or while a flip is already running. */
+   (iPads and laptops), or while a flip is already running. */
 const FLIP_MS = 320;   // each half of the flip
-const FLIP_MAX_W = 600;   // v1.83: the flip only plays on screens up to this wide (phones)
+const FLIP_MAX_W = 600;   // The flip only plays on screens up to this wide (phones)
 function flip(swap){
   const b = document.body;
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // v1.83: phone-sized screens only; on an iPad or laptop the screens just change
+  // Phone-sized screens only; on an iPad or laptop the screens just change
   const phone = window.matchMedia && matchMedia("(max-width: " + FLIP_MAX_W + "px)").matches;
   if (still || !phone || G.flipping || !b.animate) { swap(); return; }
   G.flipping = true;
@@ -71,7 +71,7 @@ function loadFen(raw){
 
   // Validate
   const c = new Chess();
-  /* v1.75: running out of time ends the game too. chess.js only knows mates and draws,
+  /* Running out of time ends the game too. chess.js only knows mates and draws,
      so game_over() also checks G.timeUp; rulesOver() is the board-only answer. */
   const rules = c.game_over;
   c.rulesOver = rules;
@@ -90,16 +90,16 @@ function loadFen(raw){
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3;
   G.ver = (G.ver || 0) + 1;
-  G.watch = false;   // v1.74: any reload ends "Watch solution"
-  G.timeUp = false;  // v1.75: a fresh game has a full clock
-  G.limit = clockLimit();   // v1.76: this game's time limit (0 = No clock), fixed for the whole game
+  G.watch = false;   // Any reload ends "Watch solution"
+  G.timeUp = false;  // A fresh game has a full clock
+  G.limit = clockLimit();   // This game's time limit (0 = No clock), fixed for the whole game
   G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
-  G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // v1.45: result screen not forced open; "Oh no" box not closed
+  G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
   G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;
 
-  G.human = "w";   // you always play White, the computer Black (v2.4: the hidden "You play" setting removed)
+  G.human = "w";   // you always play White, the computer Black
 
   render();
   if (!over() && c.turn() !== G.human) engineMove();   // Black to move first: the engine starts

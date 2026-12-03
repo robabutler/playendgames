@@ -1,4 +1,4 @@
-/* playendgames+ – js/storage.js (v2.4)
+/* playendgames+ – js/storage.js
    Daily streak and tries (saved in this browser).
    One of the app's script files, loaded in order by index.html (see the list there). */
 

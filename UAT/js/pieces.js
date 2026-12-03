@@ -1,4 +1,4 @@
-/* playendgames+ – js/pieces.js (v2.4)
+/* playendgames+ – js/pieces.js
    Piece images: the "cburnett" set (Colin M.L. Burnett, BSD), and piece names for screen readers.
    One of the app's script files, loaded in order by index.html (see the list there). */
 

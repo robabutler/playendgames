@@ -1,4 +1,4 @@
-/* playendgames+ – js/controls.js (v2.4)
+/* playendgames+ – js/controls.js
    Buttons, screens (Settings, Choose endgame, board editor, About, How to play) and sharing.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -7,9 +7,9 @@
    ===================================================================== */
 // Board and toolbar
 $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
-// Home (v1.73): back to the start screen. A game left with at least one move played (and no
+// Home: back to the start screen. A game left with at least one move played (and no
 // result yet) counts as a try, and the board goes back to the position's starting point.
-// v1.74: leaving "Watch solution" stops it and resets the board (not a try).
+// Leaving "Watch solution" stops it and resets the board (not a try).
 $("#home").addEventListener("click", () => {
   if (G.watch) loadFen(G.fen0 || TODAY.fen);
   else if (G.chess && G.chess.history().length && !G.endShown) {
@@ -23,7 +23,7 @@ $("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.
 
 // Start screen: "Position D1 · Tried 3 times" (tries at today's position)
 function startMeta(){
-  // Streak line (v1.63): only from a 2-day streak that is still alive (played today or yesterday).
+  // Streak line: only from a 2-day streak that is still alive (played today or yesterday).
   // Bold while today's game is still to play, muted once it's done.
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const r = readStreak(), el = $("#st-streak"), alive = r.last === t || r.last === y;
@@ -47,7 +47,7 @@ $("#slip-on").addEventListener("click", () => {
   if (over() && !G.endShown) showEnd(G.chess);
 });
 
-/* Restart (v1.54): top-left of the game screen. Asks first if a move has been played,
+/* Restart: top-left of the game screen. Asks first if a move has been played,
    then starts the position again. Counts as a try, like Resign did. */
 function restartGame(){
   closeRestart();
@@ -74,7 +74,7 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
-// Time (v1.76): "With 5 minute clock" by default; "No clock" is remembered in this browser ("pe-clock" = "off").
+// Time: "With 5 minute clock" by default; "No clock" is remembered in this browser ("pe-clock" = "off").
 // Read when the next game starts, so a game in progress keeps its clock.
 (function(){
   const sel = $("#clockset");
@@ -85,7 +85,7 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
-// Show White's best move: Off by default (v1.70), remembered in this browser ("pe-best" = "on")
+// Show White's best move: Off by default, remembered in this browser ("pe-best" = "on")
 (function(){
   const sel = $("#bestmv");
   sel.value = "off";
@@ -101,7 +101,7 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || TODAY.fen); }));
-$("#endwatch").addEventListener("click", watchSolution);   // v1.74
+$("#endwatch").addEventListener("click", watchSolution);
 $("#seeres").addEventListener("click", () => {
   if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
   seeResult();
@@ -110,7 +110,7 @@ const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endsha
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if ($("#howto").classList.contains("show")) closeHowto();   // v1.80: How to play sits on top
+  if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
   else if ($("#edit").classList.contains("show")) closeEditor();
@@ -147,9 +147,8 @@ function miniBoard(fen){
 function openPick(){
   const g = $("#pick-grid");
   if (!g.children.length) {
-    const opts = EXAMPLES;   // v2.4: from js/positions.js (was a hidden list in Settings)
+    const opts = EXAMPLES;   // From js/positions.js (was a hidden list in Settings)
     // The two set-up cards come first, then a board for each example
-    // v1.68: "Your own position" removed (paste a FEN in Set up a position instead)
     g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
       + opts.map(o => `<button class="pk" type="button" data-fen="${o.fen}">${miniBoard(o.fen)}`
       + `<span class="nm">${o.name}</span><span class="tm">${o.fen.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
@@ -168,7 +167,7 @@ function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pic
 /* =====================================================================
    BOARD EDITOR
    E.b holds the pieces by square ("e1": "wk"); E.sel is the tray choice
-   ("wq", or "x" for the eraser). Cleared every time the editor opens (v1.68).
+   ("wq", or "x" for the eraser). Cleared every time the editor opens.
    ===================================================================== */
 const E = {b: {}, sel: null, flip: false};
 const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
@@ -223,7 +222,7 @@ function edRender(){
 }
 function openEditor(){
   G.edFrom = document.activeElement;
-  E.b = {}; E.sel = null;   // v1.68: always start with an empty board
+  E.b = {}; E.sel = null;   // Always start with an empty board
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
   edRender();
   if (!E.sel) edMsg("Tap a piece below, then tap squares to place it.");
@@ -251,7 +250,7 @@ $("#ed-board").addEventListener("click", e => {
   const pr = edRender();
   edMsg(pr && Object.keys(E.b).length > 1 ? pr : (E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + "."), !!pr && Object.keys(E.b).length > 1);
 });
-/* v1.67: paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
+/* Paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
    The pieces go on the board so they can be checked or changed before Play; positions are
    always White to move, so a Black-to-move FEN is switched to White (with a note). */
 function edLoadFen(raw){
@@ -295,7 +294,7 @@ $("#ed-play").addEventListener("click", () => {
   loadFen(fen);
   if (!G.err) toBoard(); else edMsg(G.err, true);
 });
-/* v1.81: the corner buttons on Settings, Choose endgame and About are Home buttons: they close
+/* The corner buttons on Settings, Choose endgame and About are Home buttons: they close
    every screen opened from the start screen (How to play, About, Settings, the editor, Choose endgame)
    and show the start screen. Set up a position has a back arrow instead (back to Choose endgame);
    How to play keeps its ✕ because it is a pop-up. */
@@ -328,7 +327,7 @@ $("#about-close").addEventListener("click", closeAbout);
 $("#about-x").addEventListener("click", goHome);
 $("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
 
-/* How to play (v1.80): open from the "?" button on the start screen or the link on About;
+/* How to play: open from the "?" button on the start screen or the link on About;
    Got it, the x, Escape or tapping outside closes it. Opening it marks it as seen in this
    browser ("pe-howto"), so it only opens by itself on the first visit. */
 function openHowto(){
@@ -355,7 +354,7 @@ $("#endshare").addEventListener("click", async () => {
   const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); };
   try { if (navigator.share) { await navigator.share({text: text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   // Copy as both plain text and HTML (each line ending in <br>), so mail apps that paste
-  // the formatted version keep the line breaks too (v1.61)
+  // the formatted version keep the line breaks too
   try {
     if (window.ClipboardItem && navigator.clipboard.write) {
       const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

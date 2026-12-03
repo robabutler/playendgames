@@ -1,4 +1,4 @@
-/* playendgames+ – js/engine.js (v2.4)
+/* playendgames+ – js/engine.js
    Stockfish and the built-in engine.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -66,7 +66,7 @@ const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
     const an = sfWorker(["setoption name UCI_LimitStrength value false"]);
     Engine.ready = Promise.all([play.ready, an.ready]).then(() => { Engine.kind = "stockfish"; showEngine(); });
     // Beginner / Intermediate / Master: limited to the chosen Elo (Stockfish allows 1320–3190).
-    // Grandmaster: no limit. v1.71: Stockfish can't go below 1320, so Beginner (1200) plays at
+    // Grandmaster: no limit. Stockfish can't go below 1320, so Beginner (1200) plays at
     // 1320 with a tenth of the thinking time (100 ms), which makes it a little weaker again.
     Engine.play = (fen, elo) => Engine.ready.then(() => play.run((elo === Infinity
         ? ["setoption name UCI_LimitStrength value false"]

@@ -5,7 +5,7 @@
   A chess endgame trainer: load any position from a FEN, play it out
   against the engine, and get each move rated.
 
-  Files (all sit together; split up in v2.1–v2.3)
+  Files (all sit together)
     index.html   – this page: page settings, the screens (body), the version number
     style.css    – all the styles (colours, layout, every screen)
     chess.js     – chess.js rules library (BSD 2-Clause, never edited)
@@ -53,7 +53,7 @@
 <!-- Share previews on X (Twitter) -->
 <meta name="twitter:card" content="summary_large_image">
 
-<!-- Icons: browser tab and iPhone home screen (files next to this page; the tab icon was embedded until v2.3) -->
+<!-- Icons: browser tab and iPhone home screen (files next to this page) -->
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <!-- Colour of the browser bar on phones (dark blue accent) -->
@@ -62,8 +62,8 @@
 <!-- Apply the saved board colours before the page draws (no flash of the default) -->
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
-<!-- All the page's styles (v2.1: moved out of this page into style.css; "?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=2.4">
+<!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
+<link rel="stylesheet" href="style.css?v=2.5">
 </head>
 
 <body>
@@ -76,7 +76,7 @@
   <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
   </button>
-  <!-- How to play (v1.80): top-left, opposite the account button -->
+  <!-- How to play: top-left, opposite the account button -->
   <button class="gear help" id="help" type="button" aria-label="How to play" title="How to play">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4.1"/><path d="M12 17.6h.01"/></svg>
   </button>
@@ -87,9 +87,9 @@
     <button class="st-btn st-play" id="st-play" type="button">Today’s endgame</button>
     <button class="st-btn st-alt" id="st-alt" type="button">Choose endgame</button>  <!-- opens the position picker -->
     <div class="st-meta">
-      <div id="st-date"></div>  <!-- today's position, described (v1.62; was the date) -->
+      <div id="st-date"></div>  <!-- today's position, described -->
       <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
-      <div id="st-streak" hidden></div>  <!-- v1.63: "5 day streak", shown from 2 days -->
+      <div id="st-streak" hidden></div>  <!-- "5 day streak", shown from 2 days -->
     </div>
     <!-- Plain description: readable by search engines and link previews without running the script -->
     <p class="st-desc sr-only">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
@@ -108,13 +108,13 @@
 
     <!-- Info panel: stats row, rating tally, move list.
          The script moves this whole panel onto the result screen when a game ends. -->
-    <!-- Top bar (v1.52): Home button in the top-right corner, above the info panel.
+    <!-- Top bar: Home button in the top-right corner, above the info panel.
          Home goes back to the start screen (Today’s endgame starts today’s position fresh). -->
     <div class="topbar">
-      <!-- Restart (v1.54): asks first, then starts this position again (counts as a try once a move is played) -->
+      <!-- Restart: asks first, then starts this position again (counts as a try once a move is played) -->
       <button class="gear" id="rs" type="button" aria-label="Restart this position" title="Restart">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
-        <span class="ub" id="rsn" hidden>0</span>   <!-- v1.60: completed tries at today's position -->
+        <span class="ub" id="rsn" hidden>0</span>   <!-- Completed tries at today's position -->
       </button>
       <button class="gear" id="home" type="button" aria-label="Home" title="Home">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
@@ -130,7 +130,7 @@
         <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span></div>
       </div>
       <div id="tally" aria-label="Move ratings this game"></div>
-      <!-- "Oh no…" box (v1.45): your move turned a winning position into a draw or a loss.
+      <!-- "Oh no…" box: your move turned a winning position into a draw or a loss.
            Covers this whole info panel, same size. The button takes the move back,
            or offers Restart when no takebacks are left. -->
       <div id="slip" role="alert" hidden>
@@ -145,7 +145,7 @@
           <button class="st-btn st-alt" id="slip-on" type="button">Play on</button>
         </div>
       </div>
-      <!-- Restart confirm (v1.54): covers the info panel like the Oops box; the clock pauses -->
+      <!-- Restart confirm: covers the info panel like the Oops box; the clock pauses -->
       <div id="rsc" role="dialog" aria-label="Restart" hidden>
         <p class="sl-h">Start this position again?</p>
         <p class="sl-s">It counts as a try.</p>
@@ -178,7 +178,7 @@
      One small board per example position; tap one to play it.
      ===================================================================== -->
 <div id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-t">
-  <button class="gear ab-x" id="pick-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+  <button class="gear ab-x" id="pick-x" type="button" aria-label="Home" title="Home">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
@@ -193,7 +193,7 @@
      then tap squares to place it; tap it again on a square to remove it.
      ===================================================================== -->
 <div id="edit" role="dialog" aria-modal="true" aria-labelledby="ed-t">
-  <button class="gear ab-x" id="ed-x" type="button" aria-label="Back to Choose endgame" title="Back">   <!-- v1.81: back arrow (was ✕): goes back one step -->
+  <button class="gear ab-x" id="ed-x" type="button" aria-label="Back to Choose endgame" title="Back">   <!-- back arrow: goes back one step -->
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
   </button>
   <div class="card">
@@ -203,7 +203,7 @@
     <div id="ed-board" role="grid" aria-label="Board editor"></div>
     <div class="ed-tray" id="ed-tray" aria-label="Pieces"></div>
     <button class="st-btn st-play" id="ed-play" type="button">Play</button>
-    <!-- v1.67: the FEN box is editable. Paste a FEN (or type one and tap Load FEN) to put
+    <!-- The FEN box is editable. Paste a FEN (or type one and tap Load FEN) to put
          that position on the board above; it always shows the board's current FEN otherwise. -->
     <label class="ed-lbl" for="ed-fen">Paste a FEN to set up the board</label>
     <div class="ed-row">
@@ -221,7 +221,7 @@
      ===================================================================== -->
 <div id="settings" role="dialog" aria-modal="true" aria-labelledby="set-t">
   <!-- Home, pinned to the top-right corner -->
-  <button class="gear ab-x" id="set-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+  <button class="gear ab-x" id="set-x" type="button" aria-label="Home" title="Home">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
@@ -230,14 +230,14 @@
     <h2 id="set-t">Settings</h2>
     <p class="ab-ver set-acct">Accounts coming soon</p>
     <!-- ===================================================================
-         SETTINGS PANEL. v2.4: today's position and the Choose endgame boards
-         are in js/positions.js (they used to be hidden here).
+         SETTINGS PANEL. Today's position and the Choose endgame boards
+         are in js/positions.js.
          =================================================================== -->
     <section class="panel" aria-label="Setup">
       <!-- How strong the engine is, board colours, best-move display, time (you always play White) -->
       <div class="opts">
         <label for="lvl">Opponent strength
-          <select id="lvl"><option value="1200">Beginner (1200)</option><option value="1700">Intermediate (1700)</option><option value="2200" selected>Master (2200)</option><option value="full">Grandmaster (full strength)</option></select>   <!-- v1.71 -->
+          <select id="lvl"><option value="1200">Beginner (1200)</option><option value="1700">Intermediate (1700)</option><option value="2200" selected>Master (2200)</option><option value="full">Grandmaster (full strength)</option></select>
         </label>
         <label for="board-col">Board colours
           <select id="board-col">
@@ -254,8 +254,8 @@
         <label for="bestmv">Show White’s best move
           <select id="bestmv"><option value="on">On</option><option value="off" selected>Off</option></select>
         </label>
-        <!-- v1.76: Time. "With 5 minute clock" counts down from 5:00 (loss on time at 0:00);
-             "No clock" has no time limit and the Time figure counts up, as before v1.75.
+        <!-- Time. "With 5 minute clock" counts down from 5:00 (loss on time at 0:00);
+             "No clock" has no time limit and the Time figure counts up.
              Saved in this browser as "pe-clock" ("off" for No clock). Applies from the next game. -->
         <label for="clockset">Time
           <select id="clockset"><option value="on" selected>With 5 minute clock</option><option value="off">No clock</option></select>
@@ -281,16 +281,16 @@
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
     <div class="lg-tag">MASTER THE FINISH · DAILY</div>
     <h2 id="endt"></h2>     <!-- result and try: "Win 3rd try" / "Draw 1st try" / "Loss 2nd try" -->
-    <p id="endd"></p>       <!-- reason: "Checkmate" / "Stalemate" … (v1.79: no full stop) -->
+    <p id="endd"></p>       <!-- reason: "Checkmate" / "Stalemate" … (no full stop) -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
-    <p id="ende"></p>       <!-- streak line (v1.79: no full stop) -->
+    <p id="ende"></p>       <!-- streak line (no full stop) -->
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
       <button class="st-btn st-alt" id="endagain" type="button">Play again</button>
-      <!-- v1.74: the engine at full strength plays both sides from the start position to the end.
+      <!-- The engine at full strength plays both sides from the start position to the end.
            Shown or hidden by watchAvailable() (always shown for now). -->
-      <button class="st-share st-watch" id="endwatch" type="button">Watch a solution</button>   <!-- v1.84: "a solution" (was "Watch solution") -->
+      <button class="st-share st-watch" id="endwatch" type="button">Watch a solution</button>
     </div>
   </div>
 </div>
@@ -301,7 +301,7 @@
      ===================================================================== -->
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="about-t">
   <!-- Home, pinned to the top-right corner while the page scrolls -->
-  <button class="gear ab-x" id="about-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+  <button class="gear ab-x" id="about-x" type="button" aria-label="Home" title="Home">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
@@ -311,7 +311,7 @@
     <p class="ab-lead">Load any position, play it out against the engine, and see how accurately you finished it.</p>
     <p class="ab-ver">Version <span id="ab-ver"></span></p>
     <p class="ab-ver">Engine <span id="ab-eng">starting…</span></p>  <!-- filled in from APP_VERSION in the script -->
-    <button class="st-share ab-how" id="about-how" type="button">New here? How to play</button>  <!-- v1.80 -->
+    <button class="st-share ab-how" id="about-how" type="button">New here? How to play</button>
 
     <!-- Credits: one line per third-party part of the app -->
     <h3>Credits</h3>
@@ -378,7 +378,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 
 <!-- =====================================================================
-     HOW TO PLAY SCREEN (v1.80). Opened from the "?" button on the start screen
+     HOW TO PLAY SCREEN. Opened from the "?" button on the start screen
      and the link on About; opens by itself the first time someone visits.
      ===================================================================== -->
 <div id="howto" role="dialog" aria-modal="true" aria-labelledby="howto-t">
@@ -406,30 +406,30 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
-     v2.1: in its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=2.4"></script>
+     In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
+<script src="chess.js?v=2.5"></script>
 
 <!-- Settings that differ between the live site and the UAT copy, and the version number.
      Kept here in the page (not in the script files) so the UAT copy and the version tagger only
      ever need this one file. -->
 <script>
-const APP_VERSION = "2.4 (UAT)";   // v2.4: positions in js/positions.js; you always play White                           // shown on the About screen; update with each build
+const APP_VERSION = "2.5 (UAT)";   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "../stockfish-18-lite-single.js";   // UAT: engine files live in the folder above   // Stockfish engine file (js/engine.js uses it)
 </script>
-<!-- The app's own code (v2.3: split out of this page into js/, by job). They must load in this order:
+<!-- The app's own code, one file per job. They must load in this order:
      each file can use what the files above it set up. The "?v=" makes browsers fetch the new
      files after each version: update it with APP_VERSION. -->
-<script src="js/pieces.js?v=2.4"></script>
-<script src="js/positions.js?v=2.4"></script>
-<script src="js/state.js?v=2.4"></script>
-<script src="js/screen.js?v=2.4"></script>
-<script src="js/clock.js?v=2.4"></script>
-<script src="js/moves.js?v=2.4"></script>
-<script src="js/engine.js?v=2.4"></script>
-<script src="js/analysis.js?v=2.4"></script>
-<script src="js/results.js?v=2.4"></script>
-<script src="js/storage.js?v=2.4"></script>
-<script src="js/controls.js?v=2.4"></script>
-<script src="js/startup.js?v=2.4"></script>
+<script src="js/pieces.js?v=2.5"></script>
+<script src="js/positions.js?v=2.5"></script>
+<script src="js/state.js?v=2.5"></script>
+<script src="js/screen.js?v=2.5"></script>
+<script src="js/clock.js?v=2.5"></script>
+<script src="js/moves.js?v=2.5"></script>
+<script src="js/engine.js?v=2.5"></script>
+<script src="js/analysis.js?v=2.5"></script>
+<script src="js/results.js?v=2.5"></script>
+<script src="js/storage.js?v=2.5"></script>
+<script src="js/controls.js?v=2.5"></script>
+<script src="js/startup.js?v=2.5"></script>
 </body>
 </html>

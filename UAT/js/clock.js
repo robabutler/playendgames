@@ -1,17 +1,17 @@
-/* playendgames+ – js/clock.js (v2.4)
+/* playendgames+ – js/clock.js
    The game clock.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
 /* =====================================================================
    4. GAME CLOCK
    Starts on the first move, stops at game end, restarts after an undo.
-   v1.75: counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
+   Counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
    thinks too, and pauses while the Oops box or the Restart question shows.
    At 0:00 the game ends as a loss on time; the last 30 seconds show in red.
    No clock while "Watch solution" plays.
    COUNTDOWN ON / OFF
-   v1.76: the player chooses in Settings > Time: "With 5 minute clock" (the default)
-   or "No clock" (no limit; the Time figure counts up as it did before v1.75).
+   The player chooses in Settings > Time: "With 5 minute clock" (the default)
+   or "No clock" (no limit; the Time figure counts up).
    The choice is saved in this browser as "pe-clock" and is read when each game
    starts (G.limit), so changing it never affects a game in progress.
    To switch the countdown off for everyone, set CLOCK_LIMIT to 0: the Time setting
@@ -20,7 +20,7 @@
    ===================================================================== */
 const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
 const CLOCK_LOW = 30;      // seconds left when the clock turns red
-/* v1.77: the clock stops while Black (the engine) is thinking, so it only counts your own
+/* The clock stops while Black (the engine) is thinking, so it only counts your own
    thinking time. Applies to both Time settings. While stopped for any reason (Black's move,
    the Oops box, the Restart question) the label above the figure reads "Paused" and the
    figure is dimmed. Set to false to let the clock run during Black's moves again. */
@@ -29,11 +29,11 @@ const CLOCK_PAUSE_FOR_BLACK = true;
 function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
 function tick(){
   const c = G.chess; if (!c) return;
-  if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }   // v1.74/v1.75
-  // v1.77: is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
+  if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }
+  // Is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
   const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy;
   const held = G.paused || G.confirming || blackMove;
-  // v1.75: time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
+  // Time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
   if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
       && !held && Date.now() - G.t0 >= G.limit * 1000) {
     G.timeUp = true; G.tEnd = G.t0 + G.limit * 1000;
@@ -41,16 +41,16 @@ function tick(){
     render();
   }
   if (G.t0 !== null) {
-    if (c.game_over() || held) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end; paused while Black thinks (v1.77), the Oops box or the Restart question shows
+    if (c.game_over() || held) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end; paused while Black thinks, the Oops box or the Restart question shows
     else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
   $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
-  // v1.77: show that the clock is paused (only once it has started, and not after the game ends)
+  // Show that the clock is paused (only once it has started, and not after the game ends)
   const showPaused = G.t0 !== null && held && !c.game_over();
   if (showPaused) $("#clock").dataset.paused = ""; else delete $("#clock").dataset.paused;
   $("#clk-lb").textContent = showPaused ? "Paused" : "Time";
-  // v1.78: once the game is over (result screen, and the board behind it) the Time figure always
+  // Once the game is over (result screen, and the board behind it) the Time figure always
   // shows the time taken, never the time left, in the normal colour
   if (G.limit && !c.game_over()) {
     // Countdown: whole seconds left, rounded up so it shows 5:00 until a full second has gone

@@ -1,4 +1,4 @@
-/* playendgames+ – js/analysis.js (v2.4)
+/* playendgames+ – js/analysis.js
    Analysis, move ratings and the Oops box.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -23,7 +23,7 @@ function analyse(fen){
 // Known analysis of ply i of this game (0 = start position), or null if still running
 function anAt(i){
   const L = G.fens.length - 1;
-  if (i === L && G.chess.rulesOver()) return {s: G.chess.in_checkmate() ? -100000 : 0, best: null};   // v1.75: rulesOver, so a loss on time still rates the last move   // final position
+  if (i === L && G.chess.rulesOver()) return {s: G.chess.in_checkmate() ? -100000 : 0, best: null};   // RulesOver, so a loss on time still rates the last move   // final position
   return G.an[fenKey(G.fens[i])] || null;
 }
 
@@ -37,7 +37,7 @@ function requestAnalysis(){
 function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
 
 /* =====================================================================
-   7a. OOPS BOX  (v1.45, trigger changed in v1.50)
+   7a. OOPS BOX  
    When one of your moves is rated Inaccuracy, Mistake or Blunder, the box
    covers the info panel at the top once Black has replied (straight away
    if the game ended on your move, or when you play both sides), and the
@@ -64,7 +64,7 @@ function myLastPly(){
 /* What the box should say for your latest move, or null if it shouldn't show
    (good move, still analysing, Black hasn't replied yet, or closed with Play on) */
 function oops(){
-  if (G.timeUp) return null;   // v1.75: no takeback offer once time is up
+  if (G.timeUp) return null;   // No takeback offer once time is up
   const k = myLastPly(), L = G.fens.length - 1;
   if (!k || G.slipOff === k) return null;
   const r = rateAt(k);
@@ -85,7 +85,7 @@ function holdEnd(){ return !G.forceEnd && !!oops(); }
 function updateSlip(){
   const box = $("#slip");
   if (!box || !G.chess) return;
-  const o = G.watch ? null : oops();   // v1.74: never while watching the solution
+  const o = G.watch ? null : oops();   // Never while watching the solution
   box.hidden = !o;
   G.paused = !!o;   // the clock stands still while the box shows (see tick)
   if (!o) return;

@@ -1,4 +1,4 @@
-/* playendgames+ – js/results.js (v2.4)
+/* playendgames+ – js/results.js
    End of game, Watch a solution and the share text.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -8,31 +8,31 @@
    ===================================================================== */
 function showEnd(c){
   const box = $("#end"), see = $("#seeres");
-  // v1.74: while the solution plays (and once it has finished) there is no result screen,
+  // While the solution plays (and once it has finished) there is no result screen,
   // and no streak or try is counted. Restart, Home or Today's endgame leave it.
   if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); see.hidden = true; return; }
   if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
   see.hidden = false;
   if (G.endShown) return;   // only fill it in once per game
-  // v1.45: the game ended on a move that threw away a win. Hold the result screen (and the
+  // The game ended on a move that threw away a win. Hold the result screen (and the
   // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
 
-  // Streak (v1.79: no full stop at the end)
+  // Streak (no full stop at the end)
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
   const sr = readStreak();
   $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
 
-  // Result and reason (v1.79: the reason line has no full stop at the end)
+  // Result and reason (no full stop at the end of the reason line)
   // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
   let t, d;
   const me = G.human;
-  if (G.timeUp) { t = "Loss"; d = "Time ran out"; }   // v1.75
+  if (G.timeUp) { t = "Loss"; d = "Time ran out"; }
   else if (c.in_checkmate()) {
     t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate";
-    // v1.55: a win says how many takebacks were used, e.g. "Checkmate with 2 takebacks"
+    // A win says how many takebacks were used, e.g. "Checkmate with 2 takebacks"
     const tbu = 3 - G.undos;
     if (t === "Win" && tbu > 0) d = "Checkmate with " + tbu + (tbu === 1 ? " takeback" : " takebacks");
   }
@@ -41,7 +41,7 @@ function showEnd(c){
     d = c.in_stalemate() ? "Stalemate" : c.insufficient_material() ? "Insufficient material" : c.in_threefold_repetition() ? "Threefold repetition" : "Fifty-move rule";
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
-  $("#endwatch").hidden = !watchAvailable();   // v1.74: "Watch solution" link
+  $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
 
   // Time, moves and accuracy (hidden lines, used by Share result)
   tick();
@@ -58,7 +58,7 @@ function showEnd(c){
 }
 
 /* =====================================================================
-   8a. WATCH SOLUTION  (v1.74, link on the result screen under Play again)
+   8a. WATCH SOLUTION  (link on the result screen under Play again)
    The board goes back to the starting position and Stockfish at full
    strength plays both White and Black, one move every WATCH_MS or so,
    until mate or a draw. You can't move meanwhile; it doesn't count as a
@@ -99,7 +99,7 @@ function watchStep(v){
   });
 }
 
-// Text for "Share result" (v1.57)
+// Text for "Share result"
 /* Example:
      playendgames.com
      ➕rating 72%             (‼️ added at 90% or more, ❗ at 80% or more)
@@ -107,18 +107,18 @@ function watchStep(v){
      🎯 accuracy 100%
      ⏱️ time 0:10
      🔁 2 ⬅️ 1 🎚️ 3           (🔁 which try this was at today's position · ⬅️ takebacks used ·
-                              🎚️ opponent level, v1.72: 1 Beginner · 2 Intermediate · 3 Master · 4 Grandmaster)
+                              🎚️ opponent level: 1 Beginner · 2 Intermediate · 3 Master · 4 Grandmaster)
      ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
-// POSITION_ID and POSITION_NAME: today's position, from js/positions.js (v2.4)
+// POSITION_ID and POSITION_NAME: today's position, from js/positions.js
 const SITE = "playendgames.com";
-/* Line break for the share text (v1.61): CR LF, the standard for email, so line breaks
-   survive when the text is pasted or shared into a mail app (plain "\n" was being lost). */
+/* Line break for the share text: CR LF, the standard for email, so line breaks
+   survive when the text is pasted or shared into a mail app. */
 const NL = "\r\n";
 function shareText(){
   // Result from your side (White when you play both sides); the side to move is the side mated
   const c = G.chess, me = G.human;
   let res = "";
-  if (G.timeUp) res = "loss on time 😱";   // v1.75
+  if (G.timeUp) res = "loss on time 😱";
   else if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
   else if (c.game_over()) res = "draw 🤦‍♂️";
   const a = whiteAccuracy(), p = plusRating(a);
@@ -136,7 +136,7 @@ function shareText(){
   ].filter(Boolean).join(NL);
 }
 
-// Opponent level 1–4 for the share text (v1.72), from Opponent strength in Settings
+// Opponent level 1–4 for the share text, from Opponent strength in Settings
 function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[$("#lvl").value] || 3; }
 
 /* One square per move you made, first move first:
