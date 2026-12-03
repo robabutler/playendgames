@@ -6,8 +6,9 @@ Runs on every pull request (see .github/workflows/checks.yml), and can be run by
 
     pip install playwright pillow
     python -m playwright install chromium
-    python tests/check.py --site . --page /UAT/                 # checks only
-    python tests/check.py --site NEW --base OLD --page /UAT/    # checks + compare screens with OLD
+    python tests/check.py --site .                   # checks only
+    python tests/check.py --site NEW --base OLD      # checks + compare screens with OLD
+    (--page / --base-page: where the page is within each site, if not at the top, e.g. /UAT/)
 
 What it checks
   1. Screens: takes a screenshot of every screen (start, How to play, game, Settings,
@@ -267,14 +268,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
     ap.add_argument("--base", help="folder with the version to compare screens with")
-    ap.add_argument("--page", default="/", help="address of the page within the site, e.g. /UAT/")
+    ap.add_argument("--page", default="/", help="address of the page within the site being checked")
+    ap.add_argument("--base-page", help="address of the page within the base site (default: same as --page)")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     new_url = serve(args.site) + args.page
     with sync_playwright() as p:
         browser = p.chromium.launch()
         if args.base:
-            compare_screens(browser, serve(args.base) + args.page, new_url)
+            compare_screens(browser, serve(args.base) + (args.base_page or args.page), new_url)
         else:
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
