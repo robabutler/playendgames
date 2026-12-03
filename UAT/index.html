@@ -305,7 +305,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* =====================================================================
    8. FULL-SCREEN OVERLAYS  (start screen and end-of-game screen)
    ===================================================================== */
-#start,#end,#about,#settings{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#start,#end,#about,#settings,#howto{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 
 /* Pill buttons used on both screens */
 .st-btn{width:min(230px,100%);height:48px;border-radius:999px;font:600 1.05rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
@@ -390,6 +390,21 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #about .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #about .st-btn{height:44px}
 
+/* --- How to play screen (v1.80): same layout as About. Opened from the "?" button on the
+   start screen and the link on About; opens by itself on the first visit ("pe-howto") --- */
+#howto{z-index:72;display:none}                 /* above About, so the link on About opens on top */
+#howto.show{display:flex}
+#howto .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
+#howto .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
+#howto .lg-tag{margin-bottom:16px}
+#howto h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+#howto .ab-cred{margin-top:8px}
+#howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
+#howto .st-btn{height:44px}
+/* "?" button: top-left of the start screen, opposite the account button */
+#start .help{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#about .ab-how{margin:2px 0 0;font-size:.9rem}   /* "New here? How to play" link on About */
+
 /* --- Settings screen: same layout as About, holding the setup panel --- */
 #settings{z-index:65;display:none}              /* above the start screen, below About */
 #settings.show{display:flex}
@@ -463,6 +478,10 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
   <!-- Account: opens Settings for now; sign-in / your account will go here once accounts exist -->
   <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+  </button>
+  <!-- How to play (v1.80): top-left, opposite the account button -->
+  <button class="gear help" id="help" type="button" aria-label="How to play" title="How to play">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4.1"/><path d="M12 17.6h.01"/></svg>
   </button>
   <div class="st-in">
     <!-- Main page heading for search engines; styled to look exactly like the logo -->
@@ -760,6 +779,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <p class="ab-lead">Load any position, play it out against the engine, and see how accurately you finished it.</p>
     <p class="ab-ver">Version <span id="ab-ver"></span></p>
     <p class="ab-ver">Engine <span id="ab-eng">starting…</span></p>  <!-- filled in from APP_VERSION in the script -->
+    <button class="st-share ab-how" id="about-how" type="button">New here? How to play</button>  <!-- v1.80 -->
 
     <!-- Credits: one line per third-party part of the app -->
     <h3>Credits</h3>
@@ -821,6 +841,34 @@ Full licence text: https://openfontlicense.org</pre>
 
     <div class="row">
       <button class="st-btn st-play" id="about-close" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     HOW TO PLAY SCREEN (v1.80). Opened from the "?" button on the start screen
+     and the link on About; opens by itself the first time someone visits.
+     ===================================================================== -->
+<div id="howto" role="dialog" aria-modal="true" aria-labelledby="howto-t">
+  <button class="gear ab-x" id="howto-x" type="button" aria-label="Close How to play">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="card">
+    <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+    <div class="lg-tag">MASTER THE FINISH · DAILY</div>
+    <h2 id="howto-t">How to play</h2>
+    <p class="ab-lead">A new endgame every day. You play White against the engine and finish the game.</p>
+    <dl class="ab-cred">
+      <div><dt>The goal</dt><dd>Play the position out to the end. Most positions are a win for White, so aim to checkmate the black king. If a win isn’t there, a draw beats a loss.</dd></div>
+      <div><dt>Moving</dt><dd>Tap a piece, then tap the square to move it to. Pawns always become a queen. While Black is thinking you can set up your next move; it’s played as soon as Black has moved.</dd></div>
+      <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out, you lose. Prefer no clock? Change Time in Settings.</dd></div>
+      <div><dt>Move ratings</dt><dd>Every move you make is rated Best, Excellent, Good, Inaccuracy, Mistake or Blunder. The squares under the board show them as ✅ 🟩 🟨 🟥.</dd></div>
+      <div><dt>Oops and takebacks</dt><dd>After an inaccuracy, mistake or blunder, a box tells you how the game now stands. Take the move back (3 takebacks a game) or play on.</dd></div>
+      <div><dt>Your score</dt><dd><b>+rating</b> is your accuracy, less 5 for each takeback and 1 for each earlier try at today’s endgame.</dd></div>
+      <div><dt>Every day</dt><dd>Play daily to build a streak and share your result with friends. Choose endgame has more positions, or set up your own.</dd></div>
+    </dl>
+    <div class="row">
+      <button class="st-btn st-play" id="howto-close" type="button">Got it</button>
     </div>
   </div>
 </div>
@@ -2584,7 +2632,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.79 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.80 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3872,7 +3920,8 @@ const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endsha
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
+  if ($("#howto").classList.contains("show")) closeHowto();   // v1.80: How to play sits on top
+  else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
   else if ($("#edit").classList.contains("show")) closeEditor();
   else if ($("#pick").classList.contains("show")) closePick();
@@ -4081,6 +4130,26 @@ $("#about-close").addEventListener("click", closeAbout);
 $("#about-x").addEventListener("click", closeAbout);
 $("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
 
+/* How to play (v1.80): open from the "?" button on the start screen or the link on About;
+   Got it, the x, Escape or tapping outside closes it. Opening it marks it as seen in this
+   browser ("pe-howto"), so it only opens by itself on the first visit. */
+function openHowto(){
+  G.howFrom = document.activeElement;
+  try { localStorage.setItem("pe-howto", "seen"); } catch (e) {}
+  $("#howto").classList.add("show");
+  $("#howto").scrollTop = 0;
+  $("#howto-x").focus({preventScroll: true});
+}
+function closeHowto(){
+  $("#howto").classList.remove("show");
+  if (G.howFrom && G.howFrom !== document.body) G.howFrom.focus(); else $("#st-play").focus();
+}
+$("#help").addEventListener("click", openHowto);
+$("#about-how").addEventListener("click", openHowto);
+$("#howto-x").addEventListener("click", closeHowto);
+$("#howto-close").addEventListener("click", closeHowto);
+$("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });
+
 // Share result: phone share sheet if available, otherwise copy to clipboard
 $("#endshare").addEventListener("click", async () => {
   const text = shareText(), btn = $("#endshare");
@@ -4130,6 +4199,10 @@ $("#endshare").addEventListener("click", async () => {
   });
   $("#st-alt").addEventListener("click", openPick);   // boards to pick from
   $("#st-play").focus();
+  // v1.80: first visit in this browser: show How to play over the start screen
+  let seen = true;
+  try { seen = !!localStorage.getItem("pe-howto"); } catch (e) {}
+  if (!seen) openHowto();
 })();
 
 // Move the info panel onto the result screen while it is open, and back afterwards
