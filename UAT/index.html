@@ -612,8 +612,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      One small board per example position; tap one to play it.
      ===================================================================== -->
 <div id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-t">
-  <button class="gear ab-x" id="pick-x" type="button" aria-label="Close">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <button class="gear ab-x" id="pick-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <h2 id="pick-t">Choose endgame</h2>
@@ -627,8 +627,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      then tap squares to place it; tap it again on a square to remove it.
      ===================================================================== -->
 <div id="edit" role="dialog" aria-modal="true" aria-labelledby="ed-t">
-  <button class="gear ab-x" id="ed-x" type="button" aria-label="Close">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <button class="gear ab-x" id="ed-x" type="button" aria-label="Back to Choose endgame" title="Back">   <!-- v1.81: back arrow (was ✕): goes back one step -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
   </button>
   <div class="card">
     <h2 id="ed-t">Set up a position</h2>
@@ -654,9 +654,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      strength, board colours, best move, current FEN, flip board, About.
      ===================================================================== -->
 <div id="settings" role="dialog" aria-modal="true" aria-labelledby="set-t">
-  <!-- Close (x), pinned to the top-right corner -->
-  <button class="gear ab-x" id="set-x" type="button" aria-label="Close settings">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <!-- Home, pinned to the top-right corner -->
+  <button class="gear ab-x" id="set-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
@@ -768,9 +768,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      Version, credits, and the full licence texts the credits require.
      ===================================================================== -->
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="about-t">
-  <!-- Close (x), pinned to the top-right corner while the page scrolls -->
-  <button class="gear ab-x" id="about-x" type="button" aria-label="Close About">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <!-- Home, pinned to the top-right corner while the page scrolls -->
+  <button class="gear ab-x" id="about-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
@@ -2632,7 +2632,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.80 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.81 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -4105,9 +4105,18 @@ $("#ed-play").addEventListener("click", () => {
   $("#fen").value = fen; loadFen(fen);
   if (!$("#err").textContent) toBoard(); else edMsg($("#err").textContent, true);
 });
-$("#pick-x").addEventListener("click", closePick);
+/* v1.81: the corner buttons on Settings, Choose endgame and About are Home buttons: they close
+   every screen opened from the start screen (How to play, About, Settings, the editor, Choose endgame)
+   and show the start screen. Set up a position has a back arrow instead (back to Choose endgame);
+   How to play keeps its ✕ because it is a pop-up. */
+function goHome(){
+  ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+  if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
+  $("#st-play").focus();
+}
+$("#pick-x").addEventListener("click", goHome);
 $("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePick(); });
-$("#set-x").addEventListener("click", closeSettings);
+$("#set-x").addEventListener("click", goHome);
 $("#set-done").addEventListener("click", closeSettings);
 $("#settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
 
@@ -4127,7 +4136,7 @@ function closeAbout(){
 $("#st-about").addEventListener("click", openAbout);
 $("#about-open").addEventListener("click", openAbout);
 $("#about-close").addEventListener("click", closeAbout);
-$("#about-x").addEventListener("click", closeAbout);
+$("#about-x").addEventListener("click", goHome);
 $("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
 
 /* How to play (v1.80): open from the "?" button on the start screen or the link on About;
