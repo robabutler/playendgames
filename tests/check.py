@@ -13,8 +13,8 @@ What it checks
   1. Screens: takes a screenshot of every screen (start, How to play, game, Settings,
      Choose endgame, Set up a position, About) at phone and laptop sizes and, if --base
      is given, compares each one pixel by pixel with the same screen in the base version.
-     The version number, the engine name and the evaluation figure are covered over
-     first, since they are expected to change. Differences of a shade or two, too small to
+     The version number, the engine name and the evaluation figure are set to the same
+     fixed text in both first, since they are expected to change. Differences of a shade or two, too small to
      see, are ignored. Any other difference fails the check,
      unless ALLOW_VISUAL_CHANGES=1 is set (the pull request has the label
      "expected-visual-change"), in which case differences are reported but allowed.
@@ -38,8 +38,10 @@ from playwright.sync_api import sync_playwright
 from PIL import Image, ImageChops
 
 SIZES = [("phone", 390, 844), ("laptop", 1366, 900)]
-# Covered over before comparing: they change between versions or from run to run
-MASK = ["#st-about", "#ab-ver", "#ab-eng", "#evn"]
+# Texts that change between versions or from run to run: set to the same fixed text in both
+# versions just before each screenshot. (Covering them with a box isn't enough: with the Inter
+# font "2.7" is a pixel wider than "2.6", so the box itself would differ.)
+STEADY = {"#st-about": "About", "#ab-ver": "0", "#ab-eng": "engine", "#evn": "+0.0"}
 # Screens, in order: (name, clicks to get there from the previous screen)
 SCREENS = [
     ("how-to-play", []),                 # opens by itself on a first visit
@@ -117,7 +119,8 @@ def shoot_all(browser, url, tag, w, h):
             page.wait_for_timeout(900)   # long enough for the card flip on phones
         page.wait_for_timeout(500 if name == "game" else 150)
         path = OUT / f"{tag}-{w}-{name}.png"
-        page.screenshot(path=str(path), mask=[page.locator(s) for s in MASK])
+        page.evaluate("(t) => { for (const [sel, txt] of Object.entries(t)) { const e = document.querySelector(sel); if (e) e.textContent = txt; } }", STEADY)
+        page.screenshot(path=str(path))
         shots[name] = path
     errs = real_errors(page)
     page.close()
