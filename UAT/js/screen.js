@@ -1,4 +1,4 @@
-/* playendgames+ – js/screen.js (v2.3)
+/* playendgames+ – js/screen.js (v2.4)
    Drawing the screen and every readout.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -20,12 +20,12 @@ function render(){
   }
 
   // Build the 64 squares, top-left first (flipped if viewing from Black)
-  const preOn = !G.both && !c.game_over() && c.turn() !== G.human;   // premove shading only while the engine is to move
+  const preOn = !c.game_over() && c.turn() !== G.human;   // premove shading only while the engine is to move
   const targets = G.sel ? legal(G.sel) : (preOn && G.preSel) ? preTargets(G.preSel) : [];
   let html = "";
   for (let ri = 0; ri < 8; ri++) {
     for (let fi = 0; fi < 8; fi++) {
-      const rank = G.flipped ? ri + 1 : 8 - ri, file = G.flipped ? 7 - fi : fi;
+      const rank = 8 - ri, file = fi;   // White at the bottom
       const sq = files[file] + rank, p = c.get(sq);
       const cls = ["sq", (file + rank) % 2 === 1 ? "d" : "l"];             // light or dark square
       if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
@@ -82,7 +82,7 @@ function updateStatus(){
   else if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
   else if (c.in_stalemate()) s = "Draw by stalemate.";
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
-  else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
+  else s = "Your move" + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
   // v1.74: while watching the solution, say so; at the end, show the result
   if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
@@ -191,7 +191,7 @@ function updateTally(){
 function updateEval(){
   const c = G.chess, a = anAt(G.fens.length - 1); let txt = "…";
   if (c.in_checkmate()) txt = c.turn() === "b" ? "1–0" : "0–1";
-  else if (G.timeUp) txt = (G.both ? "w" : G.human) === "b" ? "1–0" : "0–1";   // v1.75: lost on time
+  else if (G.timeUp) txt = "0–1";   // v1.75: lost on time (you play White)
   else if (c.game_over()) txt = "½";
   else if (a) {
     const s = c.turn() === "w" ? a.s : -a.s;

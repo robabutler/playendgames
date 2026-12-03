@@ -1,4 +1,4 @@
-/* playendgames+ – js/results.js (v2.3)
+/* playendgames+ – js/results.js (v2.4)
    End of game, Watch a solution and the share text.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -28,7 +28,7 @@ function showEnd(c){
   // Result and reason (v1.79: the reason line has no full stop at the end)
   // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
   let t, d;
-  const me = G.both ? "w" : G.human;
+  const me = G.human;
   if (G.timeUp) { t = "Loss"; d = "Time ran out"; }   // v1.75
   else if (c.in_checkmate()) {
     t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate";
@@ -49,7 +49,7 @@ function showEnd(c){
   const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = String(sec % 60).padStart(2, "0");
   const time = !sec ? "–" : hh ? hh + ":" + String(mm).padStart(2, "0") + ":" + ss : mm + ":" + ss;   // "–" under a second, as on the clock
   const hist = c.history({verbose:true});
-  const n = G.both ? hist.length : hist.filter(x => x.color === G.human).length;
+  const n = hist.filter(x => x.color === G.human).length;
   $("#ends").textContent = "Time " + time;
 
   // Show after a short pause so you see the final move first
@@ -73,7 +73,7 @@ function watchAvailable(){ return true; }
 function watchSolution(){
   flip(() => {
     $("#end").classList.remove("show");
-    loadFen(G.fen0 || $("#fen").value);
+    loadFen(G.fen0 || TODAY.fen);
     G.watch = true; G.endShown = true;   // endShown: leaving part-way never counts as a try
     render();
     watchStep(G.ver);
@@ -109,15 +109,14 @@ function watchStep(v){
      🔁 2 ⬅️ 1 🎚️ 3           (🔁 which try this was at today's position · ⬅️ takebacks used ·
                               🎚️ opponent level, v1.72: 1 Beginner · 2 Intermediate · 3 Master · 4 Grandmaster)
      ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
-const POSITION_ID = "D1";
-const POSITION_NAME = "Knight+2 pawns vs Bishop";   // v1.62: shown on the start screen; will come from the positions table   // placeholder: will come from the positions table
+// POSITION_ID and POSITION_NAME: today's position, from js/positions.js (v2.4)
 const SITE = "playendgames.com";
 /* Line break for the share text (v1.61): CR LF, the standard for email, so line breaks
    survive when the text is pasted or shared into a mail app (plain "\n" was being lost). */
 const NL = "\r\n";
 function shareText(){
   // Result from your side (White when you play both sides); the side to move is the side mated
-  const c = G.chess, me = G.both ? "w" : G.human;
+  const c = G.chess, me = G.human;
   let res = "";
   if (G.timeUp) res = "loss on time 😱";   // v1.75
   else if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
@@ -147,7 +146,7 @@ function moveRow(perRow){
   const out = [];
   for (let k = 1; k < G.fens.length; k++) {
     const mover = G.fens[k - 1].split(" ")[1];
-    if (!G.both && mover !== G.human) continue;
+    if (mover !== G.human) continue;
     const r = rateAt(k);
     out.push(!r ? "⬜" : r.cls === "best" ? "✅" : r.cls === "inacc" ? "🟨" : r.cls === "mist" || r.cls === "blun" ? "🟥" : "🟩");
   }

@@ -1,4 +1,4 @@
-/* playendgames+ – js/engine.js (v2.3)
+/* playendgames+ – js/engine.js (v2.4)
    Stockfish and the built-in engine.
    One of the app's script files, loaded in order by index.html (see the list there). */
 

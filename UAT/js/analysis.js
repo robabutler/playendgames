@@ -1,4 +1,4 @@
-/* playendgames+ – js/analysis.js (v2.3)
+/* playendgames+ – js/analysis.js (v2.4)
    Analysis, move ratings and the Oops box.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -56,7 +56,7 @@ const LOST_CP = -100;       // under −1.0 after Black's reply: lost
 // Ply reached by your most recent move (0 if you haven't moved yet)
 function myLastPly(){
   for (let k = G.fens.length - 1; k >= 1; k--) {
-    if (G.both || G.fens[k - 1].split(" ")[1] === G.human) return k;
+    if (G.fens[k - 1].split(" ")[1] === G.human) return k;
   }
   return 0;
 }
@@ -69,7 +69,7 @@ function oops(){
   if (!k || G.slipOff === k) return null;
   const r = rateAt(k);
   if (!r || !OOPS[r.cls]) return null;
-  if (!G.both && k === L && !over()) return null;   // wait for Black's reply
+  if (k === L && !over()) return null;   // wait for Black's reply
   const a = anAt(L);
   if (!a) return null;                              // reply still being analysed
   const me = G.fens[k - 1].split(" ")[1];           // the side that made the move
@@ -160,7 +160,7 @@ function recompute(){
     const only = new Chess(G.fens[k - 1]).moves().length === 1;
     const r = rateLoss(Math.max(0, best - played), only);
     G.scored.push({ply: k, best, played});
-    if (G.both || mover === G.human) {
+    if (mover === G.human) {
       G.rated.push({cls: r.cls, ply: k});
     }
   }
