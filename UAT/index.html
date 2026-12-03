@@ -171,6 +171,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .wc,#clock{color:var(--ink);font:600 1.1rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #clock{letter-spacing:.02em}
 #clock[data-low] #clk{color:var(--err)}   /* v1.75: last 30 seconds of the countdown */
+#clock[data-paused] #clk{opacity:.4}      /* v1.77: clock paused (Black thinking, Oops box, Restart question): figure dimmed, red too */
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 
 /* Last-move rating row (currently hidden; the tally below is shown instead) */
@@ -511,7 +512,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span></div>
         <div id="acc"></div>  <!-- Accuracy, filled in by script -->
         <div class="ev"><span class="lb">Evaluation</span><span id="evn"></span></div>
-        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb">Time</span><span id="clk">–</span></div>
+        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span></div>
       </div>
       <div class="srow"><div id="rate">Move rating</div></div>  <!-- hidden -->
       <!-- Hints and takebacks used (shown on the result screen only) -->
@@ -2583,7 +2584,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.76 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.77 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -3048,24 +3049,36 @@ function updateUndo(){
    ===================================================================== */
 const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
 const CLOCK_LOW = 30;      // seconds left when the clock turns red
+/* v1.77: the clock stops while Black (the engine) is thinking, so it only counts your own
+   thinking time. Applies to both Time settings. While stopped for any reason (Black's move,
+   the Oops box, the Restart question) the label above the figure reads "Paused" and the
+   figure is dimmed. Set to false to let the clock run during Black's moves again. */
+const CLOCK_PAUSE_FOR_BLACK = true;
 // Time limit for a new game, in seconds (0 = no limit), from Settings > Time
 function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
 function tick(){
   const c = G.chess; if (!c) return;
   if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }   // v1.74/v1.75
+  // v1.77: is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
+  const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy && !G.both;
+  const held = G.paused || G.confirming || blackMove;
   // v1.75: time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
   if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
-      && !G.paused && !G.confirming && Date.now() - G.t0 >= G.limit * 1000) {
+      && !held && Date.now() - G.t0 >= G.limit * 1000) {
     G.timeUp = true; G.tEnd = G.t0 + G.limit * 1000;
     G.ver++; G.busy = false; G.sel = null; G.pre = null; G.preSel = null; G.hint = null;
     render();
   }
   if (G.t0 !== null) {
-    if (c.game_over() || G.paused || G.confirming) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end, paused while the Oops box shows
+    if (c.game_over() || held) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end; paused while Black thinks (v1.77), the Oops box or the Restart question shows
     else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
   $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
+  // v1.77: show that the clock is paused (only once it has started, and not after the game ends)
+  const showPaused = G.t0 !== null && held && !c.game_over();
+  if (showPaused) $("#clock").dataset.paused = ""; else delete $("#clock").dataset.paused;
+  $("#clk-lb").textContent = showPaused ? "Paused" : "Time";
   if (G.limit) {
     // Countdown: whole seconds left, rounded up so it shows 5:00 until a full second has gone
     const left = Math.max(0, Math.ceil((G.limit * 1000 - ms) / 1000));
