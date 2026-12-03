@@ -61,7 +61,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
 <!-- All the page's styles (v2.1: moved out of this page into style.css; "?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=2.1">
+<link rel="stylesheet" href="style.css?v=2.2">
 </head>
 
 <body>
@@ -82,7 +82,6 @@
     <!-- Main page heading for search engines; styled to look exactly like the logo -->
     <h1 class="logo">play<span class="lg-b">endgames</span><span class="lg-c">+</span></h1>
     <div class="lg-tag">MASTER THE FINISH · DAILY</div>
-    <p id="st-line"></p>  <!-- streak message, filled in by script -->
     <button class="st-btn st-play" id="st-play" type="button">Today’s endgame</button>
     <button class="st-btn st-alt" id="st-alt" type="button">Choose endgame</button>  <!-- opens the position picker -->
     <div class="st-meta">
@@ -128,11 +127,7 @@
         <div class="ev"><span class="lb">Evaluation</span><span id="evn"></span></div>
         <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span></div>
       </div>
-      <div class="srow"><div id="rate">Move rating</div></div>  <!-- hidden -->
-      <!-- Hints and takebacks used (shown on the result screen only) -->
-      <div class="used"><span hidden>Hints used <b id="hused">0/3</b></span><span>Takebacks used <b id="tused">0/3</b></span></div>
       <div id="tally" aria-label="Move ratings this game"></div>
-      <p id="moves"></p>
       <!-- "Oh no…" box (v1.45): your move turned a winning position into a draw or a loss.
            Covers this whole info panel, same size. The button takes the move back,
            or offers Restart when no takebacks are left. -->
@@ -159,38 +154,12 @@
       </div>
     </div>
 
-    <!-- The board (squares are drawn by render()) and the hidden evaluation bar -->
+    <!-- The board (squares are drawn by render()) -->
     <div class="bw">
       <div id="board" role="grid" aria-label="Chess board"></div>
-      <div id="eval" role="img" aria-label="Evaluation bar"><div id="evw"></div><span id="evt"></span></div>
     </div>
 
-    <!-- Toolbar: home, restart, hint, undo (settings are on the start screen's account button) -->
-    <!-- Toolbar under the board: hidden from v1.52 (Resign, Hint and Takeback kept in the page,
-         so the code that updates them still works; remove "display:none" from .head to bring it back) -->
-    <div class="head">
-      <div class="hl">
-        <!-- Resign (flag icon): for now restarts this game from its starting position -->
-        <button class="gear tb" id="restart" type="button" aria-label="Restart game">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V3.5"/><path d="M5.5 4.5c4.5-2.5 7 2.5 13 0v9c-6 2.5-8.5-2.5-13 0"/></svg>
-          <span class="tl">Resign</span>
-        </button>
-        <!-- Hint (lightbulb): highlights a good move; 3 per game -->
-        <button class="gear tb" id="hint" type="button" aria-label="Hint" title="Hint">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg>
-          <span class="tl">Hint</span>
-          <span class="ub" id="hbn">3</span>
-        </button>
-        <!-- Undo (back arrow): takes back your last move; 3 per game -->
-        <button class="gear tb" id="undo" type="button" aria-label="Undo move (3 left)" title="Undo move">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
-          <span class="tl">Takeback</span>
-          <span class="ub" id="ubn">3</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Status line: "Your move", "Thinking…", hints, results (under the toolbar) -->
+    <!-- Status line: "Your move", "Thinking…", results (under the board) -->
     <div id="status" aria-live="polite"></div>
     <!-- Move-rating squares, one per move you make (same row as the share text) -->
     <div id="mrow" role="img" aria-label="Move ratings"></div>
@@ -267,9 +236,6 @@
         <textarea id="fen" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off">8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1</textarea>
       </label>
       <p id="err" role="alert" class="set-hide"></p>  <!-- shows why a FEN could not be loaded -->
-      <div class="row set-hide">
-        <button class="btn go" id="load" type="button">Load position</button>
-      </div>
 
       <!-- Ready-made positions: picking one loads it straight away -->
       <label for="ex" class="set-hide">Examples   <!-- hidden v1.69; still feeds the Choose endgame boards -->
@@ -314,15 +280,6 @@
         </label>
       </div>
 
-      <!-- FEN of the position on the board right now, with a copy button -->
-      <label for="cur" class="set-hide">Current position
-        <input id="cur" readonly>
-      </label>
-      <div class="row set-hide">
-        <button class="btn" id="copy" type="button">Copy FEN</button>
-        <button class="btn" id="flip" type="button">Flip board</button>
-        <button class="btn" id="about-open" type="button">About</button>  <!-- opens the About screen on top -->
-      </div>
     </section>
     <div class="row">
       <button class="st-btn st-play" id="set-done" type="button">Done</button>
@@ -345,8 +302,6 @@
     <p id="endd"></p>       <!-- reason: "Checkmate" / "Stalemate" … (v1.79: no full stop) -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
-    <p id="endm"></p>       <!-- moves  (hidden, used for sharing) -->
-    <p id="enda"></p>       <!-- accuracy (hidden, used for sharing) -->
     <p id="ende"></p>       <!-- streak line (v1.79: no full stop) -->
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
@@ -470,14 +425,14 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      v2.1: in its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=2.1"></script>
+<script src="chess.js?v=2.2"></script>
 
 <script>
 /* =====================================================================
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "2.1 (UAT)";   // v2.1: styles in style.css, chess.js in chess.js                           // shown on the About screen; update with each build
+const APP_VERSION = "2.2 (UAT)";   // v2.2: unused code removed                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -639,14 +594,14 @@ function loadFen(raw){
 
   // Reset the game state
   const p = f.split(" ");
-  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.hint = null; G.best = null; G.pre = null; G.preSel = null;
+  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.best = null; G.pre = null; G.preSel = null;
   G.t0 = null; G.tEnd = null; G.fen0 = f;
-  G.undos = 3; G.hints = 3;
+  G.undos = 3;
   G.ver = (G.ver || 0) + 1;
   G.watch = false;   // v1.74: any reload ends "Watch solution"
   G.timeUp = false;  // v1.75: a fresh game has a full clock
   G.limit = clockLimit();   // v1.76: this game's time limit (0 = No clock), fixed for the whole game
-  G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
+  G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // v1.45: result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
@@ -689,12 +644,11 @@ function render(){
       const sq = files[file] + rank, p = c.get(sq);
       const cls = ["sq", (file + rank) % 2 === 1 ? "d" : "l"];             // light or dark square
       if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
-      if (G.last && !G.hint && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push(c.turn() === "w" ? "lastb" : "last");   // Black's move in pale yellow, White's in yellow   // White's own move is hidden while its best move is shown
+      if (G.last && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push(c.turn() === "w" ? "lastb" : "last");   // Black's move in pale yellow, White's in yellow   // White's own move is hidden while its best move is shown
       if (G.best && (G.best.from === sq || G.best.to === sq)) cls.push("last"); // White's best move, shown instead of the move played
       if (G.sel === sq) cls.push("sel");
       if (preOn && (G.preSel === sq || (G.pre && (G.pre.from === sq || G.pre.to === sq)))) cls.push(G.pre ? "pre" : "presel");   // premove
       if (kingSq === sq) cls.push("chk");
-      if (G.hint && (G.hint[0] === sq || G.hint[1] === sq)) cls.push("last"); // hint uses the same highlight
       const t = targets.find(m => m.to === sq);
       if (t) cls.push(p ? "cap" : "dot");                                    // legal-move marker
       const label = sq + (p ? " " + (p.color === "w" ? "white " : "black ") + NAMES[p.type] : " empty");
@@ -715,9 +669,7 @@ function render(){
   showEnd(c);
   updateTally();
   updateAcc();
-  $("#cur").value = c.fen();
   updateUndo();
-  updateRate();
   updateEval();
   tick();
   moveList();
@@ -765,27 +717,10 @@ function updateStatus(){
   $("#status").textContent = s;
 }
 
-// Move list, latest move bold
+// "Moves" stat: number of moves White has made (v1.82: 0 before the first move)
 function moveList(){
-  const c = G.chess;
-  // Move list in normal notation ("1. e4 e5  2. Nf3 …"), latest move bold
-  const h = c.history(); let t = G.st, n = G.sn; const out = [];
-  h.forEach((m, i) => {
-    const mv = i === h.length - 1 ? "<b>" + m + "</b>" : m;
-    if (t === "w") out.push(n + ". " + mv); else out.push((i === 0 ? n + "… " : "") + mv);
-    if (t === "b") n++;
-    t = t === "w" ? "b" : "w";
-  });
-  $("#moves").innerHTML = out.join("  ");
-  $("#moves").scrollLeft = $("#moves").scrollWidth;   // keep the latest move in view
-  fadeMoves();
-
-  // "Moves" stat: number of moves White has made
-  $("#wcn").textContent = c.history({verbose:true}).filter(x => x.color === "w").length;   // v1.82: 0 before the first move (was "–")
+  $("#wcn").textContent = G.chess.history({verbose:true}).filter(x => x.color === "w").length;
 }
-
-// Fade the left edge of the move list once it has scrolled
-function fadeMoves(){ const m = $("#moves"); m.classList.toggle("fade", m.scrollLeft > 1); }
 
 /* Accuracy stat (White's moves only). Turns each move's score loss into a
    0–100% accuracy and averages them in the style of Lichess accuracy. */
@@ -833,7 +768,6 @@ function updateAcc(){
   // v1.82: 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
   const none = !G.chess.history({verbose:true}).some(x => x.color === "w");
   $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span>";
-  if (G.chess.game_over() && !G.watch) $("#enda").textContent = a === null ? "" : "Accuracy " + a.toFixed(0) + "%";
   updatePlus(a);
 }
 
@@ -844,10 +778,10 @@ function updateAcc(){
    try at today's position (none on the 1st try). Never below 0. */
 function plusRating(a){
   if (a === null || a === undefined) return null;
-  const hintsUsed = 3 - G.hints, takebacksUsed = 3 - G.undos;
+  const takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (!G.limit && sec > 300 ? 10 : 0) - earlierTries);
+  return Math.max(0, a - 5 * takebacksUsed - (!G.limit && sec > 300 ? 10 : 0) - earlierTries);
 }
 function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
@@ -867,67 +801,36 @@ function updateTally(){
   G.tkey = key; G.tcount = n;
 }
 
-// Last-move rating (its row is hidden at present, but it is kept up to date)
-function updateRate(){
-  const el = $("#rate"), r = G.rating;
-  el.textContent = "";
-  if (!r) { el.textContent = "Move rating"; return; }
-  const a = document.createElement("span"); a.textContent = r.san;
-  const b = document.createElement("span"); b.className = "rt " + r.cls; b.textContent = r.text;
-  el.append(a, b);
-}
-
 /* Evaluation stat: the engine's score for the current position from White's point of view,
    shown as +1.2 / −0.5 / +M3 (mate in 3) / 1–0 / ½, or "…" while it is still being worked out. */
 function updateEval(){
-  const c = G.chess, a = anAt(G.fens.length - 1); let w = 50, txt = "…";
-  if (c.in_checkmate()) { const ww = c.turn() === "b"; w = ww ? 100 : 0; txt = ww ? "1–0" : "0–1"; }
-  else if (G.timeUp) { const ww = (G.both ? "w" : G.human) === "b"; w = ww ? 100 : 0; txt = ww ? "1–0" : "0–1"; }   // v1.75: lost on time
-  else if (c.game_over()) { w = 50; txt = "½"; }
+  const c = G.chess, a = anAt(G.fens.length - 1); let txt = "…";
+  if (c.in_checkmate()) txt = c.turn() === "b" ? "1–0" : "0–1";
+  else if (G.timeUp) txt = (G.both ? "w" : G.human) === "b" ? "1–0" : "0–1";   // v1.75: lost on time
+  else if (c.game_over()) txt = "½";
   else if (a) {
     const s = c.turn() === "w" ? a.s : -a.s;
     if (Math.abs(s) > 90000) {
       // Forced mate: show the number of moves, e.g. +M3 (White mates in 3) or −M2 (Black mates in 2).
       // Stockfish gives the count from the side to move; the built-in engine doesn't, so it shows "Mate".
-      w = s > 0 ? 100 : 0;
       const m = typeof a.mate === "number" && a.mate !== 0 ? Math.abs(a.mate) : null;
       txt = m === null ? "Mate" : (s > 0 ? "+" : "−") + "M" + m;
     }
     else {
-      w = 100 / (1 + Math.exp(-s / 300));
       const p = Math.abs(s) / 100;
       txt = (s >= 0 ? "+" : "−") + (p < 10 ? p.toFixed(1) : Math.round(p));
     }
   }
 
-  // Hidden evaluation bar
-  const bw = !G.flipped, ev = $("#evw"), t = $("#evt"), lw = w >= 50, atBottom = lw === bw;
-  ev.style.width = w + "%"; ev.style.left = bw ? "0" : "auto"; ev.style.right = bw ? "auto" : "0";
-  t.style.left = atBottom ? "0" : "auto"; t.style.right = atBottom ? "auto" : "0";
-  t.style.color = lw ? "#141C24" : "#F2F4F6"; t.textContent = txt;
-  $("#eval").setAttribute("aria-label", "Evaluation " + txt);
-
-  // Number in the info panel
   $("#evn").textContent = txt;
 }
 
-// Hint and undo buttons: badge counts and disabled state
+// Restart button badge (the function keeps its old name, updateUndo)
 function updateUndo(){
-  const b = $("#undo");
-  $("#ubn").textContent = G.undos;
-  b.disabled = G.undos <= 0 || !G.chess.history().length;
-  b.setAttribute("aria-label", "Undo move (" + G.undos + " left)");
-  const hb = $("#hint");
-  $("#hbn").textContent = G.hints;
-  hb.disabled = G.hints <= 0;
-  hb.setAttribute("aria-label", "Hint (" + G.hints + " left)");
   // Restart badge (v1.60): completed tries at today's position, shown from 1
   const tries = readAttempts();
   $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
   $("#rs").setAttribute("aria-label", "Restart this position" + (tries ? " (" + tries + (tries === 1 ? " try" : " tries") + " so far)" : ""));
-  // Result-screen row: how many of the 3 hints and 3 takebacks were used
-  $("#hused").textContent = (3 - G.hints) + "/3";
-  $("#tused").textContent = (3 - G.undos) + "/3";
 }
 
 /* =====================================================================
@@ -965,7 +868,7 @@ function tick(){
   if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
       && !held && Date.now() - G.t0 >= G.limit * 1000) {
     G.timeUp = true; G.tEnd = G.t0 + G.limit * 1000;
-    G.ver++; G.busy = false; G.sel = null; G.pre = null; G.preSel = null; G.hint = null;
+    G.ver++; G.busy = false; G.sel = null; G.pre = null; G.preSel = null;
     render();
   }
   if (G.t0 !== null) {
@@ -1047,7 +950,7 @@ function play(m){
   const before = G.chess.fen(), ply = G.fens.length;
   const mv = G.chess.move({from:m.from, to:m.to, promotion:"q"});
   G.fens.push(G.chess.fen());
-  G.last = [m.from, m.to]; G.sel = null; G.hint = null; G.best = null; G.pre = null; G.preSel = null;
+  G.last = [m.from, m.to]; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
   // "Show White's best move": look up the best move in the position before this White move
   const wait = mv && mv.color === "w" && showBest() ? findBest(before, mv, ply) : null;
   render();
@@ -1086,27 +989,9 @@ function undo(){
   if (!G.both && G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
   G.fens.length = G.chess.history().length + 1;
   const h = G.chess.history({verbose:true}), l = h[h.length - 1];
-  G.last = l ? [l.from, l.to] : null; G.sel = null; G.hint = null; G.best = null; G.pre = null; G.preSel = null;
+  G.last = l ? [l.from, l.to] : null; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
   render();
   if (!G.both && !over() && G.chess.turn() !== G.human) engineMove();
-}
-
-// Hint: highlights the engine's best move in the current position. 3 per game.
-function hint(){
-  if (G.busy || G.hints <= 0 || over() || (!G.both && G.chess.turn() !== G.human)) return;
-  G.hints--;
-  G.busy = true; G.hint = null; G.best = null;
-  const v = G.ver, fen = G.chess.fen();
-  $("#status").textContent = "Finding a hint…";
-  updateUndo();
-  analyse(fen).then(a => {
-    if (G.ver !== v || G.chess.fen() !== fen) return;   // position changed meanwhile
-    G.busy = false; G.sel = null;
-    const m = a && a.best ? uciMove(G.chess, a.best) : null;
-    G.hint = m ? [m.from, m.to] : null;
-    render();
-    if (m) $("#status").textContent += " Hint: " + m.san + ".";
-  });
 }
 
 // Engine plays its move (a short minimum pause so "Thinking…" shows).
@@ -1122,7 +1007,7 @@ function engineMove(wait){
       G.fens.push(G.chess.fen());
       G.last = [m.from, m.to];
     }
-    G.busy = false; G.sel = null; G.hint = null;   // White's best move stays shown until White moves again
+    G.busy = false; G.sel = null;   // White's best move stays shown until White moves again
     // A piece picked for a premove but with no square yet: keep it picked as a normal selection,
     // so the next tap plays the move (it used to stay coral and do nothing)
     if (!G.pre && G.preSel) { const pc = G.chess.get(G.preSel); if (pc && pc.color === G.chess.turn()) G.sel = G.preSel; G.preSel = null; }
@@ -1312,7 +1197,7 @@ function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-function onAnalysis(){ if (!G.chess) return; recompute(); updateRate(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
+function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
 
 /* =====================================================================
    7a. OOPS BOX  (v1.45, trigger changed in v1.50)
@@ -1422,10 +1307,10 @@ function rateLoss(loss, only){
   return {cls: "blun", text: "Blunder"};
 }
 
-// Rebuild ratings (G.rated, G.scored, G.rating) and evaluations (G.evs) from the analysis so far
+// Rebuild ratings (G.rated, G.scored) and evaluations (G.evs) from the analysis so far
 function recompute(){
   const L = G.fens.length - 1, h = G.chess.history();
-  G.rated = []; G.scored = []; G.rating = null; G.evs = [];
+  G.rated = []; G.scored = []; G.evs = [];
   for (let i = 0; i <= L; i++) {
     const a = anAt(i), stm = G.fens[i].split(" ")[1];
     G.evs[i] = a ? Math.max(-1000, Math.min(1000, stm === "w" ? a.s : -a.s)) : undefined;   // White's view
@@ -1440,7 +1325,6 @@ function recompute(){
     G.scored.push({ply: k, best, played});
     if (G.both || mover === G.human) {
       G.rated.push({cls: r.cls, ply: k});
-      G.rating = {san: h[k - 1], cls: r.cls, text: r.text};
     }
   }
 }
@@ -1494,10 +1378,6 @@ function showEnd(c){
   const hist = c.history({verbose:true});
   const n = G.both ? hist.length : hist.filter(x => x.color === G.human).length;
   $("#ends").textContent = "Time " + time;
-  G.sec = sec;   // game length in seconds, for the ⚡️ in the share text
-  $("#endm").textContent = "Moves " + n;
-  const wa = whiteAccuracy();
-  $("#enda").textContent = wa === null ? "" : "Accuracy " + wa.toFixed(0) + "%";
 
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
@@ -1559,11 +1439,6 @@ function watchStep(v){
 const POSITION_ID = "D1";
 const POSITION_NAME = "Knight+2 pawns vs Bishop";   // v1.62: shown on the start screen; will come from the positions table   // placeholder: will come from the positions table
 const SITE = "playendgames.com";
-// "Sunday 29 November 2026" (start screen and share text)
-function longDate(d){
-  return d.toLocaleDateString("en-GB", {weekday: "long"}) + " " + d.getDate() + " "
-    + d.toLocaleDateString("en-GB", {month: "long"}) + " " + d.getFullYear();
-}
 /* Line break for the share text (v1.61): CR LF, the standard for email, so line breaks
    survive when the text is pasted or shared into a mail app (plain "\n" was being lost). */
 const NL = "\r\n";
@@ -1650,12 +1525,6 @@ function recordPlay(){
    ===================================================================== */
 // Board and toolbar
 $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
-// Resign: counts as a try once a move has been played, then starts the position again
-$("#restart").addEventListener("click", () => {
-  if (G.chess && G.chess.history().length && !over() && !G.watch) recordAttempt();
-  loadFen(G.fen0 || $("#fen").value);
-});
-$("#hint").addEventListener("click", hint);
 // Home (v1.73): back to the start screen. A game left with at least one move played (and no
 // result yet) counts as a try, and the board goes back to the position's starting point.
 // v1.74: leaving "Watch solution" stops it and resets the board (not a try).
@@ -1682,7 +1551,6 @@ function startMeta(){
   const n = readAttempts();
   $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
-$("#undo").addEventListener("click", undo);
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
@@ -1712,7 +1580,6 @@ $("#rs").addEventListener("click", () => {
 });
 $("#rsc-y").addEventListener("click", restartGame);
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
-$("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); });
 
 // Board colours: switch straight away and remember the choice in this browser
 (function(){
@@ -1746,19 +1613,11 @@ $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); }
     if (sel.value === "off" && G.best) { G.best = null; render(); }   // clear a highlight that is showing
   });
 })();
-$("#moves").addEventListener("scroll", fadeMoves);
 
 // Setup panel
 // Load position / picking an example: load it and go straight to the board
-$("#load").addEventListener("click", () => { loadFen($("#fen").value); if (!$("#err").textContent) toBoard(); });
 $("#ex").addEventListener("change", e => { if (e.target.value) { $("#fen").value = e.target.value; loadFen(e.target.value); e.target.value = ""; if (!$("#err").textContent) toBoard(); } });
 $("#side").addEventListener("change", () => loadFen($("#fen").value));
-$("#copy").addEventListener("click", async () => {
-  const el = $("#cur");
-  try { await navigator.clipboard.writeText(el.value); $("#copy").textContent = "Copied"; }
-  catch (err) { el.select(); $("#copy").textContent = "Select and copy"; }
-  setTimeout(() => $("#copy").textContent = "Copy FEN", 1500);
-});
 
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); }));
@@ -1985,7 +1844,6 @@ function closeAbout(){
   if (G.aboutFrom) G.aboutFrom.focus();
 }
 $("#st-about").addEventListener("click", openAbout);
-$("#about-open").addEventListener("click", openAbout);
 $("#about-close").addEventListener("click", closeAbout);
 $("#about-x").addEventListener("click", goHome);
 $("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
@@ -2071,7 +1929,6 @@ $("#endshare").addEventListener("click", async () => {
   new MutationObserver(() => {
     if (end.classList.contains("show")) { if (info.parentNode !== host) host.appendChild(info); }
     else if (info.parentNode !== home) home.insertBefore(info, $(".topbar").nextSibling);   // back under the Home bar (v1.53)
-    $("#moves").scrollLeft = $("#moves").scrollWidth; fadeMoves();
   }).observe(end, {attributes: true, attributeFilter: ["class"]});
 })();
 
