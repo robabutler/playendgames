@@ -691,6 +691,12 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         <label for="bestmv">Show White’s best move
           <select id="bestmv"><option value="on">On</option><option value="off" selected>Off</option></select>
         </label>
+        <!-- v1.76: Time. "With 5 minute clock" counts down from 5:00 (loss on time at 0:00);
+             "No clock" has no time limit and the Time figure counts up, as before v1.75.
+             Saved in this browser as "pe-clock" ("off" for No clock). Applies from the next game. -->
+        <label for="clockset">Time
+          <select id="clockset"><option value="on" selected>With 5 minute clock</option><option value="off">No clock</option></select>
+        </label>
       </div>
 
       <!-- FEN of the position on the board right now, with a copy button -->
@@ -2577,7 +2583,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.75 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.76 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2741,6 +2747,7 @@ function loadFen(raw){
   G.ver = (G.ver || 0) + 1;
   G.watch = false;   // v1.74: any reload ends "Watch solution"
   G.timeUp = false;  // v1.75: a fresh game has a full clock
+  G.limit = clockLimit();   // v1.76: this game's time limit (0 = No clock), fixed for the whole game
   G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // v1.45: result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
@@ -2932,15 +2939,15 @@ function updateAcc(){
 
 /* +rating: overall score for the game.
    Accuracy, minus 5 points per hint used, minus 5 per takeback used,
-   minus 10 if the game took more than 5 minutes (only when there is no time limit,
-   CLOCK_LIMIT 0; dropped in v1.75 with the 5-minute countdown), minus 1 for each earlier
+   minus 10 if the game took more than 5 minutes (only in a game with No clock;
+   v1.75–v1.76: a 5-minute clock game has no time penalty), minus 1 for each earlier
    try at today's position (none on the 1st try). Never below 0. */
 function plusRating(a){
   if (a === null || a === undefined) return null;
   const hintsUsed = 3 - G.hints, takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (CLOCK_LIMIT === 0 && sec > 300 ? 10 : 0) - earlierTries);
+  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (!G.limit && sec > 300 ? 10 : 0) - earlierTries);
 }
 function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
@@ -3029,18 +3036,27 @@ function updateUndo(){
    v1.75: counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
    thinks too, and pauses while the Oops box or the Restart question shows.
    At 0:00 the game ends as a loss on time; the last 30 seconds show in red.
-   Set CLOCK_LIMIT to 0 to go back to the old count-up clock with no limit.
    No clock while "Watch solution" plays.
+   COUNTDOWN ON / OFF
+   v1.76: the player chooses in Settings > Time: "With 5 minute clock" (the default)
+   or "No clock" (no limit; the Time figure counts up as it did before v1.75).
+   The choice is saved in this browser as "pe-clock" and is read when each game
+   starts (G.limit), so changing it never affects a game in progress.
+   To switch the countdown off for everyone, set CLOCK_LIMIT to 0: the Time setting
+   is then ignored and every game has no limit. To change the length, change CLOCK_LIMIT
+   (and the "With 5 minute clock" wording in Settings).
    ===================================================================== */
-const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = count up, no limit
+const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
 const CLOCK_LOW = 30;      // seconds left when the clock turns red
+// Time limit for a new game, in seconds (0 = no limit), from Settings > Time
+function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
 function tick(){
   const c = G.chess; if (!c) return;
   if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }   // v1.74/v1.75
   // v1.75: time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
-  if (CLOCK_LIMIT && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
-      && !G.paused && !G.confirming && Date.now() - G.t0 >= CLOCK_LIMIT * 1000) {
-    G.timeUp = true; G.tEnd = G.t0 + CLOCK_LIMIT * 1000;
+  if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
+      && !G.paused && !G.confirming && Date.now() - G.t0 >= G.limit * 1000) {
+    G.timeUp = true; G.tEnd = G.t0 + G.limit * 1000;
     G.ver++; G.busy = false; G.sel = null; G.pre = null; G.preSel = null; G.hint = null;
     render();
   }
@@ -3050,9 +3066,9 @@ function tick(){
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
   $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
-  if (CLOCK_LIMIT) {
+  if (G.limit) {
     // Countdown: whole seconds left, rounded up so it shows 5:00 until a full second has gone
-    const left = Math.max(0, Math.ceil((CLOCK_LIMIT * 1000 - ms) / 1000));
+    const left = Math.max(0, Math.ceil((G.limit * 1000 - ms) / 1000));
     $("#clk").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
     if (left <= CLOCK_LOW && G.t0 !== null) $("#clock").dataset.low = ""; else delete $("#clock").dataset.low;
     return;
@@ -3791,6 +3807,17 @@ $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); }
     const v = sel.value;
     if (v === "slate") delete document.documentElement.dataset.board; else document.documentElement.dataset.board = v;
     try { if (v === "slate") localStorage.removeItem("pe-board"); else localStorage.setItem("pe-board", v); } catch (e) {}
+  });
+})();
+
+// Time (v1.76): "With 5 minute clock" by default; "No clock" is remembered in this browser ("pe-clock" = "off").
+// Read when the next game starts, so a game in progress keeps its clock.
+(function(){
+  const sel = $("#clockset");
+  sel.value = "on";
+  try { if (localStorage.getItem("pe-clock") === "off") sel.value = "off"; } catch (e) {}
+  sel.addEventListener("change", () => {
+    try { if (sel.value === "off") localStorage.setItem("pe-clock", "off"); else localStorage.removeItem("pe-clock"); } catch (e) {}
   });
 })();
 
