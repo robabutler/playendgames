@@ -1,4 +1,4 @@
-/* playendgames+ – js/positions.js (v2.4)
+/* playendgames+ – js/positions.js
    The positions: today's endgame and the boards in Choose endgame.
    One of the app's script files, loaded in order by index.html (see the list there).
 

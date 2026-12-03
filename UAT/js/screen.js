@@ -1,4 +1,4 @@
-/* playendgames+ – js/screen.js (v2.4)
+/* playendgames+ – js/screen.js
    Drawing the screen and every readout.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -78,13 +78,13 @@ function updateRow(){
 function updateStatus(){
   const c = G.chess;
   let s;
-  if (G.timeUp) s = "Time’s up. You lose on time.";   // v1.75
+  if (G.timeUp) s = "Time’s up. You lose on time.";
   else if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
   else if (c.in_stalemate()) s = "Draw by stalemate.";
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = "Your move" + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
-  // v1.74: while watching the solution, say so; at the end, show the result
+  // While watching the solution, say so; at the end, show the result
   if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
   if (G.pre) s += " Premove set.";
   // While White's best move is shown, say what it was (or that you found it)
@@ -102,7 +102,7 @@ function updateStatus(){
   $("#status").textContent = s;
 }
 
-// "Moves" stat: number of moves White has made (v1.82: 0 before the first move)
+// "Moves" stat: number of moves White has made (0 before the first move)
 function moveList(){
   $("#wcn").textContent = G.chess.history({verbose:true}).filter(x => x.color === "w").length;
 }
@@ -150,7 +150,7 @@ function whiteAccuracy(){
 
 function updateAcc(){
   const a = whiteAccuracy();
-  // v1.82: 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
+  // 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
   const none = !G.chess.history({verbose:true}).some(x => x.color === "w");
   $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span>";
   updatePlus(a);
@@ -159,7 +159,7 @@ function updateAcc(){
 /* +rating: overall score for the game.
    Accuracy, minus 5 points per hint used, minus 5 per takeback used,
    minus 10 if the game took more than 5 minutes (only in a game with No clock;
-   v1.75–v1.76: a 5-minute clock game has no time penalty), minus 1 for each earlier
+   A 5-minute clock game has no time penalty), minus 1 for each earlier
    try at today's position (none on the 1st try). Never below 0. */
 function plusRating(a){
   if (a === null || a === undefined) return null;
@@ -191,7 +191,7 @@ function updateTally(){
 function updateEval(){
   const c = G.chess, a = anAt(G.fens.length - 1); let txt = "…";
   if (c.in_checkmate()) txt = c.turn() === "b" ? "1–0" : "0–1";
-  else if (G.timeUp) txt = "0–1";   // v1.75: lost on time (you play White)
+  else if (G.timeUp) txt = "0–1";   // Lost on time (you play White)
   else if (c.game_over()) txt = "½";
   else if (a) {
     const s = c.turn() === "w" ? a.s : -a.s;
@@ -210,9 +210,9 @@ function updateEval(){
   $("#evn").textContent = txt;
 }
 
-// Restart button badge (the function keeps its old name, updateUndo)
+// Restart button badge: tries so far at today's position
 function updateUndo(){
-  // Restart badge (v1.60): completed tries at today's position, shown from 1
+  // Restart badge: completed tries at today's position, shown from 1
   const tries = readAttempts();
   $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
   $("#rs").setAttribute("aria-label", "Restart this position" + (tries ? " (" + tries + (tries === 1 ? " try" : " tries") + " so far)" : ""));

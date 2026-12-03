@@ -1,4 +1,4 @@
-/* playendgames+ – js/moves.js (v2.4)
+/* playendgames+ – js/moves.js
    Playing moves, premoves and White's best move.
    One of the app's script files, loaded in order by index.html (see the list there). */
 
@@ -9,7 +9,7 @@
    each move is rated once the positions before and after it are known.
    ===================================================================== */
 function click(sq){
-  if (G.watch) return;   // v1.74: no moves while the solution is playing
+  if (G.watch) return;   // No moves while the solution is playing
   if (over()) return;
   if (G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
   if (G.busy) return;
@@ -69,7 +69,7 @@ function play(m){
    before it is highlighted instead of the move played (same shading). The
    engine waits BEST_MS after the highlight appears before it replies,
    so there is time to see it, and it stays shown after Black replies until
-   White moves again. Off by default (v1.70); "On" is saved in this browser as "pe-best".
+   White moves again. Off by default; "On" is saved in this browser as "pe-best".
    ===================================================================== */
 const BEST_MS = 1200;
 function showBest(){ return $("#bestmv").value === "on"; }
@@ -89,7 +89,7 @@ function findBest(fen, played, ply){
 
 // Undo: takes back your move (and the engine's reply). 3 per game.
 function undo(){
-  if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // v1.75: no takeback once time is up
+  if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // No takeback once time is up
   G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
   G.chess.undo();
   if (G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
@@ -115,14 +115,14 @@ function engineMove(wait){
     }
     G.busy = false; G.sel = null;   // White's best move stays shown until White moves again
     // A piece picked for a premove but with no square yet: keep it picked as a normal selection,
-    // so the next tap plays the move (it used to stay coral and do nothing)
+    // so the next tap plays the move
     if (!G.pre && G.preSel) { const pc = G.chess.get(G.preSel); if (pc && pc.color === G.chess.turn()) G.sel = G.preSel; G.preSel = null; }
     render();
     if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, 60);   // play a waiting premove
   });
 }
 
-// Opponent strength in Elo, from the Settings screen (v1.71: Master 2200 is the default)
+// Opponent strength in Elo, from the Settings screen (Master 2200 is the default)
 // "full" (Hard) means no limit: Stockfish plays at full strength
 function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 2200); }
 
