@@ -264,6 +264,22 @@ def stockfish_loads(browser, url):
     page.close()
 
 
+def own_files_only(browser, url):
+    """From v2.9: Inter comes from the site's own fonts/ folder, and nothing is fetched from other sites."""
+    page = browser.new_page(viewport={"width": 1366, "height": 900})
+    host = url.split("/")[2]
+    others = []
+    page.on("request", lambda r: others.append(r.url) if r.url.split("/")[2:3] != [host] and not r.url.startswith(("data:", "blob:")) else None)
+    page.route("**/stockfish-*", lambda route: route.abort())
+    page.goto(url)
+    page.wait_for_timeout(1500)
+    weights = page.evaluate("""async () => { await document.fonts.ready;
+        return [...document.fonts].filter(f => f.family.replace(/"/g, '') === 'Inter' && f.status === 'loaded').map(f => f.weight); }""")
+    record(len(weights) > 0, "fonts: Inter loads from the site", "weights loaded: " + (", ".join(sorted(set(weights))) or "none"))
+    record(not others, "fonts: nothing fetched from other sites", "; ".join(others[:3]))
+    page.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -281,6 +297,7 @@ def main():
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
         stockfish_loads(browser, new_url)
+        own_files_only(browser, new_url)
         browser.close()
 
     failed = [r for r in results if not r[0]]
