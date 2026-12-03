@@ -1,0 +1,158 @@
+/* playendgames+ – js/results.js (v2.3)
+   End of game, Watch a solution and the share text.
+   One of the app's script files, loaded in order by index.html (see the list there). */
+
+/* =====================================================================
+   8. END OF GAME
+   Fills in the result screen and shows it 0.9 s after mate or a draw.
+   ===================================================================== */
+function showEnd(c){
+  const box = $("#end"), see = $("#seeres");
+  // v1.74: while the solution plays (and once it has finished) there is no result screen,
+  // and no streak or try is counted. Restart, Home or Today's endgame leave it.
+  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); see.hidden = true; return; }
+  if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
+  see.hidden = false;
+  if (G.endShown) return;   // only fill it in once per game
+  // v1.45: the game ended on a move that threw away a win. Hold the result screen (and the
+  // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
+  if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
+  G.endShown = true;
+
+  // Streak (v1.79: no full stop at the end)
+  recordPlay();
+  G.attempt = recordAttempt();   // 1 for the first try at today's position
+  const sr = readStreak();
+  $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
+
+  // Result and reason (v1.79: the reason line has no full stop at the end)
+  // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
+  let t, d;
+  const me = G.both ? "w" : G.human;
+  if (G.timeUp) { t = "Loss"; d = "Time ran out"; }   // v1.75
+  else if (c.in_checkmate()) {
+    t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate";
+    // v1.55: a win says how many takebacks were used, e.g. "Checkmate with 2 takebacks"
+    const tbu = 3 - G.undos;
+    if (t === "Win" && tbu > 0) d = "Checkmate with " + tbu + (tbu === 1 ? " takeback" : " takebacks");
+  }
+  else {
+    t = "Draw";
+    d = c.in_stalemate() ? "Stalemate" : c.insufficient_material() ? "Insufficient material" : c.in_threefold_repetition() ? "Threefold repetition" : "Fifty-move rule";
+  }
+  $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
+  $("#endwatch").hidden = !watchAvailable();   // v1.74: "Watch solution" link
+
+  // Time, moves and accuracy (hidden lines, used by Share result)
+  tick();
+  const sec = G.t0 === null ? 0 : Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000);
+  const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = String(sec % 60).padStart(2, "0");
+  const time = !sec ? "–" : hh ? hh + ":" + String(mm).padStart(2, "0") + ":" + ss : mm + ":" + ss;   // "–" under a second, as on the clock
+  const hist = c.history({verbose:true});
+  const n = G.both ? hist.length : hist.filter(x => x.color === G.human).length;
+  $("#ends").textContent = "Time " + time;
+
+  // Show after a short pause so you see the final move first
+  clearTimeout(G.endT);
+  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
+}
+
+/* =====================================================================
+   8a. WATCH SOLUTION  (v1.74, link on the result screen under Play again)
+   The board goes back to the starting position and Stockfish at full
+   strength plays both White and Black, one move every WATCH_MS or so,
+   until mate or a draw. You can't move meanwhile; it doesn't count as a
+   try and doesn't touch the streak. Restart, Home or Today's endgame
+   stop it.
+   watchAvailable() decides whether the link is shown. Always true for now:
+   the rules for when it is and isn't offered will go in here.
+   ===================================================================== */
+const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
+function watchAvailable(){ return true; }
+
+function watchSolution(){
+  flip(() => {
+    $("#end").classList.remove("show");
+    loadFen(G.fen0 || $("#fen").value);
+    G.watch = true; G.endShown = true;   // endShown: leaving part-way never counts as a try
+    render();
+    watchStep(G.ver);
+  });
+}
+
+// Play one engine move for the side to move, then the next, until the game is over
+function watchStep(v){
+  if (G.ver !== v || !G.watch || !G.chess) return;
+  if (over()) { G.busy = false; render(); return; }
+  G.busy = true; updateStatus();
+  const fen = G.chess.fen();
+  Promise.all([Engine.play(fen, Infinity), new Promise(r => setTimeout(r, WATCH_MS))]).then(([uci]) => {
+    if (G.ver !== v || !G.watch || G.chess.fen() !== fen) return;   // stopped or reloaded meanwhile
+    const m = uci ? uciMove(G.chess, uci) : null;
+    G.busy = false;
+    if (!m) { render(); return; }
+    G.chess.move({from: m.from, to: m.to, promotion: m.promotion});
+    G.fens.push(G.chess.fen());
+    G.last = [m.from, m.to];
+    render();
+    watchStep(v);
+  });
+}
+
+// Text for "Share result" (v1.57)
+/* Example:
+     playendgames.com
+     ➕rating 72%             (‼️ added at 90% or more, ❗ at 80% or more)
+     position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
+     🎯 accuracy 100%
+     ⏱️ time 0:10
+     🔁 2 ⬅️ 1 🎚️ 3           (🔁 which try this was at today's position · ⬅️ takebacks used ·
+                              🎚️ opponent level, v1.72: 1 Beginner · 2 Intermediate · 3 Master · 4 Grandmaster)
+     ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
+const POSITION_ID = "D1";
+const POSITION_NAME = "Knight+2 pawns vs Bishop";   // v1.62: shown on the start screen; will come from the positions table   // placeholder: will come from the positions table
+const SITE = "playendgames.com";
+/* Line break for the share text (v1.61): CR LF, the standard for email, so line breaks
+   survive when the text is pasted or shared into a mail app (plain "\n" was being lost). */
+const NL = "\r\n";
+function shareText(){
+  // Result from your side (White when you play both sides); the side to move is the side mated
+  const c = G.chess, me = G.both ? "w" : G.human;
+  let res = "";
+  if (G.timeUp) res = "loss on time 😱";   // v1.75
+  else if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
+  else if (c.game_over()) res = "draw 🤦‍♂️";
+  const a = whiteAccuracy(), p = plusRating(a);
+  const pr = p === null ? null : Math.round(p);
+  const ar = a === null ? null : Math.round(a);
+  const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
+  return [
+    SITE,
+    "➕rating " + (pr === null ? "–" : pr + "%") + flag,
+    "position " + POSITION_ID + (res ? " " + res : ""),
+    "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
+    "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),
+    "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos) + " 🎚️ " + levelNo(),
+    moveRow(8)    // 8 squares per line, like a chessboard; fixed lines so every chat app shows them the same way
+  ].filter(Boolean).join(NL);
+}
+
+// Opponent level 1–4 for the share text (v1.72), from Opponent strength in Settings
+function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[$("#lvl").value] || 3; }
+
+/* One square per move you made, first move first:
+   ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·
+   🟥 Mistake / Blunder · ⬜ not yet rated. Your moves only (both sides when you play both). */
+function moveRow(perRow){
+  const out = [];
+  for (let k = 1; k < G.fens.length; k++) {
+    const mover = G.fens[k - 1].split(" ")[1];
+    if (!G.both && mover !== G.human) continue;
+    const r = rateAt(k);
+    out.push(!r ? "⬜" : r.cls === "best" ? "✅" : r.cls === "inacc" ? "🟨" : r.cls === "mist" || r.cls === "blun" ? "🟥" : "🟩");
+  }
+  if (!perRow) return out.join("");
+  const rows = [];
+  for (let i = 0; i < out.length; i += perRow) rows.push(out.slice(i, i + perRow).join(""));
+  return rows.join(NL);
+}
