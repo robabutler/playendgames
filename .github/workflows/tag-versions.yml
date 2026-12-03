@@ -1,0 +1,44 @@
+# Tags every version of playendgames+ and makes it a GitHub release.
+#
+# Runs whenever a change to UAT/index.html is merged into main (and can be run by hand
+# from the Actions tab). It goes through every merged change to UAT/index.html, oldest
+# first, reads the version number from that copy (APP_VERSION, e.g. "1.84 (UAT)"), and
+# if there is no tag for it yet, tags that commit "v1.84" and creates a release named
+# "v1.84" with the pull request's title as its note. Releases are marked as pre-releases
+# because they are UAT versions; the live site only changes on "make it live".
+# Existing tags are never moved or deleted.
+name: Tag versions
+
+on:
+  push:
+    branches: [main]
+    paths: [UAT/index.html]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag and release each version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --tags --quiet
+          for c in $(git log --first-parent --reverse --format=%H main -- UAT/index.html); do
+            ver=$(git show "$c:UAT/index.html" | grep -o 'APP_VERSION = "[^"]*"' | head -1 | sed -E 's/APP_VERSION = "([0-9.]+).*"/\1/')
+            [ -n "$ver" ] || continue
+            tag="v$ver"
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then continue; fi
+            # Release note: the pull request's title (the merged branch's last commit), else the commit's own
+            if git rev-parse -q --verify "$c^2" >/dev/null; then note=$(git log -1 --format=%s "$c^2"); else note=$(git log -1 --format=%s "$c"); fi
+            git tag "$tag" "$c"
+            git push origin "$tag"
+            gh release create "$tag" --verify-tag --title "$tag" --notes "$note (UAT copy: UAT/index.html)" --prerelease --latest=false
+            echo "Tagged $tag at $c"
+          done
