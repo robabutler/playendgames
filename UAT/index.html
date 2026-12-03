@@ -170,6 +170,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .wc,#acc,.ev,#clock{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap}
 .wc,#clock{color:var(--ink);font:600 1.1rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #clock{letter-spacing:.02em}
+#clock[data-low] #clk{color:var(--err)}   /* v1.75: last 30 seconds of the countdown */
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 
 /* Last-move rating row (currently hidden; the tally below is shown instead) */
@@ -510,7 +511,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span></div>
         <div id="acc"></div>  <!-- Accuracy, filled in by script -->
         <div class="ev"><span class="lb">Evaluation</span><span id="evn"></span></div>
-        <div id="clock" role="timer" aria-label="Game time" data-state="idle"><span class="lb">Time</span><span id="clk">–</span></div>
+        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb">Time</span><span id="clk">–</span></div>
       </div>
       <div class="srow"><div id="rate">Move rating</div></div>  <!-- hidden -->
       <!-- Hints and takebacks used (shown on the result screen only) -->
@@ -2576,7 +2577,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.74 (UAT)";                           // shown on the About screen; update with each build
+const APP_VERSION = "1.75 (UAT)";                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2719,6 +2720,11 @@ function loadFen(raw){
 
   // Validate
   const c = new Chess();
+  /* v1.75: running out of time ends the game too. chess.js only knows mates and draws,
+     so game_over() also checks G.timeUp; rulesOver() is the board-only answer. */
+  const rules = c.game_over;
+  c.rulesOver = rules;
+  c.game_over = () => !!G.timeUp || rules();
   const v = c.validate_fen(f);
   if (!v.valid) { setErr("That FEN isn’t valid: " + v.error); return; }
   const placement = f.split(" ")[0];
@@ -2734,6 +2740,7 @@ function loadFen(raw){
   G.undos = 3; G.hints = 3;
   G.ver = (G.ver || 0) + 1;
   G.watch = false;   // v1.74: any reload ends "Watch solution"
+  G.timeUp = false;  // v1.75: a fresh game has a full clock
   G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // v1.45: result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
@@ -2829,7 +2836,8 @@ function updateRow(){
 function updateStatus(){
   const c = G.chess;
   let s;
-  if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
+  if (G.timeUp) s = "Time’s up. You lose on time.";   // v1.75
+  else if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
   else if (c.in_stalemate()) s = "Draw by stalemate.";
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
@@ -2924,14 +2932,15 @@ function updateAcc(){
 
 /* +rating: overall score for the game.
    Accuracy, minus 5 points per hint used, minus 5 per takeback used,
-   minus 10 if the game took more than 5 minutes, minus 1 for each earlier
+   minus 10 if the game took more than 5 minutes (only when there is no time limit,
+   CLOCK_LIMIT 0; dropped in v1.75 with the 5-minute countdown), minus 1 for each earlier
    try at today's position (none on the 1st try). Never below 0. */
 function plusRating(a){
   if (a === null || a === undefined) return null;
   const hintsUsed = 3 - G.hints, takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (sec > 300 ? 10 : 0) - earlierTries);
+  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (CLOCK_LIMIT === 0 && sec > 300 ? 10 : 0) - earlierTries);
 }
 function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
@@ -2966,6 +2975,7 @@ function updateRate(){
 function updateEval(){
   const c = G.chess, a = anAt(G.fens.length - 1); let w = 50, txt = "…";
   if (c.in_checkmate()) { const ww = c.turn() === "b"; w = ww ? 100 : 0; txt = ww ? "1–0" : "0–1"; }
+  else if (G.timeUp) { const ww = (G.both ? "w" : G.human) === "b"; w = ww ? 100 : 0; txt = ww ? "1–0" : "0–1"; }   // v1.75: lost on time
   else if (c.game_over()) { w = 50; txt = "½"; }
   else if (a) {
     const s = c.turn() === "w" ? a.s : -a.s;
@@ -3016,17 +3026,39 @@ function updateUndo(){
 /* =====================================================================
    4. GAME CLOCK
    Starts on the first move, stops at game end, restarts after an undo.
+   v1.75: counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
+   thinks too, and pauses while the Oops box or the Restart question shows.
+   At 0:00 the game ends as a loss on time; the last 30 seconds show in red.
+   Set CLOCK_LIMIT to 0 to go back to the old count-up clock with no limit.
+   No clock while "Watch solution" plays.
    ===================================================================== */
+const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = count up, no limit
+const CLOCK_LOW = 30;      // seconds left when the clock turns red
 function tick(){
   const c = G.chess; if (!c) return;
+  if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }   // v1.74/v1.75
+  // v1.75: time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
+  if (CLOCK_LIMIT && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
+      && !G.paused && !G.confirming && Date.now() - G.t0 >= CLOCK_LIMIT * 1000) {
+    G.timeUp = true; G.tEnd = G.t0 + CLOCK_LIMIT * 1000;
+    G.ver++; G.busy = false; G.sel = null; G.pre = null; G.preSel = null; G.hint = null;
+    render();
+  }
   if (G.t0 !== null) {
     if (c.game_over() || G.paused || G.confirming) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end, paused while the Oops box shows
     else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
+  $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
+  if (CLOCK_LIMIT) {
+    // Countdown: whole seconds left, rounded up so it shows 5:00 until a full second has gone
+    const left = Math.max(0, Math.ceil((CLOCK_LIMIT * 1000 - ms) / 1000));
+    $("#clk").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    if (left <= CLOCK_LOW && G.t0 !== null) $("#clock").dataset.low = ""; else delete $("#clock").dataset.low;
+    return;
+  }
   const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = String(s % 60).padStart(2, "0");
   $("#clk").textContent = s ? (h ? h + ":" + String(m).padStart(2, "0") + ":" : m + ":") + sec : "–";
-  $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
 }
 setInterval(tick, 100);   // update the clock ten times a second
 
@@ -3117,7 +3149,7 @@ function findBest(fen, played, ply){
 
 // Undo: takes back your move (and the engine's reply). 3 per game.
 function undo(){
-  if (G.busy || G.undos <= 0 || !G.chess.history().length) return;
+  if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // v1.75: no takeback once time is up
   G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
   G.chess.undo();
   if (!G.both && G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
@@ -3338,14 +3370,14 @@ function analyse(fen){
 // Known analysis of ply i of this game (0 = start position), or null if still running
 function anAt(i){
   const L = G.fens.length - 1;
-  if (i === L && G.chess.game_over()) return {s: G.chess.in_checkmate() ? -100000 : 0, best: null};   // final position
+  if (i === L && G.chess.rulesOver()) return {s: G.chess.in_checkmate() ? -100000 : 0, best: null};   // v1.75: rulesOver, so a loss on time still rates the last move   // final position
   return G.an[fenKey(G.fens[i])] || null;
 }
 
 // Ask for every position of this game that hasn't been analysed yet
 function requestAnalysis(){
   const L = G.fens.length - 1;
-  for (let i = L; i >= 0; i--) if (!(i === L && G.chess.game_over())) analyse(G.fens[i]);
+  for (let i = L; i >= 0; i--) if (!(i === L && G.chess.rulesOver())) analyse(G.fens[i]);
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
@@ -3379,6 +3411,7 @@ function myLastPly(){
 /* What the box should say for your latest move, or null if it shouldn't show
    (good move, still analysing, Black hasn't replied yet, or closed with Play on) */
 function oops(){
+  if (G.timeUp) return null;   // v1.75: no takeback offer once time is up
   const k = myLastPly(), L = G.fens.length - 1;
   if (!k || G.slipOff === k) return null;
   const r = rateAt(k);
@@ -3508,7 +3541,8 @@ function showEnd(c){
   // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
   let t, d;
   const me = G.both ? "w" : G.human;
-  if (c.in_checkmate()) {
+  if (G.timeUp) { t = "Loss"; d = "Time ran out."; }   // v1.75
+  else if (c.in_checkmate()) {
     t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate.";
     // v1.55: a win says how many takebacks were used, e.g. "Checkmate with 2 takebacks."
     const tbu = 3 - G.undos;
@@ -3606,7 +3640,8 @@ function shareText(){
   // Result from your side (White when you play both sides); the side to move is the side mated
   const c = G.chess, me = G.both ? "w" : G.human;
   let res = "";
-  if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
+  if (G.timeUp) res = "loss on time 😱";   // v1.75
+  else if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
   else if (c.game_over()) res = "draw 🤦‍♂️";
   const a = whiteAccuracy(), p = plusRating(a);
   const pr = p === null ? null : Math.round(p);
