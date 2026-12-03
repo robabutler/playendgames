@@ -1,0 +1,219 @@
+/* playendgames+ – js/screen.js (v2.3)
+   Drawing the screen and every readout.
+   One of the app's script files, loaded in order by index.html (see the list there). */
+
+/* =====================================================================
+   3. DRAWING THE SCREEN
+   render() redraws the board and updates every readout. It runs after
+   every move, selection, undo and reload.
+   ===================================================================== */
+function render(){
+  const c = G.chess, files = "abcdefgh", bd = c.board();
+
+  // Find the king in check, if any
+  let kingSq = null;
+  if (c.in_check()) {
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const p = bd[r][f];
+      if (p && p.type === "k" && p.color === c.turn()) kingSq = files[f] + (8 - r);
+    }
+  }
+
+  // Build the 64 squares, top-left first (flipped if viewing from Black)
+  const preOn = !G.both && !c.game_over() && c.turn() !== G.human;   // premove shading only while the engine is to move
+  const targets = G.sel ? legal(G.sel) : (preOn && G.preSel) ? preTargets(G.preSel) : [];
+  let html = "";
+  for (let ri = 0; ri < 8; ri++) {
+    for (let fi = 0; fi < 8; fi++) {
+      const rank = G.flipped ? ri + 1 : 8 - ri, file = G.flipped ? 7 - fi : fi;
+      const sq = files[file] + rank, p = c.get(sq);
+      const cls = ["sq", (file + rank) % 2 === 1 ? "d" : "l"];             // light or dark square
+      if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
+      if (G.last && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push(c.turn() === "w" ? "lastb" : "last");   // Black's move in pale yellow, White's in yellow   // White's own move is hidden while its best move is shown
+      if (G.best && (G.best.from === sq || G.best.to === sq)) cls.push("last"); // White's best move, shown instead of the move played
+      if (G.sel === sq) cls.push("sel");
+      if (preOn && (G.preSel === sq || (G.pre && (G.pre.from === sq || G.pre.to === sq)))) cls.push(G.pre ? "pre" : "presel");   // premove
+      if (kingSq === sq) cls.push("chk");
+      const t = targets.find(m => m.to === sq);
+      if (t) cls.push(p ? "cap" : "dot");                                    // legal-move marker
+      const label = sq + (p ? " " + (p.color === "w" ? "white " : "black ") + NAMES[p.type] : " empty");
+      html += `<button type="button" class="${cls.join(" ")}" data-sq="${sq}" aria-label="${label}">`
+        + (fi === 7 ? `<span class="co r">${rank}</span>` : "")       // rank number on the right edge
+        + (ri === 7 ? `<span class="co f">${files[file]}</span>` : "") // file letter on the bottom edge
+        + (p ? `<img class="pc" src="${PIMG[p.color + p.type]}" alt="" draggable="false">` : "")
+        + `</button>`;
+    }
+  }
+  $("#board").innerHTML = html;
+
+  updateStatus();
+
+  // Everything else that depends on the position
+  requestAnalysis();   // analyse any new position in the background
+  recompute();
+  showEnd(c);
+  updateTally();
+  updateAcc();
+  updateUndo();
+  updateEval();
+  tick();
+  moveList();
+  updateRow();
+  updateSlip();
+}
+
+// Move-rating squares under the status line (updated as each move's rating arrives)
+function updateRow(){
+  const r = moveRow(), el = $("#mrow");
+  if (el.textContent === r) return;
+  el.textContent = r;
+  const n = {"🟩": 0, "🟨": 0, "🟥": 0};
+  for (const ch of r) if (ch in n) n[ch]++;
+  el.setAttribute("aria-label", "Move ratings: " + n["🟩"] + " good, " + n["🟨"] + " inaccurate, " + n["🟥"] + " mistakes or blunders");
+}
+
+/* Status line: "Your move", "Thinking…", the result, and – while White's best
+   move is shown – the rating of White's move, e.g.
+   "Blunder, best move was Nf5. Your move". Also redrawn when analysis arrives. */
+function updateStatus(){
+  const c = G.chess;
+  let s;
+  if (G.timeUp) s = "Time’s up. You lose on time.";   // v1.75
+  else if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
+  else if (c.in_stalemate()) s = "Draw by stalemate.";
+  else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
+  else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
+  if (G.busy) s = "Thinking…";
+  // v1.74: while watching the solution, say so; at the end, show the result
+  if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
+  if (G.pre) s += " Premove set.";
+  // While White's best move is shown, say what it was (or that you found it)
+  if (G.best && !c.game_over()) {
+    let b;
+    if (G.best.same) b = "You played the best move.";
+    else {
+      const r = rateAt(G.best.k);   // rating of White's move, once both positions are analysed
+      if (!r) b = "Best move was " + G.best.san + ".";
+      else if (r.cls === "best") b = r.text + ". The engine’s pick was " + G.best.san + ".";
+      else b = r.text + " (" + lossText(G.best.k) + "), best move was " + G.best.san + ".";
+    }
+    s = b + " " + s;
+  }
+  $("#status").textContent = s;
+}
+
+// "Moves" stat: number of moves White has made (v1.82: 0 before the first move)
+function moveList(){
+  $("#wcn").textContent = G.chess.history({verbose:true}).filter(x => x.color === "w").length;
+}
+
+/* Accuracy stat (White's moves only). Turns each move's score loss into a
+   0–100% accuracy and averages them in the style of Lichess accuracy. */
+function whiteAccuracy(){
+  const L = G.chess.history().length, evs = (G.evs || []).slice(0, L + 1);
+  if (L < 1 || evs.length < L + 1) return null;
+  for (let i = 0; i <= L; i++) if (evs[i] === undefined) return null;   // still analysing
+
+  const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);   // centipawns → win chance %
+  const wp = evs.map(winPct);
+  const n = wp.length, size = Math.max(2, Math.min(8, Math.floor(n / 10)));
+  const std = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / a.length); };
+
+  // Sliding windows: sharper phases of the game count for more
+  const wins = [];
+  for (let i = 0; i + size <= n; i++) wins.push(wp.slice(i, i + size));
+  const pad = Math.max(0, Math.min(n, size) - 2);
+  const windows = [];
+  for (let i = 0; i < pad; i++) windows.push(wins[0]);
+  wins.forEach(w => windows.push(w));
+
+  // Accuracy of each White move, with its weight
+  const accs = [], wts = [];
+  for (let i = 0; i < L; i++) {
+    const mover = i % 2 === 0 ? G.st : (G.st === "w" ? "b" : "w");
+    if (mover !== "w") continue;
+    const sc = (G.scored || []).find(x => x.ply === i + 1);
+    if (!sc) continue;
+    const diff = winPct(sc.best) - winPct(sc.played);
+    const a = Math.min(100, Math.max(0, 103.1668100711649 * Math.exp(-0.04354415386753951 * diff) - 3.166924740191411 + 1));
+    accs.push(a);
+    wts.push(Math.min(12, Math.max(0.5, std(windows[i] || wp))));
+  }
+  if (!accs.length) return null;
+
+  // Final figure: average of the weighted mean and the harmonic mean
+  const sw = wts.reduce((x, y) => x + y, 0);
+  const wm = accs.reduce((s, a, i) => s + a * wts[i], 0) / sw;
+  const hm = accs.length / accs.reduce((s, a) => s + 1 / Math.max(a, 0.01), 0);
+  return (wm + hm) / 2;
+}
+
+function updateAcc(){
+  const a = whiteAccuracy();
+  // v1.82: 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
+  const none = !G.chess.history({verbose:true}).some(x => x.color === "w");
+  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span>";
+  updatePlus(a);
+}
+
+/* +rating: overall score for the game.
+   Accuracy, minus 5 points per hint used, minus 5 per takeback used,
+   minus 10 if the game took more than 5 minutes (only in a game with No clock;
+   v1.75–v1.76: a 5-minute clock game has no time penalty), minus 1 for each earlier
+   try at today's position (none on the 1st try). Never below 0. */
+function plusRating(a){
+  if (a === null || a === undefined) return null;
+  const takebacksUsed = 3 - G.undos;
+  const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
+  const earlierTries = Math.max(0, (G.attempt || 1) - 1);
+  return Math.max(0, a - 5 * takebacksUsed - (!G.limit && sec > 300 ? 10 : 0) - earlierTries);
+}
+function updatePlus(a){
+  const p = plusRating(a === undefined ? whiteAccuracy() : a);
+  $("#plusn").textContent = p === null ? "–" : p.toFixed(0) + "%";
+  $(".plus").setAttribute("aria-label", "Plus rating " + $("#plusn").textContent);
+}
+
+// Rating tally pills. Only redrawn when a count changes, so the "pop" plays once.
+function updateTally(){
+  const n = {};
+  (G.rated || []).forEach(r => n[r.cls] = (n[r.cls] || 0) + 1);
+  const L = [["best","Best"],["exc","Excellent"],["good","Good"],["inacc","Inaccuracy"],["mist","Mistake"],["blun","Blunder"]];
+  const key = L.map(([k]) => n[k] || 0).join(",");
+  if (G.tkey === key) return;
+  const prev = G.tcount || {};
+  $("#tally").innerHTML = L.map(([k, t]) => `<span class="rt ${k}${n[k] ? "" : " zero"}${(n[k] || 0) > (prev[k] || 0) ? " pop" : ""}">${t} ${n[k] || 0}</span>`).join("");
+  G.tkey = key; G.tcount = n;
+}
+
+/* Evaluation stat: the engine's score for the current position from White's point of view,
+   shown as +1.2 / −0.5 / +M3 (mate in 3) / 1–0 / ½, or "…" while it is still being worked out. */
+function updateEval(){
+  const c = G.chess, a = anAt(G.fens.length - 1); let txt = "…";
+  if (c.in_checkmate()) txt = c.turn() === "b" ? "1–0" : "0–1";
+  else if (G.timeUp) txt = (G.both ? "w" : G.human) === "b" ? "1–0" : "0–1";   // v1.75: lost on time
+  else if (c.game_over()) txt = "½";
+  else if (a) {
+    const s = c.turn() === "w" ? a.s : -a.s;
+    if (Math.abs(s) > 90000) {
+      // Forced mate: show the number of moves, e.g. +M3 (White mates in 3) or −M2 (Black mates in 2).
+      // Stockfish gives the count from the side to move; the built-in engine doesn't, so it shows "Mate".
+      const m = typeof a.mate === "number" && a.mate !== 0 ? Math.abs(a.mate) : null;
+      txt = m === null ? "Mate" : (s > 0 ? "+" : "−") + "M" + m;
+    }
+    else {
+      const p = Math.abs(s) / 100;
+      txt = (s >= 0 ? "+" : "−") + (p < 10 ? p.toFixed(1) : Math.round(p));
+    }
+  }
+
+  $("#evn").textContent = txt;
+}
+
+// Restart button badge (the function keeps its old name, updateUndo)
+function updateUndo(){
+  // Restart badge (v1.60): completed tries at today's position, shown from 1
+  const tries = readAttempts();
+  $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
+  $("#rs").setAttribute("aria-label", "Restart this position" + (tries ? " (" + tries + (tries === 1 ? " try" : " tries") + " so far)" : ""));
+}

@@ -1,0 +1,377 @@
+/* playendgames+ – js/controls.js (v2.3)
+   Buttons, screens (Settings, Choose endgame, board editor, About, How to play) and sharing.
+   One of the app's script files, loaded in order by index.html (see the list there). */
+
+/* =====================================================================
+   10. BUTTONS AND CONTROLS
+   ===================================================================== */
+// Board and toolbar
+$("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
+// Home (v1.73): back to the start screen. A game left with at least one move played (and no
+// result yet) counts as a try, and the board goes back to the position's starting point.
+// v1.74: leaving "Watch solution" stops it and resets the board (not a try).
+$("#home").addEventListener("click", () => {
+  if (G.watch) loadFen(G.fen0 || $("#fen").value);
+  else if (G.chess && G.chess.history().length && !G.endShown) {
+    recordAttempt();
+    loadFen(G.fen0 || $("#fen").value);
+  }
+  flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
+});
+// Home on the result screen: close it and go back to the start screen
+$("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
+
+// Start screen: "Position D1 · Tried 3 times" (tries at today's position)
+function startMeta(){
+  // Streak line (v1.63): only from a 2-day streak that is still alive (played today or yesterday).
+  // Bold while today's game is still to play, muted once it's done.
+  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const r = readStreak(), el = $("#st-streak"), alive = r.last === t || r.last === y;
+  el.hidden = !(alive && r.n >= 2);
+  el.textContent = r.n + " day streak";
+  el.classList.toggle("due", r.last !== t);
+  const n = readAttempts();
+  $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
+}
+// "Oh no…" box button: take the move back even if the engine is still replying
+// (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
+$("#slip-b").addEventListener("click", () => {
+  if (G.undos > 0) { G.busy = false; G.forceEnd = false; undo(); return; }
+  if (G.chess.history().length && !G.endShown) recordAttempt();   // a held-back result still counts as a try
+  loadFen(G.fen0 || $("#fen").value);
+});
+// "Play on": close the box and carry on from here (if the game is already over, show the result)
+$("#slip-on").addEventListener("click", () => {
+  G.slipOff = myLastPly();
+  updateSlip();
+  if (over() && !G.endShown) showEnd(G.chess);
+});
+
+/* Restart (v1.54): top-left of the game screen. Asks first if a move has been played,
+   then starts the position again. Counts as a try, like Resign did. */
+function restartGame(){
+  closeRestart();
+  if (G.chess.history().length && !G.endShown) recordAttempt();
+  loadFen(G.fen0 || $("#fen").value);
+}
+function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
+$("#rs").addEventListener("click", () => {
+  if (!G.chess.history().length || G.watch) { restartGame(); return; }   // nothing played yet, or watching the solution: just start again
+  $("#slip").hidden = true;
+  G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
+});
+$("#rsc-y").addEventListener("click", restartGame);
+$("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
+
+// Board colours: switch straight away and remember the choice in this browser
+(function(){
+  const sel = $("#board-col"), cur = document.documentElement.dataset.board || "slate";
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : "slate";
+  sel.addEventListener("change", () => {
+    const v = sel.value;
+    if (v === "slate") delete document.documentElement.dataset.board; else document.documentElement.dataset.board = v;
+    try { if (v === "slate") localStorage.removeItem("pe-board"); else localStorage.setItem("pe-board", v); } catch (e) {}
+  });
+})();
+
+// Time (v1.76): "With 5 minute clock" by default; "No clock" is remembered in this browser ("pe-clock" = "off").
+// Read when the next game starts, so a game in progress keeps its clock.
+(function(){
+  const sel = $("#clockset");
+  sel.value = "on";
+  try { if (localStorage.getItem("pe-clock") === "off") sel.value = "off"; } catch (e) {}
+  sel.addEventListener("change", () => {
+    try { if (sel.value === "off") localStorage.setItem("pe-clock", "off"); else localStorage.removeItem("pe-clock"); } catch (e) {}
+  });
+})();
+
+// Show White's best move: Off by default (v1.70), remembered in this browser ("pe-best" = "on")
+(function(){
+  const sel = $("#bestmv");
+  sel.value = "off";
+  try { if (localStorage.getItem("pe-best") === "on") sel.value = "on"; } catch (e) {}
+  sel.addEventListener("change", () => {
+    try { if (sel.value === "on") localStorage.setItem("pe-best", "on"); else localStorage.removeItem("pe-best"); } catch (e) {}
+    if (sel.value === "off" && G.best) { G.best = null; render(); }   // clear a highlight that is showing
+  });
+})();
+
+// Setup panel
+// Load position / picking an example: load it and go straight to the board
+$("#ex").addEventListener("change", e => { if (e.target.value) { $("#fen").value = e.target.value; loadFen(e.target.value); e.target.value = ""; if (!$("#err").textContent) toBoard(); } });
+$("#side").addEventListener("change", () => loadFen($("#fen").value));
+
+// Result screen
+$("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); }));
+$("#endwatch").addEventListener("click", watchSolution);   // v1.74
+$("#seeres").addEventListener("click", () => {
+  if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
+  seeResult();
+});
+const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); });
+$("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if ($("#howto").classList.contains("show")) closeHowto();   // v1.80: How to play sits on top
+  else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
+  else if ($("#settings").classList.contains("show")) closeSettings();
+  else if ($("#edit").classList.contains("show")) closeEditor();
+  else if ($("#pick").classList.contains("show")) closePick();
+  else $("#end").classList.remove("show");
+});
+
+/* Settings screen: opened from the account button or "Choose a position" on the
+   start screen. Close, Done, Escape or tapping outside goes back to the start screen;
+   Load position or picking an example goes straight to the board. */
+function openSettings(){
+  G.setFrom = document.activeElement;
+  $("#settings").classList.add("show");
+  $("#settings").scrollTop = 0;
+  $("#set-x").focus({preventScroll: true});
+}
+function closeSettings(){
+  $("#settings").classList.remove("show");
+  if (G.setFrom) G.setFrom.focus();
+}
+function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
+
+/* Position picker: built from the Examples list in Settings, so adding an <option> there
+   adds a board here too. The first two cards open Settings (your own FEN) and the board editor. */
+function miniBoard(fen){
+  let html = "", sq = 0;
+  for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
+    if (/\d/.test(ch)) { for (let i = 0; i < +ch; i++, sq++) html += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}"></i>`; }
+    else { const key = (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase();
+           html += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}"><img src="${PIMG[key]}" alt=""></i>`; sq++; }
+  }
+  return `<span class="mb" aria-hidden="true">${html}</span>`;
+}
+function openPick(){
+  const g = $("#pick-grid");
+  if (!g.children.length) {
+    const opts = [...$("#ex").options].filter(o => o.value);
+    // The two set-up cards come first, then a board for each example
+    // v1.68: "Your own position" removed (paste a FEN in Set up a position instead)
+    g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
+      + opts.map(o => `<button class="pk" type="button" data-fen="${o.value}">${miniBoard(o.value)}`
+      + `<span class="nm">${o.textContent}</span><span class="tm">${o.value.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
+    g.addEventListener("click", e => {
+      const b = e.target.closest(".pk"); if (!b) return;
+      if (b.id === "pick-edit") { openEditor(); return; }
+      $("#fen").value = b.dataset.fen; loadFen(b.dataset.fen); if (!$("#err").textContent) toBoard();
+    });
+  }
+  G.pickFrom = document.activeElement;
+  $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
+  $("#pick-x").focus({preventScroll: true});
+}
+function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); }
+
+/* =====================================================================
+   BOARD EDITOR
+   E.b holds the pieces by square ("e1": "wk"); E.sel is the tray choice
+   ("wq", or "x" for the eraser). Cleared every time the editor opens (v1.68).
+   ===================================================================== */
+const E = {b: {}, sel: null, flip: false};
+const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
+const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
+function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
+function edFen(){
+  let rows = [];
+  for (let r = 8; r >= 1; r--) {
+    let row = "", e = 0;
+    for (const f of "abcdefgh") {
+      const k = E.b[f + r];
+      if (!k) { e++; continue; }
+      if (e) { row += e; e = 0; }
+      row += k[0] === "w" ? k[1].toUpperCase() : k[1];
+    }
+    rows.push(row + (e ? e : ""));
+  }
+  return rows.join("/") + " w - - 0 1";   // all positions are White to move
+}
+// Why the position can't be played yet, or "" if it can
+function edProblem(fen){
+  const v = Object.values(E.b), n = k => v.filter(x => x === k).length;
+  if (n("wk") !== 1 || n("bk") !== 1) return "Each side needs exactly one king.";
+  for (const [sq, k] of Object.entries(E.b)) if (k[1] === "p" && (sq[1] === "1" || sq[1] === "8")) return "Pawns can't stand on the first or last rank.";
+  const ks = Object.keys(E.b).filter(q => E.b[q][1] === "k");
+  if (Math.abs(ks[0].charCodeAt(0) - ks[1].charCodeAt(0)) <= 1 && Math.abs(ks[0][1] - ks[1][1]) <= 1) return "The kings can’t stand next to each other.";
+  const other = fen.replace(/ ([wb]) /, (m, t) => " " + (t === "w" ? "b" : "w") + " ");
+  const c2 = new Chess(); if (c2.load(other) && c2.in_check()) return "Black is in check, but it’s White to move.";
+  const c = new Chess(); if (!c.load(fen)) return "That position isn’t valid.";
+  if (c.in_checkmate()) return "That position is already checkmate.";
+  if (c.in_stalemate()) return "That position is already stalemate.";
+  return "";
+}
+function edRender(){
+  let html = "";
+  for (let ri = 0; ri < 8; ri++) for (let fi = 0; fi < 8; fi++) {
+    const rank = E.flip ? ri + 1 : 8 - ri, file = E.flip ? 7 - fi : fi, sq = "abcdefgh"[file] + rank, k = E.b[sq];
+    html += `<button type="button" class="${(file + rank) % 2 ? "d" : "l"}" data-sq="${sq}" aria-label="${sq} ${k ? (k[0] === "w" ? "white " : "black ") + PNAME[k[1]] : "empty"}">`
+      + (fi === 7 ? `<span class="co r">${rank}</span>` : "") + (ri === 7 ? `<span class="co f">${"abcdefgh"[file]}</span>` : "")
+      + (k ? `<img src="${PIMG[k]}" alt="">` : "") + `</button>`;
+  }
+  $("#ed-board").innerHTML = html;
+  $("#ed-tray").innerHTML = TRAY.map(k => k === "clear" ? `<button type="button" class="ed-clear" id="ed-clear" aria-label="Clear the board">Clear</button>`
+    : `<button type="button" data-k="${k}" aria-pressed="${E.sel === k}" aria-label="${k === "x" ? "Eraser" : (k[0] === "w" ? "White " : "Black ") + PNAME[k[1]]}">`
+      + (k === "x" ? `<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H8.5L3.5 15a2 2 0 0 1 0-2.8l9-9a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 18.3"/><path d="M7 9.5l7.5 7.5"/></svg>` : `<img src="${PIMG[k]}" alt="">`)
+      + `</button>`).join("");
+  const fen = edFen(), pr = edProblem(fen);
+  $("#ed-fen").value = fen;
+  $("#ed-play").disabled = !!pr;
+  $("#ed-play").style.opacity = pr ? ".45" : "";
+  return pr;
+}
+function openEditor(){
+  G.edFrom = document.activeElement;
+  E.b = {}; E.sel = null;   // v1.68: always start with an empty board
+  $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
+  edRender();
+  if (!E.sel) edMsg("Tap a piece below, then tap squares to place it.");
+  $("#ed-x").focus({preventScroll: true});
+}
+function closeEditor(){ $("#edit").classList.remove("show"); if (G.edFrom) G.edFrom.focus(); }
+$("#ed-x").addEventListener("click", closeEditor);
+$("#ed-tray").addEventListener("click", e => {
+  if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared."); return; }
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  E.sel = E.sel === b.dataset.k ? null : b.dataset.k;
+  edRender();
+  edMsg(!E.sel ? "Tap a piece below, then tap squares to place it." : E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + ".");
+});
+$("#ed-board").addEventListener("click", e => {
+  const b = e.target.closest("button[data-sq]"); if (!b) return;
+  const sq = b.dataset.sq;
+  if (!E.sel) { if (E.b[sq]) { delete E.b[sq]; edRender(); } else edMsg("Tap a piece below first."); return; }   // no tray choice: tapping a piece removes it
+  if (E.sel === "x" || E.b[sq] === E.sel) delete E.b[sq];                      // eraser, or tap the same piece again: remove
+  else if (E.sel[1] === "p" && (sq[1] === "1" || sq[1] === "8")) { edMsg("Pawns can't go on the first or last rank.", true); return; }
+  else {
+    if (E.sel[1] === "k") for (const s2 in E.b) if (E.b[s2] === E.sel) delete E.b[s2];   // one king per side: move it
+    E.b[sq] = E.sel;
+  }
+  const pr = edRender();
+  edMsg(pr && Object.keys(E.b).length > 1 ? pr : (E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + "."), !!pr && Object.keys(E.b).length > 1);
+});
+/* v1.67: paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
+   The pieces go on the board so they can be checked or changed before Play; positions are
+   always White to move, so a Black-to-move FEN is switched to White (with a note). */
+function edLoadFen(raw){
+  let f = String(raw || "").trim().replace(/\s+/g, " ");
+  if (!f) { edMsg("Paste a FEN first.", true); return; }
+  const parts = f.split(" ");
+  if (parts.length === 1) f += " w - - 0 1";
+  else if (parts.length === 2) f += " - - 0 1";
+  else if (parts.length === 3) f += " - 0 1";
+  else if (parts.length === 4) f += " 0 1";
+  else if (parts.length === 5) f += " 1";
+  const v = new Chess().validate_fen(f);
+  if (!v.valid) { edMsg("That FEN isn’t valid. Check it and try again.", true); return; }
+  const b = {}, rows = f.split(" ")[0].split("/");
+  rows.forEach((row, i) => {
+    let fi = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) { fi += +ch; continue; }
+      b["abcdefgh"[fi] + (8 - i)] = (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase();
+      fi++;
+    }
+  });
+  E.b = b; E.sel = null;
+  const pr = edRender();
+  const note = f.split(" ")[1] === "b" ? " Changed to White to move." : "";
+  if (pr) edMsg(pr + note, true);
+  else edMsg("Position loaded." + note + " Tap Play, or change the pieces first.");
+}
+$("#ed-load").addEventListener("click", () => edLoadFen($("#ed-fen").value));
+$("#ed-fen").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); edLoadFen($("#ed-fen").value); } });
+$("#ed-fen").addEventListener("paste", () => setTimeout(() => edLoadFen($("#ed-fen").value), 0));   // load as soon as it's pasted
+$("#ed-fen").addEventListener("focus", () => $("#ed-fen").select());   // tap the box to replace what's there
+$("#ed-copy").addEventListener("click", async () => {
+  const el = $("#ed-fen");
+  try { await navigator.clipboard.writeText(el.value); $("#ed-copy").textContent = "Copied"; } catch (err) { el.select(); $("#ed-copy").textContent = "Select and copy"; }
+  setTimeout(() => $("#ed-copy").textContent = "Copy FEN", 1500);
+});
+$("#ed-play").addEventListener("click", () => {
+  const fen = edFen(), pr = edProblem(fen);
+  if (pr) { edMsg(pr, true); return; }
+  $("#fen").value = fen; loadFen(fen);
+  if (!$("#err").textContent) toBoard(); else edMsg($("#err").textContent, true);
+});
+/* v1.81: the corner buttons on Settings, Choose endgame and About are Home buttons: they close
+   every screen opened from the start screen (How to play, About, Settings, the editor, Choose endgame)
+   and show the start screen. Set up a position has a back arrow instead (back to Choose endgame);
+   How to play keeps its ✕ because it is a pop-up. */
+function goHome(){
+  ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+  if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
+  $("#st-play").focus();
+}
+$("#pick-x").addEventListener("click", goHome);
+$("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePick(); });
+$("#set-x").addEventListener("click", goHome);
+$("#set-done").addEventListener("click", closeSettings);
+$("#settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
+
+// About screen: open from the start screen or Settings; Close, Escape or tapping outside closes it
+function openAbout(){
+  G.aboutFrom = document.activeElement;      // remember the button, to return focus there
+  $("#ab-ver").textContent = APP_VERSION;
+  showEngine();
+  $("#about").classList.add("show");
+  $("#about").scrollTop = 0;                 // always open at the top
+  $("#about-x").focus({preventScroll: true});  // focus the top "x" (focusing Close at the bottom made it jump down)
+}
+function closeAbout(){
+  $("#about").classList.remove("show");
+  if (G.aboutFrom) G.aboutFrom.focus();
+}
+$("#st-about").addEventListener("click", openAbout);
+$("#about-close").addEventListener("click", closeAbout);
+$("#about-x").addEventListener("click", goHome);
+$("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
+
+/* How to play (v1.80): open from the "?" button on the start screen or the link on About;
+   Got it, the x, Escape or tapping outside closes it. Opening it marks it as seen in this
+   browser ("pe-howto"), so it only opens by itself on the first visit. */
+function openHowto(){
+  G.howFrom = document.activeElement;
+  try { localStorage.setItem("pe-howto", "seen"); } catch (e) {}
+  $("#howto").classList.add("show");
+  $("#howto").scrollTop = 0;
+  $("#howto-x").focus({preventScroll: true});
+}
+function closeHowto(){
+  $("#howto").classList.remove("show");
+  if (G.howFrom && G.howFrom !== document.body) G.howFrom.focus(); else $("#st-play").focus();
+}
+$("#help").addEventListener("click", openHowto);
+$("#about-how").addEventListener("click", openHowto);
+$("#howto-x").addEventListener("click", closeHowto);
+$("#howto-close").addEventListener("click", closeHowto);
+$("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });
+
+// Share result: phone share sheet if available, otherwise copy to clipboard
+$("#endshare").addEventListener("click", async () => {
+  const text = shareText(), btn = $("#endshare");
+  const label = btn.innerHTML;   // "Share" and its icon, put back after a message
+  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); };
+  try { if (navigator.share) { await navigator.share({text: text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  // Copy as both plain text and HTML (each line ending in <br>), so mail apps that paste
+  // the formatted version keep the line breaks too (v1.61)
+  try {
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const html = text.split(NL).map(esc).join("<br>");
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob([text], {type: "text/plain"}),
+        "text/html": new Blob([html], {type: "text/html"})
+      })]);
+      done("Copied to clipboard"); return;
+    }
+  } catch (e) {}
+  try { await navigator.clipboard.writeText(text); done("Copied to clipboard"); return; } catch (e) {}
+  try {   // older browsers
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done("Copied to clipboard");
+  } catch (e) { done("Couldn’t share"); }
+});
