@@ -28,7 +28,7 @@ export function render(){
     }
   }
 
-  // Build the 64 squares, top-left first (flipped if viewing from Black)
+  // Build the 64 squares, top-left (a8) first
   const preOn = !c.game_over() && c.turn() !== G.human;   // premove shading only while the engine is to move
   const targets = G.sel ? legal(G.sel) : (preOn && G.preSel) ? preTargets(G.preSel) : [];
   let html = "";
@@ -166,10 +166,10 @@ export function updateAcc(){
 }
 
 /* +rating: overall score for the game.
-   Accuracy, minus 5 points per hint used, minus 5 per takeback used,
-   minus 10 if the game took more than 5 minutes (only in a game with No clock;
-   A 5-minute clock game has no time penalty), minus 1 for each earlier
-   try at today's position (none on the 1st try). Never below 0. */
+   Accuracy, minus 5 per takeback used, minus 10 if the game took more than
+   5 minutes (only in a game with No clock; a 5-minute clock game has no time
+   penalty), minus 1 for each earlier try at today's position (none on the
+   1st try). Never below 0. */
 export function plusRating(a){
   if (a === null || a === undefined) return null;
   const takebacksUsed = 3 - G.undos;

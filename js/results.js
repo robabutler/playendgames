@@ -36,7 +36,7 @@ export function showEnd(c){
   $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
 
   // Result and reason (no full stop at the end of the reason line)
-  // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
+  // Heading from your side (White), with the try number: "Win 3rd try"
   let t, d;
   const me = G.human;
   if (G.timeUp) { t = "Loss"; d = "Time ran out"; }
@@ -53,13 +53,11 @@ export function showEnd(c){
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
 
-  // Time, moves and accuracy (hidden lines, used by Share result)
+  // Time taken (a hidden line, used by the share text)
   tick();
   const sec = G.t0 === null ? 0 : Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000);
   const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = String(sec % 60).padStart(2, "0");
   const time = !sec ? "–" : hh ? hh + ":" + String(mm).padStart(2, "0") + ":" + ss : mm + ":" + ss;   // "–" under a second, as on the clock
-  const hist = c.history({verbose:true});
-  const n = hist.filter(x => x.color === G.human).length;
   $("#ends").textContent = "Time " + time;
 
   // Show after a short pause so you see the final move first
@@ -125,7 +123,7 @@ export const SITE = "playendgames.com";
    survive when the text is pasted or shared into a mail app. */
 export const NL = "\r\n";
 export function shareText(){
-  // Result from your side (White when you play both sides); the side to move is the side mated
+  // Result from your side (White); the side to move is the side mated
   const c = G.chess, me = G.human;
   let res = "";
   if (G.timeUp) res = "loss on time 😱";
@@ -151,7 +149,7 @@ export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})
 
 /* One square per move you made, first move first:
    ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·
-   🟥 Mistake / Blunder · ⬜ not yet rated. Your moves only (both sides when you play both). */
+   🟥 Mistake / Blunder · ⬜ not yet rated. Your (White's) moves only. */
 export function moveRow(perRow){
   const out = [];
   for (let k = 1; k < G.fens.length; k++) {
