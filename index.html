@@ -139,8 +139,9 @@ html.flipping body{min-height:100vh;transform-origin:50% 50vh;backface-visibilit
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 
 /* Main area: board column, then setup panel (side by side on wide screens) */
-.wrap{max-width:980px;margin:0 auto;padding:20px 14px 40px;display:grid;gap:22px}
-@media (min-width:860px){.wrap{grid-template-columns:auto 1fr;align-items:start}}
+/* v1.83: the board column is centred on every screen size (the old two-column layout for wide
+   screens left room for a setup panel that now lives in Settings, so the board sat left of centre) */
+.wrap{max-width:980px;margin:0 auto;padding:20px 14px 40px;display:grid;gap:22px;justify-content:center}
 .board-col{display:grid;gap:10px;justify-items:start}
 
 /* Keyboard focus ring, in the accent colour */
@@ -167,6 +168,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .wc,#acc,.ev,#clock{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap}
 .wc,#clock{color:var(--ink);font:600 1.1rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #clock{letter-spacing:.02em}
+#clock[data-low] #clk{color:var(--err)}   /* v1.75: last 30 seconds of the countdown */
+#clock[data-paused] #clk{opacity:.4}      /* v1.77: clock paused (Black thinking, Oops box, Restart question): figure dimmed, red too */
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 
 /* Last-move rating row (currently hidden; the tally below is shown instead) */
@@ -300,7 +303,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* =====================================================================
    8. FULL-SCREEN OVERLAYS  (start screen and end-of-game screen)
    ===================================================================== */
-#start,#end,#about,#settings{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#start,#end,#about,#settings,#howto{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 
 /* Pill buttons used on both screens */
 .st-btn{width:min(230px,100%);height:48px;border-radius:999px;font:600 1.05rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
@@ -335,14 +338,14 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .lg-tag{margin-bottom:16px}
 #end h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}         /* "Win 3rd try" / "Draw 1st try" */
 #end h2 .try{font-weight:300}                   /* try number in the light weight, as "play" in the logo */
-#end #endd{margin:0 0 14px;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}          /* "Checkmate." etc. */
+#end #endd{margin:0 0 14px;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}          /* "Checkmate" etc. */
 #end #endbox{width:100%;margin-bottom:14px}
 #endbox .info{width:100%}
 #endbox #moves{display:none}                    /* move list hidden on the result screen */
 /* Hints / takebacks used: two equal halves, each centred. Result screen only. */
 .used{display:none;grid-template-columns:1fr;width:100%;padding:4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
 .used b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
-#endbox .used{display:none}   /* v1.55: takebacks shown in the reason line instead ("Checkmate with 2 takebacks.") */
+#endbox .used{display:none}   /* v1.55: takebacks shown in the reason line instead ("Checkmate with 2 takebacks") */
 #endbox .ev{display:none}                              /* evaluation repeats the result, so hidden here */
 #endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr))}
 /* +rating: overall game score, first row of the result box. Result screen only. */
@@ -359,6 +362,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
 #endshare{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon */
+#end .st-watch{margin-top:10px;font-size:.9rem}   /* v1.74: "Watch solution" text link, styled like "About" on the start screen */
+#end .st-watch[hidden]{display:none}
 
 /* --- About screen: version, credits, collapsible licence texts --- */
 #about{z-index:70;display:none}                 /* sits above every other screen */
@@ -382,6 +387,21 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .ab-lic pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;font:400 .72rem/1.45 Inter,system-ui,sans-serif;color:var(--muted)}
 #about .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #about .st-btn{height:44px}
+
+/* --- How to play screen (v1.80): same layout as About. Opened from the "?" button on the
+   start screen and the link on About; opens by itself on the first visit ("pe-howto") --- */
+#howto{z-index:72;display:none}                 /* above About, so the link on About opens on top */
+#howto.show{display:flex}
+#howto .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
+#howto .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
+#howto .lg-tag{margin-bottom:16px}
+#howto h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+#howto .ab-cred{margin-top:8px}
+#howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
+#howto .st-btn{height:44px}
+/* "?" button: top-left of the start screen, opposite the account button */
+#start .help{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#about .ab-how{margin:2px 0 0;font-size:.9rem}   /* "New here? How to play" link on About */
 
 /* --- Settings screen: same layout as About, holding the setup panel --- */
 #settings{z-index:65;display:none}              /* above the start screen, below About */
@@ -444,6 +464,14 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 /* v1.67: paste a FEN straight onto the editor board */
 .ed-lbl{width:100%;margin:4px 0 -2px;text-align:left;font-size:.85rem;color:var(--muted)}
 #edit .st-btn{height:44px}
+
+/* v1.83: corner buttons line up with the game screen's Restart and Home buttons on every screen:
+   the same distance from the top, and at the edges of a board-wide strip in the middle of the
+   screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
+   they were before. */
+#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{right:calc(50% - var(--sq) * 4)}
+#start .help{left:calc(50% - var(--sq) * 4)}
 </style>
 </head>
 
@@ -456,6 +484,10 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
   <!-- Account: opens Settings for now; sign-in / your account will go here once accounts exist -->
   <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+  </button>
+  <!-- How to play (v1.80): top-left, opposite the account button -->
+  <button class="gear help" id="help" type="button" aria-label="How to play" title="How to play">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4.1"/><path d="M12 17.6h.01"/></svg>
   </button>
   <div class="st-in">
     <!-- Main page heading for search engines; styled to look exactly like the logo -->
@@ -505,7 +537,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span></div>
         <div id="acc"></div>  <!-- Accuracy, filled in by script -->
         <div class="ev"><span class="lb">Evaluation</span><span id="evn"></span></div>
-        <div id="clock" role="timer" aria-label="Game time" data-state="idle"><span class="lb">Time</span><span id="clk">–</span></div>
+        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span></div>
       </div>
       <div class="srow"><div id="rate">Move rating</div></div>  <!-- hidden -->
       <!-- Hints and takebacks used (shown on the result screen only) -->
@@ -586,8 +618,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      One small board per example position; tap one to play it.
      ===================================================================== -->
 <div id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-t">
-  <button class="gear ab-x" id="pick-x" type="button" aria-label="Close">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <button class="gear ab-x" id="pick-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <h2 id="pick-t">Choose endgame</h2>
@@ -601,8 +633,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      then tap squares to place it; tap it again on a square to remove it.
      ===================================================================== -->
 <div id="edit" role="dialog" aria-modal="true" aria-labelledby="ed-t">
-  <button class="gear ab-x" id="ed-x" type="button" aria-label="Close">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <button class="gear ab-x" id="ed-x" type="button" aria-label="Back to Choose endgame" title="Back">   <!-- v1.81: back arrow (was ✕): goes back one step -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
   </button>
   <div class="card">
     <h2 id="ed-t">Set up a position</h2>
@@ -628,9 +660,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      strength, board colours, best move, current FEN, flip board, About.
      ===================================================================== -->
 <div id="settings" role="dialog" aria-modal="true" aria-labelledby="set-t">
-  <!-- Close (x), pinned to the top-right corner -->
-  <button class="gear ab-x" id="set-x" type="button" aria-label="Close settings">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <!-- Home, pinned to the top-right corner -->
+  <button class="gear ab-x" id="set-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
@@ -685,6 +717,12 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
         <label for="bestmv">Show White’s best move
           <select id="bestmv"><option value="on">On</option><option value="off" selected>Off</option></select>
         </label>
+        <!-- v1.76: Time. "With 5 minute clock" counts down from 5:00 (loss on time at 0:00);
+             "No clock" has no time limit and the Time figure counts up, as before v1.75.
+             Saved in this browser as "pe-clock" ("off" for No clock). Applies from the next game. -->
+        <label for="clockset">Time
+          <select id="clockset"><option value="on" selected>With 5 minute clock</option><option value="off">No clock</option></select>
+        </label>
       </div>
 
       <!-- FEN of the position on the board right now, with a copy button -->
@@ -715,15 +753,18 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
     <div class="lg-tag">MASTER THE FINISH · DAILY</div>
     <h2 id="endt"></h2>     <!-- result and try: "Win 3rd try" / "Draw 1st try" / "Loss 2nd try" -->
-    <p id="endd"></p>       <!-- reason: "Checkmate." / "Stalemate." … -->
+    <p id="endd"></p>       <!-- reason: "Checkmate" / "Stalemate" … (v1.79: no full stop) -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
     <p id="endm"></p>       <!-- moves  (hidden, used for sharing) -->
     <p id="enda"></p>       <!-- accuracy (hidden, used for sharing) -->
-    <p id="ende"></p>       <!-- streak line -->
+    <p id="ende"></p>       <!-- streak line (v1.79: no full stop) -->
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
       <button class="st-btn st-alt" id="endagain" type="button">Play again</button>
+      <!-- v1.74: the engine at full strength plays both sides from the start position to the end.
+           Shown or hidden by watchAvailable() (always shown for now). -->
+      <button class="st-share st-watch" id="endwatch" type="button">Watch a solution</button>   <!-- v1.84: "a solution" (was "Watch solution") -->
     </div>
   </div>
 </div>
@@ -733,9 +774,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
      Version, credits, and the full licence texts the credits require.
      ===================================================================== -->
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="about-t">
-  <!-- Close (x), pinned to the top-right corner while the page scrolls -->
-  <button class="gear ab-x" id="about-x" type="button" aria-label="Close About">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <!-- Home, pinned to the top-right corner while the page scrolls -->
+  <button class="gear ab-x" id="about-x" type="button" aria-label="Home" title="Home">   <!-- v1.81: Home icon (was ✕) -->
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
@@ -744,6 +785,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
     <p class="ab-lead">Load any position, play it out against the engine, and see how accurately you finished it.</p>
     <p class="ab-ver">Version <span id="ab-ver"></span></p>
     <p class="ab-ver">Engine <span id="ab-eng">starting…</span></p>  <!-- filled in from APP_VERSION in the script -->
+    <button class="st-share ab-how" id="about-how" type="button">New here? How to play</button>  <!-- v1.80 -->
 
     <!-- Credits: one line per third-party part of the app -->
     <h3>Credits</h3>
@@ -805,6 +847,34 @@ Full licence text: https://openfontlicense.org</pre>
 
     <div class="row">
       <button class="st-btn st-play" id="about-close" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     HOW TO PLAY SCREEN (v1.80). Opened from the "?" button on the start screen
+     and the link on About; opens by itself the first time someone visits.
+     ===================================================================== -->
+<div id="howto" role="dialog" aria-modal="true" aria-labelledby="howto-t">
+  <button class="gear ab-x" id="howto-x" type="button" aria-label="Close How to play">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="card">
+    <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+    <div class="lg-tag">MASTER THE FINISH · DAILY</div>
+    <h2 id="howto-t">How to play</h2>
+    <p class="ab-lead">A new endgame every day. You play White against the engine and finish the game.</p>
+    <dl class="ab-cred">
+      <div><dt>The goal</dt><dd>Play the position out to the end. Most positions are a win for White, so aim to checkmate the black king. If a win isn’t there, a draw beats a loss.</dd></div>
+      <div><dt>Moving</dt><dd>Tap a piece, then tap the square to move it to. Pawns always become a queen. While Black is thinking you can set up your next move; it’s played as soon as Black has moved.</dd></div>
+      <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out, you lose. Prefer no clock? Change Time in Settings.</dd></div>
+      <div><dt>Move ratings</dt><dd>Every move you make is rated Best, Excellent, Good, Inaccuracy, Mistake or Blunder. The squares under the board show them as ✅ 🟩 🟨 🟥.</dd></div>
+      <div><dt>Oops and takebacks</dt><dd>After an inaccuracy, mistake or blunder, a box tells you how the game now stands. Take the move back (3 takebacks a game) or play on.</dd></div>
+      <div><dt>Your score</dt><dd><b>+rating</b> is your accuracy, less 5 for each takeback and 1 for each earlier try at today’s endgame.</dd></div>
+      <div><dt>Every day</dt><dd>Play daily to build a streak and share your result with friends. Choose endgame has more positions, or set up your own.</dd></div>
+    </dl>
+    <div class="row">
+      <button class="st-btn st-play" id="howto-close" type="button">Got it</button>
     </div>
   </div>
 </div>
@@ -2568,7 +2638,7 @@ if (typeof define !== 'undefined')
    1. SHARED STATE AND HELPERS
    ===================================================================== */
 const $ = s => document.querySelector(s);   // shorthand for finding an element
-const APP_VERSION = "1.73";                           // shown on the About screen; update with each build
+const APP_VERSION = "2.0";   // v2.0 (3 December 2026): v1.84 made live as 2.0                           // shown on the About screen; update with each build
 
 const NAMES = {p:"pawn", n:"knight", b:"bishop", r:"rook", q:"queen", k:"king"};   // for screen-reader labels
 
@@ -2666,7 +2736,8 @@ for (const k in PIECES) PIMG[k] = "data:image/svg+xml;charset=utf-8," + encodeUR
    ver     – bumped on every reload/undo so late background work is ignored
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
-   fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests) */
+   fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
+   watch   – v1.74: true while "Watch solution" is playing (the engine plays both sides) */
 const G = {chess:null, sel:null, human:"w", both:false, busy:false, flipped:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
@@ -2674,12 +2745,16 @@ function setErr(t){ $("#err").textContent = t || ""; }
 
 /* Card-flip between screens: the page turns edge-on (FLIP_MS), the screens are
    swapped, then the new screen turns back to face you (FLIP_MS).
-   Skipped when the device asks for reduced motion, or while a flip is already running. */
+   Skipped when the device asks for reduced motion, on screens wider than FLIP_MAX_W
+   (iPads and laptops, v1.83), or while a flip is already running. */
 const FLIP_MS = 320;   // each half of the flip
+const FLIP_MAX_W = 600;   // v1.83: the flip only plays on screens up to this wide (phones)
 function flip(swap){
   const b = document.body;
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (still || G.flipping || !b.animate) { swap(); return; }
+  // v1.83: phone-sized screens only; on an iPad or laptop the screens just change
+  const phone = window.matchMedia && matchMedia("(max-width: " + FLIP_MAX_W + "px)").matches;
+  if (still || !phone || G.flipping || !b.animate) { swap(); return; }
   G.flipping = true;
   window.scrollTo(0, 0);
   document.documentElement.classList.add("flipping");
@@ -2710,6 +2785,11 @@ function loadFen(raw){
 
   // Validate
   const c = new Chess();
+  /* v1.75: running out of time ends the game too. chess.js only knows mates and draws,
+     so game_over() also checks G.timeUp; rulesOver() is the board-only answer. */
+  const rules = c.game_over;
+  c.rulesOver = rules;
+  c.game_over = () => !!G.timeUp || rules();
   const v = c.validate_fen(f);
   if (!v.valid) { setErr("That FEN isn’t valid: " + v.error); return; }
   const placement = f.split(" ")[0];
@@ -2724,6 +2804,9 @@ function loadFen(raw){
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3; G.hints = 3;
   G.ver = (G.ver || 0) + 1;
+  G.watch = false;   // v1.74: any reload ends "Watch solution"
+  G.timeUp = false;  // v1.75: a fresh game has a full clock
+  G.limit = clockLimit();   // v1.76: this game's time limit (0 = No clock), fixed for the whole game
   G.rating = null; G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // v1.45: result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
@@ -2819,11 +2902,14 @@ function updateRow(){
 function updateStatus(){
   const c = G.chess;
   let s;
-  if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
+  if (G.timeUp) s = "Time’s up. You lose on time.";   // v1.75
+  else if (c.in_checkmate()) s = (c.turn() === "w" ? "Black" : "White") + " wins by checkmate.";
   else if (c.in_stalemate()) s = "Draw by stalemate.";
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = (G.both ? (c.turn() === "w" ? "White" : "Black") + " to move" : "Your move") + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
+  // v1.74: while watching the solution, say so; at the end, show the result
+  if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
   if (G.pre) s += " Premove set.";
   // While White's best move is shown, say what it was (or that you found it)
   if (G.best && !c.game_over()) {
@@ -2856,7 +2942,7 @@ function moveList(){
   fadeMoves();
 
   // "Moves" stat: number of moves White has made
-  $("#wcn").textContent = c.history({verbose:true}).filter(x => x.color === "w").length || "–";
+  $("#wcn").textContent = c.history({verbose:true}).filter(x => x.color === "w").length;   // v1.82: 0 before the first move (was "–")
 }
 
 // Fade the left edge of the move list once it has scrolled
@@ -2905,21 +2991,24 @@ function whiteAccuracy(){
 
 function updateAcc(){
   const a = whiteAccuracy();
-  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? "–" : a.toFixed(0) + "%") + "</span>";
-  if (G.chess.game_over()) $("#enda").textContent = a === null ? "" : "Accuracy " + a.toFixed(0) + "%";
+  // v1.82: 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
+  const none = !G.chess.history({verbose:true}).some(x => x.color === "w");
+  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span>";
+  if (G.chess.game_over() && !G.watch) $("#enda").textContent = a === null ? "" : "Accuracy " + a.toFixed(0) + "%";
   updatePlus(a);
 }
 
 /* +rating: overall score for the game.
    Accuracy, minus 5 points per hint used, minus 5 per takeback used,
-   minus 10 if the game took more than 5 minutes, minus 1 for each earlier
+   minus 10 if the game took more than 5 minutes (only in a game with No clock;
+   v1.75–v1.76: a 5-minute clock game has no time penalty), minus 1 for each earlier
    try at today's position (none on the 1st try). Never below 0. */
 function plusRating(a){
   if (a === null || a === undefined) return null;
   const hintsUsed = 3 - G.hints, takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (sec > 300 ? 10 : 0) - earlierTries);
+  return Math.max(0, a - 5 * hintsUsed - 5 * takebacksUsed - (!G.limit && sec > 300 ? 10 : 0) - earlierTries);
 }
 function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
@@ -2954,6 +3043,7 @@ function updateRate(){
 function updateEval(){
   const c = G.chess, a = anAt(G.fens.length - 1); let w = 50, txt = "…";
   if (c.in_checkmate()) { const ww = c.turn() === "b"; w = ww ? 100 : 0; txt = ww ? "1–0" : "0–1"; }
+  else if (G.timeUp) { const ww = (G.both ? "w" : G.human) === "b"; w = ww ? 100 : 0; txt = ww ? "1–0" : "0–1"; }   // v1.75: lost on time
   else if (c.game_over()) { w = 50; txt = "½"; }
   else if (a) {
     const s = c.turn() === "w" ? a.s : -a.s;
@@ -3004,17 +3094,63 @@ function updateUndo(){
 /* =====================================================================
    4. GAME CLOCK
    Starts on the first move, stops at game end, restarts after an undo.
+   v1.75: counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
+   thinks too, and pauses while the Oops box or the Restart question shows.
+   At 0:00 the game ends as a loss on time; the last 30 seconds show in red.
+   No clock while "Watch solution" plays.
+   COUNTDOWN ON / OFF
+   v1.76: the player chooses in Settings > Time: "With 5 minute clock" (the default)
+   or "No clock" (no limit; the Time figure counts up as it did before v1.75).
+   The choice is saved in this browser as "pe-clock" and is read when each game
+   starts (G.limit), so changing it never affects a game in progress.
+   To switch the countdown off for everyone, set CLOCK_LIMIT to 0: the Time setting
+   is then ignored and every game has no limit. To change the length, change CLOCK_LIMIT
+   (and the "With 5 minute clock" wording in Settings).
    ===================================================================== */
+const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
+const CLOCK_LOW = 30;      // seconds left when the clock turns red
+/* v1.77: the clock stops while Black (the engine) is thinking, so it only counts your own
+   thinking time. Applies to both Time settings. While stopped for any reason (Black's move,
+   the Oops box, the Restart question) the label above the figure reads "Paused" and the
+   figure is dimmed. Set to false to let the clock run during Black's moves again. */
+const CLOCK_PAUSE_FOR_BLACK = true;
+// Time limit for a new game, in seconds (0 = no limit), from Settings > Time
+function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
 function tick(){
   const c = G.chess; if (!c) return;
+  if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }   // v1.74/v1.75
+  // v1.77: is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
+  const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy && !G.both;
+  const held = G.paused || G.confirming || blackMove;
+  // v1.75: time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
+  if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
+      && !held && Date.now() - G.t0 >= G.limit * 1000) {
+    G.timeUp = true; G.tEnd = G.t0 + G.limit * 1000;
+    G.ver++; G.busy = false; G.sel = null; G.pre = null; G.preSel = null; G.hint = null;
+    render();
+  }
   if (G.t0 !== null) {
-    if (c.game_over() || G.paused || G.confirming) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end, paused while the Oops box shows
+    if (c.game_over() || held) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end; paused while Black thinks (v1.77), the Oops box or the Restart question shows
     else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;
+  $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
+  // v1.77: show that the clock is paused (only once it has started, and not after the game ends)
+  const showPaused = G.t0 !== null && held && !c.game_over();
+  if (showPaused) $("#clock").dataset.paused = ""; else delete $("#clock").dataset.paused;
+  $("#clk-lb").textContent = showPaused ? "Paused" : "Time";
+  // v1.78: once the game is over (result screen, and the board behind it) the Time figure always
+  // shows the time taken, never the time left, in the normal colour
+  if (G.limit && !c.game_over()) {
+    // Countdown: whole seconds left, rounded up so it shows 5:00 until a full second has gone
+    const left = Math.max(0, Math.ceil((G.limit * 1000 - ms) / 1000));
+    $("#clk").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    if (left <= CLOCK_LOW && G.t0 !== null) $("#clock").dataset.low = ""; else delete $("#clock").dataset.low;
+    return;
+  }
+  delete $("#clock").dataset.low;
   const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = String(s % 60).padStart(2, "0");
   $("#clk").textContent = s ? (h ? h + ":" + String(m).padStart(2, "0") + ":" : m + ":") + sec : "–";
-  $("#clock").dataset.state = G.t0 === null ? "idle" : G.tEnd === null ? "run" : "end";
 }
 setInterval(tick, 100);   // update the clock ten times a second
 
@@ -3025,6 +3161,7 @@ setInterval(tick, 100);   // update the clock ten times a second
    each move is rated once the positions before and after it are known.
    ===================================================================== */
 function click(sq){
+  if (G.watch) return;   // v1.74: no moves while the solution is playing
   if (over()) return;
   if (!G.both && G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
   if (G.busy) return;
@@ -3104,7 +3241,7 @@ function findBest(fen, played, ply){
 
 // Undo: takes back your move (and the engine's reply). 3 per game.
 function undo(){
-  if (G.busy || G.undos <= 0 || !G.chess.history().length) return;
+  if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // v1.75: no takeback once time is up
   G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
   G.chess.undo();
   if (!G.both && G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
@@ -3325,14 +3462,14 @@ function analyse(fen){
 // Known analysis of ply i of this game (0 = start position), or null if still running
 function anAt(i){
   const L = G.fens.length - 1;
-  if (i === L && G.chess.game_over()) return {s: G.chess.in_checkmate() ? -100000 : 0, best: null};   // final position
+  if (i === L && G.chess.rulesOver()) return {s: G.chess.in_checkmate() ? -100000 : 0, best: null};   // v1.75: rulesOver, so a loss on time still rates the last move   // final position
   return G.an[fenKey(G.fens[i])] || null;
 }
 
 // Ask for every position of this game that hasn't been analysed yet
 function requestAnalysis(){
   const L = G.fens.length - 1;
-  for (let i = L; i >= 0; i--) if (!(i === L && G.chess.game_over())) analyse(G.fens[i]);
+  for (let i = L; i >= 0; i--) if (!(i === L && G.chess.rulesOver())) analyse(G.fens[i]);
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
@@ -3366,6 +3503,7 @@ function myLastPly(){
 /* What the box should say for your latest move, or null if it shouldn't show
    (good move, still analysing, Black hasn't replied yet, or closed with Play on) */
 function oops(){
+  if (G.timeUp) return null;   // v1.75: no takeback offer once time is up
   const k = myLastPly(), L = G.fens.length - 1;
   if (!k || G.slipOff === k) return null;
   const r = rateAt(k);
@@ -3386,7 +3524,7 @@ function holdEnd(){ return !G.forceEnd && !!oops(); }
 function updateSlip(){
   const box = $("#slip");
   if (!box || !G.chess) return;
-  const o = oops();
+  const o = G.watch ? null : oops();   // v1.74: never while watching the solution
   box.hidden = !o;
   G.paused = !!o;   // the clock stands still while the box shows (see tick)
   if (!o) return;
@@ -3474,6 +3612,9 @@ function recompute(){
    ===================================================================== */
 function showEnd(c){
   const box = $("#end"), see = $("#seeres");
+  // v1.74: while the solution plays (and once it has finished) there is no result screen,
+  // and no streak or try is counted. Restart, Home or Today's endgame leave it.
+  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); see.hidden = true; return; }
   if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
   see.hidden = false;
   if (G.endShown) return;   // only fill it in once per game
@@ -3482,27 +3623,29 @@ function showEnd(c){
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
 
-  // Streak
+  // Streak (v1.79: no full stop at the end)
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
   const sr = readStreak();
-  $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak.";
+  $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
 
-  // Result and reason
+  // Result and reason (v1.79: the reason line has no full stop at the end)
   // Heading from your side (White when you play both sides), with the try number: "Win 3rd try"
   let t, d;
   const me = G.both ? "w" : G.human;
-  if (c.in_checkmate()) {
-    t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate.";
-    // v1.55: a win says how many takebacks were used, e.g. "Checkmate with 2 takebacks."
+  if (G.timeUp) { t = "Loss"; d = "Time ran out"; }   // v1.75
+  else if (c.in_checkmate()) {
+    t = c.turn() === me ? "Loss" : "Win"; d = "Checkmate";
+    // v1.55: a win says how many takebacks were used, e.g. "Checkmate with 2 takebacks"
     const tbu = 3 - G.undos;
-    if (t === "Win" && tbu > 0) d = "Checkmate with " + tbu + (tbu === 1 ? " takeback." : " takebacks.");
+    if (t === "Win" && tbu > 0) d = "Checkmate with " + tbu + (tbu === 1 ? " takeback" : " takebacks");
   }
   else {
     t = "Draw";
-    d = c.in_stalemate() ? "Stalemate." : c.insufficient_material() ? "Insufficient material." : c.in_threefold_repetition() ? "Threefold repetition." : "Fifty-move rule.";
+    d = c.in_stalemate() ? "Stalemate" : c.insufficient_material() ? "Insufficient material" : c.in_threefold_repetition() ? "Threefold repetition" : "Fifty-move rule";
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
+  $("#endwatch").hidden = !watchAvailable();   // v1.74: "Watch solution" link
 
   // Time, moves and accuracy (hidden lines, used by Share result)
   tick();
@@ -3520,6 +3663,48 @@ function showEnd(c){
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
   G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
+}
+
+/* =====================================================================
+   8a. WATCH SOLUTION  (v1.74, link on the result screen under Play again)
+   The board goes back to the starting position and Stockfish at full
+   strength plays both White and Black, one move every WATCH_MS or so,
+   until mate or a draw. You can't move meanwhile; it doesn't count as a
+   try and doesn't touch the streak. Restart, Home or Today's endgame
+   stop it.
+   watchAvailable() decides whether the link is shown. Always true for now:
+   the rules for when it is and isn't offered will go in here.
+   ===================================================================== */
+const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
+function watchAvailable(){ return true; }
+
+function watchSolution(){
+  flip(() => {
+    $("#end").classList.remove("show");
+    loadFen(G.fen0 || $("#fen").value);
+    G.watch = true; G.endShown = true;   // endShown: leaving part-way never counts as a try
+    render();
+    watchStep(G.ver);
+  });
+}
+
+// Play one engine move for the side to move, then the next, until the game is over
+function watchStep(v){
+  if (G.ver !== v || !G.watch || !G.chess) return;
+  if (over()) { G.busy = false; render(); return; }
+  G.busy = true; updateStatus();
+  const fen = G.chess.fen();
+  Promise.all([Engine.play(fen, Infinity), new Promise(r => setTimeout(r, WATCH_MS))]).then(([uci]) => {
+    if (G.ver !== v || !G.watch || G.chess.fen() !== fen) return;   // stopped or reloaded meanwhile
+    const m = uci ? uciMove(G.chess, uci) : null;
+    G.busy = false;
+    if (!m) { render(); return; }
+    G.chess.move({from: m.from, to: m.to, promotion: m.promotion});
+    G.fens.push(G.chess.fen());
+    G.last = [m.from, m.to];
+    render();
+    watchStep(v);
+  });
 }
 
 // Text for "Share result" (v1.57)
@@ -3547,7 +3732,8 @@ function shareText(){
   // Result from your side (White when you play both sides); the side to move is the side mated
   const c = G.chess, me = G.both ? "w" : G.human;
   let res = "";
-  if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
+  if (G.timeUp) res = "loss on time 😱";   // v1.75
+  else if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
   else if (c.game_over()) res = "draw 🤦‍♂️";
   const a = whiteAccuracy(), p = plusRating(a);
   const pr = p === null ? null : Math.round(p);
@@ -3627,14 +3813,16 @@ function recordPlay(){
 $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
 // Resign: counts as a try once a move has been played, then starts the position again
 $("#restart").addEventListener("click", () => {
-  if (G.chess && G.chess.history().length && !over()) recordAttempt();
+  if (G.chess && G.chess.history().length && !over() && !G.watch) recordAttempt();
   loadFen(G.fen0 || $("#fen").value);
 });
 $("#hint").addEventListener("click", hint);
 // Home (v1.73): back to the start screen. A game left with at least one move played (and no
 // result yet) counts as a try, and the board goes back to the position's starting point.
+// v1.74: leaving "Watch solution" stops it and resets the board (not a try).
 $("#home").addEventListener("click", () => {
-  if (G.chess && G.chess.history().length && !G.endShown) {
+  if (G.watch) loadFen(G.fen0 || $("#fen").value);
+  else if (G.chess && G.chess.history().length && !G.endShown) {
     recordAttempt();
     loadFen(G.fen0 || $("#fen").value);
   }
@@ -3679,7 +3867,7 @@ function restartGame(){
 }
 function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
 $("#rs").addEventListener("click", () => {
-  if (!G.chess.history().length) { restartGame(); return; }   // nothing played yet: just start again
+  if (!G.chess.history().length || G.watch) { restartGame(); return; }   // nothing played yet, or watching the solution: just start again
   $("#slip").hidden = true;
   G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
 });
@@ -3695,6 +3883,17 @@ $("#flip").addEventListener("click", () => { G.flipped = !G.flipped; render(); }
     const v = sel.value;
     if (v === "slate") delete document.documentElement.dataset.board; else document.documentElement.dataset.board = v;
     try { if (v === "slate") localStorage.removeItem("pe-board"); else localStorage.setItem("pe-board", v); } catch (e) {}
+  });
+})();
+
+// Time (v1.76): "With 5 minute clock" by default; "No clock" is remembered in this browser ("pe-clock" = "off").
+// Read when the next game starts, so a game in progress keeps its clock.
+(function(){
+  const sel = $("#clockset");
+  sel.value = "on";
+  try { if (localStorage.getItem("pe-clock") === "off") sel.value = "off"; } catch (e) {}
+  sel.addEventListener("change", () => {
+    try { if (sel.value === "off") localStorage.setItem("pe-clock", "off"); else localStorage.removeItem("pe-clock"); } catch (e) {}
   });
 })();
 
@@ -3724,6 +3923,7 @@ $("#copy").addEventListener("click", async () => {
 
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || $("#fen").value); }));
+$("#endwatch").addEventListener("click", watchSolution);   // v1.74
 $("#seeres").addEventListener("click", () => {
   if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
   seeResult();
@@ -3732,7 +3932,8 @@ const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endsha
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
+  if ($("#howto").classList.contains("show")) closeHowto();   // v1.80: How to play sits on top
+  else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
   else if ($("#edit").classList.contains("show")) closeEditor();
   else if ($("#pick").classList.contains("show")) closePick();
@@ -3916,9 +4117,18 @@ $("#ed-play").addEventListener("click", () => {
   $("#fen").value = fen; loadFen(fen);
   if (!$("#err").textContent) toBoard(); else edMsg($("#err").textContent, true);
 });
-$("#pick-x").addEventListener("click", closePick);
+/* v1.81: the corner buttons on Settings, Choose endgame and About are Home buttons: they close
+   every screen opened from the start screen (How to play, About, Settings, the editor, Choose endgame)
+   and show the start screen. Set up a position has a back arrow instead (back to Choose endgame);
+   How to play keeps its ✕ because it is a pop-up. */
+function goHome(){
+  ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+  if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
+  $("#st-play").focus();
+}
+$("#pick-x").addEventListener("click", goHome);
 $("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePick(); });
-$("#set-x").addEventListener("click", closeSettings);
+$("#set-x").addEventListener("click", goHome);
 $("#set-done").addEventListener("click", closeSettings);
 $("#settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
 
@@ -3938,8 +4148,28 @@ function closeAbout(){
 $("#st-about").addEventListener("click", openAbout);
 $("#about-open").addEventListener("click", openAbout);
 $("#about-close").addEventListener("click", closeAbout);
-$("#about-x").addEventListener("click", closeAbout);
+$("#about-x").addEventListener("click", goHome);
 $("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
+
+/* How to play (v1.80): open from the "?" button on the start screen or the link on About;
+   Got it, the x, Escape or tapping outside closes it. Opening it marks it as seen in this
+   browser ("pe-howto"), so it only opens by itself on the first visit. */
+function openHowto(){
+  G.howFrom = document.activeElement;
+  try { localStorage.setItem("pe-howto", "seen"); } catch (e) {}
+  $("#howto").classList.add("show");
+  $("#howto").scrollTop = 0;
+  $("#howto-x").focus({preventScroll: true});
+}
+function closeHowto(){
+  $("#howto").classList.remove("show");
+  if (G.howFrom && G.howFrom !== document.body) G.howFrom.focus(); else $("#st-play").focus();
+}
+$("#help").addEventListener("click", openHowto);
+$("#about-how").addEventListener("click", openHowto);
+$("#howto-x").addEventListener("click", closeHowto);
+$("#howto-close").addEventListener("click", closeHowto);
+$("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });
 
 // Share result: phone share sheet if available, otherwise copy to clipboard
 $("#endshare").addEventListener("click", async () => {
@@ -3990,6 +4220,10 @@ $("#endshare").addEventListener("click", async () => {
   });
   $("#st-alt").addEventListener("click", openPick);   // boards to pick from
   $("#st-play").focus();
+  // v1.80: first visit in this browser: show How to play over the start screen
+  let seen = true;
+  try { seen = !!localStorage.getItem("pe-howto"); } catch (e) {}
+  if (!seen) openHowto();
 })();
 
 // Move the info panel onto the result screen while it is open, and back afterwards
