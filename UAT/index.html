@@ -63,7 +63,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=2.5">
+<link rel="stylesheet" href="style.css?v=2.6">
 </head>
 
 <body>
@@ -407,29 +407,29 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=2.5"></script>
+<script src="chess.js?v=2.6"></script>
 
 <!-- Settings that differ between the live site and the UAT copy, and the version number.
      Kept here in the page (not in the script files) so the UAT copy and the version tagger only
      ever need this one file. -->
 <script>
-const APP_VERSION = "2.5 (UAT)";   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "2.6 (UAT)";   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "../stockfish-18-lite-single.js";   // UAT: engine files live in the folder above   // Stockfish engine file (js/engine.js uses it)
 </script>
 <!-- The app's own code, one file per job. They must load in this order:
      each file can use what the files above it set up. The "?v=" makes browsers fetch the new
      files after each version: update it with APP_VERSION. -->
-<script src="js/pieces.js?v=2.5"></script>
-<script src="js/positions.js?v=2.5"></script>
-<script src="js/state.js?v=2.5"></script>
-<script src="js/screen.js?v=2.5"></script>
-<script src="js/clock.js?v=2.5"></script>
-<script src="js/moves.js?v=2.5"></script>
-<script src="js/engine.js?v=2.5"></script>
-<script src="js/analysis.js?v=2.5"></script>
-<script src="js/results.js?v=2.5"></script>
-<script src="js/storage.js?v=2.5"></script>
-<script src="js/controls.js?v=2.5"></script>
-<script src="js/startup.js?v=2.5"></script>
+<script src="js/pieces.js?v=2.6"></script>
+<script src="js/positions.js?v=2.6"></script>
+<script src="js/state.js?v=2.6"></script>
+<script src="js/screen.js?v=2.6"></script>
+<script src="js/clock.js?v=2.6"></script>
+<script src="js/moves.js?v=2.6"></script>
+<script src="js/engine.js?v=2.6"></script>
+<script src="js/analysis.js?v=2.6"></script>
+<script src="js/results.js?v=2.6"></script>
+<script src="js/storage.js?v=2.6"></script>
+<script src="js/controls.js?v=2.6"></script>
+<script src="js/startup.js?v=2.6"></script>
 </body>
 </html>

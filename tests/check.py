@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""
+playendgames+ – automatic checks
+
+Runs on every pull request (see .github/workflows/checks.yml), and can be run by hand:
+
+    pip install playwright pillow
+    python -m playwright install chromium
+    python tests/check.py --site . --page /UAT/                 # checks only
+    python tests/check.py --site NEW --base OLD --page /UAT/    # checks + compare screens with OLD
+
+What it checks
+  1. Screens: takes a screenshot of every screen (start, How to play, game, Settings,
+     Choose endgame, Set up a position, About) at phone and laptop sizes and, if --base
+     is given, compares each one pixel by pixel with the same screen in the base version.
+     The version number, the engine name and the evaluation figure are covered over
+     first, since they are expected to change. Any other difference fails the check,
+     unless ALLOW_VISUAL_CHANGES=1 is set (the pull request has the label
+     "expected-visual-change"), in which case differences are reported but allowed.
+  2. Play-throughs: moves and the Moves / Accuracy figures, Restart, a checkmate and the
+     result screen, the share text, Watch a solution, the Oops box and its takeback,
+     every Choose endgame board, Today's endgame after another position, premoves, and
+     Set up a position with a pasted Black-to-move FEN.
+  3. Engine: Stockfish starts (About shows "Stockfish").
+  Any error in the page fails the check.
+
+The screens and play-throughs use the small built-in engine (Stockfish is blocked), which is
+faster; check 3 then makes sure Stockfish itself loads.
+
+Results are printed, written to the GitHub summary when run there, and screenshots of any
+differences are saved in tests/output/ (uploaded with the run on GitHub).
+"""
+import argparse, functools, http.server, os, sys, threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+from PIL import Image, ImageChops
+
+SIZES = [("phone", 390, 844), ("laptop", 1366, 900)]
+# Covered over before comparing: they change between versions or from run to run
+MASK = ["#st-about", "#ab-ver", "#ab-eng", "#evn"]
+# Screens, in order: (name, clicks to get there from the previous screen)
+SCREENS = [
+    ("how-to-play", []),                 # opens by itself on a first visit
+    ("start", ["#howto-close"]),
+    ("game", ["#st-play"]),
+    ("settings", ["#home", "#acct"]),
+    ("choose-endgame", ["#set-x", "#st-alt"]),
+    ("set-up-a-position", ["#pick-edit"]),
+    ("about", ["#ed-x", "#pick-x", "#st-about"]),
+]
+IGNORED_ERRORS = ("fonts.googleapis", "fonts.gstatic", "ERR_TUNNEL_CONNECTION_FAILED", "net::ERR_FAILED")
+
+OUT = Path(__file__).parent / "output"
+results = []          # (ok, name, detail)
+
+
+def record(ok, name, detail=""):
+    results.append((ok, name, detail))
+    print(("PASS " if ok else "FAIL ") + name + (f" – {detail}" if detail else ""), flush=True)
+
+
+def serve(directory):
+    """Serve a folder on a free local port; returns the base address."""
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    handler = functools.partial(Quiet, directory=directory)
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{httpd.server_address[1]}"
+
+
+def open_page(browser, url, w, h, stockfish=False):
+    page = browser.new_page(viewport={"width": w, "height": h})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
+    if not stockfish:
+        page.route("**/stockfish-*", lambda route: route.abort())
+    # Fresh browser storage each time, so How to play opens as on a first visit
+    page.add_init_script("try { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } } catch (e) {}")
+    page.goto(url)
+    page.wait_for_timeout(700)
+    return page
+
+
+def real_errors(page):
+    return [e for e in page.errors if not any(x in e for x in IGNORED_ERRORS)]
+
+
+def shoot_all(browser, url, tag, w, h):
+    page = open_page(browser, url, w, h)
+    shots = {}
+    for name, clicks in SCREENS:
+        for sel in clicks:
+            page.click(sel)
+            page.wait_for_timeout(900)   # long enough for the card flip on phones
+        page.wait_for_timeout(500 if name == "game" else 150)
+        path = OUT / f"{tag}-{w}-{name}.png"
+        page.screenshot(path=str(path), mask=[page.locator(s) for s in MASK])
+        shots[name] = path
+    errs = real_errors(page)
+    page.close()
+    return shots, errs
+
+
+def compare_screens(browser, base_url, new_url):
+    allow = os.environ.get("ALLOW_VISUAL_CHANGES") == "1"
+    for size, w, h in SIZES:
+        diff_names = None
+        for attempt in range(3):           # take again if different: rules out a one-off rendering glitch
+            old, e1 = shoot_all(browser, base_url, "base", w, h)
+            new, e2 = shoot_all(browser, new_url, "new", w, h)
+            diffs = {}
+            for name, _ in SCREENS:
+                a = Image.open(old[name]).convert("RGB")
+                b = Image.open(new[name]).convert("RGB")
+                box = ImageChops.difference(a, b).getbbox() if a.size == b.size else (0, 0) + b.size
+                if box:
+                    diffs[name] = box
+            if not diffs:
+                break
+            diff_names = diffs
+        if e2:
+            record(False, f"screens ({size}): errors in the page", "; ".join(e2[:3]))
+        if not diffs:
+            record(True, f"screens ({size}): all {len(SCREENS)} identical to the base version")
+        else:
+            for name, box in diffs.items():
+                side = OUT / f"diff-{size}-{name}.png"
+                a = Image.open(old[name]); b = Image.open(new[name])
+                canvas = Image.new("RGB", (a.width + b.width + 20, max(a.height, b.height)), "white")
+                canvas.paste(a, (0, 0)); canvas.paste(b, (a.width + 20, 0)); canvas.save(side)
+                record(allow, f"screens ({size}): {name} changed" + (" (allowed: expected-visual-change)" if allow else ""),
+                       f"area {box}; before and after in {side.name}")
+
+
+def shoot_only(browser, url):
+    for size, w, h in SIZES:
+        _, errs = shoot_all(browser, url, "new", w, h)
+        record(not errs, f"screens ({size}): all {len(SCREENS)} open without errors", "; ".join(errs[:3]))
+
+
+def play_throughs(browser, url):
+    page = open_page(browser, url, 1366, 900)
+    def mv(a, b):
+        page.click(f'[data-sq="{a}"]'); page.click(f'[data-sq="{b}"]')
+    def check(name, cond, detail=""):
+        record(bool(cond), "play: " + name, "" if cond else detail)
+    try:
+        page.click("#howto-close")
+        page.click("#st-play"); page.wait_for_timeout(500)
+        check("before the first move: Moves 0, Accuracy 100%",
+              page.inner_text("#wcn") == "0" and page.inner_text("#acc .vv") == "100%",
+              f'Moves {page.inner_text("#wcn")}, Accuracy {page.inner_text("#acc .vv")}')
+        mv("g3", "f4"); page.wait_for_timeout(2500)
+        if page.is_visible("#slip"):
+            page.click("#slip-on"); page.wait_for_timeout(300)
+        check("a move is played and counted", page.inner_text("#wcn") == "1", f'Moves {page.inner_text("#wcn")}')
+        page.click("#rs"); page.wait_for_timeout(200)
+        check("Restart asks first", page.is_visible("#rsc"))
+        page.click("#rsc-y"); page.wait_for_timeout(400)
+        check("Restart starts again and counts a try",
+              page.inner_text("#wcn") == "0" and page.inner_text("#rsn") == "1")
+
+        # Every Choose endgame board loads its position
+        page.click("#home"); page.wait_for_timeout(300)
+        page.click("#st-alt"); page.wait_for_timeout(200)
+        n = page.eval_on_selector_all("#pick-grid .pk[data-fen]", "els => els.length")
+        ok = n > 0
+        for k in range(n):
+            if k:
+                page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
+            fen = page.eval_on_selector_all("#pick-grid .pk[data-fen]", f"els => els[{k}].dataset.fen")
+            page.click(f"#pick-grid .pk[data-fen] >> nth={k}"); page.wait_for_timeout(500)
+            ok = ok and page.evaluate("G.chess.fen()") == fen
+        check(f"every Choose endgame board loads ({n})", ok)
+
+        # Today's endgame after another position
+        page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
+        check("Today's endgame starts today's position", page.evaluate("G.chess.fen() === TODAY.fen"))
+
+        # Premove while the engine thinks
+        mv("g3", "f4"); page.wait_for_timeout(50)
+        mv("f3", "d4"); page.wait_for_timeout(50)
+        set_ = page.evaluate("!!G.pre")
+        page.wait_for_timeout(3500)
+        if page.is_visible("#slip"):
+            page.click("#slip-on"); page.wait_for_timeout(300)
+        check("a premove is set and played", set_ and page.inner_text("#wcn") == "2", f'Moves {page.inner_text("#wcn")}')
+
+        # Checkmate, result screen and share text
+        page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
+        page.click('.pk[data-fen^="6k1/5ppp"]'); page.wait_for_timeout(500)
+        mv("a1", "a8"); page.wait_for_timeout(2500)
+        check("checkmate shows the result screen",
+              page.is_visible("#end") and page.inner_text("#endt").startswith("Win") and page.inner_text("#endd") == "Checkmate",
+              f'{page.inner_text("#endt")} / {page.inner_text("#endd")}')
+        share = page.evaluate("shareText()")
+        check("share text", share.startswith("playendgames.com") and "checkmate" in share and "🎯 accuracy" in share, share[:80])
+
+        # Watch a solution
+        page.click("#endwatch"); page.wait_for_timeout(3500)
+        check("Watch a solution plays to the end", page.inner_text("#status").startswith("Solution:"), page.inner_text("#status")[:60])
+
+        # Oops box and takeback: miss the mate in one
+        page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
+        page.click('.pk[data-fen^="6k1/5ppp"]'); page.wait_for_timeout(500)
+        mv("a1", "a2"); page.wait_for_timeout(4000)
+        shown = page.is_visible("#slip") and "blunder" in page.inner_text("#slip-h")
+        if shown:
+            page.click("#slip-b"); page.wait_for_timeout(1500)
+        check("Oops box after a blunder, and its takeback", shown and page.inner_text("#wcn") == "0"
+              and page.get_attribute('[data-sq="a1"]', "aria-label") == "a1 white rook")
+
+        # Set up a position: a pasted Black-to-move FEN is switched to White, then played
+        page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
+        page.click("#pick-edit"); page.wait_for_timeout(200)
+        page.fill("#ed-fen", "8/8/8/4k3/8/8/4P3/4K3 b - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
+        msg = page.inner_text("#ed-msg")
+        page.click("#ed-play"); page.wait_for_timeout(600)
+        check("Set up a position with a pasted FEN", "Changed to White to move" in msg
+              and page.evaluate("G.chess.fen()") == "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1" and not page.is_visible("#edit"), msg)
+    except Exception as e:
+        record(False, "play: stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, "play: no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
+def stockfish_loads(browser, url):
+    page = open_page(browser, url, 1366, 900, stockfish=True)
+    engine = ""
+    for _ in range(40):
+        engine = page.evaluate("Engine.kind")
+        if engine != "starting":
+            break
+        page.wait_for_timeout(500)
+    record(engine == "stockfish", "engine: Stockfish starts", f"engine is '{engine}'")
+    page.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
+    ap.add_argument("--base", help="folder with the version to compare screens with")
+    ap.add_argument("--page", default="/", help="address of the page within the site, e.g. /UAT/")
+    args = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    new_url = serve(args.site) + args.page
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        if args.base:
+            compare_screens(browser, serve(args.base) + args.page, new_url)
+        else:
+            shoot_only(browser, new_url)
+        play_throughs(browser, new_url)
+        stockfish_loads(browser, new_url)
+        browser.close()
+
+    failed = [r for r in results if not r[0]]
+    lines = [f"## playendgames+ checks: {'all passed' if not failed else f'{len(failed)} failed'}", "",
+             "| | Check | Detail |", "|---|---|---|"]
+    lines += [f"| {'✅' if ok else '❌'} | {name} | {detail} |" for ok, name, detail in results]
+    summary = "\n".join(lines) + "\n"
+    print("\n" + summary)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(summary)
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

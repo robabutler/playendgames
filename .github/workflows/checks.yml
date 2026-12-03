@@ -1,0 +1,55 @@
+# Runs the automatic checks (tests/check.py) on every pull request.
+#
+# It compares the version in the pull request with the version it would replace (the base
+# of the pull request): screenshots of every screen at phone and laptop sizes, play-throughs
+# of the main features, and that Stockfish starts. The results show as a tick or a cross on
+# the pull request; the full table is on the run's Summary page, and screenshots of any
+# changed screens are attached to the run ("check-screenshots").
+#
+# A version that is meant to change what players see: add the label "expected-visual-change"
+# to the pull request. Changed screens are then reported but don't fail the check.
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the version in this pull request
+        uses: actions/checkout@v4
+        with:
+          path: new
+      - name: Get the version it replaces
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: old
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the browser for the checks
+        run: |
+          pip install --quiet playwright pillow
+          python -m playwright install --with-deps chromium
+      - name: Run the checks
+        env:
+          ALLOW_VISUAL_CHANGES: ${{ contains(github.event.pull_request.labels.*.name, 'expected-visual-change') && '1' || '0' }}
+        run: |
+          # The page being tested: the UAT copy while it lives in UAT/, otherwise the site itself
+          if [ -f new/UAT/index.html ]; then PAGE=/UAT/; else PAGE=/; fi
+          python new/tests/check.py --site new --base old --page "$PAGE"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-screenshots
+          path: new/tests/output/
+          retention-days: 14
