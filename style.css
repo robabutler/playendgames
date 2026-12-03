@@ -289,6 +289,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .plus .pl{color:var(--accent);font-weight:800}
 #plusn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 #endbox .plus{display:flex}
+/* "Today's best 92" under +rating on the result screen (from the 2nd try at today's position) */
+.dbest{display:none}
+#endbox .dbest:not([hidden]){display:block;margin:-4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
 #end #ends{display:none}  /* time line: used by Share, not shown */
 #end #ende{margin:0;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}               /* streak line */
 #end #ende b{font-weight:800}

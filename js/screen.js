@@ -9,7 +9,8 @@ import { tick } from "./clock.js";
 import { preTargets } from "./moves.js";
 import { anAt, lossText, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
 import { moveRow, showEnd } from "./results.js";
-import { readAttempts } from "./storage.js";
+import { TODAY } from "./positions.js";
+import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -165,22 +166,61 @@ export function updateAcc(){
   updatePlus(a);
 }
 
-/* +rating: overall score for the game.
-   Accuracy, minus 5 per takeback used, minus 10 if the game took more than
-   5 minutes (only in a game with No clock; a 5-minute clock game has no time
-   penalty), minus 1 for each earlier try at today's position (none on the
-   1st try). Never below 0. */
+/* +rating: overall score for the game, a number from 0 to 100 (shown without a % sign).
+   Starts from Accuracy, then:
+     opponent level   +10 Grandmaster · 0 Master · −10 Intermediate · −20 Beginner (PLUS_LEVEL)
+     result           0 win · −20 draw · −40 loss (a loss on time is a loss)
+     takebacks        −5 each
+     best move shown  −10 if "Show White's best move" was on for any of your moves
+     time             −10 if the game took more than 5 minutes (only with No clock;
+                      a 5-minute clock game has no time penalty)
+     earlier tries    −1 for each earlier try at today's position (none on the 1st try)
+   Never below 0 or above 100. The result only counts once the game is over.
+   The day's score is the best +rating of any try at today's position (see saveDayBest). */
+export const PLUS_LEVEL = {"full": 10, "2200": 0, "1700": -10, "1200": -20};   // by Opponent strength value
+export const PLUS_RESULT = {win: 0, draw: -20, loss: -40};
+// Result of a finished game from your side ("win", "draw" or "loss"), or null while it's still going
+export function gameResult(){
+  const c = G.chess;
+  if (G.timeUp) return "loss";
+  if (!c.game_over()) return null;
+  if (c.in_checkmate()) return c.turn() === G.human ? "loss" : "win";
+  return "draw";
+}
 export function plusRating(a){
   if (a === null || a === undefined) return null;
   const takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  return Math.max(0, a - 5 * takebacksUsed - (!G.limit && sec > 300 ? 10 : 0) - earlierTries);
+  const level = PLUS_LEVEL[$("#lvl").value] || 0;
+  const res = gameResult();
+  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - (G.bestUsed ? 10 : 0)
+          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries;
+  return Math.min(100, Math.max(0, p));
 }
 export function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
-  $("#plusn").textContent = p === null ? "–" : p.toFixed(0) + "%";
+  $("#plusn").textContent = p === null ? "–" : p.toFixed(0);
   $(".plus").setAttribute("aria-label", "Plus rating " + $("#plusn").textContent);
+  if (p !== null && G.endShown && !G.watch) saveDayBest(p);
+  showDayBest();
+}
+
+/* Day's score: the best +rating of any try at today's position today, kept in this browser
+   ("pe-day-best"). Only games of today's position count, not Choose endgame boards.
+   Shown on the result screen under +rating from the 2nd try. */
+export function saveDayBest(p){
+  if (G.fen0 !== TODAY.fen) return;
+  const best = readDayBest();
+  if (best === null || Math.round(p) > best) writeDayBest(Math.round(p));
+}
+export function showDayBest(){
+  const el = $("#dbest");
+  if (!el) return;
+  const best = readDayBest();
+  const show = G.fen0 === TODAY.fen && G.endShown && !G.watch && best !== null && (G.attempt || 1) > 1;
+  el.hidden = !show;
+  if (show) el.textContent = "Today’s best " + best;
 }
 
 // Rating tally pills. Only redrawn when a count changes, so the "pop" plays once.

@@ -65,6 +65,7 @@ export function play(m){
   G.last = [m.from, m.to]; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
   // "Show White's best move": look up the best move in the position before this White move
   const wait = mv && mv.color === "w" && showBest() ? findBest(before, mv, ply) : null;
+  if (wait) G.bestUsed = true;   // the best move is shown for this move: +rating loses 10
   render();
   if (!over()) engineMove(wait);
 }

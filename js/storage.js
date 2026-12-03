@@ -29,6 +29,16 @@ export function recordAttempt(){
   try { localStorage.setItem("pe-tries", JSON.stringify({day: t, pos: POSITION_ID, n: n})); } catch (e) {}
   return n;
 }
+/* Day's score: the best +rating of any try at today's position today, saved as
+   "pe-day-best" {day, pos, score}. Resets each day or when the position changes. */
+export function readDayBest(){
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem("pe-day-best") || "null"); } catch (e) {}
+  return r && r.day === dayKey(new Date()) && r.pos === POSITION_ID && typeof r.score === "number" ? r.score : null;
+}
+export function writeDayBest(score){
+  try { localStorage.setItem("pe-day-best", JSON.stringify({day: dayKey(new Date()), pos: POSITION_ID, score: score})); } catch (e) {}
+}
 export const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : ({1: "st", 2: "nd", 3: "rd"}[n % 10] || "th"));
 
 // Called when a game finishes: +1 if you also played yesterday, otherwise start again at 1

@@ -110,7 +110,7 @@ export function watchStep(v){
 // Text for "Share result"
 /* Example:
      playendgames.com
-     ➕rating 72%             (‼️ added at 90% or more, ❗ at 80% or more)
+     ➕rating 72              (a score out of 100: ‼️ added at 90 or more, ❗ at 80 or more)
      position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
      🎯 accuracy 100%
      ⏱️ time 0:10
@@ -135,7 +135,7 @@ export function shareText(){
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
   return [
     SITE,
-    "➕rating " + (pr === null ? "–" : pr + "%") + flag,
+    "➕rating " + (pr === null ? "–" : pr) + flag,
     "position " + POSITION_ID + (res ? " " + res : ""),
     "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
     "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),

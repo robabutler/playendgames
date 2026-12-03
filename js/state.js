@@ -99,6 +99,7 @@ export function loadFen(raw){
   G.timeUp = false;  // A fresh game has a full clock
   G.limit = clockLimit();   // This game's time limit (0 = No clock), fixed for the whole game
   G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
+  G.bestUsed = false;   // set once "Show White's best move" is on for one of your moves (−10 on +rating)
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try at today's position this game is
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again

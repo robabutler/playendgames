@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=2.10">
+<link rel="stylesheet" href="style.css?v=3.0">
 </head>
 
 <body>
@@ -119,6 +119,8 @@
     <div class="info">
       <!-- +rating: overall score (shown on the result screen only) -->
       <div class="plus" role="img" aria-label="Plus rating"><span class="lb"><span class="pl">+</span>rating</span><span id="plusn">–</span></div>
+      <!-- Best +rating of any try at today's position today (result screen only, from the 2nd try) -->
+      <div class="dbest" id="dbest" hidden></div>
       <div class="irow">
         <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span></div>
         <div id="acc"></div>  <!-- Accuracy, filled in by script -->
@@ -392,7 +394,7 @@ Full licence text: https://openfontlicense.org</pre>
       <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out, you lose. Prefer no clock? Change Time in Settings.</dd></div>
       <div><dt>Move ratings</dt><dd>Every move you make is rated Best, Excellent, Good, Inaccuracy, Mistake or Blunder. The squares under the board show them as ✅ 🟩 🟨 🟥.</dd></div>
       <div><dt>Oops and takebacks</dt><dd>After an inaccuracy, mistake or blunder, a box tells you how the game now stands. Take the move back (3 takebacks a game) or play on.</dd></div>
-      <div><dt>Your score</dt><dd><b>+rating</b> is your accuracy, less 5 for each takeback and 1 for each earlier try at today’s endgame.</dd></div>
+      <div><dt>Your score</dt><dd><b>+rating</b> is a score out of 100. It starts from your accuracy, plus 10 against Grandmaster (less 10 against Intermediate, 20 against Beginner). It’s less 20 for a draw, 40 for a loss, 5 for each takeback, 10 if Show White’s best move is on, and 1 for each earlier try at today’s endgame. Your best try counts as your score for the day.</dd></div>
       <div><dt>Every day</dt><dd>Play daily to build a streak and share your result with friends. Choose endgame has more positions, or set up your own.</dd></div>
     </dl>
     <div class="row">
@@ -403,7 +405,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=2.10"></script>
+<script src="chess.js?v=3.0"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -412,7 +414,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "2.10" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.0" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -427,22 +429,22 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/dom.js": "./js/dom.js?v=2.10",
-    "./js/pieces.js": "./js/pieces.js?v=2.10",
-    "./js/positions.js": "./js/positions.js?v=2.10",
-    "./js/state.js": "./js/state.js?v=2.10",
-    "./js/screen.js": "./js/screen.js?v=2.10",
-    "./js/clock.js": "./js/clock.js?v=2.10",
-    "./js/moves.js": "./js/moves.js?v=2.10",
-    "./js/engine.js": "./js/engine.js?v=2.10",
-    "./js/analysis.js": "./js/analysis.js?v=2.10",
-    "./js/results.js": "./js/results.js?v=2.10",
-    "./js/storage.js": "./js/storage.js?v=2.10",
-    "./js/controls.js": "./js/controls.js?v=2.10",
-    "./js/startup.js": "./js/startup.js?v=2.10"
+    "./js/dom.js": "./js/dom.js?v=3.0",
+    "./js/pieces.js": "./js/pieces.js?v=3.0",
+    "./js/positions.js": "./js/positions.js?v=3.0",
+    "./js/state.js": "./js/state.js?v=3.0",
+    "./js/screen.js": "./js/screen.js?v=3.0",
+    "./js/clock.js": "./js/clock.js?v=3.0",
+    "./js/moves.js": "./js/moves.js?v=3.0",
+    "./js/engine.js": "./js/engine.js?v=3.0",
+    "./js/analysis.js": "./js/analysis.js?v=3.0",
+    "./js/results.js": "./js/results.js?v=3.0",
+    "./js/storage.js": "./js/storage.js?v=3.0",
+    "./js/controls.js": "./js/controls.js?v=3.0",
+    "./js/startup.js": "./js/startup.js?v=3.0"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=2.10"></script>
+<script type="module" src="./js/main.js?v=3.0"></script>
 </body>
 </html>
