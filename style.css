@@ -280,6 +280,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end{z-index:50;display:none}
 #end.show{display:flex}
 #end .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}   /* Home, top-right */
+#end .end-fav{position:fixed;z-index:1;display:flex}   /* the favourites heart, just left of Home (v3.7); placed with the corner buttons below */
+#end .end-fav .favmsg{width:max-content;max-width:min(320px,80vw)}   /* its message, under the heart */
 #end .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 #end .lg-tag{margin-bottom:16px}
 #end h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}         /* "Win 3rd try" / "Draw 1st try" */
@@ -431,3 +433,4 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
 #start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{right:calc(50% - var(--sq) * 4)}
 #start .help{left:calc(50% - var(--sq) * 4)}
+#end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 48px)}   /* heart: Home's width (40px) and an 8px gap to the left of Home */

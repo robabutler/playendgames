@@ -37,12 +37,20 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
   if (!seen) openHowto();
 })();
 
-// Move the info panel onto the result screen while it is open, and back afterwards
+// Move the info panel onto the result screen while it is open, and back afterwards.
+// From v3.7 the favourites heart and its message move too, to just left of the result
+// screen's Home button (the same heart, so it stays filled in and works the same way).
 (function(){
   const end = $("#end"), info = $(".info"), home = info.parentNode, host = $("#endbox");
+  const fav = $("#fav"), msg = $("#favmsg"), favHome = fav.parentNode, msgHome = msg.parentNode, favHost = $("#end-fav");
   new MutationObserver(() => {
-    if (end.classList.contains("show")) { if (info.parentNode !== host) host.appendChild(info); }
-    else if (info.parentNode !== home) home.insertBefore(info, $(".topbar").nextSibling);   // back under the Home bar
+    if (end.classList.contains("show")) {
+      if (info.parentNode !== host) host.appendChild(info);
+      if (fav.parentNode !== favHost) { favHost.appendChild(fav); favHost.appendChild(msg); }
+    } else {
+      if (info.parentNode !== home) home.insertBefore(info, $(".topbar").nextSibling);   // back under the Home bar
+      if (fav.parentNode !== favHome) { favHome.insertBefore(fav, $("#home")); msgHome.appendChild(msg); }   // back next to Home
+    }
   }).observe(end, {attributes: true, attributeFilter: ["class"]});
 })();
 
