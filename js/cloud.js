@@ -31,7 +31,7 @@ const WAIT_MS = 20000;   // longest wait for a finished game's +rating
 
 // Call when a try ends: resigned = true for a game left part-way
 export function saveTry(resigned){
-  if (!signedIn() || !TODAY.saved || !G.chess || G.watch || G.fen0 !== TODAY.fen) return;
+  if (PE_TEST || !signedIn() || !TODAY.saved || !G.chess || G.watch || G.fen0 !== TODAY.fen) return;
   const ver = G.ver;
   const base = {
     p_day: TODAY.day,
