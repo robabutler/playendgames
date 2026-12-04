@@ -339,6 +339,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 /* "?" button: top-left of the start screen, opposite the account button */
 #start .help{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
 #about .ab-how{margin:2px 0 0;font-size:.9rem}   /* "New here? How to play" link on About */
+#about .ab-priv{margin-top:14px;font-size:.9rem}   /* "Privacy policy" link at the bottom of About (privacy.html) */
 
 /* --- Settings screen: same layout as About, holding the setup panel --- */
 #settings{z-index:65;display:none}              /* above the start screen, below About */
