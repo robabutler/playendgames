@@ -9,7 +9,7 @@
    - Only today's position counts, at the opponent strength chosen in Settings, and only when
      it came from the database (from v3.5: TODAY.saved, see js/positions.js). The try is saved
      against the position's own day (TODAY.day), so it always matches the positions table.
-     Choose endgame boards, and the built-in fallback position, aren't saved.
+     My endgames boards, and the built-in fallback position, aren't saved.
    - A finished game waits for its +rating, which comes once Stockfish has rated every move
      (usually within a second or two). If the player starts another game first, it is saved
      without one, as 0.

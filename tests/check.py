@@ -12,7 +12,7 @@ Runs on every pull request (see .github/workflows/checks.yml), and can be run by
 
 What it checks
   1. Screens: takes a screenshot of every screen (start, How to play, game, Settings,
-     Choose endgame, Set up a position, About) at phone and laptop sizes and, if --base
+     My endgames, Set up a position, About) at phone and laptop sizes and, if --base
      is given, compares each one pixel by pixel with the same screen in the base version.
      The version number, the engine name and the evaluation figure are set to the same
      fixed text in both first, since they are expected to change. Differences of a shade or two, too small to
@@ -21,7 +21,7 @@ What it checks
      "expected-visual-change"), in which case differences are reported but allowed.
   2. Play-throughs: moves and the Moves / Accuracy figures, Restart, a checkmate and the
      result screen, the share text, Watch a solution, the Oops box and its takeback,
-     every Choose endgame board, Today's endgame after another position, premoves, and
+     My endgames, Today's endgame after another position, premoves, and
      Set up a position with a pasted Black-to-move FEN.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
@@ -175,6 +175,14 @@ def shoot_only(browser, url):
         record(not errs, f"screens ({size}): all {len(SCREENS)} open without errors", "; ".join(errs[:3]))
 
 
+# The back-rank mate in one, loaded through Set up a position (from v3.8 there are no built-in
+# boards in My endgames). Starts from My endgames being open.
+MATE_IN_ONE = "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"
+def mate_in_one(page):
+    page.click("#pick-edit"); page.wait_for_timeout(200)
+    page.fill("#ed-fen", MATE_IN_ONE); page.click("#ed-load"); page.wait_for_timeout(200)
+    page.click("#ed-play"); page.wait_for_timeout(500)
+
 def play_throughs(browser, url):
     page = open_page(browser, url, 1366, 900)
     def mv(a, b):
@@ -197,18 +205,16 @@ def play_throughs(browser, url):
         check("Restart starts again and counts a try",
               page.inner_text("#wcn") == "0" and page.inner_text("#rsn") == "1")
 
-        # Every Choose endgame board loads its position
+        # My endgames (Choose endgame before v3.8): Set up a position comes first, and there are
+        # no built-in boards any more (signed out, so no favourites either)
         page.click("#home"); page.wait_for_timeout(300)
         page.click("#st-alt"); page.wait_for_timeout(200)
+        first = page.eval_on_selector("#pick-grid .pk", "el => el.id")
         n = page.eval_on_selector_all("#pick-grid .pk[data-fen]", "els => els.length")
-        ok = n > 0
-        for k in range(n):
-            if k:
-                page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
-            fen = page.eval_on_selector_all("#pick-grid .pk[data-fen]", f"els => els[{k}].dataset.fen")
-            page.click(f"#pick-grid .pk[data-fen] >> nth={k}"); page.wait_for_timeout(500)
-            ok = ok and app(page, "G.chess.fen()") == fen
-        check(f"every Choose endgame board loads ({n})", ok)
+        check("My endgames: Set up a position first, no built-in boards", first == "pick-edit" and n == 0,
+              f"first card {first}, {n} boards")
+        page.click("#pick-x"); page.wait_for_timeout(300)
+        page.click("#st-play"); page.wait_for_timeout(500)   # back to the game screen for the next check
 
         # Today's endgame after another position
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
@@ -225,7 +231,7 @@ def play_throughs(browser, url):
 
         # Checkmate, result screen and share text
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
-        page.click('.pk[data-fen^="6k1/5ppp"]'); page.wait_for_timeout(500)
+        mate_in_one(page)
         mv("a1", "a8"); page.wait_for_timeout(2500)
         check("checkmate shows the result screen",
               page.is_visible("#end") and page.inner_text("#endt").startswith("Win") and page.inner_text("#endd") == "Checkmate",
@@ -239,7 +245,7 @@ def play_throughs(browser, url):
 
         # Oops box and takeback: miss the mate in one
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
-        page.click('.pk[data-fen^="6k1/5ppp"]'); page.wait_for_timeout(500)
+        mate_in_one(page)
         mv("a1", "a2"); page.wait_for_timeout(4000)
         shown = page.is_visible("#slip") and "blunder" in page.inner_text("#slip-h")
         if shown:

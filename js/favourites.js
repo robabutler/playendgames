@@ -1,19 +1,22 @@
 /* playendgames+ – js/favourites.js
-   Favourites (from v3.6): the heart on the game screen's top row, and the favourites at the
-   top of Choose endgame.
+   Favourites (from v3.6): the heart on the game screen's top row (and the result screen's,
+   from v3.7), and the favourites in My endgames (called Choose endgame before v3.8).
    One of the app's script files (modules): what it uses from the others is listed below.
 
    How it works
    - The heart shows for today's position (when it came from the database), your favourites,
-     and positions you set up yourself. It is hidden for the example boards in Choose endgame
-     (they are already there) and for the built-in fallback position.
+     and positions you set up yourself. It is hidden for the built-in fallback position.
    - Favouriting a position you set up calls favourite_position in the database: if anyone has
      already favourited the same position it reuses its U code (e.g. U4829173), otherwise it
      makes one credited to you. Positions match on pieces, side to move, castling and en
      passant; the move counters are ignored. A set-up position never reuses a daily (D) code,
      so favouriting can't reveal an upcoming daily position.
    - Tap it to add the position to your favourites (filled heart); tap again to take it off.
-     Signed out, it opens Settings so you can sign in.
+     Signed out, it opens Settings so you can sign in. The message under it (from v3.8):
+     "A favourite, enjoy!" after a win, "One to master, enjoy!" otherwise, and
+     "Removed from favourites" when taken off.
+   - From v3.8 each favourite knows whether you set it up (is_mine in the database). Your own
+     show "Set up by you" in My endgames, with a pencil to change the title (renameFavourite).
    - Favourites are kept in the database (table favourites) and, for a quick start, in this
      browser as "pe-favs". Free players can have up to app_settings.free_favourites_limit
      (10 to begin with); the database checks this, so the page only passes on its message.
@@ -23,12 +26,12 @@
      position aren't saved to the account. */
 
 import { $ } from "./dom.js";
-import { EXAMPLES, TODAY } from "./positions.js";
+import { TODAY } from "./positions.js";
 import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 
 const STORE = "pe-favs";
-let favs = readLocal();   // [{id, fen, title}], newest first
+let favs = readLocal();   // [{id, fen, title, mine}], newest first (mine: you set it up)
 let busy = false;
 
 function readLocal(){
@@ -56,8 +59,7 @@ function canFavourite(){
   if (!G.fen0) return false;
   if (currentId()) return true;
   const k = key(G.fen0);
-  if (k === key(TODAY.fen)) return false;                 // the built-in fallback position
-  return !EXAMPLES.some(e => key(e.fen) === k);           // example boards are in Choose endgame already
+  return k !== key(TODAY.fen);                            // not the built-in fallback position
 }
 const isFav = id => favourites().some(x => x.id === id);
 
@@ -77,11 +79,30 @@ export function updateHeart(){
 export async function refreshFavourites(){
   if (!signedIn()) { favs = []; writeLocal(); updateHeart(); return; }
   try {
-    const rows = await rest("favourites?select=position_id,created_at,positions(id,fen,title)&order=created_at.desc");
-    favs = (rows || []).filter(r => r.positions).map(r => ({id: r.positions.id, fen: r.positions.fen, title: r.positions.title || "Favourite"}));
+    const ask = cols => rest("favourites?select=position_id,created_at,positions(" + cols + ")&order=created_at.desc");
+    let rows;
+    try { rows = await ask("id,fen,title,is_mine"); }
+    catch (e) { if (e.status !== 400) throw e; rows = await ask("id,fen,title"); }   // database without is_mine yet
+    favs = (rows || []).filter(r => r.positions).map(r => ({id: r.positions.id, fen: r.positions.fen,
+      title: r.positions.title || "Favourite", mine: !!r.positions.is_mine}));
     writeLocal();
   } catch (e) {}   // offline: keep the copy in this browser
   updateHeart();
+}
+
+// Has this game just been won? (You always play White, so: Black is checkmated)
+const won = () => !!(G.chess && G.chess.in_checkmate() && G.chess.turn() === "b");
+
+// Change the title of a position you set up (My endgames' pencil). A blank title is made
+// from the pieces by the database. Resolves with the saved title.
+export async function renameFavourite(id, title){
+  const rows = await rest("positions?id=eq." + encodeURIComponent(id) + "&select=id,title",
+                          {method: "PATCH", body: {title: title.trim() || null}, prefer: "return=representation"});
+  const p = Array.isArray(rows) ? rows[0] : rows;
+  if (!p) { const e = new Error("not_yours"); e.status = 403; throw e; }   // no row changed: not your position
+  favs = favs.map(x => x.id === id ? Object.assign({}, x, {title: p.title || "Favourite"}) : x);
+  writeLocal();
+  return p.title;
 }
 
 // A short message just under the top row, for a few seconds
@@ -101,7 +122,7 @@ async function toggle(){
   const before = favs.slice();
   const b = $("#fav");
   if (was) favs = favs.filter(x => x.id !== id);
-  else if (id) favs = [{id, fen, title: id === TODAY.id ? TODAY.name : "Favourite"}].concat(favs);
+  else if (id) favs = [{id, fen, title: id === TODAY.id ? TODAY.name : "Favourite", mine: false}].concat(favs);
   else { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); }   // set-up position: no code until the database replies
   if (id) updateHeart();
   try {
@@ -111,11 +132,12 @@ async function toggle(){
       // A position set up by the player: the database finds or makes its U code
       const rows = await rest("rpc/favourite_position", {method: "POST", body: {p_fen: fen}});
       const p = Array.isArray(rows) ? rows[0] : rows;
-      if (p && p.id) favs = [{id: p.id, fen: p.fen, title: p.title || "Favourite"}].concat(favs.filter(x => x.id !== p.id));
+      if (p && p.id) favs = [{id: p.id, fen: p.fen, title: p.title || "Favourite", mine: false}].concat(favs.filter(x => x.id !== p.id));
       updateHeart();
+      refreshFavourites();   // fetches is_mine (a new position is credited to you)
     }
     writeLocal();
-    note(was ? "Removed from favourites" : "Added – find it in Choose endgame");
+    note(was ? "Removed from favourites" : won() ? "A favourite, enjoy!" : "One to master, enjoy!");
   } catch (e) {
     favs = before; updateHeart();
     if (/favourites_limit/.test(e.message)) note(e.details || "You’ve reached the most favourites for a Free account.");

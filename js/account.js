@@ -49,6 +49,7 @@ function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem
 async function call(path, {method = "GET", body, token} = {}){
   const headers = {apikey: SB_KEY};
   if (body) headers["Content-Type"] = "application/json";
+  if (prefer) headers.Prefer = prefer;   // e.g. "return=representation": send back the changed rows
   if (token) headers.Authorization = "Bearer " + token;
   const r = await fetch(SB_URL + "/auth/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
   let data = null;
@@ -92,11 +93,12 @@ export const signedIn = () => !!load();
 
 /* ---------- the database, as the signed-in player ---------- */
 // rest("profiles?select=first_name&id=eq.…") or rest("rpc/record_try", {method: "POST", body})
-export async function rest(path, {method = "GET", body} = {}){
+export async function rest(path, {method = "GET", body, prefer} = {}){
   const s = await session();
   if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
   const headers = {apikey: SB_KEY, Authorization: "Bearer " + s.access_token};
   if (body) headers["Content-Type"] = "application/json";
+  if (prefer) headers.Prefer = prefer;   // e.g. "return=representation": send back the changed rows
   const r = await fetch(SB_URL + "/rest/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
   let data = null;
   try { data = await r.json(); } catch (e) {}   // PATCH answers with no body
