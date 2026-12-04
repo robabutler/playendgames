@@ -17,7 +17,7 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v2.5" or "About v2.5 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));
-  // Account button: opens Settings (accounts themselves are still to come)
+  // Account button: opens Settings, with the Account box (sign in) at the top
   $("#acct").addEventListener("click", openSettings);
   // Today’s endgame: always starts today's position fresh, even after a finished game
   // or a different position from Choose endgame. A game left part-way counts as a try.

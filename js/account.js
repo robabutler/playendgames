@@ -1,0 +1,157 @@
+/* playendgames+ – js/account.js
+   Accounts: sign in with a link sent by email (a "magic link"), and sign out.
+   One of the app's script files (modules): what it uses from the others is listed below.
+
+   How it works
+   - Sign-in is run by Supabase Auth. This file talks to it directly with fetch (no library),
+     so nothing is loaded from any other site.
+   - "Email me a sign-in link" asks Supabase to email a link. Tapping the link opens the page
+     again with the sign-in details after a "#" in the address (#access_token=…). The page
+     reads them, saves them in this browser as "pe-auth", and takes them out of the address.
+   - Supabase only sends people back to addresses on its list of Redirect URLs
+     (Authentication → URL Configuration): playendgames.com, www.playendgames.com and
+     uat.playendgames.com. Any other address goes to the Site URL (playendgames.com).
+   - Until a sending service is connected in Supabase, its built-in emails only go to members
+     of the Supabase team, at most a couple an hour.
+   - Nothing is sent to Supabase when the page loads unless the address holds sign-in details:
+     a signed-in player is shown from what is saved in this browser.
+
+   session() gives a signed-in player's details, renewing the sign-in when it has run out
+   (about an hour); the database code will use it for every request. */
+
+import { $ } from "./dom.js";
+import { openSettings } from "./controls.js";
+
+// The Supabase project. The publishable key is meant to be public: what each player can
+// read or change in the database is controlled by the database's own rules (row-level
+// security). Never put the secret key (sb_secret_…) in the site.
+const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
+const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";
+const STORE = "pe-auth";
+
+/* ---------- saved sign-in ---------- */
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.access_token && s.refresh_token) return s; } catch (e) {}
+  return null;
+}
+function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
+function forget(){ try { localStorage.removeItem(STORE); } catch (e) {} }
+
+/* ---------- talking to Supabase Auth ---------- */
+async function call(path, {method = "GET", body, token} = {}){
+  const headers = {apikey: SB_KEY};
+  if (body) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = "Bearer " + token;
+  const r = await fetch(SB_URL + "/auth/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const err = new Error((data && (data.msg || data.error_description || data.message || data.error)) || ("Error " + r.status));
+    err.status = r.status; err.code = data && (data.error_code || data.code);
+    throw err;
+  }
+  return data;
+}
+// Where the emailed link brings the player back to: this page, on this address (live or UAT)
+const backTo = () => location.origin + location.pathname;
+
+// A message a player can act on, from Supabase's error
+function plain(e){
+  if (e.status === 429 || /rate limit/i.test(e.message)) return "Too many sign-in emails just now. Please wait a few minutes and try again.";
+  if (/not authorized/i.test(e.message)) return "Sign-in emails can’t be sent to this address yet. Please try again later.";
+  if (e instanceof TypeError) return "Couldn’t reach the sign-in service. Check you’re online and try again.";
+  return "Something went wrong (" + e.message + "). Please try again.";
+}
+
+/* ---------- the signed-in player ---------- */
+// The current sign-in, renewed if it has run out (or null if not signed in)
+export async function session(){
+  const s = load();
+  if (!s) return null;
+  if (Date.now() < (s.expires_at - 60) * 1000) return s;
+  try {
+    const d = await call("token?grant_type=refresh_token", {method: "POST", body: {refresh_token: s.refresh_token}});
+    const n = {access_token: d.access_token, refresh_token: d.refresh_token,
+               expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
+               email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
+    save(n); return n;
+  } catch (e) {
+    if (e.status >= 400 && e.status < 500) { forget(); show(); return null; }   // sign-in no longer valid
+    return s;   // offline or the service is down: keep the sign-in and try again later
+  }
+}
+export const signedIn = () => !!load();
+
+/* ---------- the Account box in Settings ---------- */
+function show(state){
+  const s = load();
+  const view = s ? "in" : (state || "out");
+  $("#acct-form").hidden = view !== "out";
+  $("#acct-out").hidden = view !== "out";
+  $("#acct-sent").hidden = view !== "sent";
+  $("#acct-in").hidden = view !== "in";
+  if (s) $("#acct-email-in").textContent = s.email || "your account";
+  // The account button's label says whether someone is signed in
+  $("#acct").setAttribute("aria-label", s ? "Account and settings (signed in)" : "Account and settings");
+}
+function message(text, bad){
+  const m = $("#acct-msg");
+  m.textContent = text || "";
+  m.classList.toggle("bad", !!bad);
+}
+
+async function sendLink(){
+  const box = $("#acct-email"), email = box.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { message("Please enter your email address.", true); box.focus(); return; }
+  const btn = $("#acct-send");
+  btn.disabled = true; message("Sending…");
+  try {
+    await call("otp?redirect_to=" + encodeURIComponent(backTo()), {method: "POST", body: {email, create_user: true}});
+    message("");
+    $("#acct-sent-to").textContent = email;
+    show("sent");
+  } catch (e) {
+    message(plain(e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function signOut(){
+  const s = load();
+  forget(); show(); message("");
+  // Tell Supabase too, so the sign-in can't be renewed (this device only)
+  if (s) { try { await call("logout?scope=local", {method: "POST", token: s.access_token}); } catch (e) {} }
+}
+
+// Back from the emailed link: the sign-in details (or an error) are after "#" in the address
+async function fromLink(){
+  const h = location.hash.slice(1);
+  if (!/(^|&)(access_token|error|error_code)=/.test(h)) return;
+  const p = new URLSearchParams(h);
+  history.replaceState(null, "", location.pathname + location.search);   // take them out of the address
+  if (p.get("error") || p.get("error_code")) {
+    show("out");
+    const why = (p.get("error_description") || "").replace(/\+/g, " ");
+    message(/expired|invalid/i.test(why) ? "That sign-in link has expired or been used. Please ask for a new one." : "Couldn’t sign in" + (why ? " (" + why + ")" : "") + ". Please try again.", true);
+    openSettings();
+    return;
+  }
+  const s = {access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
+             expires_at: +p.get("expires_at") || Math.floor(Date.now() / 1000) + (+p.get("expires_in") || 3600)};
+  try {
+    const u = await call("user", {token: s.access_token});
+    s.email = u.email; s.id = u.id;
+  } catch (e) {}
+  save(s);
+  show(); message("");
+  openSettings();   // shows "Signed in as …"
+}
+
+/* ---------- set-up ---------- */
+$("#acct-form").addEventListener("submit", e => { e.preventDefault(); sendLink(); });
+$("#acct-again").addEventListener("click", () => { show("out"); message(""); $("#acct-email").focus(); });
+$("#acct-signout").addEventListener("click", signOut);
+show();
+fromLink();
+window.addEventListener("hashchange", fromLink);   // in case the link opens in a tab that already has the page
