@@ -17,7 +17,15 @@
      a signed-in player is shown from what is saved in this browser.
 
    session() gives a signed-in player's details, renewing the sign-in when it has run out
-   (about an hour); the database code will use it for every request. */
+   (about an hour). rest() sends a request to the database (tables profiles and results,
+   see supabase/migrations) as the signed-in player; js/cloud.js uses it to save each try.
+
+   First name (from v3.4)
+   - Straight after the first sign-in on a device, the Account box asks "What should we call
+     you?" (Save or Skip). It is kept in the player's profile (profiles.first_name) and in
+     this browser as "pe-name", so the greeting ("Hey Rob") shows without asking Supabase.
+   - Skip is remembered as "pe-name-asked", so the question isn't asked again on this device;
+     "Change name" in the Account box brings it back. Signing out forgets both. */
 
 import { $ } from "./dom.js";
 import { openSettings } from "./controls.js";
@@ -35,7 +43,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ try { localStorage.removeItem(STORE); } catch (e) {} }
+function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); } catch (e) {} }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -82,6 +90,58 @@ export async function session(){
 }
 export const signedIn = () => !!load();
 
+/* ---------- the database, as the signed-in player ---------- */
+// rest("profiles?select=first_name&id=eq.…") or rest("rpc/record_try", {method: "POST", body})
+export async function rest(path, {method = "GET", body} = {}){
+  const s = await session();
+  if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
+  const headers = {apikey: SB_KEY, Authorization: "Bearer " + s.access_token};
+  if (body) headers["Content-Type"] = "application/json";
+  const r = await fetch(SB_URL + "/rest/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  let data = null;
+  try { data = await r.json(); } catch (e) {}   // PATCH answers with no body
+  if (!r.ok) {
+    const err = new Error((data && (data.message || data.msg)) || ("Error " + r.status));
+    err.status = r.status;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------- first name ---------- */
+const NAME = "pe-name", ASKED = "pe-name-asked";
+const getLocal = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const setLocal = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
+const firstName = () => getLocal(NAME);
+
+// After signing in: fetch the name from the profile (the question shows if there is none)
+let fetching = false;   // waiting for the profile after signing in: don't ask yet
+async function fetchName(){
+  fetching = true; show();
+  try {
+    const s = load();
+    const rows = await rest("profiles?select=first_name&id=eq." + encodeURIComponent(s.id));
+    setLocal(NAME, (rows && rows[0] && rows[0].first_name) || "");
+  } catch (e) {}
+  fetching = false; show();
+}
+async function saveName(){
+  const box = $("#acct-name"), name = box.value.trim().replace(/\s+/g, " ").slice(0, 30);
+  if (!name) { message("Please type a name, or tap Skip.", true); box.focus(); return; }
+  const btn = $("#acct-name-save");
+  btn.disabled = true; message("Saving…");
+  try {
+    await rest("profiles?id=eq." + encodeURIComponent(load().id), {method: "PATCH", body: {first_name: name}});
+    setLocal(NAME, name); setLocal(ASKED, "1");
+    editing = false; message(""); show();
+  } catch (e) {
+    message(e instanceof TypeError ? "Couldn’t save your name. Check you’re online and try again." : "Couldn’t save your name (" + e.message + "). Please try again.", true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+let editing = false;   // "Change name" was tapped
+
 /* ---------- the Account box in Settings ---------- */
 function show(state){
   const s = load();
@@ -91,6 +151,19 @@ function show(state){
   $("#acct-sent").hidden = view !== "sent";
   $("#acct-in").hidden = view !== "in";
   if (s) $("#acct-email-in").textContent = s.email || "your account";
+  // Greeting and the name question
+  const name = s ? firstName() : "";
+  const ask = !!s && (editing || (!name && !getLocal(ASKED) && !fetching));
+  $("#acct-hi").hidden = !name || ask;
+  $("#acct-hi").textContent = "Hey " + name;
+  $("#acct-name-form").hidden = !ask;
+  $("#acct-name-edit").hidden = ask;
+  $("#acct-name-edit").textContent = name ? "Change name" : "Add your name";
+  $("#acct-name-skip").textContent = editing ? "Cancel" : "Skip";
+  if (ask && !$("#acct-name").value) $("#acct-name").value = name;
+  // Start screen: "Hey Rob" above today's position
+  $("#st-hello").hidden = !name;
+  $("#st-hello").textContent = "Hey " + name;
   // The account button's label says whether someone is signed in
   $("#acct").setAttribute("aria-label", s ? "Account and settings (signed in)" : "Account and settings");
 }
@@ -119,7 +192,7 @@ async function sendLink(){
 
 async function signOut(){
   const s = load();
-  forget(); show(); message("");
+  forget(); editing = false; show(); message("");
   // Tell Supabase too, so the sign-in can't be renewed (this device only)
   if (s) { try { await call("logout?scope=local", {method: "POST", token: s.access_token}); } catch (e) {} }
 }
@@ -146,12 +219,16 @@ async function fromLink(){
   save(s);
   show(); message("");
   openSettings();   // shows "Signed in as …"
+  fetchName();      // then "Hey Rob", or "What should we call you?" if there's no name yet
 }
 
 /* ---------- set-up ---------- */
 $("#acct-form").addEventListener("submit", e => { e.preventDefault(); sendLink(); });
 $("#acct-again").addEventListener("click", () => { show("out"); message(""); $("#acct-email").focus(); });
 $("#acct-signout").addEventListener("click", signOut);
+$("#acct-name-form").addEventListener("submit", e => { e.preventDefault(); saveName(); });
+$("#acct-name-skip").addEventListener("click", () => { if (!editing) setLocal(ASKED, "1"); editing = false; $("#acct-name").value = ""; message(""); show(); });
+$("#acct-name-edit").addEventListener("click", () => { editing = true; $("#acct-name").value = firstName(); message(""); show(); $("#acct-name").focus(); });
 show();
 fromLink();
 window.addEventListener("hashchange", fromLink);   // in case the link opens in a tab that already has the page

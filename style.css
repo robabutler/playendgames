@@ -361,6 +361,10 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #acct-msg.bad{color:var(--err);font-weight:600}
 #settings .acct-box button.btn{width:100%}
 #settings .acct-box button:disabled{opacity:.6;cursor:default}
+/* First name (v3.4): greeting, the "What should we call you?" form and the "Change name" link */
+.acct-hi{font-weight:700;font-size:1rem}
+.acct-lb{background:none;border:0;padding:0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+#st-hello{font-weight:700;color:var(--accent)}
 #settings .panel{width:100%;text-align:left}
 /* Settings: one setting per line */
 #settings .opts{grid-template-columns:1fr;gap:12px}

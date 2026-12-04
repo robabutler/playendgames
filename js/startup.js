@@ -6,6 +6,7 @@ import { $ } from "./dom.js";
 import { POSITION_NAME, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { recordAttempt } from "./storage.js";
+import { saveTry } from "./cloud.js";
 import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
 
 /* =====================================================================
@@ -23,7 +24,7 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
   // or a different position from Choose endgame. A game left part-way counts as a try.
   $("#st-play").addEventListener("click", () => {
     const daily = TODAY.fen;   // today's position, from js/positions.js
-    if (G.chess && G.chess.history().length && !G.endShown && !over()) recordAttempt();
+    if (G.chess && G.chess.history().length && !G.endShown && !over()) { saveTry(true); recordAttempt(); }
     $("#end").classList.remove("show");
     loadFen(daily);
     close();
