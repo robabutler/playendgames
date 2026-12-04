@@ -82,6 +82,9 @@ def open_page(browser, url, w, h, stockfish=False):
     page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
     if not stockfish:
         page.route("**/stockfish-*", lambda route: route.abort())
+    # Always play the built-in position (from v3.5 today's comes from the database, and changes
+    # every day): the play-throughs below use its moves
+    page.route("**/rest/v1/positions*", lambda route: route.abort())
     # Fresh browser storage each time, so How to play opens as on a first visit
     page.add_init_script("try { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } } catch (e) {}")
     page.goto(url)

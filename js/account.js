@@ -43,7 +43,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); } catch (e) {} }
+function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); } catch (e) {} }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -103,6 +103,7 @@ export async function rest(path, {method = "GET", body} = {}){
   if (!r.ok) {
     const err = new Error((data && (data.message || data.msg)) || ("Error " + r.status));
     err.status = r.status;
+    err.details = data && data.details;
     throw err;
   }
   return data;
