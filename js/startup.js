@@ -3,7 +3,7 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
-import { POSITION_NAME, POSITION_SET_BY, TODAY } from "./positions.js";
+import { POSITION_NAME, POSITION_SET_BY, POSITION_SOURCE, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
@@ -15,8 +15,10 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
 // Start screen: today's position, the version, tries and streak, and the buttons
 (function startScreen(){
   $("#st-date").textContent = POSITION_NAME;   // The position's description instead of the date
-  // "Set up by Rob" on the next line, when the database names who set it up (from v3.8)
-  if (POSITION_SET_BY) { $("#st-by").textContent = "Set up by " + POSITION_SET_BY; $("#st-by").hidden = false; }
+  // The next line: the position's source when it has one (from v3.9, e.g. "From a game
+  // Kasparov won"), otherwise "Set up by Rob" when the database names who set it up (v3.8)
+  const by = POSITION_SOURCE || (POSITION_SET_BY ? "Set up by " + POSITION_SET_BY : "");
+  if (by) { $("#st-by").textContent = by; $("#st-by").hidden = false; }
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v2.5" or "About v2.5 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));

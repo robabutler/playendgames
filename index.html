@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=3.8">
+<link rel="stylesheet" href="style.css?v=3.9">
 </head>
 
 <body>
@@ -85,7 +85,7 @@
     <div class="st-meta">
       <div id="st-hello" hidden></div>  <!-- "Hey Rob" when signed in with a first name (js/account.js) -->
       <div id="st-date"></div>  <!-- today's position, described -->
-      <div id="st-by" hidden></div>   <!-- "Set up by Rob": who set up today's position (from v3.8, positions.set_by_name) -->
+      <div id="st-by" hidden></div>   <!-- "Set up by Rob" (from v3.8, positions.set_by_name), or the position's source when it has one (from v3.9, positions.source) -->
       <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
       <div id="st-streak" hidden></div>  <!-- "5 day streak", shown from 2 days -->
     </div>
@@ -458,7 +458,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=3.8"></script>
+<script src="chess.js?v=3.9"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -467,7 +467,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "3.8" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.9" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -482,27 +482,27 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=3.8",
-    "./js/app.js": "./js/app.js?v=3.8",
-    "./js/dom.js": "./js/dom.js?v=3.8",
-    "./js/pieces.js": "./js/pieces.js?v=3.8",
-    "./js/positions.js": "./js/positions.js?v=3.8",
-    "./js/state.js": "./js/state.js?v=3.8",
-    "./js/screen.js": "./js/screen.js?v=3.8",
-    "./js/clock.js": "./js/clock.js?v=3.8",
-    "./js/moves.js": "./js/moves.js?v=3.8",
-    "./js/engine.js": "./js/engine.js?v=3.8",
-    "./js/analysis.js": "./js/analysis.js?v=3.8",
-    "./js/results.js": "./js/results.js?v=3.8",
-    "./js/storage.js": "./js/storage.js?v=3.8",
-    "./js/controls.js": "./js/controls.js?v=3.8",
-    "./js/startup.js": "./js/startup.js?v=3.8",
-    "./js/account.js": "./js/account.js?v=3.8",
-    "./js/cloud.js": "./js/cloud.js?v=3.8",
-    "./js/favourites.js": "./js/favourites.js?v=3.8"
+    "./js/today.js": "./js/today.js?v=3.9",
+    "./js/app.js": "./js/app.js?v=3.9",
+    "./js/dom.js": "./js/dom.js?v=3.9",
+    "./js/pieces.js": "./js/pieces.js?v=3.9",
+    "./js/positions.js": "./js/positions.js?v=3.9",
+    "./js/state.js": "./js/state.js?v=3.9",
+    "./js/screen.js": "./js/screen.js?v=3.9",
+    "./js/clock.js": "./js/clock.js?v=3.9",
+    "./js/moves.js": "./js/moves.js?v=3.9",
+    "./js/engine.js": "./js/engine.js?v=3.9",
+    "./js/analysis.js": "./js/analysis.js?v=3.9",
+    "./js/results.js": "./js/results.js?v=3.9",
+    "./js/storage.js": "./js/storage.js?v=3.9",
+    "./js/controls.js": "./js/controls.js?v=3.9",
+    "./js/startup.js": "./js/startup.js?v=3.9",
+    "./js/account.js": "./js/account.js?v=3.9",
+    "./js/cloud.js": "./js/cloud.js?v=3.9",
+    "./js/favourites.js": "./js/favourites.js?v=3.9"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=3.8"></script>
+<script type="module" src="./js/main.js?v=3.9"></script>
 </body>
 </html>

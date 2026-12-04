@@ -13,6 +13,8 @@
      saved – true when it came from the database, so tries can be saved to the account
      setBy – first name of the player who set it up (positions.set_by_name, from v3.8), shown
              as "Set up by …" on the start screen; null for none
+     source – where it came from (positions.source, from v3.9), e.g. "From a game Kasparov
+             won": shown on the start screen in place of "Set up by …"; null for none
 
    If the database has no position for today, or can't be reached within WAIT_MS, the
    built-in position below is played and tries aren't saved to the account. */
@@ -27,7 +29,8 @@ export const today = {
   fen: "8/p5k1/1b6/8/6P1/4PNK1/5P2/8 w - - 0 1",
   day: null,
   saved: false,
-  setBy: null
+  setBy: null,
+  source: null
 };
 
 export async function loadToday(){
@@ -37,7 +40,7 @@ export async function loadToday(){
     const ask = cols => fetch(SB_URL + "/rest/v1/positions?select=" + cols
       + "&daily_date=not.is.null&order=daily_date.desc&limit=1",
       {headers: {apikey: SB_KEY}, signal: ctl ? ctl.signal : undefined});
-    let r = await ask("id,fen,title,material,daily_date,set_by_name");
+    let r = await ask("id,fen,title,material,daily_date,set_by_name,source");
     if (r.status === 400) r = await ask("id,fen,title,material,daily_date");   // database without set_by_name yet
     if (!r.ok) return;
     const rows = await r.json();
@@ -45,7 +48,8 @@ export async function loadToday(){
     if (!p || !p.id || !p.fen || !p.daily_date) return;
     Object.assign(today, {id: p.id, name: p.title || p.material || "Today’s endgame",
                           fen: p.fen, day: p.daily_date, saved: true,
-                          setBy: (p.set_by_name || "").trim() || null});
+                          setBy: (p.set_by_name || "").trim() || null,
+                          source: (p.source || "").trim() || null});
   } catch (e) {
     // offline, or too slow: keep the built-in position
   } finally {
