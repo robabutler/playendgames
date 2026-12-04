@@ -12,6 +12,7 @@ import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
+import { saveTry } from "./cloud.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -24,7 +25,7 @@ $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); 
 $("#home").addEventListener("click", () => {
   if (G.watch) loadFen(G.fen0 || TODAY.fen);
   else if (G.chess && G.chess.history().length && !G.endShown) {
-    recordAttempt();
+    saveTry(true); recordAttempt();
     loadFen(G.fen0 || TODAY.fen);
   }
   flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
@@ -48,7 +49,7 @@ export function startMeta(){
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
   if (G.undos > 0) { G.busy = false; G.forceEnd = false; undo(); return; }
-  if (G.chess.history().length && !G.endShown) recordAttempt();   // a held-back result still counts as a try
+  if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }   // a held-back result still counts as a try
   loadFen(G.fen0 || TODAY.fen);
 });
 // "Play on": close the box and carry on from here (if the game is already over, show the result)
@@ -62,7 +63,7 @@ $("#slip-on").addEventListener("click", () => {
    then starts the position again. Counts as a try, like Resign did. */
 export function restartGame(){
   closeRestart();
-  if (G.chess.history().length && !G.endShown) recordAttempt();
+  if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }
   loadFen(G.fen0 || TODAY.fen);
 }
 export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }

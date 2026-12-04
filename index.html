@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=3.3">
+<link rel="stylesheet" href="style.css?v=3.4">
 </head>
 
 <body>
@@ -83,6 +83,7 @@
     <button class="st-btn st-play" id="st-play" type="button">Today’s endgame</button>
     <button class="st-btn st-alt" id="st-alt" type="button">Choose endgame</button>  <!-- opens the position picker -->
     <div class="st-meta">
+      <div id="st-hello" hidden></div>  <!-- "Hey Rob" when signed in with a first name (js/account.js) -->
       <div id="st-date"></div>  <!-- today's position, described -->
       <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
       <div id="st-streak" hidden></div>  <!-- "5 day streak", shown from 2 days -->
@@ -247,8 +248,17 @@
         <button class="btn" id="acct-again" type="button">Use a different email</button>
       </div>
       <div id="acct-in" hidden>
+        <p class="acct-p acct-hi" id="acct-hi" hidden></p>  <!-- "Hey Rob" -->
+        <!-- First name: asked straight after the first sign-in (Skip is fine), or after "Change name" -->
+        <form id="acct-name-form" hidden novalidate>
+          <label for="acct-name">What should we call you?
+            <input id="acct-name" type="text" autocomplete="given-name" autocapitalize="words" maxlength="30" enterkeyhint="done" placeholder="First name">
+          </label>
+          <button class="btn go" id="acct-name-save" type="submit">Save</button>
+          <button class="btn" id="acct-name-skip" type="button">Skip</button>
+        </form>
         <p class="acct-p">Signed in as <b id="acct-email-in"></b></p>
-        <p class="acct-p acct-small">Your streak and results will be saved to your account in a later version.</p>
+        <p class="acct-p acct-small">Your tries at today’s position are saved to your account. <button class="acct-link acct-lb" id="acct-name-edit" type="button">Change name</button></p>
         <button class="btn" id="acct-signout" type="button">Sign out</button>
       </div>
       <p id="acct-msg" class="acct-p acct-small" aria-live="polite"></p>
@@ -434,7 +444,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=3.3"></script>
+<script src="chess.js?v=3.4"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -443,7 +453,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "3.3" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.4" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -458,23 +468,24 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/dom.js": "./js/dom.js?v=3.3",
-    "./js/pieces.js": "./js/pieces.js?v=3.3",
-    "./js/positions.js": "./js/positions.js?v=3.3",
-    "./js/state.js": "./js/state.js?v=3.3",
-    "./js/screen.js": "./js/screen.js?v=3.3",
-    "./js/clock.js": "./js/clock.js?v=3.3",
-    "./js/moves.js": "./js/moves.js?v=3.3",
-    "./js/engine.js": "./js/engine.js?v=3.3",
-    "./js/analysis.js": "./js/analysis.js?v=3.3",
-    "./js/results.js": "./js/results.js?v=3.3",
-    "./js/storage.js": "./js/storage.js?v=3.3",
-    "./js/controls.js": "./js/controls.js?v=3.3",
-    "./js/startup.js": "./js/startup.js?v=3.3",
-    "./js/account.js": "./js/account.js?v=3.3"
+    "./js/dom.js": "./js/dom.js?v=3.4",
+    "./js/pieces.js": "./js/pieces.js?v=3.4",
+    "./js/positions.js": "./js/positions.js?v=3.4",
+    "./js/state.js": "./js/state.js?v=3.4",
+    "./js/screen.js": "./js/screen.js?v=3.4",
+    "./js/clock.js": "./js/clock.js?v=3.4",
+    "./js/moves.js": "./js/moves.js?v=3.4",
+    "./js/engine.js": "./js/engine.js?v=3.4",
+    "./js/analysis.js": "./js/analysis.js?v=3.4",
+    "./js/results.js": "./js/results.js?v=3.4",
+    "./js/storage.js": "./js/storage.js?v=3.4",
+    "./js/controls.js": "./js/controls.js?v=3.4",
+    "./js/startup.js": "./js/startup.js?v=3.4",
+    "./js/account.js": "./js/account.js?v=3.4",
+    "./js/cloud.js": "./js/cloud.js?v=3.4"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=3.3"></script>
+<script type="module" src="./js/main.js?v=3.4"></script>
 </body>
 </html>

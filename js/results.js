@@ -11,6 +11,7 @@ import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
+import { saveTry } from "./cloud.js";
 
 /* =====================================================================
    8. END OF GAME
@@ -32,6 +33,7 @@ export function showEnd(c){
   // Streak (no full stop at the end)
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
+  saveTry(false);                // to the account, if signed in (js/cloud.js)
   const sr = readStreak();
   $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
 
