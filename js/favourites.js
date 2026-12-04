@@ -4,9 +4,14 @@
    One of the app's script files (modules): what it uses from the others is listed below.
 
    How it works
-   - The heart shows for a position that has a code in the database: today's position (when it
-     came from the database) or one of your favourites. It is hidden for the example boards
-     and for positions you set up yourself, which have no code.
+   - The heart shows for today's position (when it came from the database), your favourites,
+     and positions you set up yourself. It is hidden for the example boards in Choose endgame
+     (they are already there) and for the built-in fallback position.
+   - Favouriting a position you set up calls favourite_position in the database: if anyone has
+     already favourited the same position it reuses its U code (e.g. U4829173), otherwise it
+     makes one credited to you. Positions match on pieces, side to move, castling and en
+     passant; the move counters are ignored. A set-up position never reuses a daily (D) code,
+     so favouriting can't reveal an upcoming daily position.
    - Tap it to add the position to your favourites (filled heart); tap again to take it off.
      Signed out, it opens Settings so you can sign in.
    - Favourites are kept in the database (table favourites) and, for a quick start, in this
@@ -18,7 +23,7 @@
      position aren't saved to the account. */
 
 import { $ } from "./dom.js";
-import { TODAY } from "./positions.js";
+import { EXAMPLES, TODAY } from "./positions.js";
 import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 
@@ -34,12 +39,25 @@ function writeLocal(){ try { localStorage.setItem(STORE, JSON.stringify(favs)); 
 // The favourites to show (none when signed out)
 export const favourites = () => signedIn() ? favs : [];
 
-// The database code of the position being played, or null if it has none
+// The position without its move counters, as the database matches positions
+const key = fen => String(fen || "").trim().split(/\s+/).slice(0, 4).join(" ");
+
+// The database code of the position being played, or null if it has none (yet)
 export function currentId(){
   if (!G.fen0) return null;
-  if (TODAY.saved && G.fen0 === TODAY.fen) return TODAY.id;
-  const f = favourites().find(x => x.fen === G.fen0);
-  return f ? f.id : null;
+  const k = key(G.fen0);
+  const f = favourites().find(x => key(x.fen) === k);
+  if (f) return f.id;
+  if (TODAY.saved && k === key(TODAY.fen)) return TODAY.id;
+  return null;
+}
+// Can the position being played be favourited?
+function canFavourite(){
+  if (!G.fen0) return false;
+  if (currentId()) return true;
+  const k = key(G.fen0);
+  if (k === key(TODAY.fen)) return false;                 // the built-in fallback position
+  return !EXAMPLES.some(e => key(e.fen) === k);           // example boards are in Choose endgame already
 }
 const isFav = id => favourites().some(x => x.id === id);
 
@@ -47,7 +65,7 @@ const isFav = id => favourites().some(x => x.id === id);
 export function updateHeart(){
   const b = $("#fav"); if (!b) return;
   const id = currentId();
-  b.hidden = !id;
+  b.hidden = !canFavourite();
   const on = !!id && isFav(id);
   b.classList.toggle("on", on);
   b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -76,22 +94,32 @@ function note(text){
 
 async function toggle(){
   if (!signedIn()) { $("#acct").click(); return; }   // opens Settings with the sign-in box
-  const id = currentId(); if (!id || busy) return;
+  if (busy || !canFavourite()) return;
   busy = true;
-  const was = isFav(id);
+  const id = currentId(), was = !!id && isFav(id), fen = G.fen0;
   // Show the change straight away; put it back if the database says no
   const before = favs.slice();
+  const b = $("#fav");
   if (was) favs = favs.filter(x => x.id !== id);
-  else favs = [{id, fen: G.fen0, title: id === TODAY.id ? TODAY.name : "Favourite"}].concat(favs);
-  updateHeart();
+  else if (id) favs = [{id, fen, title: id === TODAY.id ? TODAY.name : "Favourite"}].concat(favs);
+  else { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); }   // set-up position: no code until the database replies
+  if (id) updateHeart();
   try {
     if (was) await rest("favourites?position_id=eq." + encodeURIComponent(id), {method: "DELETE"});
-    else await rest("favourites", {method: "POST", body: {position_id: id}});
+    else if (id) await rest("favourites", {method: "POST", body: {position_id: id}});
+    else {
+      // A position set up by the player: the database finds or makes its U code
+      const rows = await rest("rpc/favourite_position", {method: "POST", body: {p_fen: fen}});
+      const p = Array.isArray(rows) ? rows[0] : rows;
+      if (p && p.id) favs = [{id: p.id, fen: p.fen, title: p.title || "Favourite"}].concat(favs.filter(x => x.id !== p.id));
+      updateHeart();
+    }
     writeLocal();
     note(was ? "Removed from favourites" : "Added – find it in Choose endgame");
   } catch (e) {
     favs = before; updateHeart();
     if (/favourites_limit/.test(e.message)) note(e.details || "You’ve reached the most favourites for a Free account.");
+    else if (/invalid_fen/.test(e.message)) note(e.details || "That position can’t be saved.");
     else if (e.status === 409) { refreshFavourites(); }   // already a favourite on another device
     else note("Couldn’t update favourites. Check you’re online and try again.");
   } finally {
