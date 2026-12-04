@@ -22,6 +22,7 @@ export function readAttempts(){
   return r && r.day === dayKey(new Date()) && r.pos === POSITION_ID ? r.n : 0;
 }
 export function recordAttempt(){
+  if (PE_TEST) return 1;   // admin.html's test mode: nothing saved (index.html)
   const t = dayKey(new Date());
   let r = null;
   try { r = JSON.parse(localStorage.getItem("pe-tries") || "null"); } catch (e) {}
@@ -37,12 +38,14 @@ export function readDayBest(){
   return r && r.day === dayKey(new Date()) && r.pos === POSITION_ID && typeof r.score === "number" ? r.score : null;
 }
 export function writeDayBest(score){
+  if (PE_TEST) return;
   try { localStorage.setItem("pe-day-best", JSON.stringify({day: dayKey(new Date()), pos: POSITION_ID, score: score})); } catch (e) {}
 }
 export const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : ({1: "st", 2: "nd", 3: "rd"}[n % 10] || "th"));
 
 // Called when a game finishes: +1 if you also played yesterday, otherwise start again at 1
 export function recordPlay(){
+  if (PE_TEST) return;
   const r = readStreak(), now = new Date(), t = dayKey(now);
   if (r.last === t) return;   // already counted today
   const y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
