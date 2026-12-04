@@ -1,8 +1,7 @@
 -- playendgames+ v3.10 – changes since 20261204_v3.8_set_by.sql
 --
--- To run once in the live project (playendgames-live): Supabase → SQL Editor → New query →
--- paste this file → Run. Until then admin.html says the account isn't an admin.
--- Also the record, for setting up a new project the same way.
+-- Applied to the live project (playendgames-live) on 4 Dec 2026 through the Supabase
+-- connector. This file is the record, for setting up a new project the same way.
 --
 -- - A third account type, admin (as well as free and pro). Admins get everything Pro players
 --   get (unlimited favourites, past daily positions), and can also see every position,
