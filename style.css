@@ -348,7 +348,19 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #settings .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 #settings .lg-tag{margin-bottom:16px}
 #settings h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
-#settings .set-acct{margin-bottom:16px}
+/* Account box (js/account.js): above the settings, same panel style */
+#settings .acct-box{width:100%;margin-bottom:12px;text-align:left}
+#settings .acct-box h3{margin:0;font:700 1rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
+#settings .acct-box form,#acct-out,#acct-sent,#acct-in{display:grid;gap:10px}
+#settings .acct-box [hidden]{display:none}
+.acct-p{margin:0;font-size:.9rem;line-height:1.4;color:var(--ink)}
+.acct-small{color:var(--muted);font-size:.85rem}
+.acct-p b{overflow-wrap:anywhere}
+.acct-link{color:var(--accent);font-weight:600;text-underline-offset:3px}
+#acct-msg:empty{display:none}
+#acct-msg.bad{color:var(--err);font-weight:600}
+#settings .acct-box button.btn{width:100%}
+#settings .acct-box button:disabled{opacity:.6;cursor:default}
 #settings .panel{width:100%;text-align:left}
 /* Settings: one setting per line */
 #settings .opts{grid-template-columns:1fr;gap:12px}

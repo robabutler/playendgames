@@ -126,7 +126,8 @@ document.addEventListener("keydown", e => {
   else $("#end").classList.remove("show");
 });
 
-/* Settings screen: opened from the account button on the start screen.
+/* Settings screen: opened from the account button on the start screen. The Account box
+   at the top is run by js/account.js.
    Done, Escape or tapping outside closes it; Home goes back to the start screen. */
 export function openSettings(){
   G.setFrom = document.activeElement;
