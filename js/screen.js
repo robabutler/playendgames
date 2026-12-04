@@ -207,7 +207,7 @@ export function updatePlus(a){
 }
 
 /* Day's score: the best +rating of any try at today's position today, kept in this browser
-   ("pe-day-best"). Only games of today's position count, not Choose endgame boards.
+   ("pe-day-best"). Only games of today's position count, not My endgames boards.
    Shown on the result screen under +rating from the 2nd try. */
 export function saveDayBest(p){
   if (G.fen0 !== TODAY.fen) return;

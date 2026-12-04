@@ -20,7 +20,7 @@ import "./controls.js";
 import "./startup.js";
 import "./account.js";   // sign-in (Supabase)
 import "./cloud.js";     // saving tries to the account
-import { initFavourites } from "./favourites.js";   // the heart and the favourites in Choose endgame
+import { initFavourites } from "./favourites.js";   // the heart and the favourites in My endgames
 
 /* A few parts of the app, reachable from the browser's developer console and used by the
    automatic checks (tests/check.py): PE.G is the game in progress, PE.TODAY today's position,
