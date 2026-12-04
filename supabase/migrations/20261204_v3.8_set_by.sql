@@ -1,8 +1,7 @@
 -- playendgames+ v3.8 – changes since 20261204_v3.6_favourites_limit.sql
 --
--- To run once in the live project (playendgames-live): Supabase → SQL Editor → New query →
--- paste this file → Run. It only adds things, so v3.7 and the live site keep working.
--- Also the record, for setting up a new project the same way.
+-- Applied to the live project (playendgames-live) on 4 Dec 2026 through the Supabase
+-- connector. This file is the record, for setting up a new project the same way.
 --
 -- - positions.set_by_name: the first name shown as "Set up by …" under today's position on the
 --   start screen. Filled in by convert_to_daily from the player's first name at the moment
