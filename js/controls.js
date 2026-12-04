@@ -13,6 +13,7 @@ import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
+import { favourites, refreshFavourites } from "./favourites.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -142,8 +143,9 @@ export function closeSettings(){
 }
 export function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
-/* Position picker (Choose endgame): one board for each entry in EXAMPLES (js/positions.js),
-   so adding a line there adds a board here too. The first card opens the board editor. */
+/* Position picker (Choose endgame): the Set up a position card, then your favourites (from
+   v3.6, js/favourites.js), then one board for each entry in EXAMPLES (js/positions.js), so
+   adding a line there adds a board here too. The first card opens the board editor. */
 export function miniBoard(fen){
   let html = "", sq = 0;
   for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
@@ -153,20 +155,30 @@ export function miniBoard(fen){
   }
   return `<span class="mb" aria-hidden="true">${html}</span>`;
 }
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
+const toMove = fen => fen.split(" ")[1] === "w" ? "White to move" : "Black to move";
+function fillPick(){
+  const fav = favourites().map(o => `<button class="pk" type="button" data-fen="${esc(o.fen)}">${miniBoard(o.fen)}`
+    + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}</span><span class="tm">${toMove(o.fen)}</span></button>`).join("");
+  const ex = EXAMPLES.map(o => `<button class="pk" type="button" data-fen="${o.fen}">${miniBoard(o.fen)}`
+    + `<span class="nm">${o.name}</span><span class="tm">${toMove(o.fen)}</span></button>`).join("");
+  $("#pick-grid").innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>` + fav + ex;
+}
+let pickReady = false;
 export function openPick(){
   const g = $("#pick-grid");
-  if (!g.children.length) {
-    const opts = EXAMPLES;   // from js/positions.js
-    // The Set up a position card comes first, then a board for each example
-    g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
-      + opts.map(o => `<button class="pk" type="button" data-fen="${o.fen}">${miniBoard(o.fen)}`
-      + `<span class="nm">${o.name}</span><span class="tm">${o.fen.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
+  fillPick();
+  if (!pickReady) {
+    pickReady = true;
     g.addEventListener("click", e => {
       const b = e.target.closest(".pk"); if (!b) return;
       if (b.id === "pick-edit") { openEditor(); return; }
       loadFen(b.dataset.fen); if (!G.err) toBoard();
     });
   }
+  // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
+  const before = JSON.stringify(favourites());
+  refreshFavourites().then(() => { if ($("#pick").classList.contains("show") && JSON.stringify(favourites()) !== before) fillPick(); });
   G.pickFrom = document.activeElement;
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});

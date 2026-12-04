@@ -107,6 +107,7 @@ export function loadFen(raw){
 
   G.human = "w";   // you always play White, the computer Black
 
+  if (G.onLoad) G.onLoad();   // e.g. the favourites heart (js/favourites.js)
   render();
   if (!over() && c.turn() !== G.human) engineMove();   // Black to move first: the engine starts
 }
