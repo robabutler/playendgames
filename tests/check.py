@@ -53,6 +53,7 @@ SCREENS = [
     ("set-up-a-position", ["#pick-edit"]),
     ("about", ["#ed-x", "#pick-x", "#st-about"]),
 ]
+SUPABASE_HOST = "xsxnqamuvterdsabmdyt.supabase.co"   # the site's own database
 IGNORED_ERRORS = ("fonts.googleapis", "fonts.gstatic", "ERR_TUNNEL_CONNECTION_FAILED", "net::ERR_FAILED")
 
 OUT = Path(__file__).parent / "output"
@@ -85,6 +86,12 @@ def open_page(browser, url, w, h, stockfish=False):
     page.add_init_script("try { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } } catch (e) {}")
     page.goto(url)
     page.wait_for_timeout(700)
+    # From v3.5 the app starts once today's position has come from the database (or the
+    # built-in one after a few seconds): wait until it is running
+    try:
+        page.wait_for_function("typeof PE !== 'undefined' || typeof G !== 'undefined'", timeout=10000)
+    except Exception:
+        pass
     return page
 
 
@@ -265,11 +272,12 @@ def stockfish_loads(browser, url):
 
 
 def own_files_only(browser, url):
-    """From v2.9: Inter comes from the site's own fonts/ folder, and nothing is fetched from other sites."""
+    """From v2.9: Inter comes from the site's own fonts/ folder, and nothing is fetched from other sites
+    (except the site's own database, Supabase, which from v3.5 gives today's position)."""
     page = browser.new_page(viewport={"width": 1366, "height": 900})
     host = url.split("/")[2]
     others = []
-    page.on("request", lambda r: others.append(r.url) if r.url.split("/")[2:3] != [host] and not r.url.startswith(("data:", "blob:")) else None)
+    page.on("request", lambda r: others.append(r.url) if r.url.split("/")[2:3] != [host] and not r.url.startswith(("data:", "blob:")) and "://" + SUPABASE_HOST + "/" not in r.url else None)
     page.route("**/stockfish-*", lambda route: route.abort())
     page.goto(url)
     page.wait_for_timeout(1500)

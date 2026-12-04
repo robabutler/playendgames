@@ -6,8 +6,10 @@
    (Restart, Home, Today's endgame, or starting again from the "Oh no…" box), the try is
    sent to the database with one call: record_try (supabase/migrations). The database does
    the counting (tries, wins, best score, streak), so nothing here can change those figures.
-   - Only today's position counts, at the opponent strength chosen in Settings. Choose endgame
-     boards aren't saved (they have no position code until the positions table arrives).
+   - Only today's position counts, at the opponent strength chosen in Settings, and only when
+     it came from the database (from v3.5: TODAY.saved, see js/positions.js). The try is saved
+     against the position's own day (TODAY.day), so it always matches the positions table.
+     Choose endgame boards, and the built-in fallback position, aren't saved.
    - A finished game waits for its +rating, which comes once Stockfish has rated every move
      (usually within a second or two). If the player starts another game first, it is saved
      without one, as 0.
@@ -22,7 +24,6 @@ import { $ } from "./dom.js";
 import { TODAY } from "./positions.js";
 import { G } from "./state.js";
 import { gameResult, plusRating, whiteAccuracy } from "./screen.js";
-import { dayKey } from "./storage.js";
 import { rest, signedIn } from "./account.js";
 
 const UNSENT = "pe-unsent";
@@ -30,10 +31,10 @@ const WAIT_MS = 20000;   // longest wait for a finished game's +rating
 
 // Call when a try ends: resigned = true for a game left part-way
 export function saveTry(resigned){
-  if (!signedIn() || !G.chess || G.watch || G.fen0 !== TODAY.fen) return;
+  if (!signedIn() || !TODAY.saved || !G.chess || G.watch || G.fen0 !== TODAY.fen) return;
   const ver = G.ver;
   const base = {
-    p_day: dayKey(new Date()),
+    p_day: TODAY.day,
     p_position_id: TODAY.id,
     p_strength: $("#lvl").value,
     p_takebacks: Math.max(0, Math.min(3, 3 - G.undos)),
