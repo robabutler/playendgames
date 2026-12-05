@@ -11,6 +11,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- Appearance from Settings (v3.16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Privacy policy · playendgames+</title>
 <meta name="description" content="How playendgames+ uses and protects your information, in plain English.">
@@ -26,7 +27,9 @@
 
 /* Same theme colours as style.css (light, then dark mode) */
 :root{--bg:#E6EAEE;--panel:#F5F7F9;--ink:#1B2733;--muted:#5A6B7B;--line:#C3CCD5;--accent:#24507A;--onaccent:#fff;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419;color-scheme:dark}}
+/* Dark: as the device, unless Appearance in Settings says Light or Dark (data-theme, from v3.16) */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419;color-scheme:dark}
 
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
