@@ -268,6 +268,35 @@ def play_throughs(browser, url):
     page.close()
 
 
+# Sign-in (from v3.11): an expired sign-in is renewed with Supabase, and the database is then
+# asked with the new one. Supabase is stood in for here, so no real account is needed.
+def sign_in_renews(browser, url):
+    page = open_page(browser, url, 1366, 900)
+    calls = []
+    def supabase(route):
+        u = route.request.url
+        if "/auth/v1/token" in u:
+            calls.append("renew")
+            route.fulfill(status=200, content_type="application/json",
+                          body='{"access_token":"new.e30.x","refresh_token":"r2","expires_in":3600,"user":{"id":"u1","email":"t@example.com"}}')
+        else:
+            calls.append("rest " + route.request.headers.get("authorization", ""))
+            route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        out = page.evaluate("""async () => {
+          localStorage.setItem("pe-auth", JSON.stringify({access_token: "old.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) - 600, email: "t@example.com", id: "u1"}));
+          const m = await import("./js/account.js");
+          await m.rest("profiles?select=first_name");
+          return JSON.parse(localStorage.getItem("pe-auth")).access_token;
+        }""")
+        ok = out == "new.e30.x" and "renew" in calls and "rest Bearer new.e30.x" in calls
+        record(ok, "sign-in: an expired sign-in is renewed", "" if ok else f"token {out}, calls {calls}")
+    except Exception as e:
+        record(False, "sign-in: an expired sign-in is renewed", str(e)[:200])
+    page.close()
+
 def stockfish_loads(browser, url):
     page = open_page(browser, url, 1366, 900, stockfish=True)
     engine = ""
@@ -313,6 +342,7 @@ def main():
         else:
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
+        sign_in_renews(browser, new_url)
         stockfish_loads(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
