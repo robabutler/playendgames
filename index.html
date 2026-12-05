@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=3.22">
+<link rel="stylesheet" href="style.css?v=3.23">
 </head>
 
 <body>
@@ -404,6 +404,17 @@
     <p class="ab-ver">Engine <span id="ab-eng">starting…</span></p>  <!-- filled in from APP_VERSION in the script -->
     <button class="st-share ab-how" id="about-how" type="button">New here? How to play</button>
 
+    <!-- Privacy (from v3.23): the short version from privacy.html, with a link to the full policy
+         underneath (opens at /privacy). Keep these lines the same as "The short version" there. -->
+    <h3>Privacy</h3>
+    <ul class="ab-psum">
+      <li>You can play without an account. Your settings stay on your device.</li>
+      <li>If you make an account, I keep only your email address and, if you give one, your first name. No passwords are needed. I store your chess progress as you play positions. No other personal information is added to your account.</li>
+      <li>No adverts, no tracking cookies, and I never sell your information.</li>
+      <li>You can see or delete your information at any time.</li>
+    </ul>
+    <a class="st-share ab-priv" href="/privacy">Read the full privacy policy</a>
+
     <!-- Credits: one line per third-party part of the app -->
     <h3>Credits</h3>
     <dl class="ab-cred">
@@ -462,9 +473,6 @@ Source code:
 Full licence text: https://openfontlicense.org</pre>
     </details>
 
-    <!-- Privacy policy: its own page, privacy.html (opens at /privacy) -->
-    <a class="st-share ab-priv" href="/privacy">Privacy policy</a>
-
     <div class="row">
       <button class="st-btn st-play" id="about-close" type="button">Close</button>
     </div>
@@ -501,7 +509,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=3.22"></script>
+<script src="chess.js?v=3.23"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -510,7 +518,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "3.22" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.23" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -528,31 +536,31 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=3.22",
-    "./js/app.js": "./js/app.js?v=3.22",
-    "./js/dom.js": "./js/dom.js?v=3.22",
-    "./js/pieces.js": "./js/pieces.js?v=3.22",
-    "./js/positions.js": "./js/positions.js?v=3.22",
-    "./js/state.js": "./js/state.js?v=3.22",
-    "./js/screen.js": "./js/screen.js?v=3.22",
-    "./js/clock.js": "./js/clock.js?v=3.22",
-    "./js/moves.js": "./js/moves.js?v=3.22",
-    "./js/engine.js": "./js/engine.js?v=3.22",
-    "./js/analysis.js": "./js/analysis.js?v=3.22",
-    "./js/results.js": "./js/results.js?v=3.22",
-    "./js/storage.js": "./js/storage.js?v=3.22",
-    "./js/controls.js": "./js/controls.js?v=3.22",
-    "./js/startup.js": "./js/startup.js?v=3.22",
-    "./js/account.js": "./js/account.js?v=3.22",
-    "./js/cloud.js": "./js/cloud.js?v=3.22",
-    "./js/favourites.js": "./js/favourites.js?v=3.22",
-    "./js/testmode.js": "./js/testmode.js?v=3.22",
-    "./js/admin.js": "./js/admin.js?v=3.22",
-    "./js/shared.js": "./js/shared.js?v=3.22",
-    "./js/poscard.js": "./js/poscard.js?v=3.22"
+    "./js/today.js": "./js/today.js?v=3.23",
+    "./js/app.js": "./js/app.js?v=3.23",
+    "./js/dom.js": "./js/dom.js?v=3.23",
+    "./js/pieces.js": "./js/pieces.js?v=3.23",
+    "./js/positions.js": "./js/positions.js?v=3.23",
+    "./js/state.js": "./js/state.js?v=3.23",
+    "./js/screen.js": "./js/screen.js?v=3.23",
+    "./js/clock.js": "./js/clock.js?v=3.23",
+    "./js/moves.js": "./js/moves.js?v=3.23",
+    "./js/engine.js": "./js/engine.js?v=3.23",
+    "./js/analysis.js": "./js/analysis.js?v=3.23",
+    "./js/results.js": "./js/results.js?v=3.23",
+    "./js/storage.js": "./js/storage.js?v=3.23",
+    "./js/controls.js": "./js/controls.js?v=3.23",
+    "./js/startup.js": "./js/startup.js?v=3.23",
+    "./js/account.js": "./js/account.js?v=3.23",
+    "./js/cloud.js": "./js/cloud.js?v=3.23",
+    "./js/favourites.js": "./js/favourites.js?v=3.23",
+    "./js/testmode.js": "./js/testmode.js?v=3.23",
+    "./js/admin.js": "./js/admin.js?v=3.23",
+    "./js/shared.js": "./js/shared.js?v=3.23",
+    "./js/poscard.js": "./js/poscard.js?v=3.23"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=3.22"></script>
+<script type="module" src="./js/main.js?v=3.23"></script>
 </body>
 </html>
