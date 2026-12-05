@@ -27,7 +27,7 @@ What it checks
      its stats, closes, and Play starts the position; a win sends its time.
      From v3.21, admin.html's date calendar marks days that already have a daily position;
      from v3.22, Edit position sends new pieces with Save, Play starts the position, and
-     Solution plays it to the end.
+     Solution plays it to the end. From v3.24, Delete account asks first, deletes and signs out.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -422,6 +422,45 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
     ctx.close()
 
 
+# Delete account (from v3.24): Settings → Delete account asks first, then calls
+# delete_my_account and signs out; playendgames.com/#delete-account opens the same box.
+# Signed in, with Supabase stood in for.
+def delete_account(browser, url):
+    page = open_page(browser, url, 390, 844)
+    calls = []
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/delete_my_account" in u:
+            calls.append("delete")
+            route.fulfill(status=204, body=""); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    name = "account: delete"
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); }""")
+        page.goto(url + "#delete-account")
+        page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        linked = page.is_visible("#settings") and page.is_visible("#acct-del-box")
+        if page.is_visible("#howto"):   # How to play, from the first visit, sits on top
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        page.click("#acct-del-no"); page.wait_for_timeout(100)
+        cancelled = not page.is_visible("#acct-del-box") and not calls
+        page.click("#acct-del"); page.wait_for_timeout(100)
+        page.screenshot(path=str(OUT / "delete-account-phone.png"))
+        page.click("#acct-del-yes"); page.wait_for_timeout(800)
+        gone = page.evaluate("() => !localStorage.getItem('pe-auth')")
+        msg = page.inner_text("#acct-msg")
+        ok = linked and cancelled and calls == ["delete"] and gone and page.is_visible("#acct-out") and "deleted" in msg
+        record(ok, name + ": asks first, deletes, signs out", f"link opens box {linked}, cancel {cancelled}, calls {calls}, signed out {gone}, message {msg!r}")
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
 # Sign-in (from v3.11): an expired sign-in is renewed with Supabase, and the database is then
 # asked with the new one. Supabase is stood in for here, so no real account is needed.
 def sign_in_renews(browser, url):
@@ -498,6 +537,7 @@ def main():
         play_throughs(browser, new_url)
         position_card(browser, new_url)
         admin_calendar(browser, new_url)
+        delete_account(browser, new_url)
         sign_in_renews(browser, new_url)
         stockfish_loads(browser, new_url)
         own_files_only(browser, new_url)
