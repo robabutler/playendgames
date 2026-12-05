@@ -87,6 +87,18 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
+// Appearance (from v3.16): Same as device (default), Light or Dark. Switches straight away and
+// is remembered in this browser ("pe-theme"); style.css has the colours for data-theme.
+(function(){
+  const sel = $("#theme"), cur = document.documentElement.dataset.theme;
+  sel.value = cur === "light" || cur === "dark" ? cur : "auto";
+  sel.addEventListener("change", () => {
+    const v = sel.value;
+    if (v === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+    try { if (v === "auto") localStorage.removeItem("pe-theme"); else localStorage.setItem("pe-theme", v); } catch (e) {}
+  });
+})();
+
 // Time: "With 5 minute clock" by default; "No clock" is remembered in this browser ("pe-clock" = "off").
 // Read when the next game starts, so a game in progress keeps its clock.
 (function(){

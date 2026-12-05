@@ -16,6 +16,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- Appearance from Settings (v3.16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Admin · playendgames+</title>
@@ -27,7 +28,9 @@
 @font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=4.0) format("woff")}
 /* The same colours as the game (style.css) */
 :root{--bg:#E6EAEE;--panel:#F5F7F9;--ink:#1B2733;--muted:#5A6B7B;--line:#C3CCD5;--accent:#24507A;--onaccent:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419}}
+/* Dark: as the device, unless Appearance in Settings says Light or Dark (data-theme, from v3.16) */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419}}
+:root[data-theme="dark"]{--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:400 15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 body{display:flex;flex-direction:column}
 /* The admin bar */
