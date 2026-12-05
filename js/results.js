@@ -12,6 +12,7 @@ import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
 import { saveTry } from "./cloud.js";
+import { shareLink } from "./shared.js";
 
 /* =====================================================================
    8. END OF GAME
@@ -136,7 +137,7 @@ export function shareText(){
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
   return [
-    SITE,
+    shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
     "➕rating " + (pr === null ? "–" : pr) + flag,
     // The position played (from v3.14: a favourite's own code, not always today's)
     ((G.idOf && G.idOf(G.fen0)) ? "position " + G.idOf(G.fen0) : G.fen0 === TODAY.fen ? "position " + POSITION_ID : "own position") + (res ? " " + res : ""),

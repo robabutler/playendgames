@@ -19,8 +19,8 @@
    If the database has no position for today, or can't be reached within WAIT_MS, the
    built-in position below is played and tries aren't saved to the account. */
 
-const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
-const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
+export const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
+export const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js (also used by js/shared.js)
 const WAIT_MS = 4000;
 
 export const today = {
