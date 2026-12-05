@@ -15,6 +15,16 @@
      so it can show which days already have a daily position: those days are tinted with a
      dot, and tapping one says which position it is instead of choosing it (one position per
      day). Days before today can't be chosen; today has a ring. "No date" clears it.
+   - Under the form (from v3.22): Save, Edit position and Play.
+       Edit position opens Set up a position with this position's pieces; "Use for D…" brings
+       the new pieces back to the board and the form (other fields as you left them), and Save
+       keeps them. The database only allows this while the position has never been the daily
+       one and no player has played or favourited it.
+       Play starts the position again from the beginning, to test it. Nothing is saved while
+       testing (test mode: no tries, streak or day's best).
+       Solution: the engine plays both sides from the start at full strength, as "Watch a
+       solution" on the result screen, to check White wins. The line under the board gives
+       the result when it ends.
    - Saving goes through the database function admin_save_position, which only admins can use
      and which checks the rules (one position per day, today or later, difficulty required,
      dates that have been used stay put). Its message is shown if it says no.
@@ -23,8 +33,9 @@
 
 import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
-import { toBoard, edFen, edProblem, edMsg } from "./controls.js";
+import { toBoard, edFen, edProblem, edMsg, openEditor, edLoadFen } from "./controls.js";
 import { rest } from "./account.js";
+import { watchSolution } from "./results.js";
 
 const DIFFS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["master", "Master"], ["grandmaster", "Grandmaster"]];
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -63,6 +74,12 @@ export function init(o){
 #adm .adm-msg.bad{color:var(--err,#c62828);font-weight:600}
 #adm .req{color:var(--accent)}
 #ed-daily{margin-top:-4px}
+#ed-use{margin-bottom:4px}
+#ed-use[hidden]{display:none}
+#adm .adm-row .btn{flex:1 1 auto;height:38px;padding:0 10px;font-size:.85rem;white-space:nowrap}
+#adm .adm-row .adm-msg{flex-basis:100%}   /* the message on its own line, under the buttons */
+#adm .adm-fix{margin:8px 0 0;font-size:.78rem;color:var(--muted)}
+#adm .adm-new{color:var(--accent);font-weight:600}
 #adm .adm-date{position:relative;display:block}
 #adm .adm-dbtn{width:100%;height:auto;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .9rem/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
 #adm .adm-dbtn:disabled{opacity:.6;cursor:default}
@@ -98,6 +115,15 @@ export function init(o){
   const nb = document.createElement("button");
   nb.className = "st-btn st-alt"; nb.id = "ed-daily"; nb.type = "button"; nb.textContent = "New daily position";
   $("#ed-play").after(nb);
+  // Edit position (v3.22): "Use for D…" brings the edited pieces back to the form
+  const ub = document.createElement("button");
+  ub.className = "st-btn st-play"; ub.id = "ed-use"; ub.type = "button"; ub.hidden = true;
+  $("#ed-play").before(ub);
+  ub.addEventListener("click", usePieces);
+  // Leaving the editor any other way ends editing this position's pieces
+  document.addEventListener("click", e => {
+    if (e.target.closest("#ed-x, #ed-play, #ed-daily, #pick-edit")) setTimeout(stopEditing, 0);
+  }, true);
   nb.addEventListener("click", () => {
     const fen = edFen(), pr = edProblem(fen);
     if (pr) { edMsg(pr, true); return; }
@@ -122,7 +148,56 @@ function showNew(fen){
   draw();
   $("#adm").scrollIntoView({behavior: "smooth", block: "start"});
 }
-function hide(){ current = null; const b = $("#adm"); if (b) b.hidden = true; }
+function hide(){ current = null; stopEditing(); const b = $("#adm"); if (b) b.hidden = true; }
+
+/* ---------- Edit position and Play (from v3.22) ---------- */
+// Keep what's typed in the form, so it survives a trip to the editor
+function readForm(){
+  const f = $("#adm-form"); if (!f || !current) return;
+  for (const k of ["title", "difficulty", "start_eval", "source", "notes", "set_by_name"]) current[k] = f[k].value;
+  if (!f.daily_date.disabled) current.daily_date = f.daily_date.value || null;
+}
+export function stopEditing(){ const u = $("#ed-use"); if (u) u.hidden = true; }
+function editPieces(){
+  if (!current) return;
+  readForm();
+  window.scrollTo(0, 0);   // the editor opens at the top of the page
+  openEditor();
+  edLoadFen(current.fen);
+  const u = $("#ed-use");
+  u.textContent = current.new ? "Use these pieces" : "Use for " + current.id;
+  u.hidden = false;
+  edMsg("Change the pieces, then tap " + u.textContent + ". Save under the board keeps them.");
+}
+function usePieces(){
+  const fen = edFen(), pr = edProblem(fen);
+  if (pr) { edMsg(pr, true); return; }
+  loadFen(fen);
+  if (G.err) { edMsg(G.err, true); return; }
+  stopEditing();
+  toBoard();
+  const nf = G.chess.fen();
+  const changed = nf.split(" ").slice(0, 4).join(" ") !== String(current.fen).split(" ").slice(0, 4).join(" ");
+  if (changed) { current.fen = nf; if (!current.new) current.fenChanged = true; }
+  draw();
+  say(changed ? "New pieces on the board. Tap Save to keep them." : "The pieces are the same as before.");
+  setTimeout(() => $("#adm").scrollIntoView({behavior: "smooth", block: "start"}), 400);
+}
+function solution(){
+  if (!current) return;
+  loadFen(current.fen);
+  if (G.err) { say(G.err, true); return; }
+  toBoard();
+  watchSolution();   // as on the result screen: starts again from G.fen0, which is now this position
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
+function playIt(){
+  if (!current) return;
+  loadFen(current.fen);
+  if (G.err) { say(G.err, true); return; }
+  toBoard();
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
 
 const nice = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric"}) : "";
 const when = t => t ? new Date(t).toLocaleString("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "";
@@ -159,13 +234,17 @@ function draw(){
         <label class="wide">Notes <textarea name="notes" maxlength="1000" placeholder="Only admins see these">${esc(p.notes)}</textarea></label>
       </div>
       <div class="adm-row">
-        <button class="btn go" type="submit" id="adm-save">${isNew ? "Save new daily position" : "Save changes"}</button>
+        <button class="btn go" type="submit" id="adm-save">Save</button>
+        <button class="btn" type="button" id="adm-edit"${used ? " disabled" : ""}>Edit position</button>
+        <button class="btn" type="button" id="adm-play">Play</button>
+        <button class="btn" type="button" id="adm-sol">Solution</button>
         <p class="adm-msg" id="adm-msg" aria-live="polite"></p>
       </div>
+      ${used ? `<p class="adm-fix">Its date and pieces are fixed: it has already been the daily position.</p>` : ""}
     </form>
     <dl>
       ${isNew ? "" : `<dt>ID</dt><dd>${esc(p.id)}</dd>`}
-      <dt>FEN</dt><dd>${esc(p.fen)} <button class="btn" type="button" id="adm-copy" style="padding:3px 8px;font-size:.75rem">Copy</button></dd>
+      <dt>FEN</dt><dd>${esc(p.fen)}${p.fenChanged ? ` <span class="adm-new">(new pieces, not saved yet)</span>` : ""} <button class="btn" type="button" id="adm-copy" style="padding:3px 8px;font-size:.75rem">Copy</button></dd>
       ${isNew ? "" : `
       <dt>Material</dt><dd>${esc(p.material || "–")}</dd>
       <dt>Category</dt><dd>${esc(p.endgame_category || "–")}</dd>
@@ -178,6 +257,9 @@ function draw(){
 
   $("#adm-form").addEventListener("submit", e => { e.preventDefault(); save(); });
   dateText();
+  $("#adm-edit").addEventListener("click", editPieces);
+  $("#adm-play").addEventListener("click", playIt);
+  $("#adm-sol").addEventListener("click", solution);
   $("#adm-date").addEventListener("click", e => { e.preventDefault(); $("#adm-cal").hidden ? openCal() : closeCal(); });
   $("#adm-ev").addEventListener("click", () => {
     const t = ($("#evn").textContent || "").replace("−", "-").trim();
@@ -274,7 +356,7 @@ async function save(){
   const date = f.daily_date.disabled ? (current.daily_date || null) : (f.daily_date.value || null);
   const body = {
     p_id: isNew ? null : current.id,
-    p_fen: isNew ? current.fen : null,
+    p_fen: isNew || current.fenChanged ? current.fen : null,   // new pieces from Edit position (v3.22)
     p_title: f.title.value, p_daily_date: date, p_difficulty: f.difficulty.value,
     p_start_eval: ev === "" ? null : +ev,
     p_source: f.source.value, p_notes: f.notes.value, p_set_by_name: f.set_by_name.value

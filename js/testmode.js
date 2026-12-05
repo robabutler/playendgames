@@ -61,7 +61,7 @@ if (PE_TEST) {
       if (!G.err) toBoard();
       if (m.position) admin().then(a => a.showPosition(m.position));
     }
-    else if (m.type === "pe-test-new") openEditor();
+    else if (m.type === "pe-test-new") { if (adminFile) adminFile.then(a => a.stopEditing()); openEditor(); }   // not editing a position's pieces (v3.22)
   });
 
   sendList();

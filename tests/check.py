@@ -25,7 +25,9 @@ What it checks
      Set up a position with a pasted Black-to-move FEN.
      From v3.19, signed in (Supabase stood in for): a favourite's position card opens with
      its stats, closes, and Play starts the position; a win sends its time.
-     From v3.21, admin.html's date calendar marks days that already have a daily position.
+     From v3.21, admin.html's date calendar marks days that already have a daily position;
+     from v3.22, Edit position sends new pieces with Save, Play starts the position, and
+     Solution plays it to the end.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -344,7 +346,7 @@ def position_card(browser, url):
 # Admin date calendar (from v3.21): admin.html's date picker marks days that already have a
 # daily position; tapping one says which instead of choosing it; a free day can be chosen.
 # Signed in as an admin, with Supabase stood in for.
-def admin_calendar(browser, base):
+def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
     import datetime, json
     t = datetime.date.today()
     d = lambda n: (t + datetime.timedelta(days=n)).isoformat()
@@ -352,8 +354,14 @@ def admin_calendar(browser, base):
            "daily_date": d(0), "start_eval": None, "source": None, "notes": "", "set_by_name": "Rob", "material": "",
            "endgame_category": "", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z"}
     pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1)), dict(row, id="D1000003", title="Lucena", daily_date=d(4))]
+    saved = []
     def supabase(route):
         u = route.request.url
+        if "/rest/v1/rpc/admin_save_position" in u:
+            saved.append(route.request.post_data or "{}")
+            sent = json.loads(saved[-1])
+            out = dict(pos[1], fen=sent.get("p_fen") or pos[1]["fen"], daily_date=sent.get("p_daily_date"))
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(out)); return
         body = ('[{"account_type":"admin"}]' if "/rest/v1/profiles" in u and "account_type" in u
                 else json.dumps(pos) if "/rest/v1/positions" in u and "or=" in u else "[]")
         route.fulfill(status=200, content_type="application/json", body=body)
@@ -387,6 +395,26 @@ def admin_calendar(browser, base):
         want = [x for x in (d(0), d(4)) if x[:7] == d(1)[:7]]
         ok = (marked == want and "Lucena" in said and chosen == d(3) and g.locator("#adm-cal").is_hidden())
         record(ok, name + " marks days already taken", f"marked {marked}, message {said[:60]!r}, chosen {chosen}")
+        # Edit position and Play (from v3.22): new pieces come back to the form, Save sends them
+        new_fen = "8/8/4k3/8/8/3K4/3PP3/8 w - - 0 1"
+        g.locator("#adm-edit").click(); page.wait_for_timeout(400)
+        use_shown = g.locator("#ed-use").is_visible() and g.locator("#ed-use").inner_text() == "Use for D1000002"
+        g.locator("#ed-fen").fill(new_fen); g.locator("#ed-load").click(); page.wait_for_timeout(200)
+        g.locator("#ed-use").click(); page.wait_for_timeout(800)
+        flagged = "new pieces" in g.locator("#adm").inner_text() and g.locator("#adm-save").inner_text() == "Save"
+        g.locator("#adm-save").click(); page.wait_for_timeout(800)
+        body = json.loads(saved[-1]) if saved else {}
+        record(use_shown and flagged and body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen
+               and body.get("p_daily_date") == d(3),
+               "admin: Edit position sends the new pieces with Save", f"button {use_shown}, flagged {flagged}, sent {str(body)[:120]}")
+        g.locator("#adm-play").click(); page.wait_for_timeout(600)
+        fen_now = g.locator("body").evaluate("() => PE.G.chess.fen()")
+        record(fen_now == new_fen, "admin: Play starts the position", fen_now)
+        # Solution: the engine plays both sides (watched for a few moves; the whole game takes a while)
+        g.locator("#adm-sol").click(); page.wait_for_timeout(4500)
+        watching = g.locator("body").evaluate("() => PE.G.watch === true")
+        plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
+        record(watching and plies >= 2, "admin: Solution plays both sides", f"{plies} moves played in 4.5 s")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = [e for e in errors if not any(x in e for x in IGNORED_ERRORS)]
