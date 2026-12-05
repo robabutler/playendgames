@@ -8,6 +8,9 @@
     site first (sign-in can't finish inside this page), then tap ↻. The database only shows future positions to admins, so the
     list stays empty for anyone else.
   - Nothing is saved while testing: no tries, streak or day's best (index.html's PE_TEST).
+  - From v3.13: the list also has daily positions with no date yet; the position's fields show
+    under the board to change and save (js/admin.js); ＋ opens Set up a position, where "New
+    daily position" adds one.
   - The list and the game talk with messages (js/testmode.js has the details).
 -->
 <html lang="en-GB">
@@ -57,6 +60,7 @@ iframe{flex:1;width:100%;border:0;display:block}
   <div class="pick">
     <select id="pos" aria-label="Daily position to test" disabled><option>Loading positions…</option></select>
     <button id="reload" type="button" aria-label="Reload the list" title="Reload the list">↻</button>
+    <button id="add" type="button" aria-label="New daily position" title="New daily position: set it up on the board">＋</button>
   </div>
   <p class="info" id="info" aria-live="polite"></p>
 </div>
@@ -65,7 +69,7 @@ iframe{flex:1;width:100%;border:0;display:block}
 <script>
 (function(){
   const sel = document.getElementById("pos"), info = document.getElementById("info"), game = document.getElementById("game");
-  let list = [];
+  let list = [], pick = null;   // pick: a position ID to select once the list arrives (after a save)
   const send = m => game.contentWindow && game.contentWindow.postMessage(m, location.origin);
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
   const day = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
@@ -83,16 +87,24 @@ iframe{flex:1;width:100%;border:0;display:block}
     list = positions;
     if (!list.length) { sel.innerHTML = "<option>No positions from today on</option>"; sel.disabled = true; info.textContent = ""; return; }
     sel.innerHTML = '<option value="">Choose a position to test…</option>' + list.map((p, i) => {
-      const label = (p.daily_date === today ? "Today" : day(p.daily_date)) + " · " + (p.title || p.id) + (p.difficulty ? " · " + cap(p.difficulty) : "");
+      const when = !p.daily_date ? "No date" : p.daily_date === today ? "Today" : day(p.daily_date);
+      const label = when + " · " + (p.title || p.id) + (p.difficulty ? " · " + cap(p.difficulty) : "");
       return '<option value="' + i + '">' + label.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]) + "</option>";
     }).join("");
     sel.disabled = false;
-    info.textContent = list.length + (list.length === 1 ? " position" : " positions") + " from today on";
+    const undated = list.filter(p => !p.daily_date).length;
+    info.textContent = (list.length - undated) + " from today on" + (undated ? ", " + undated + " with no date" : "");
+    if (pick) {   // after a save: select it again (its fields stay under the board)
+      const i = list.findIndex(p => p.id === pick);
+      pick = null;
+      if (i >= 0) { sel.value = String(i); describe(list[i]); }
+    }
   }
   // Messages from the game (js/testmode.js)
   addEventListener("message", e => {
     if (e.source !== game.contentWindow || e.origin !== location.origin) return;
     const m = e.data || {};
+    if (m.type === "pe-test-saved") { pick = m.id; send({type: "pe-test-list"}); return; }
     if (m.type !== "pe-test-list") return;
     if (m.error) { sel.innerHTML = "<option>No positions</option>"; sel.disabled = true; info.textContent = msg[m.error] || msg.failed; return; }
     fill(m.positions || [], m.today);
@@ -100,9 +112,10 @@ iframe{flex:1;width:100%;border:0;display:block}
   sel.addEventListener("change", () => {
     const p = list[+sel.value];
     if (sel.value === "" || !p) { describe(null); return; }
-    send({type: "pe-test-load", fen: p.fen});
+    send({type: "pe-test-load", fen: p.fen, position: p});
     describe(p);
   });
+  document.getElementById("add").addEventListener("click", () => { sel.value = ""; describe(null); send({type: "pe-test-new"}); });
   document.getElementById("reload").addEventListener("click", () => {
     sel.disabled = true; sel.innerHTML = "<option>Loading positions…</option>"; info.textContent = "";
     send({type: "pe-test-list"});

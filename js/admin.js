@@ -1,0 +1,189 @@
+/* playendgames+ – js/admin.js (from v3.13)
+   Admin tools, only on admin.html (the game in test mode, js/testmode.js). Normal players
+   never download this file.
+   One of the app's script files (modules): what it uses from the others is listed below.
+
+   - Under the board: every field of the daily position being tested. These can be changed
+     and saved: title, date, difficulty (required), start evaluation, source, "Set up by" and
+     notes. ID, FEN, material, category, based on, created by and created are shown only
+     (the database sets them).
+   - Set up a position gets a "New daily position" button: it puts the position on the board
+     and opens a blank form under it. Save gives it a new D code.
+   - The date can be left blank and picked later; the list at the top of admin.html includes
+     daily positions with no date.
+   - Saving goes through the database function admin_save_position, which only admins can use
+     and which checks the rules (one position per day, today or later, difficulty required,
+     dates that have been used stay put). Its message is shown if it says no.
+   - Everything here builds its own markup and styles, so index.html only has the one line
+     that loads js/testmode.js. */
+
+import { $ } from "./dom.js";
+import { G, loadFen } from "./state.js";
+import { toBoard, edFen, edProblem, edMsg } from "./controls.js";
+import { rest } from "./account.js";
+
+const DIFFS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["master", "Master"], ["grandmaster", "Grandmaster"]];
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+
+let ready = false, today = "", onSaved = () => {};
+let current = null;   // the position shown (a row from the database), or {fen, new: true}
+
+/* ---------- set-up (once) ---------- */
+export function init(o){
+  today = o.today || today;
+  onSaved = o.saved || onSaved;
+  if (ready) return;
+  ready = true;
+
+  const st = document.createElement("style");
+  st.textContent = `
+#adm{width:100%;box-sizing:border-box;margin-top:6px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font-size:.9rem}
+#adm[hidden]{display:none}
+#adm h3{margin:0 0 2px;font-size:1rem}
+#adm .adm-sub{margin:0 0 12px;color:var(--muted);font-size:.8rem}
+#adm .adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 12px}
+#adm label{display:grid;gap:4px;font-weight:600;font-size:.8rem;color:var(--muted)}
+#adm label.wide{grid-column:1/-1}
+#adm input,#adm select,#adm textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .9rem/1.3 Inter,system-ui,sans-serif}
+#adm textarea{min-height:70px;resize:vertical}
+#adm input:focus,#adm select:focus,#adm textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+#adm .adm-ev{display:flex;gap:6px}
+#adm .adm-ev input{flex:1;min-width:0}
+#adm dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8rem}
+#adm dt{color:var(--muted);font-weight:600}
+#adm dd{margin:0;overflow-wrap:anywhere}
+#adm .adm-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+#adm .adm-msg{margin:0;font-size:.8rem;color:var(--muted)}
+#adm .adm-msg.bad{color:var(--err,#c62828);font-weight:600}
+#adm .req{color:var(--accent)}
+#ed-daily{margin-top:-4px}
+`;
+  document.head.appendChild(st);
+
+  const box = document.createElement("section");
+  box.id = "adm"; box.hidden = true; box.setAttribute("aria-label", "Admin: position details");
+  $(".board-col").appendChild(box);   // under the board, status line and move squares
+
+  // Set up a position: "New daily position" under Play
+  const nb = document.createElement("button");
+  nb.className = "st-btn st-alt"; nb.id = "ed-daily"; nb.type = "button"; nb.textContent = "New daily position";
+  $("#ed-play").after(nb);
+  nb.addEventListener("click", () => {
+    const fen = edFen(), pr = edProblem(fen);
+    if (pr) { edMsg(pr, true); return; }
+    loadFen(fen);
+    if (G.err) { edMsg(G.err, true); return; }
+    toBoard();
+    showNew(G.chess.fen());
+  });
+
+  // Playing something else (Today's endgame, a board in My endgames, Play in the editor):
+  // the form no longer matches the board, so hide it
+  document.addEventListener("click", e => {
+    if (e.target.closest("#st-play, #pick-grid .pk, #ed-play")) hide();
+  }, true);
+}
+
+/* ---------- show a position ---------- */
+export function showPosition(p){ current = Object.assign({}, p); draw(); }
+function showNew(fen){
+  const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
+  current = {new: true, fen, title: "", daily_date: null, difficulty: "", start_eval: null, source: "", notes: "", set_by_name: me};
+  draw();
+  $("#adm").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function hide(){ current = null; const b = $("#adm"); if (b) b.hidden = true; }
+
+const nice = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric"}) : "";
+const when = t => t ? new Date(t).toLocaleString("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "";
+
+function draw(){
+  const b = $("#adm"), p = current;
+  if (!b || !p) return;
+  const isNew = !!p.new;
+  const used = !isNew && p.daily_date && p.daily_date <= today;   // already been a daily position: date fixed
+  const myId = (() => { try { return JSON.parse(localStorage.getItem("pe-auth")).id; } catch (e) { return ""; } })();
+  const by = !p.created_by ? "–" : p.created_by === myId ? "You" : "Another account (" + p.created_by.slice(0, 8) + "…)";
+  b.innerHTML = `
+    <h3>${isNew ? "New daily position" : esc(p.id) + " · " + esc(p.title || "")}</h3>
+    <p class="adm-sub">${isNew ? "Fill in the details and save to give it a D code. The date can be picked later." : "Admin: change the details and save. Nothing you play here is saved."}</p>
+    <form id="adm-form" novalidate>
+      <div class="adm-grid">
+        <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="Blank: made from the pieces"></label>
+        <label>Date${used ? " (already used, can’t change)" : ""} <input name="daily_date" type="date" value="${esc(p.daily_date || "")}" ${used ? "disabled" : `min="${esc(today)}"`}></label>
+        <label><span>Difficulty <span class="req">(required)</span></span>
+          <select name="difficulty" required>
+            <option value="">Choose…</option>
+            ${DIFFS.map(([v, t]) => `<option value="${v}"${p.difficulty === v ? " selected" : ""}>${t}</option>`).join("")}
+          </select></label>
+        <label>Start evaluation
+          <span class="adm-ev"><input name="start_eval" type="number" step="0.01" inputmode="decimal" value="${p.start_eval == null ? "" : esc(p.start_eval)}" placeholder="e.g. 2.1">
+          <button class="btn" type="button" id="adm-ev">From board</button></span></label>
+        <label>Set up by <input name="set_by_name" maxlength="40" value="${esc(p.set_by_name)}" placeholder="First name"></label>
+        <label class="wide">Source <input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. From a game Kasparov won (shown instead of Set up by)"></label>
+        <label class="wide">Notes <textarea name="notes" maxlength="1000" placeholder="Only admins see these">${esc(p.notes)}</textarea></label>
+      </div>
+      <div class="adm-row">
+        <button class="btn go" type="submit" id="adm-save">${isNew ? "Save new daily position" : "Save changes"}</button>
+        <p class="adm-msg" id="adm-msg" aria-live="polite"></p>
+      </div>
+    </form>
+    <dl>
+      ${isNew ? "" : `<dt>ID</dt><dd>${esc(p.id)}</dd>`}
+      <dt>FEN</dt><dd>${esc(p.fen)} <button class="btn" type="button" id="adm-copy" style="padding:3px 8px;font-size:.75rem">Copy</button></dd>
+      ${isNew ? "" : `
+      <dt>Material</dt><dd>${esc(p.material || "–")}</dd>
+      <dt>Category</dt><dd>${esc(p.endgame_category || "–")}</dd>
+      <dt>Date</dt><dd>${p.daily_date ? esc(nice(p.daily_date)) + (p.daily_date === today ? " (today)" : "") : "No date yet"}</dd>
+      <dt>Based on</dt><dd>${esc(p.based_on || "–")}${p.based_on ? " (a player’s position)" : ""}</dd>
+      <dt>Created by</dt><dd>${esc(by)}</dd>
+      <dt>Created</dt><dd>${esc(when(p.created_at))}</dd>`}
+    </dl>`;
+  b.hidden = false;
+
+  $("#adm-form").addEventListener("submit", e => { e.preventDefault(); save(); });
+  $("#adm-ev").addEventListener("click", () => {
+    const t = ($("#evn").textContent || "").replace("−", "-").trim();
+    const n = parseFloat(t);
+    if (/^[+-]?\d/.test(t) && !isNaN(n)) $("#adm-form").start_eval.value = n;
+    else say("No evaluation on the board yet (or it’s a mate).", true);
+  });
+  $("#adm-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(p.fen); $("#adm-copy").textContent = "Copied"; }
+    catch (e) { $("#adm-copy").textContent = "Couldn’t copy"; }
+    setTimeout(() => { const c = $("#adm-copy"); if (c) c.textContent = "Copy"; }, 1500);
+  });
+}
+
+function say(t, bad){ const m = $("#adm-msg"); if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } }
+
+/* ---------- save ---------- */
+let saving = false;
+async function save(){
+  if (saving || !current) return;
+  const f = $("#adm-form"), isNew = !!current.new;
+  if (!f.difficulty.value) { say("Choose a difficulty.", true); f.difficulty.focus(); return; }
+  const ev = f.start_eval.value.trim();
+  if (ev !== "" && isNaN(+ev)) { say("Start evaluation should be a number, e.g. 2.1", true); f.start_eval.focus(); return; }
+  const date = f.daily_date.disabled ? (current.daily_date || null) : (f.daily_date.value || null);
+  const body = {
+    p_id: isNew ? null : current.id,
+    p_fen: isNew ? current.fen : null,
+    p_title: f.title.value, p_daily_date: date, p_difficulty: f.difficulty.value,
+    p_start_eval: ev === "" ? null : +ev,
+    p_source: f.source.value, p_notes: f.notes.value, p_set_by_name: f.set_by_name.value
+  };
+  saving = true; $("#adm-save").disabled = true; say("Saving…");
+  try {
+    const r = await rest("rpc/admin_save_position", {method: "POST", body});
+    const row = Array.isArray(r) ? r[0] : r;
+    current = Object.assign({}, row);
+    draw();
+    say(isNew ? "Saved as " + row.id + "." : "Saved.");
+    onSaved(row.id);
+  } catch (e) {
+    say(e.details || e.message || "Couldn’t save. Check you’re online and try again.", true);
+  } finally {
+    saving = false; const s = $("#adm-save"); if (s) s.disabled = false;
+  }
+}
