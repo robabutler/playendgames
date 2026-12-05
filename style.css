@@ -414,6 +414,28 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .pk.editing .pe-err{margin:0;font-size:.75rem;color:var(--muted)}
 .pk .tm{font-size:.78rem;color:var(--muted)}
 .pk.own{align-items:center;justify-content:center;min-height:120px;border-style:dashed;text-align:center}
+.pk[data-id]{-webkit-tap-highlight-color:transparent}
+
+/* --- Position card (v3.19): a favourite's tile grown to the whole screen (js/poscard.js) ---
+   Title, "Set up by you", your stats, the board (game-board size) and Play; Close top-right. */
+#pd{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 72px),10vh) 18px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#pd.show{display:flex}
+#pd .ab-x{position:fixed;z-index:1}   /* placed with the other corner buttons below */
+#pd .card{width:calc(var(--sq)*8);max-width:100%;display:flex;flex-direction:column;align-items:center}
+#pd h2{margin:0;font:800 1.7rem/1.15 Inter,system-ui,sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+#pd .pd-by{margin:6px 0 0;color:var(--accent);font-weight:600;font-size:.9rem}   /* "Set up by you" */
+#pd .pd-stats{box-sizing:border-box;width:100%;margin:14px 0 12px}
+#pd .irow{align-items:end}   /* figures on one line when a label wraps ("Best +rating") */
+.pd-s{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;min-width:0}
+.pd-s .lb{white-space:normal;line-height:1.15}
+.pd-s .pl{color:var(--accent);font-weight:800}
+.pd-v{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pd-board{width:calc(var(--sq)*8);max-width:100%;transform-origin:0 0}
+.pd-board .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:3px;overflow:hidden}
+.pd-board .mb i{position:relative;display:block}
+.pd-board .mb i.l{background:var(--light)} .pd-board .mb i.d{background:var(--dark)}
+.pd-board .mb img{position:absolute;inset:0;width:100%;height:100%}
+#pd .st-btn{margin-top:18px}
 
 /* --- Board editor: tap a piece in the tray, then tap squares --- */
 #edit{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 64px),9vh) 14px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
@@ -450,7 +472,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
    the same distance from the top, and at the edges of a board-wide strip in the middle of the
    screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
    they were before. */
-#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
-#start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x{right:calc(50% - var(--sq) * 4)}
+#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x{right:calc(50% - var(--sq) * 4)}
 #start .help{left:calc(50% - var(--sq) * 4)}
 #end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 48px)}   /* heart: Home's width (40px) and an 8px gap to the left of Home */

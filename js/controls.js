@@ -15,6 +15,7 @@ import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { favourites, refreshFavourites, renameFavourite } from "./favourites.js";
 import { signedIn } from "./account.js";
+import { cardOpen, closeCard, openCard } from "./poscard.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -136,6 +137,7 @@ document.addEventListener("keydown", e => {
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
+  else if (cardOpen()) closeCard();   // the position card sits on top of My endgames
   else if ($("#edit").classList.contains("show")) closeEditor();
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
@@ -161,7 +163,9 @@ export function toBoard(){ flip(() => { $("#settings").classList.remove("show");
    built-in example boards were removed in v3.8.
    Each favourite shows its title (never more than two lines), and "Set up by you" with a
    pencil after the title for positions you set up: the pencil opens a box on the tile to
-   change the title (up to TITLE_MAX characters, so it fits in two lines). */
+   change the title (up to TITLE_MAX characters, so it fits in two lines).
+   From v3.19 tapping a favourite opens its position card (js/poscard.js): the tile grows to
+   the whole screen with your stats, the board and Play, instead of going straight to the game. */
 export function miniBoard(fen){
   let html = "", sq = 0;
   for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
@@ -224,7 +228,7 @@ export function openPick(){
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
       const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
-      loadFen(b.dataset.fen); if (!G.err) toBoard();
+      openCard(b);   // the position card: stats, board and Play (js/poscard.js, from v3.19)
     });
     g.addEventListener("keydown", e => {   // the pencil from the keyboard
       const pe = e.target.closest(".pe");
@@ -375,7 +379,7 @@ $("#ed-play").addEventListener("click", () => {
    and show the start screen. Set up a position has a back arrow instead (back to My endgames);
    How to play keeps its ✕ because it is a pop-up. */
 export function goHome(){
-  ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+  ["#howto", "#about", "#settings", "#edit", "#pd", "#pick"].forEach(id => $(id).classList.remove("show"));
   if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
   $("#st-play").focus();
 }
