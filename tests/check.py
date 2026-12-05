@@ -26,7 +26,8 @@ What it checks
      From v3.19, signed in (Supabase stood in for): a favourite's position card opens with
      its stats, closes, and Play starts the position; a win sends its time.
      From v3.21, admin.html's date calendar marks days that already have a daily position;
-     from v3.22, Edit position sends new pieces with Save, and Play starts the position.
+     from v3.22, Edit position sends new pieces with Save, Play starts the position, and
+     Solution plays it to the end.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -409,6 +410,11 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         g.locator("#adm-play").click(); page.wait_for_timeout(600)
         fen_now = g.locator("body").evaluate("() => PE.G.chess.fen()")
         record(fen_now == new_fen, "admin: Play starts the position", fen_now)
+        # Solution: the engine plays both sides (watched for a few moves; the whole game takes a while)
+        g.locator("#adm-sol").click(); page.wait_for_timeout(4500)
+        watching = g.locator("body").evaluate("() => PE.G.watch === true")
+        plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
+        record(watching and plies >= 2, "admin: Solution plays both sides", f"{plies} moves played in 4.5 s")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = [e for e in errors if not any(x in e for x in IGNORED_ERRORS)]

@@ -22,6 +22,9 @@
        one and no player has played or favourited it.
        Play starts the position again from the beginning, to test it. Nothing is saved while
        testing (test mode: no tries, streak or day's best).
+       Solution: the engine plays both sides from the start at full strength, as "Watch a
+       solution" on the result screen, to check White wins. The line under the board gives
+       the result when it ends.
    - Saving goes through the database function admin_save_position, which only admins can use
      and which checks the rules (one position per day, today or later, difficulty required,
      dates that have been used stay put). Its message is shown if it says no.
@@ -32,6 +35,7 @@ import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
 import { toBoard, edFen, edProblem, edMsg, openEditor, edLoadFen } from "./controls.js";
 import { rest } from "./account.js";
+import { watchSolution } from "./results.js";
 
 const DIFFS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["master", "Master"], ["grandmaster", "Grandmaster"]];
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -72,7 +76,8 @@ export function init(o){
 #ed-daily{margin-top:-4px}
 #ed-use{margin-bottom:4px}
 #ed-use[hidden]{display:none}
-#adm .adm-row .btn{height:38px}
+#adm .adm-row .btn{flex:1 1 auto;height:38px;padding:0 10px;font-size:.85rem;white-space:nowrap}
+#adm .adm-row .adm-msg{flex-basis:100%}   /* the message on its own line, under the buttons */
 #adm .adm-fix{margin:8px 0 0;font-size:.78rem;color:var(--muted)}
 #adm .adm-new{color:var(--accent);font-weight:600}
 #adm .adm-date{position:relative;display:block}
@@ -178,6 +183,14 @@ function usePieces(){
   say(changed ? "New pieces on the board. Tap Save to keep them." : "The pieces are the same as before.");
   setTimeout(() => $("#adm").scrollIntoView({behavior: "smooth", block: "start"}), 400);
 }
+function solution(){
+  if (!current) return;
+  loadFen(current.fen);
+  if (G.err) { say(G.err, true); return; }
+  toBoard();
+  watchSolution();   // as on the result screen: starts again from G.fen0, which is now this position
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
 function playIt(){
   if (!current) return;
   loadFen(current.fen);
@@ -224,6 +237,7 @@ function draw(){
         <button class="btn go" type="submit" id="adm-save">Save</button>
         <button class="btn" type="button" id="adm-edit"${used ? " disabled" : ""}>Edit position</button>
         <button class="btn" type="button" id="adm-play">Play</button>
+        <button class="btn" type="button" id="adm-sol">Solution</button>
         <p class="adm-msg" id="adm-msg" aria-live="polite"></p>
       </div>
       ${used ? `<p class="adm-fix">Its date and pieces are fixed: it has already been the daily position.</p>` : ""}
@@ -245,6 +259,7 @@ function draw(){
   dateText();
   $("#adm-edit").addEventListener("click", editPieces);
   $("#adm-play").addEventListener("click", playIt);
+  $("#adm-sol").addEventListener("click", solution);
   $("#adm-date").addEventListener("click", e => { e.preventDefault(); $("#adm-cal").hidden ? openCal() : closeCal(); });
   $("#adm-ev").addEventListener("click", () => {
     const t = ($("#evn").textContent || "").replace("−", "-").trim();
