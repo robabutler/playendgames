@@ -45,15 +45,18 @@ export const favourites = () => signedIn() ? favs : [];
 // The position without its move counters, as the database matches positions
 const key = fen => String(fen || "").trim().split(/\s+/).slice(0, 4).join(" ");
 
-// The database code of the position being played, or null if it has none (yet)
-export function currentId(){
-  if (!G.fen0) return null;
-  const k = key(G.fen0);
+// The database code of a position (by default the one being played), or null if it has
+// none (yet): one of your favourites, or today's position
+export function idOf(fen){
+  fen = fen === undefined ? G.fen0 : fen;
+  if (!fen) return null;
+  const k = key(fen);
   const f = favourites().find(x => key(x.fen) === k);
   if (f) return f.id;
   if (TODAY.saved && k === key(TODAY.fen)) return TODAY.id;
   return null;
 }
+export const currentId = () => idOf();
 // Can the position being played be favourited?
 function canFavourite(){
   if (!G.fen0) return false;
@@ -154,6 +157,7 @@ async function toggle(){
 export function initFavourites(){
   $("#fav").addEventListener("click", toggle);
   G.onLoad = updateHeart;   // js/state.js calls this whenever a position is loaded
+  G.idOf = idOf;            // tries are counted per position (js/storage.js, from v3.14)
   updateHeart();
   refreshFavourites();
 }

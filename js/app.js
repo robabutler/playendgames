@@ -19,7 +19,7 @@ import "./storage.js";
 import "./controls.js";
 import "./startup.js";
 import "./account.js";   // sign-in (Supabase)
-import "./cloud.js";     // saving tries to the account
+import { initCloud } from "./cloud.js";   // saving tries to the account
 import { initFavourites } from "./favourites.js";   // the heart and the favourites in My endgames
 import "./testmode.js";   // admin.html's test mode (from v3.10)
 
@@ -29,3 +29,4 @@ import "./testmode.js";   // admin.html's test mode (from v3.10)
 window.PE = { G, TODAY, Engine, shareText };
 
 initFavourites();
+initCloud();   // tries today from the database, per position (js/cloud.js, from v3.14)

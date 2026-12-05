@@ -138,7 +138,8 @@ export function shareText(){
   return [
     SITE,
     "➕rating " + (pr === null ? "–" : pr) + flag,
-    "position " + POSITION_ID + (res ? " " + res : ""),
+    // The position played (from v3.14: a favourite's own code, not always today's)
+    ((G.idOf && G.idOf(G.fen0)) ? "position " + G.idOf(G.fen0) : G.fen0 === TODAY.fen ? "position " + POSITION_ID : "own position") + (res ? " " + res : ""),
     "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
     "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),
     "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos) + " 🎚️ " + levelNo(),
