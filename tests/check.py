@@ -23,6 +23,8 @@ What it checks
      result screen, the share text, Watch a solution, the Oops box and its takeback,
      My endgames, Today's endgame after another position, premoves, and
      Set up a position with a pasted Black-to-move FEN.
+     From v3.19, signed in (Supabase stood in for): a favourite's position card opens with
+     its stats, closes, and Play starts the position; a win sends its time.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -268,6 +270,65 @@ def play_throughs(browser, url):
     page.close()
 
 
+# Position card (from v3.19): a favourite in My endgames opens a card with your stats, the
+# board and Play; Close shrinks it back, Play starts the position. Signed in, with Supabase
+# stood in for (one favourite, two rows of results), so no real account is needed.
+def position_card(browser, url):
+    page = open_page(browser, url, 390, 844)
+    sent = []
+    fav = ('[{"position_id":"U1234567","created_at":"2026-12-05T10:00:00Z","positions":'
+           '{"id":"U1234567","fen":"' + MATE_IN_ONE + '","title":"Rook mate","is_mine":true}}]')
+    res = ('[{"tries":3,"wins":2,"best_score":81.4,"fastest_win_secs":95},'
+           '{"tries":2,"wins":1,"best_score":92.2,"fastest_win_secs":64}]')
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/favourites" in u:
+            route.fulfill(status=200, content_type="application/json", body=fav)
+        elif "/rest/v1/results" in u and "fastest_win_secs" in u:
+            route.fulfill(status=200, content_type="application/json", body=res)
+        elif "/rest/v1/rpc/" in u:
+            sent.append((u.rsplit("/", 1)[1], route.request.post_data or ""))
+            route.fulfill(status=200, content_type="application/json", body="{}")
+        else:
+            route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    name = "position card"
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        if page.is_visible("#howto"):
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        page.click("#st-alt"); page.wait_for_timeout(500)
+        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(120)
+        page.screenshot(path=str(OUT / "position-card-opening-phone.png"))
+        page.wait_for_timeout(700)
+        page.screenshot(path=str(OUT / "position-card-phone.png"))
+        stats = [page.inner_text(s) for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
+        ok = (page.is_visible("#pd") and page.inner_text("#pd-t") == "Rook mate" and page.is_visible("#pd-by")
+              and stats == ["5", "3", "92", "1:04"] and page.is_visible("#pd-play") and page.is_visible("#pd-x"))
+        record(ok, "play: " + name + " opens with stats, board and Play", f"stats {stats}")
+        page.click("#pd-x"); page.wait_for_timeout(700)
+        record(not page.is_visible("#pd") and page.is_visible("#pick"), "play: " + name + " closes back to My endgames")
+        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
+        page.click("#pd-play"); page.wait_for_timeout(150)
+        page.screenshot(path=str(OUT / "position-card-play-phone.png"))
+        page.wait_for_timeout(600)
+        started = app(page, "G.chess.fen()") == MATE_IN_ONE and not page.is_visible("#pd") and not page.is_visible("#pick")
+        record(started, "play: " + name + " Play starts the position")
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
+        page.wait_for_timeout(1500)
+        tries = [b for f, b in sent if f == "record_try"]
+        record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
+               "play: a win at a favourite sends its time", (tries[-1][:160] if tries else "nothing sent"))
+    except Exception as e:
+        record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, "play: " + name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
 # Sign-in (from v3.11): an expired sign-in is renewed with Supabase, and the database is then
 # asked with the new one. Supabase is stood in for here, so no real account is needed.
 def sign_in_renews(browser, url):
@@ -342,6 +403,7 @@ def main():
         else:
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
+        position_card(browser, new_url)
         sign_in_renews(browser, new_url)
         stockfish_loads(browser, new_url)
         own_files_only(browser, new_url)

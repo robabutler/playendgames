@@ -21,6 +21,8 @@
    - If saving fails because the player is offline, the try is kept in this browser
      ("pe-unsent", at most 20) and sent with the next one. The database only accepts tries
      from today or yesterday, so older ones are dropped.
+   - A win also sends its time on the game clock (p_seconds, from v3.19), kept by the
+     database as the fastest win for the position card in My endgames.
    - Signed out: nothing is sent. The streak and tries in this browser work as before. */
 
 import { $ } from "./dom.js";
@@ -58,6 +60,11 @@ export function saveTry(resigned){
   if (resigned) { send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true}); return; }
 
   const result = gameResult() || "loss";
+  // Time on the game clock (your own thinking time), for a win: the position card's
+  // "Fastest win" (from v3.19)
+  // (the clock starts on the first tick after your first move, so a win straight away is 0)
+  const secs = result !== "win" ? null : G.t0 === null ? 0
+             : Math.max(0, Math.round(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));
   const started = Date.now();
   (function wait(){
     const same = G.ver === ver;
@@ -71,7 +78,8 @@ export function saveTry(resigned){
     send({...base, ...counts, p_result: result,
           p_score: p === null ? 0 : round1(p),
           p_accuracy: a === null ? null : round1(Math.min(100, Math.max(0, a))),
-          p_resigned: false});
+          p_resigned: false,
+          ...(secs === null ? {} : {p_seconds: secs})});
   })();
 }
 
@@ -87,7 +95,15 @@ async function send(t){
   for (const item of list) {
     try {
       if (item.fn) await rest("rpc/" + item.fn, {method: "POST", body: item.body});
-      else await rest("rpc/record_try", {method: "POST", body: item});
+      else {
+        try { await rest("rpc/record_try", {method: "POST", body: item}); }
+        catch (e) {
+          // A database from before v3.19 has no p_seconds: send the try without it
+          if (!("p_seconds" in item) || !(e.status === 404 || e.status === 400)) throw e;
+          const {p_seconds, ...rest0} = item;
+          await rest("rpc/record_try", {method: "POST", body: rest0});
+        }
+      }
     } catch (e) {
       // Offline, or the service is down: try again next time. A refusal (e.g. too old): drop it.
       if (e instanceof TypeError || !e.status || e.status >= 500 || e.status === 401) keep.push(item);

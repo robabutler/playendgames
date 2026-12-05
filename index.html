@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=3.18">
+<link rel="stylesheet" href="style.css?v=3.19">
 </head>
 
 <body>
@@ -193,6 +193,30 @@
     <h2 id="pick-t">My endgames</h2>
     <p class="pk-sub" id="pick-sub">Tap a board to play it</p>   <!-- or, with no favourites yet, how to add one (js/controls.js) -->
     <div id="pick-grid"></div>   <!-- filled in by js/controls.js: Set up a position, then your favourites -->
+  </div>
+</div>
+
+<!-- =====================================================================
+     POSITION CARD (from v3.19): tapping a favourite in My endgames grows its tile into
+     this card: title, your stats at the position, the board and Play (js/poscard.js).
+     ===================================================================== -->
+<div id="pd" role="dialog" aria-modal="true" aria-labelledby="pd-t">
+  <button class="gear ab-x pd-fade" id="pd-x" type="button" aria-label="Close" title="Close">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="card">
+    <h2 class="pd-fade" id="pd-t">Favourite</h2>
+    <p class="pd-by pd-fade" id="pd-by" hidden>Set up by you</p>
+    <div class="info pd-stats pd-fade" aria-label="Your stats at this position">
+      <div class="irow">
+        <div class="pd-s"><span class="lb">Played</span><span class="pd-v" id="pd-played">–</span></div>
+        <div class="pd-s"><span class="lb">Won</span><span class="pd-v" id="pd-won">–</span></div>
+        <div class="pd-s"><span class="lb">Best <span class="pl">+</span>rating</span><span class="pd-v" id="pd-best">–</span></div>
+        <div class="pd-s"><span class="lb">Fastest win</span><span class="pd-v" id="pd-fast">–</span></div>
+      </div>
+    </div>
+    <div class="pd-board" id="pd-board"></div>   <!-- the board, drawn by js/poscard.js -->
+    <button class="st-btn st-play pd-fade" id="pd-play" type="button">Play</button>
   </div>
 </div>
 
@@ -342,7 +366,7 @@
     <p id="ende"></p>       <!-- streak line (no full stop) -->
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
-      <!-- After sharing, signed out (from v3.18): a nudge to create an account. At most once a day
+      <!-- After sharing, signed out (from v3.19): a nudge to create an account. At most once a day
            ("pe-nudge"); "Create account" opens the Account box in Settings. -->
       <div class="end-nudge" id="end-nudge" role="status" hidden>
         <p>Create a free account to keep your streak and tries on all your devices.</p>
@@ -475,7 +499,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=3.18"></script>
+<script src="chess.js?v=3.19"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -484,7 +508,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "3.18" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.19" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -502,30 +526,31 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=3.18",
-    "./js/app.js": "./js/app.js?v=3.18",
-    "./js/dom.js": "./js/dom.js?v=3.18",
-    "./js/pieces.js": "./js/pieces.js?v=3.18",
-    "./js/positions.js": "./js/positions.js?v=3.18",
-    "./js/state.js": "./js/state.js?v=3.18",
-    "./js/screen.js": "./js/screen.js?v=3.18",
-    "./js/clock.js": "./js/clock.js?v=3.18",
-    "./js/moves.js": "./js/moves.js?v=3.18",
-    "./js/engine.js": "./js/engine.js?v=3.18",
-    "./js/analysis.js": "./js/analysis.js?v=3.18",
-    "./js/results.js": "./js/results.js?v=3.18",
-    "./js/storage.js": "./js/storage.js?v=3.18",
-    "./js/controls.js": "./js/controls.js?v=3.18",
-    "./js/startup.js": "./js/startup.js?v=3.18",
-    "./js/account.js": "./js/account.js?v=3.18",
-    "./js/cloud.js": "./js/cloud.js?v=3.18",
-    "./js/favourites.js": "./js/favourites.js?v=3.18",
-    "./js/testmode.js": "./js/testmode.js?v=3.18",
-    "./js/admin.js": "./js/admin.js?v=3.18",
-    "./js/shared.js": "./js/shared.js?v=3.18"
+    "./js/today.js": "./js/today.js?v=3.19",
+    "./js/app.js": "./js/app.js?v=3.19",
+    "./js/dom.js": "./js/dom.js?v=3.19",
+    "./js/pieces.js": "./js/pieces.js?v=3.19",
+    "./js/positions.js": "./js/positions.js?v=3.19",
+    "./js/state.js": "./js/state.js?v=3.19",
+    "./js/screen.js": "./js/screen.js?v=3.19",
+    "./js/clock.js": "./js/clock.js?v=3.19",
+    "./js/moves.js": "./js/moves.js?v=3.19",
+    "./js/engine.js": "./js/engine.js?v=3.19",
+    "./js/analysis.js": "./js/analysis.js?v=3.19",
+    "./js/results.js": "./js/results.js?v=3.19",
+    "./js/storage.js": "./js/storage.js?v=3.19",
+    "./js/controls.js": "./js/controls.js?v=3.19",
+    "./js/startup.js": "./js/startup.js?v=3.19",
+    "./js/account.js": "./js/account.js?v=3.19",
+    "./js/cloud.js": "./js/cloud.js?v=3.19",
+    "./js/favourites.js": "./js/favourites.js?v=3.19",
+    "./js/testmode.js": "./js/testmode.js?v=3.19",
+    "./js/admin.js": "./js/admin.js?v=3.19",
+    "./js/shared.js": "./js/shared.js?v=3.19",
+    "./js/poscard.js": "./js/poscard.js?v=3.19"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=3.18"></script>
+<script type="module" src="./js/main.js?v=3.19"></script>
 </body>
 </html>
