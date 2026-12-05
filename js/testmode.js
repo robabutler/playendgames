@@ -42,7 +42,7 @@ if (PE_TEST) {
         + "&or=(daily_date.gte." + from + ",and(daily_date.is.null,is_daily.is.true))"
         + "&order=daily_date.asc.nullslast,created_at.asc");
       post({type: "pe-test-list", positions: rows || [], today: from});
-      admin().then(a => a.init({today: from, saved: id => post({type: "pe-test-saved", id})}));
+      admin().then(a => a.init({today: from, positions: rows || [], saved: id => post({type: "pe-test-saved", id})}));   // positions: for the date calendar (v3.21)
     } catch (e) {
       post({type: "pe-test-list", error: e && e.status === 401 ? "signed-out" : "failed"});
     }

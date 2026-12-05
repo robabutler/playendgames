@@ -11,6 +11,10 @@
      and opens a blank form under it. Save gives it a new D code.
    - The date can be left blank and picked later; the list at the top of admin.html includes
      daily positions with no date.
+   - The date is picked from the page's own month calendar (from v3.21), not the browser's,
+     so it can show which days already have a daily position: those days are tinted with a
+     dot, and tapping one says which position it is instead of choosing it (one position per
+     day). Days before today can't be chosen; today has a ring. "No date" clears it.
    - Saving goes through the database function admin_save_position, which only admins can use
      and which checks the rules (one position per day, today or later, difficulty required,
      dates that have been used stay put). Its message is shown if it says no.
@@ -26,12 +30,14 @@ const DIFFS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["mas
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 let ready = false, today = "", onSaved = () => {};
+let dated = new Map();   // "2026-12-12" → the daily position on that day (from today on)
 let current = null;   // the position shown (a row from the database), or {fen, new: true}
 
 /* ---------- set-up (once) ---------- */
 export function init(o){
   today = o.today || today;
   onSaved = o.saved || onSaved;
+  if (o.positions) dated = new Map(o.positions.filter(p => p.daily_date).map(p => [p.daily_date, p]));
   if (ready) return;
   ready = true;
 
@@ -42,7 +48,7 @@ export function init(o){
 #adm h3{margin:0 0 2px;font-size:1rem}
 #adm .adm-sub{margin:0 0 12px;color:var(--muted);font-size:.8rem}
 #adm .adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 12px}
-#adm label{display:grid;gap:4px;font-weight:600;font-size:.8rem;color:var(--muted)}
+#adm label,#adm .adm-lab{display:grid;gap:4px;font-weight:600;font-size:.8rem;color:var(--muted)}
 #adm label.wide{grid-column:1/-1}
 #adm input,#adm select,#adm textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .9rem/1.3 Inter,system-ui,sans-serif}
 #adm textarea{min-height:70px;resize:vertical}
@@ -57,6 +63,30 @@ export function init(o){
 #adm .adm-msg.bad{color:var(--err,#c62828);font-weight:600}
 #adm .req{color:var(--accent)}
 #ed-daily{margin-top:-4px}
+#adm .adm-date{position:relative;display:block}
+#adm .adm-dbtn{width:100%;height:auto;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .9rem/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+#adm .adm-dbtn:disabled{opacity:.6;cursor:default}
+#adm .adm-dbtn.none{color:var(--muted)}
+#adm-cal{position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:286px;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 8px 24px rgba(0,0,0,.18);color:var(--ink);font-weight:500}
+#adm-cal[hidden]{display:none}
+#adm-cal .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font:700 .9rem Inter,system-ui,sans-serif}
+#adm-cal .cal-h button{width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 1rem Inter,system-ui,sans-serif;cursor:pointer}
+#adm-cal .cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+#adm-cal .cal-w{padding:4px 0;text-align:center;font:600 .7rem Inter,system-ui,sans-serif;color:var(--muted)}
+#adm-cal .cal-d{position:relative;height:34px;padding:0;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer}
+#adm-cal .cal-d:hover{border-color:var(--line)}
+#adm-cal .cal-d.past{color:var(--muted);opacity:.45;cursor:default}
+#adm-cal .cal-d.past:hover{border-color:transparent}
+#adm-cal .cal-d.today{border-color:var(--accent)}
+#adm-cal .cal-d.taken{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+#adm-cal .cal-d.taken::after,#adm-cal .cal-k i{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--accent)}
+#adm-cal .cal-d.sel{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
+#adm-cal .cal-d.sel::after{background:var(--onaccent)}
+#adm-cal .cal-k{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:.75rem;color:var(--muted)}
+#adm-cal .cal-k i{position:static;display:inline-block;margin:0;flex:none}
+#adm-cal .cal-m{min-height:1.2em;margin:6px 0 0;font-size:.75rem;color:var(--ink)}
+#adm-cal .cal-f{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+#adm-cal .cal-f button{flex:1;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 .8rem Inter,system-ui,sans-serif;cursor:pointer}
 `;
   document.head.appendChild(st);
 
@@ -110,7 +140,12 @@ function draw(){
     <form id="adm-form" novalidate>
       <div class="adm-grid">
         <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="Blank: made from the pieces"></label>
-        <label>Date${used ? " (already used, can’t change)" : ""} <input name="daily_date" type="date" value="${esc(p.daily_date || "")}" ${used ? "disabled" : `min="${esc(today)}"`}></label>
+        <div class="adm-lab"><span id="adm-dlab">Date${used ? " (already used, can’t change)" : ""}</span>
+          <span class="adm-date">
+            <button type="button" class="adm-dbtn" id="adm-date" aria-labelledby="adm-dlab adm-date" aria-haspopup="dialog" aria-expanded="false" ${used ? "disabled" : ""}></button>
+            <input type="hidden" name="daily_date" value="${esc(p.daily_date || "")}" ${used ? "disabled" : ""}>
+            <span id="adm-cal" role="dialog" aria-label="Choose a date" hidden></span>
+          </span></div>   <!-- not a <label>: a tap inside the calendar would press the date button -->
         <label><span>Difficulty <span class="req">(required)</span></span>
           <select name="difficulty" required>
             <option value="">Choose…</option>
@@ -142,6 +177,8 @@ function draw(){
   b.hidden = false;
 
   $("#adm-form").addEventListener("submit", e => { e.preventDefault(); save(); });
+  dateText();
+  $("#adm-date").addEventListener("click", e => { e.preventDefault(); $("#adm-cal").hidden ? openCal() : closeCal(); });
   $("#adm-ev").addEventListener("click", () => {
     const t = ($("#evn").textContent || "").replace("−", "-").trim();
     const n = parseFloat(t);
@@ -154,6 +191,75 @@ function draw(){
     setTimeout(() => { const c = $("#adm-copy"); if (c) c.textContent = "Copy"; }, 1500);
   });
 }
+
+/* ---------- the date: the page's own month calendar (from v3.21) ---------- */
+const iso = (y, m, d) => y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+let calY = 0, calM = 0;   // the month showing (calM: 0 = January)
+function dateText(){
+  const b = $("#adm-date"), v = $("#adm-form").daily_date.value;
+  b.textContent = v ? nice(v) + (v === today ? " (today)" : "") : "No date";
+  b.classList.toggle("none", !v);
+}
+// The position on a day, if it isn't the one shown here
+const other = d => { const o = dated.get(d); return o && (!current || o.id !== current.id) ? o : null; };
+function drawCal(){
+  const c = $("#adm-cal"); if (!c) return;
+  const v = $("#adm-form").daily_date.value;
+  const first = new Date(calY, calM, 1), days = new Date(calY, calM + 1, 0).getDate();
+  const lead = (first.getDay() + 6) % 7;   // weeks start on Monday
+  const title = first.toLocaleDateString("en-GB", {month: "long", year: "numeric"});
+  let cells = ["M", "T", "W", "T", "F", "S", "S"].map(w => `<span class="cal-w" aria-hidden="true">${w}</span>`).join("");
+  for (let i = 0; i < lead; i++) cells += "<span></span>";
+  let taken = 0;
+  for (let d = 1; d <= days; d++) {
+    const k = iso(calY, calM, d), o = other(k), past = k < today;
+    if (o && !past) taken++;
+    const cls = ["cal-d", past ? "past" : "", k === today ? "today" : "", o ? "taken" : "", k === v ? "sel" : ""].filter(Boolean).join(" ");
+    const lab = nice(k) + (o ? ": " + (o.title || o.id) + " (" + o.id + ")" : "") + (past ? ", before today" : "");
+    cells += `<button type="button" class="${cls}" data-d="${k}" aria-label="${esc(lab)}" title="${esc(o ? (o.title || o.id) + " · " + o.id : "")}"${past ? " disabled" : ""}${k === v ? ' aria-pressed="true"' : ""}>${d}</button>`;
+  }
+  const free = Array.from({length: days}, (_, i) => iso(calY, calM, i + 1)).filter(k => k >= today && !other(k)).length;
+  c.innerHTML = `<div class="cal-h"><button type="button" data-step="-1" aria-label="Previous month">‹</button><span>${esc(title)}</span><button type="button" data-step="1" aria-label="Next month">›</button></div>
+    <div class="cal-g">${cells}</div>
+    <p class="cal-k"><i></i>Has a daily position · ${taken} taken, ${free} free this month</p>
+    <p class="cal-m" id="adm-calm" aria-live="polite"></p>
+    <div class="cal-f"><button type="button" data-clear>No date</button><button type="button" data-close>Close</button></div>`;
+}
+function openCal(){
+  const v = $("#adm-form").daily_date.value || today;
+  calY = +v.slice(0, 4); calM = +v.slice(5, 7) - 1;
+  drawCal();
+  const c = $("#adm-cal");
+  c.hidden = false; $("#adm-date").setAttribute("aria-expanded", "true");
+  const s = c.querySelector(".cal-d.sel") || c.querySelector(".cal-d.today") || c.querySelector(".cal-d:not([disabled])");
+  if (s) s.focus({preventScroll: true});
+  c.scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+function closeCal(){
+  const c = $("#adm-cal"); if (!c || c.hidden) return;
+  c.hidden = true; $("#adm-date").setAttribute("aria-expanded", "false"); $("#adm-date").focus({preventScroll: true});
+}
+function pickDate(v){ $("#adm-form").daily_date.value = v; dateText(); closeCal(); }
+// One set of listeners for the calendar, whichever position is showing
+document.addEventListener("click", e => {
+  const c = $("#adm-cal"); if (!c || c.hidden) return;
+  if (!e.target.closest(".adm-date")) { closeCal(); return; }
+  if (!c.contains(e.target)) return;
+  e.preventDefault();
+  const step = e.target.closest("[data-step]"), day = e.target.closest(".cal-d");
+  if (step) { calM += +step.dataset.step; if (calM < 0) { calM = 11; calY--; } if (calM > 11) { calM = 0; calY++; } drawCal(); return; }
+  if (e.target.closest("[data-clear]")) { pickDate(""); return; }
+  if (e.target.closest("[data-close]")) { closeCal(); return; }
+  if (day && !day.disabled) {
+    const o = other(day.dataset.d);
+    if (o) { $("#adm-calm").textContent = nice(day.dataset.d) + " already has " + (o.title || o.id) + " (" + o.id + "). Choose a free day."; return; }
+    pickDate(day.dataset.d);
+  }
+});
+document.addEventListener("keydown", e => {
+  const c = $("#adm-cal");
+  if (e.key === "Escape" && c && !c.hidden) { e.preventDefault(); e.stopPropagation(); closeCal(); }
+}, true);
 
 function say(t, bad){ const m = $("#adm-msg"); if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } }
 
