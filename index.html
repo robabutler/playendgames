@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=3.21">
+<link rel="stylesheet" href="style.css?v=3.22">
 </head>
 
 <body>
@@ -501,7 +501,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=3.21"></script>
+<script src="chess.js?v=3.22"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -510,7 +510,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "3.21" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.22" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -528,31 +528,31 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=3.21",
-    "./js/app.js": "./js/app.js?v=3.21",
-    "./js/dom.js": "./js/dom.js?v=3.21",
-    "./js/pieces.js": "./js/pieces.js?v=3.21",
-    "./js/positions.js": "./js/positions.js?v=3.21",
-    "./js/state.js": "./js/state.js?v=3.21",
-    "./js/screen.js": "./js/screen.js?v=3.21",
-    "./js/clock.js": "./js/clock.js?v=3.21",
-    "./js/moves.js": "./js/moves.js?v=3.21",
-    "./js/engine.js": "./js/engine.js?v=3.21",
-    "./js/analysis.js": "./js/analysis.js?v=3.21",
-    "./js/results.js": "./js/results.js?v=3.21",
-    "./js/storage.js": "./js/storage.js?v=3.21",
-    "./js/controls.js": "./js/controls.js?v=3.21",
-    "./js/startup.js": "./js/startup.js?v=3.21",
-    "./js/account.js": "./js/account.js?v=3.21",
-    "./js/cloud.js": "./js/cloud.js?v=3.21",
-    "./js/favourites.js": "./js/favourites.js?v=3.21",
-    "./js/testmode.js": "./js/testmode.js?v=3.21",
-    "./js/admin.js": "./js/admin.js?v=3.21",
-    "./js/shared.js": "./js/shared.js?v=3.21",
-    "./js/poscard.js": "./js/poscard.js?v=3.21"
+    "./js/today.js": "./js/today.js?v=3.22",
+    "./js/app.js": "./js/app.js?v=3.22",
+    "./js/dom.js": "./js/dom.js?v=3.22",
+    "./js/pieces.js": "./js/pieces.js?v=3.22",
+    "./js/positions.js": "./js/positions.js?v=3.22",
+    "./js/state.js": "./js/state.js?v=3.22",
+    "./js/screen.js": "./js/screen.js?v=3.22",
+    "./js/clock.js": "./js/clock.js?v=3.22",
+    "./js/moves.js": "./js/moves.js?v=3.22",
+    "./js/engine.js": "./js/engine.js?v=3.22",
+    "./js/analysis.js": "./js/analysis.js?v=3.22",
+    "./js/results.js": "./js/results.js?v=3.22",
+    "./js/storage.js": "./js/storage.js?v=3.22",
+    "./js/controls.js": "./js/controls.js?v=3.22",
+    "./js/startup.js": "./js/startup.js?v=3.22",
+    "./js/account.js": "./js/account.js?v=3.22",
+    "./js/cloud.js": "./js/cloud.js?v=3.22",
+    "./js/favourites.js": "./js/favourites.js?v=3.22",
+    "./js/testmode.js": "./js/testmode.js?v=3.22",
+    "./js/admin.js": "./js/admin.js?v=3.22",
+    "./js/shared.js": "./js/shared.js?v=3.22",
+    "./js/poscard.js": "./js/poscard.js?v=3.22"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=3.21"></script>
+<script type="module" src="./js/main.js?v=3.22"></script>
 </body>
 </html>
