@@ -25,7 +25,18 @@
      you?" (Save or Skip). It is kept in the player's profile (profiles.first_name) and in
      this browser as "pe-name", so the greeting ("Hey Rob") shows without asking Supabase.
    - Skip is remembered as "pe-name-asked", so the question isn't asked again on this device;
-     "Change name" in the Account box brings it back. Signing out forgets both. */
+     "Change name" in the Account box brings it back. Signing out forgets both.
+
+   Delete account (from v3.24)
+   - "Delete account" under Sign out opens a box that asks first ("Delete my account" or
+     Cancel). Yes calls delete_my_account in the database, which deletes the sign-in and,
+     with it, the profile, saved tries and favourites; positions the player set up stay, with
+     their name taken off (supabase/migrations/20261205_v3.24_delete_account.sql).
+   - Then this browser forgets the sign-in as if signed out, and says the account is deleted.
+     The streak and settings kept in this browser (not the account) stay, as after sign-out.
+   - playendgames.com/#delete-account opens Settings at the box (a web link for deleting an
+     account, which Google Play asks for). Signed out, it says to sign in first.
+   - Admin accounts are refused by the database, and the message is shown. */
 
 import { $ } from "./dom.js";
 import { openSettings } from "./controls.js";
@@ -182,6 +193,7 @@ function show(state){
   $("#acct-out").hidden = view !== "out";
   $("#acct-sent").hidden = view !== "sent";
   $("#acct-in").hidden = view !== "in";
+  if (view !== "in") $("#acct-del-box").hidden = true;
   // Admin page link at the bottom of Settings (from v3.12): admins only, and not inside
   // admin.html itself. Only a link: the database decides what admin.html can see.
   $("#set-admin").hidden = !(s && getLocal(ADMIN) === "1" && !PE_TEST);
@@ -232,6 +244,40 @@ async function signOut(){
   if (s) { try { await call("logout?scope=local", {method: "POST", token: s.access_token}); } catch (e) {} }
 }
 
+/* ---------- delete account (from v3.24) ---------- */
+function askDelete(){
+  $("#acct-del-box").hidden = false;
+  $("#acct-del").hidden = true;
+  message("");
+  $("#acct-del-box").scrollIntoView({block: "nearest", behavior: "smooth"});
+  $("#acct-del-no").focus({preventScroll: true});
+}
+function cancelDelete(){ $("#acct-del-box").hidden = true; $("#acct-del").hidden = false; message(""); }
+async function deleteAccount(){
+  const yes = $("#acct-del-yes"), no = $("#acct-del-no");
+  yes.disabled = no.disabled = true; message("Deleting your account…");
+  try {
+    await rest("rpc/delete_my_account", {method: "POST", body: {}});
+    forget(); editing = false;
+    $("#acct-del-box").hidden = true; $("#acct-del").hidden = false;
+    show("out");
+    message("Your account has been deleted.");
+  } catch (e) {
+    message(e instanceof TypeError ? "Couldn’t delete your account. Check you’re online and try again."
+            : (e.details || "Couldn’t delete your account (" + e.message + "). Please try again, or email hello@playendgames.com."), true);
+  } finally {
+    yes.disabled = no.disabled = false;
+  }
+}
+// playendgames.com/#delete-account: open Settings at the delete box
+function fromDeleteLink(){
+  if (location.hash !== "#delete-account") return;
+  history.replaceState(null, "", location.pathname + location.search);
+  show(); openSettings();
+  if (load()) askDelete();
+  else { show("out"); message("Sign in first, then tap Delete account under Sign out."); }
+}
+
 // Back from the emailed link: the sign-in details (or an error) are after "#" in the address
 async function fromLink(){
   const h = location.hash.slice(1);
@@ -260,13 +306,17 @@ async function fromLink(){
 /* ---------- set-up ---------- */
 $("#acct-form").addEventListener("submit", e => { e.preventDefault(); sendLink(); });
 $("#acct-again").addEventListener("click", () => { show("out"); message(""); $("#acct-email").focus(); });
-$("#acct-signout").addEventListener("click", signOut);
+$("#acct-signout").addEventListener("click", () => { cancelDelete(); signOut(); });
+$("#acct-del").addEventListener("click", askDelete);
+$("#acct-del-no").addEventListener("click", cancelDelete);
+$("#acct-del-yes").addEventListener("click", deleteAccount);
 $("#acct-name-form").addEventListener("submit", e => { e.preventDefault(); saveName(); });
 $("#acct-name-skip").addEventListener("click", () => { if (!editing) setLocal(ASKED, "1"); editing = false; $("#acct-name").value = ""; message(""); show(); });
 $("#acct-name-edit").addEventListener("click", () => { editing = true; $("#acct-name").value = firstName(); message(""); show(); $("#acct-name").focus(); });
 show();
 fromLink();
-window.addEventListener("hashchange", fromLink);
+window.addEventListener("hashchange", () => { fromLink(); fromDeleteLink(); });
+setTimeout(fromDeleteLink, 0);   // once every file has loaded (it opens Settings)
 // Signed in already: check the account type (from v3.12), for the Admin page link
 (async () => {
   if (!load() || PE_TEST) return;

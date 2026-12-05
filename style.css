@@ -379,6 +379,11 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .acct-link{color:var(--accent);font-weight:600;text-underline-offset:3px}
 #acct-msg:empty{display:none}
 #acct-msg.bad{color:var(--err);font-weight:600}
+/* Delete account (v3.24): a quiet link under Sign out, then a box that asks first */
+#settings .acct-box .acct-del{justify-self:start;color:var(--muted);font-weight:500;font-size:.85rem}
+#settings .acct-box .acct-del-box{display:grid;gap:8px;padding:12px;border:1.5px solid var(--err);border-radius:10px}
+#settings .acct-box .acct-del-box[hidden]{display:none}
+button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #settings .acct-box button.btn{width:100%}
 #settings .acct-box button:disabled{opacity:.6;cursor:default}
 /* First name (v3.4): greeting, the "What should we call you?" form and the "Change name" link */
