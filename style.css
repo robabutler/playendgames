@@ -299,6 +299,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .plus .pl{color:var(--accent);font-weight:800}
 #plusn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 #endbox .plus{display:flex}
+#plusf{margin-left:-6px;font:800 1.6rem/1 Inter,system-ui,sans-serif;color:var(--accent)}   /* !! or ! after the +rating (v3.15) */
 /* "Today's best 92" under +rating on the result screen (from the 2nd try at today's position) */
 .dbest{display:none}
 #endbox .dbest:not([hidden]){display:block;margin:-4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}

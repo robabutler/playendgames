@@ -201,7 +201,10 @@ export function plusRating(a){
 export function updatePlus(a){
   const p = plusRating(a === undefined ? whiteAccuracy() : a);
   $("#plusn").textContent = p === null ? "–" : p.toFixed(0);
-  $(".plus").setAttribute("aria-label", "Plus rating " + $("#plusn").textContent);
+  // "!!" for 90 or more, "!" for 80 or more (from v3.15): as ‼️ and ❗ in the share text
+  const r = p === null ? null : Math.round(p), mark = r === null ? "" : r >= 90 ? "!!" : r >= 80 ? "!" : "";
+  $("#plusf").textContent = mark; $("#plusf").hidden = !mark;
+  $(".plus").setAttribute("aria-label", "Plus rating " + $("#plusn").textContent + (mark === "!!" ? ", brilliant" : mark ? ", excellent" : ""));
   if (p !== null && G.endShown && !G.watch) saveDayBest(p);
   showDayBest();
 }
