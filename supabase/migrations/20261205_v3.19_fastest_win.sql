@@ -1,9 +1,7 @@
 -- playendgames+ v3.19 – changes since 20261205_v3.17_shared_position.sql
 --
--- To be applied to the live project (playendgames-live) through the Supabase connector
--- (waiting for Rob's approval on 5 Dec 2026). This file is the record, for setting up a new
--- project the same way. The v3.19 page works before it is applied: wins are saved without
--- a time and Fastest win shows "–".
+-- Applied to the live project (playendgames-live) on 5 Dec 2026 through the Supabase
+-- connector. This file is the record, for setting up a new project the same way.
 --
 -- Fastest win (for the position card in My endgames, v3.19):
 -- - results.fastest_win_secs: the quickest win in that row (player, day, position, opponent

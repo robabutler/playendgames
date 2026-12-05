@@ -278,8 +278,10 @@ def position_card(browser, url):
     sent = []
     fav = ('[{"position_id":"U1234567","created_at":"2026-12-05T10:00:00Z","positions":'
            '{"id":"U1234567","fen":"' + MATE_IN_ONE + '","title":"Rook mate","is_mine":true}}]')
-    res = ('[{"tries":3,"wins":2,"best_score":81.4,"fastest_win_secs":95},'
-           '{"tries":2,"wins":1,"best_score":92.2,"fastest_win_secs":64}]')
+    import datetime
+    today = datetime.date.today().isoformat()
+    res = ('[{"day":"2026-12-01","tries":3,"wins":2,"best_score":92.2,"fastest_win_secs":64},'
+           '{"day":"' + today + '","tries":2,"wins":1,"best_score":81.4,"fastest_win_secs":95}]')
     def supabase(route):
         u = route.request.url
         if "/rest/v1/favourites" in u:
@@ -306,15 +308,24 @@ def position_card(browser, url):
         page.wait_for_timeout(700)
         page.screenshot(path=str(OUT / "position-card-phone.png"))
         stats = [page.inner_text(s) for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
-        ok = (page.is_visible("#pd") and page.inner_text("#pd-t") == "Rook mate" and page.is_visible("#pd-by")
-              and stats == ["5", "3", "92", "1:04"] and page.is_visible("#pd-play") and page.is_visible("#pd-x"))
-        record(ok, "play: " + name + " opens with stats, board and Play", f"stats {stats}")
+        today_ = [page.inner_text(s + "-t") for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
+        ok = (page.is_visible("#pd") and page.get_attribute("#pd", "aria-label") == "Rook mate"
+              and stats == ["5", "3", "92", "1:04"] and today_ == ["2", "1", "81", "1:35"]
+              and page.is_visible("#pd-play") and page.is_visible("#pd-x"))
+        record(ok, "play: " + name + " opens with stats (Total and Today), board and Play", f"total {stats}, today {today_}")
+        # From v3.20 the card's board and Close are where the game screen's board and Home are
+        rect = "s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); }"
+        card_board, card_x = page.evaluate(f"[({rect})('#pd-board'), ({rect})('#pd-x')]")
         page.click("#pd-x"); page.wait_for_timeout(700)
         record(not page.is_visible("#pd") and page.is_visible("#pick"), "play: " + name + " closes back to My endgames")
         page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
         page.click("#pd-play"); page.wait_for_timeout(150)
         page.screenshot(path=str(OUT / "position-card-play-phone.png"))
         page.wait_for_timeout(600)
+        game_board, game_home = page.evaluate(f"[({rect})('#board'), ({rect})('#home')]")
+        record(card_board == game_board and card_x[:2] == game_home[:2],
+               "play: " + name + " board and Close sit where the game's board and Home are",
+               f"card {card_board} {card_x}, game {game_board} {game_home}")
         started = app(page, "G.chess.fen()") == MATE_IN_ONE and not page.is_visible("#pd") and not page.is_visible("#pick")
         record(started, "play: " + name + " Play starts the position")
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
