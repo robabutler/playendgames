@@ -14,6 +14,7 @@ import { NL, shareText, showEnd, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { favourites, refreshFavourites, renameFavourite } from "./favourites.js";
+import { signedIn } from "./account.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -423,11 +424,25 @@ $("#howto-close").addEventListener("click", closeHowto);
 $("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });
 
 // Share result: phone share sheet if available, otherwise copy to clipboard
+// Signed out, after sharing (from v3.18): suggest an account, at most once a day
+function nudge(){
+  if (signedIn() || PE_TEST) return;
+  const t = dayKey(new Date());
+  try { if (localStorage.getItem("pe-nudge") === t) return; localStorage.setItem("pe-nudge", t); } catch (e) {}
+  $("#end-nudge").hidden = false;
+  $("#end-nudge").scrollIntoView({behavior: "smooth", block: "nearest"});
+}
+$("#nudge-no").addEventListener("click", () => { $("#end-nudge").hidden = true; $("#endshare").focus(); });
+$("#nudge-yes").addEventListener("click", () => {
+  $("#end-nudge").hidden = true;
+  openSettings();   // the Account box is at the top of Settings
+  setTimeout(() => { const e = $("#acct-email"); if (e && !e.closest("[hidden]")) e.focus(); }, 50);
+});
 $("#endshare").addEventListener("click", async () => {
   const text = shareText(), btn = $("#endshare");
   const label = btn.innerHTML;   // "Share" and its icon, put back after a message
-  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); };
-  try { if (navigator.share) { await navigator.share({text: text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); if (msg !== "Couldn’t share") nudge(); };
+  try { if (navigator.share) { await navigator.share({text: text}); nudge(); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   // Copy as both plain text and HTML (each line ending in <br>), so mail apps that paste
   // the formatted version keep the line breaks too
   try {

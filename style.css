@@ -312,6 +312,11 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #endshare{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon */
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
+/* Account nudge after sharing, signed out (v3.18) */
+#end .end-nudge{width:min(340px,100%);box-sizing:border-box;margin:2px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center}
+#end .end-nudge[hidden]{display:none}
+#end .end-nudge p{margin:0 0 10px;font-size:.9rem;line-height:1.4}
+#end .end-nudge-row{display:flex;gap:8px;justify-content:center}
 
 /* --- About screen: version, credits, collapsible licence texts --- */
 #about{z-index:70;display:none}                 /* sits above every other screen */
