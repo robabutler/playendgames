@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;}catch(e){}</script>
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=3.13">
+<link rel="stylesheet" href="style.css?v=3.14">
 </head>
 
 <body>
@@ -460,7 +460,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=3.13"></script>
+<script src="chess.js?v=3.14"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -469,7 +469,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "3.13" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.14" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -487,29 +487,29 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=3.13",
-    "./js/app.js": "./js/app.js?v=3.13",
-    "./js/dom.js": "./js/dom.js?v=3.13",
-    "./js/pieces.js": "./js/pieces.js?v=3.13",
-    "./js/positions.js": "./js/positions.js?v=3.13",
-    "./js/state.js": "./js/state.js?v=3.13",
-    "./js/screen.js": "./js/screen.js?v=3.13",
-    "./js/clock.js": "./js/clock.js?v=3.13",
-    "./js/moves.js": "./js/moves.js?v=3.13",
-    "./js/engine.js": "./js/engine.js?v=3.13",
-    "./js/analysis.js": "./js/analysis.js?v=3.13",
-    "./js/results.js": "./js/results.js?v=3.13",
-    "./js/storage.js": "./js/storage.js?v=3.13",
-    "./js/controls.js": "./js/controls.js?v=3.13",
-    "./js/startup.js": "./js/startup.js?v=3.13",
-    "./js/account.js": "./js/account.js?v=3.13",
-    "./js/cloud.js": "./js/cloud.js?v=3.13",
-    "./js/favourites.js": "./js/favourites.js?v=3.13",
-    "./js/testmode.js": "./js/testmode.js?v=3.13",
-    "./js/admin.js": "./js/admin.js?v=3.13"
+    "./js/today.js": "./js/today.js?v=3.14",
+    "./js/app.js": "./js/app.js?v=3.14",
+    "./js/dom.js": "./js/dom.js?v=3.14",
+    "./js/pieces.js": "./js/pieces.js?v=3.14",
+    "./js/positions.js": "./js/positions.js?v=3.14",
+    "./js/state.js": "./js/state.js?v=3.14",
+    "./js/screen.js": "./js/screen.js?v=3.14",
+    "./js/clock.js": "./js/clock.js?v=3.14",
+    "./js/moves.js": "./js/moves.js?v=3.14",
+    "./js/engine.js": "./js/engine.js?v=3.14",
+    "./js/analysis.js": "./js/analysis.js?v=3.14",
+    "./js/results.js": "./js/results.js?v=3.14",
+    "./js/storage.js": "./js/storage.js?v=3.14",
+    "./js/controls.js": "./js/controls.js?v=3.14",
+    "./js/startup.js": "./js/startup.js?v=3.14",
+    "./js/account.js": "./js/account.js?v=3.14",
+    "./js/cloud.js": "./js/cloud.js?v=3.14",
+    "./js/favourites.js": "./js/favourites.js?v=3.14",
+    "./js/testmode.js": "./js/testmode.js?v=3.14",
+    "./js/admin.js": "./js/admin.js?v=3.14"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=3.13"></script>
+<script type="module" src="./js/main.js?v=3.14"></script>
 </body>
 </html>

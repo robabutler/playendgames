@@ -206,11 +206,10 @@ export function updatePlus(a){
   showDayBest();
 }
 
-/* Day's score: the best +rating of any try at today's position today, kept in this browser
-   ("pe-day-best"). Only games of today's position count, not My endgames boards.
+/* Day's score: the best +rating of any try at this position today, kept in this browser
+   ("pe-day-best", per position from v3.14: today's position and any other).
    Shown on the result screen under +rating from the 2nd try. */
 export function saveDayBest(p){
-  if (G.fen0 !== TODAY.fen) return;
   const best = readDayBest();
   if (best === null || Math.round(p) > best) writeDayBest(Math.round(p));
 }
@@ -218,7 +217,7 @@ export function showDayBest(){
   const el = $("#dbest");
   if (!el) return;
   const best = readDayBest();
-  const show = G.fen0 === TODAY.fen && G.endShown && !G.watch && best !== null && (G.attempt || 1) > 1;
+  const show = G.endShown && !G.watch && best !== null && (G.attempt || 1) > 1;
   el.hidden = !show;
   if (show) el.textContent = "Today’s best " + best;
 }
@@ -259,9 +258,10 @@ export function updateEval(){
   $("#evn").textContent = txt;
 }
 
-// Restart button badge: tries so far at today's position
+// Restart button badge: tries so far today at the position being played (from v3.14; before
+// that, today's position whatever was being played)
 export function updateUndo(){
-  // Restart badge: completed tries at today's position, shown from 1
+  // Restart badge: completed tries, shown from 1
   const tries = readAttempts();
   $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
   $("#rs").setAttribute("aria-label", "Restart this position" + (tries ? " (" + tries + (tries === 1 ? " try" : " tries") + " so far)" : ""));

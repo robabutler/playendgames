@@ -2,14 +2,17 @@
    Saving tries to the player's account (from v3.4).
    One of the app's script files (modules): what it uses from the others is listed below.
 
-   When a signed-in player finishes a game of today's position, or leaves one part-way
-   (Restart, Home, Today's endgame, or starting again from the "Oh no…" box), the try is
-   sent to the database with one call: record_try (supabase/migrations). The database does
-   the counting (tries, wins, best score, streak), so nothing here can change those figures.
-   - Only today's position counts, at the opponent strength chosen in Settings, and only when
-     it came from the database (from v3.5: TODAY.saved, see js/positions.js). The try is saved
-     against the position's own day (TODAY.day), so it always matches the positions table.
-     My endgames boards, and the built-in fallback position, aren't saved.
+   When a signed-in player finishes a game, or leaves one part-way (Restart, Home, Today's
+   endgame, or starting again from the "Oh no…" box), the try is sent to the database with
+   one call: record_try (supabase/migrations). The database does the counting (tries, wins,
+   best score, streak), so nothing here can change those figures.
+   - From v3.14 any position with a code is saved: today's position (against its own day,
+     TODAY.day) and your favourites (against today's date), at the opponent strength chosen
+     in Settings. A position with no code (set up on the board, not favourited) only keeps
+     the streak going (record_play). The built-in fallback position and admin.html's test
+     mode save nothing.
+   - When a game starts, the number of tries today at that position is fetched (syncTries),
+     so the restart badge, "2nd try" and the +rating match across devices.
    - A finished game waits for its +rating, which comes once Stockfish has rated every move
      (usually within a second or two). If the player starts another game first, it is saved
      without one, as 0.
@@ -23,19 +26,30 @@
 import { $ } from "./dom.js";
 import { TODAY } from "./positions.js";
 import { G } from "./state.js";
-import { gameResult, plusRating, whiteAccuracy } from "./screen.js";
+import { gameResult, plusRating, whiteAccuracy, updateUndo } from "./screen.js";
 import { rest, signedIn } from "./account.js";
+import { dayKey, readAttempts, triesAtLeast } from "./storage.js";
+import { startMeta } from "./controls.js";
+
+// The code of the position being played (null if none), and the day its tries count for
+const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
+const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Date());
 
 const UNSENT = "pe-unsent";
 const WAIT_MS = 20000;   // longest wait for a finished game's +rating
 
 // Call when a try ends: resigned = true for a game left part-way
 export function saveTry(resigned){
-  if (PE_TEST || !signedIn() || !TODAY.saved || !G.chess || G.watch || G.fen0 !== TODAY.fen) return;
+  if (PE_TEST || !signedIn() || !G.chess || G.watch) return;
+  const id = gameId();
+  if (!id) {   // no code: just keep the streak going (from v3.14)
+    send({fn: "record_play", body: {p_day: dayKey(new Date())}});
+    return;
+  }
   const ver = G.ver;
   const base = {
-    p_day: TODAY.day,
-    p_position_id: TODAY.id,
+    p_day: dayFor(id),
+    p_position_id: id,
     p_strength: $("#lvl").value,
     p_takebacks: Math.max(0, Math.min(3, 3 - G.undos)),
     p_mistakes: (G.rated || []).filter(r => r.cls === "mist").length,
@@ -63,7 +77,8 @@ export function saveTry(resigned){
 
 const round1 = x => Math.round(x * 10) / 10;
 
-// Send one try, and any kept from before (oldest first)
+// Send one try, and any kept from before (oldest first). An item is a record_try body, or
+// {fn, body} for another function (record_play).
 async function send(t){
   const list = readUnsent();
   list.push(t);
@@ -71,7 +86,8 @@ async function send(t){
   const keep = [];
   for (const item of list) {
     try {
-      await rest("rpc/record_try", {method: "POST", body: item});
+      if (item.fn) await rest("rpc/" + item.fn, {method: "POST", body: item.body});
+      else await rest("rpc/record_try", {method: "POST", body: item});
     } catch (e) {
       // Offline, or the service is down: try again next time. A refusal (e.g. too old): drop it.
       if (e instanceof TypeError || !e.status || e.status >= 500 || e.status === 401) keep.push(item);
@@ -84,4 +100,29 @@ function readUnsent(){
 }
 function writeUnsent(a){
   try { if (a.length) localStorage.setItem(UNSENT, JSON.stringify(a.slice(-20))); else localStorage.removeItem(UNSENT); } catch (e) {}
+}
+
+/* ---------- tries today from the database (from v3.14) ---------- */
+// When a game starts: fetch the tries today at this position (all opponent strengths) and,
+// if there are more than this browser knows about, use that number: for the restart badge,
+// which try this game is (and so its +rating), and the start screen.
+export async function syncTries(){
+  if (PE_TEST || !signedIn() || !G.fen0) return;
+  const id = gameId();
+  if (!id) return;
+  const fen = G.fen0, ver = G.ver;
+  try {
+    const rows = await rest("results?select=tries&position_id=eq." + encodeURIComponent(id) + "&day=eq." + dayFor(id));
+    const n = (rows || []).reduce((s, r) => s + (r.tries || 0), 0);
+    if (!triesAtLeast(fen, n)) return;
+    if (G.ver === ver && G.chess && !G.chess.history().length && !G.endShown) G.attempt = readAttempts() + 1;
+    updateUndo();
+    if (!$("#start").classList.contains("gone")) startMeta();
+  } catch (e) {}   // offline: this browser's count is used
+}
+// Set-up: called by js/app.js after initFavourites (which sets G.onLoad)
+export function initCloud(){
+  const before = G.onLoad;
+  G.onLoad = () => { if (before) before(); syncTries(); };
+  syncTries();
 }

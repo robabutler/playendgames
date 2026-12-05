@@ -43,7 +43,7 @@ export function startMeta(){
   el.hidden = !(alive && r.n >= 2);
   el.textContent = r.n + " day streak";
   el.classList.toggle("due", r.last !== t);
-  const n = readAttempts();
+  const n = readAttempts(TODAY.fen);   // tries today at today's position
   $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
 // "Oh no…" box button: take the move back even if the engine is still replying
