@@ -49,7 +49,6 @@ function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem
 async function call(path, {method = "GET", body, token} = {}){
   const headers = {apikey: SB_KEY};
   if (body) headers["Content-Type"] = "application/json";
-  if (prefer) headers.Prefer = prefer;   // e.g. "return=representation": send back the changed rows
   if (token) headers.Authorization = "Bearer " + token;
   const r = await fetch(SB_URL + "/auth/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
   let data = null;
@@ -73,33 +72,61 @@ function plain(e){
 }
 
 /* ---------- the signed-in player ---------- */
-// The current sign-in, renewed if it has run out (or null if not signed in)
-export async function session(){
+// When the sign-in's access token runs out (seconds): the earlier of the saved time and the
+// time written inside the token itself (from v3.11, so a wrong saved time can't keep an
+// expired token in use)
+function expiry(s){
+  let exp = +s.expires_at || 0;
+  try {
+    const part = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const t = +JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).exp;
+    if (t && (!exp || t < exp)) exp = t;
+  } catch (e) {}
+  return exp;
+}
+// The current sign-in, renewed if it has run out (or null if not signed in).
+// force = true renews it even if it looks current (rest() does this when the database says
+// the token has expired).
+let renewing = null;   // a renewal in progress: requests at the same moment share it (v3.11)
+export async function session(force){
   const s = load();
   if (!s) return null;
-  if (Date.now() < (s.expires_at - 60) * 1000) return s;
-  try {
-    const d = await call("token?grant_type=refresh_token", {method: "POST", body: {refresh_token: s.refresh_token}});
-    const n = {access_token: d.access_token, refresh_token: d.refresh_token,
-               expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
-               email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
-    save(n); return n;
-  } catch (e) {
-    if (e.status >= 400 && e.status < 500) { forget(); show(); return null; }   // sign-in no longer valid
-    return s;   // offline or the service is down: keep the sign-in and try again later
-  }
+  if (!force && Date.now() < (expiry(s) - 60) * 1000) return s;
+  if (renewing) return renewing;
+  renewing = (async () => {
+    try {
+      const d = await call("token?grant_type=refresh_token", {method: "POST", body: {refresh_token: s.refresh_token}});
+      const n = {access_token: d.access_token, refresh_token: d.refresh_token,
+                 expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
+                 email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
+      save(n); return n;
+    } catch (e) {
+      if (e.status >= 400 && e.status < 500) { forget(); show(); return null; }   // sign-in no longer valid
+      return s;   // offline or the service is down: keep the sign-in and try again later
+    } finally { renewing = null; }
+  })();
+  return renewing;
 }
 export const signedIn = () => !!load();
 
 /* ---------- the database, as the signed-in player ---------- */
 // rest("profiles?select=first_name&id=eq.…") or rest("rpc/record_try", {method: "POST", body})
 export async function rest(path, {method = "GET", body, prefer} = {}){
-  const s = await session();
+  let s = await session();
   if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
-  const headers = {apikey: SB_KEY, Authorization: "Bearer " + s.access_token};
-  if (body) headers["Content-Type"] = "application/json";
-  if (prefer) headers.Prefer = prefer;   // e.g. "return=representation": send back the changed rows
-  const r = await fetch(SB_URL + "/rest/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  const ask = tok => {
+    const headers = {apikey: SB_KEY, Authorization: "Bearer " + tok};
+    if (body) headers["Content-Type"] = "application/json";
+    if (prefer) headers.Prefer = prefer;   // e.g. "return=representation": send back the changed rows
+    return fetch(SB_URL + "/rest/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  };
+  let r = await ask(s.access_token);
+  // The database says the token has run out (from v3.11): renew it and try once more
+  if (r.status === 401) {
+    const n = await session(true);
+    if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; }
+    if (n.access_token !== s.access_token) { s = n; r = await ask(s.access_token); }
+  }
   let data = null;
   try { data = await r.json(); } catch (e) {}   // PATCH answers with no body
   if (!r.ok) {
