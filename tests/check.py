@@ -25,6 +25,7 @@ What it checks
      Set up a position with a pasted Black-to-move FEN.
      From v3.19, signed in (Supabase stood in for): a favourite's position card opens with
      its stats, closes, and Play starts the position; a win sends its time.
+     From v3.21, admin.html's date calendar marks days that already have a daily position.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -340,6 +341,59 @@ def position_card(browser, url):
     page.close()
 
 
+# Admin date calendar (from v3.21): admin.html's date picker marks days that already have a
+# daily position; tapping one says which instead of choosing it; a free day can be chosen.
+# Signed in as an admin, with Supabase stood in for.
+def admin_calendar(browser, base):
+    import datetime, json
+    t = datetime.date.today()
+    d = lambda n: (t + datetime.timedelta(days=n)).isoformat()
+    row = {"id": "D1000001", "fen": "8/5k2/8/3K4/8/8/4P3/8 w - - 0 1", "title": "Today's one", "difficulty": "master",
+           "daily_date": d(0), "start_eval": None, "source": None, "notes": "", "set_by_name": "Rob", "material": "",
+           "endgame_category": "", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z"}
+    pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1)), dict(row, id="D1000003", title="Lucena", daily_date=d(4))]
+    def supabase(route):
+        u = route.request.url
+        body = ('[{"account_type":"admin"}]' if "/rest/v1/profiles" in u and "account_type" in u
+                else json.dumps(pos) if "/rest/v1/positions" in u and "or=" in u else "[]")
+        route.fulfill(status=200, content_type="application/json", body=body)
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page(); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", supabase)
+    ctx.add_init_script("""localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+        expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+        localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1");""")
+    name = "admin: date calendar"
+    try:
+        page.goto(base + "admin.html")
+        page.wait_for_function("document.querySelector('#pos') && !document.querySelector('#pos').disabled", timeout=15000)
+        page.select_option("#pos", "1"); page.wait_for_timeout(1500)   # Rook ending (tomorrow)
+        g = page.frame_locator("#game")
+        g.locator("#adm-date").click(); page.wait_for_timeout(300)
+        page.screenshot(path=str(OUT / "admin-calendar-phone.png"))
+        marked = g.locator("#adm-cal .cal-d.taken").evaluate_all("els => els.map(e => e.dataset.d)")
+        def day(x):   # the button for a day, turning to the next month if need be (near a month's end)
+            for _ in range(2):
+                if g.locator(f'#adm-cal .cal-d[data-d="{x}"]').count(): break
+                g.locator('#adm-cal [data-step="1"]').click(); page.wait_for_timeout(100)
+            return g.locator(f'#adm-cal .cal-d[data-d="{x}"]')
+        day(d(4)).click(); page.wait_for_timeout(200)
+        said = g.locator("#adm-calm").inner_text()
+        day(d(3)).click(); page.wait_for_timeout(200)
+        chosen = g.locator('#adm-form input[name="daily_date"]').input_value()
+        # The other two days are marked (not the position's own day, tomorrow); the month may not show all of them
+        want = [x for x in (d(0), d(4)) if x[:7] == d(1)[:7]]
+        ok = (marked == want and "Lucena" in said and chosen == d(3) and g.locator("#adm-cal").is_hidden())
+        record(ok, name + " marks days already taken", f"marked {marked}, message {said[:60]!r}, chosen {chosen}")
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = [e for e in errors if not any(x in e for x in IGNORED_ERRORS)]
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
 # Sign-in (from v3.11): an expired sign-in is renewed with Supabase, and the database is then
 # asked with the new one. Supabase is stood in for here, so no real account is needed.
 def sign_in_renews(browser, url):
@@ -415,6 +469,7 @@ def main():
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
         position_card(browser, new_url)
+        admin_calendar(browser, new_url)
         sign_in_renews(browser, new_url)
         stockfish_loads(browser, new_url)
         own_files_only(browser, new_url)
