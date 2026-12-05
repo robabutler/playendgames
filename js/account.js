@@ -43,7 +43,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); } catch (e) {} }
+function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-admin"); } catch (e) {} }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -140,6 +140,7 @@ export async function rest(path, {method = "GET", body, prefer} = {}){
 
 /* ---------- first name ---------- */
 const NAME = "pe-name", ASKED = "pe-name-asked";
+const ADMIN = "pe-admin";   // "1" when the account is an admin (from v3.12): shows the Admin page link
 const getLocal = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
 const setLocal = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
 const firstName = () => getLocal(NAME);
@@ -150,8 +151,9 @@ async function fetchName(){
   fetching = true; show();
   try {
     const s = load();
-    const rows = await rest("profiles?select=first_name&id=eq." + encodeURIComponent(s.id));
+    const rows = await rest("profiles?select=first_name,account_type&id=eq." + encodeURIComponent(s.id));
     setLocal(NAME, (rows && rows[0] && rows[0].first_name) || "");
+    setLocal(ADMIN, rows && rows[0] && rows[0].account_type === "admin" ? "1" : "");
   } catch (e) {}
   fetching = false; show();
 }
@@ -180,6 +182,9 @@ function show(state){
   $("#acct-out").hidden = view !== "out";
   $("#acct-sent").hidden = view !== "sent";
   $("#acct-in").hidden = view !== "in";
+  // Admin page link at the bottom of Settings (from v3.12): admins only, and not inside
+  // admin.html itself. Only a link: the database decides what admin.html can see.
+  $("#set-admin").hidden = !(s && getLocal(ADMIN) === "1" && !PE_TEST);
   if (s) $("#acct-email-in").textContent = s.email || "your account";
   // Greeting and the name question
   const name = s ? firstName() : "";
@@ -261,4 +266,13 @@ $("#acct-name-skip").addEventListener("click", () => { if (!editing) setLocal(AS
 $("#acct-name-edit").addEventListener("click", () => { editing = true; $("#acct-name").value = firstName(); message(""); show(); $("#acct-name").focus(); });
 show();
 fromLink();
-window.addEventListener("hashchange", fromLink);   // in case the link opens in a tab that already has the page
+window.addEventListener("hashchange", fromLink);
+// Signed in already: check the account type (from v3.12), for the Admin page link
+(async () => {
+  if (!load() || PE_TEST) return;
+  try {
+    const rows = await rest("profiles?select=account_type");
+    setLocal(ADMIN, rows && rows[0] && rows[0].account_type === "admin" ? "1" : "");
+    show();
+  } catch (e) {}
+})();   // in case the link opens in a tab that already has the page

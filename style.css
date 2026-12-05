@@ -429,6 +429,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .ed-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
 .ed-row select{width:auto}
 #edit .ed-sub{margin:-6px 0 0;color:var(--muted);font-size:.9rem}
+#settings .set-admin{margin:14px 0 0;text-align:center;font-size:.85rem}   /* Admin page link, admins only (v3.12) */
+#settings .set-admin a{color:var(--muted);font-weight:600}
 #edit .ed-note{margin:0;max-width:340px;color:var(--muted);font-size:.8rem;line-height:1.4}   /* positions may become daily ones (v3.8) */
 .ed-tray button.ed-clear{font:600 .72rem/1 Inter,system-ui,sans-serif}
 #ed-msg{min-height:1.3em;margin:0;font-size:.9rem;font-weight:600;color:var(--muted)}
