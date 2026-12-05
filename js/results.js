@@ -30,6 +30,7 @@ export function showEnd(c){
   // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
+  const nd = $("#end-nudge"); if (nd) nd.hidden = true;   // the account nudge only shows after sharing (v3.18)
 
   // Streak (no full stop at the end)
   recordPlay();

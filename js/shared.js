@@ -1,6 +1,11 @@
 /* playendgames+ – js/shared.js (from v3.17)
    Shared links: the share text links to the position played (playendgames.com/?p=D1234567),
    and opening that link goes straight to the board with that position, to play it yourself.
+   From v3.18 a position with no code (set up on the board, not favourited) is shared by its
+   FEN instead: playendgames.com/?fen=6k1/5ppp/8/8/8/8/8/R3K3_w (spaces as "_", no move
+   counters, castling and en passant only when there are any). Nothing is saved for these.
+   A FEN link is checked like Set up a position (valid, one king each, White to move, Black
+   not in check, not already over) before it's played.
    One of the app's script files (modules): what it uses from the others is listed below.
 
    - The position comes from the database function shared_position, which anyone can use,
@@ -27,11 +32,31 @@ const key = fen => String(fen || "").trim().split(/\s+/).slice(0, 4).join(" ");
 // The code of a position opened from a shared link, if this is it
 export const sharedId = fen => shared && fen && key(fen) === key(shared.fen) ? shared.id : null;
 
-// The link for the share text: this site (live or UAT) with the position's code, if it has one
+// The link for the share text: this site (live or UAT) with the position's code, or its FEN
+// when it has no code (from v3.18)
 export function shareLink(){
   const host = /(^|\.)playendgames\.com$/.test(location.hostname) ? location.host : "playendgames.com";
   const id = G.idOf ? G.idOf(G.fen0) : null;
-  return id ? host + "/?p=" + id : host;
+  if (id) return host + "/?p=" + id;
+  if (!G.fen0 || key(G.fen0) === key(TODAY.fen)) return host;   // the built-in fallback position
+  const [board, side, castle, ep] = key(G.fen0).split(" ");
+  const tail = castle !== "-" || ep !== "-" ? "_" + castle + "_" + ep : "";
+  return host + "/?fen=" + board + "_" + side + tail;
+}
+// A FEN from a link, checked as Set up a position would, or null if it can't be played
+function linkFen(raw){
+  const parts = String(raw || "").trim().replace(/_/g, " ").split(/\s+/);
+  while (parts.length < 4) parts.push("-");
+  if (parts.length < 6) parts.splice(4, 2, "0", "1");
+  const fen = parts.slice(0, 6).join(" ");
+  if (typeof Chess === "undefined") return null;
+  const c = new Chess();
+  if (!c.load(fen) || c.turn() !== "w" || c.game_over()) return null;
+  const board = parts[0], count = ch => board.split("").filter(x => x === ch).length;
+  if (count("K") !== 1 || count("k") !== 1) return null;
+  const other = new Chess();   // Black mustn't be in check with White to move
+  if (other.load(fen.replace(" w ", " b ")) && other.in_check()) return null;
+  return fen;
 }
 
 // A short note on the start screen, when a link doesn't work
@@ -56,9 +81,17 @@ export function initShared(){
 async function open(){
   if (PE_TEST) return;   // not inside admin.html
   const params = new URLSearchParams(location.search), id = (params.get("p") || "").trim().toUpperCase();
-  if (!params.has("p")) return;
-  params.delete("p");
+  if (!params.has("p") && !params.has("fen")) return;
+  const rawFen = params.get("fen");
+  params.delete("p"); params.delete("fen");
   try { history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash); } catch (e) {}
+  if (rawFen !== null && !id) {   // a position shared by its FEN (from v3.18)
+    const fen = linkFen(rawFen);
+    if (!fen) { note("That shared position isn’t valid. Here’s today’s endgame instead."); return; }
+    loadFen(fen);
+    if (!G.err) toBoard();
+    return;
+  }
   if (!/^[DU]\d{7}$/.test(id)) { note("That shared link isn’t complete. Here’s today’s endgame instead."); return; }
 
   if (TODAY.saved && id === TODAY.id) {   // today's position: play it as today's

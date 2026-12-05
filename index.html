@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=3.17">
+<link rel="stylesheet" href="style.css?v=3.18">
 </head>
 
 <body>
@@ -342,11 +342,21 @@
     <p id="ende"></p>       <!-- streak line (no full stop) -->
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
+      <!-- After sharing, signed out (from v3.18): a nudge to create an account. At most once a day
+           ("pe-nudge"); "Create account" opens the Account box in Settings. -->
+      <div class="end-nudge" id="end-nudge" role="status" hidden>
+        <p>Create a free account to keep your streak and tries on all your devices.</p>
+        <div class="end-nudge-row">
+          <button class="btn go" id="nudge-yes" type="button">Create account</button>
+          <button class="btn" id="nudge-no" type="button">Not now</button>
+        </div>
+      </div>
       <button class="st-btn st-alt" id="endagain" type="button">Play again</button>
       <!-- The engine at full strength plays both sides from the start position to the end.
            Shown or hidden by watchAvailable() (always shown for now). -->
       <button class="st-share st-watch" id="endwatch" type="button">Watch a solution</button>
     </div>
+
   </div>
 </div>
 
@@ -465,7 +475,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=3.17"></script>
+<script src="chess.js?v=3.18"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -474,7 +484,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "3.17" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "3.18" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -492,30 +502,30 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=3.17",
-    "./js/app.js": "./js/app.js?v=3.17",
-    "./js/dom.js": "./js/dom.js?v=3.17",
-    "./js/pieces.js": "./js/pieces.js?v=3.17",
-    "./js/positions.js": "./js/positions.js?v=3.17",
-    "./js/state.js": "./js/state.js?v=3.17",
-    "./js/screen.js": "./js/screen.js?v=3.17",
-    "./js/clock.js": "./js/clock.js?v=3.17",
-    "./js/moves.js": "./js/moves.js?v=3.17",
-    "./js/engine.js": "./js/engine.js?v=3.17",
-    "./js/analysis.js": "./js/analysis.js?v=3.17",
-    "./js/results.js": "./js/results.js?v=3.17",
-    "./js/storage.js": "./js/storage.js?v=3.17",
-    "./js/controls.js": "./js/controls.js?v=3.17",
-    "./js/startup.js": "./js/startup.js?v=3.17",
-    "./js/account.js": "./js/account.js?v=3.17",
-    "./js/cloud.js": "./js/cloud.js?v=3.17",
-    "./js/favourites.js": "./js/favourites.js?v=3.17",
-    "./js/testmode.js": "./js/testmode.js?v=3.17",
-    "./js/admin.js": "./js/admin.js?v=3.17",
-    "./js/shared.js": "./js/shared.js?v=3.17"
+    "./js/today.js": "./js/today.js?v=3.18",
+    "./js/app.js": "./js/app.js?v=3.18",
+    "./js/dom.js": "./js/dom.js?v=3.18",
+    "./js/pieces.js": "./js/pieces.js?v=3.18",
+    "./js/positions.js": "./js/positions.js?v=3.18",
+    "./js/state.js": "./js/state.js?v=3.18",
+    "./js/screen.js": "./js/screen.js?v=3.18",
+    "./js/clock.js": "./js/clock.js?v=3.18",
+    "./js/moves.js": "./js/moves.js?v=3.18",
+    "./js/engine.js": "./js/engine.js?v=3.18",
+    "./js/analysis.js": "./js/analysis.js?v=3.18",
+    "./js/results.js": "./js/results.js?v=3.18",
+    "./js/storage.js": "./js/storage.js?v=3.18",
+    "./js/controls.js": "./js/controls.js?v=3.18",
+    "./js/startup.js": "./js/startup.js?v=3.18",
+    "./js/account.js": "./js/account.js?v=3.18",
+    "./js/cloud.js": "./js/cloud.js?v=3.18",
+    "./js/favourites.js": "./js/favourites.js?v=3.18",
+    "./js/testmode.js": "./js/testmode.js?v=3.18",
+    "./js/admin.js": "./js/admin.js?v=3.18",
+    "./js/shared.js": "./js/shared.js?v=3.18"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=3.17"></script>
+<script type="module" src="./js/main.js?v=3.18"></script>
 </body>
 </html>
