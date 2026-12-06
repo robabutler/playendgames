@@ -2,6 +2,7 @@
    Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
+import { longDay } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -36,7 +37,8 @@ $("#home").addEventListener("click", () => {
 // Home on the result screen: close it and go back to the start screen
 $("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
 
-// Start screen: "Position D1 · Tried 3 times" (tries at today's position)
+// Start screen: "Monday 7 December · Tried 3 times" (today's day and tries at today's position;
+// "Position D1 · …" before v4.3)
 export function startMeta(){
   // Streak line: only from a 2-day streak that is still alive (played today or yesterday).
   // Bold while today's game is still to play, muted once it's done.
@@ -46,7 +48,7 @@ export function startMeta(){
   el.textContent = r.n + " day streak";
   el.classList.toggle("due", r.last !== t);
   const n = readAttempts(TODAY.fen);   // tries today at today's position
-  $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
+  $("#st-no").textContent = longDay(TODAY.day) + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
