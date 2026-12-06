@@ -59,7 +59,7 @@ export function showEnd(c){
     d = c.in_stalemate() ? "Stalemate" : c.insufficient_material() ? "Insufficient material" : c.in_threefold_repetition() ? "Threefold repetition" : "Fifty-move rule";
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
-  setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" above the result, for today's position (v4.3)
+  setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +rating, for today's position (v4.3; moved in v4.4)
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
 
   // Time taken (a hidden line, used by the share text)
@@ -175,3 +175,23 @@ export function moveRow(perRow){
   for (let i = 0; i < out.length; i += perRow) rows.push(out.slice(i, i + perRow).join(""));
   return rows.join(NL);
 }
+
+/* "Show more" / "Show less" on the result screen (v4.4). Folded, the move-rating pills are hidden
+   and a colour bar sums up the game; open, the pills show. The choice is saved in this browser
+   as "pe-more" ("1" = open) and used for every result screen. The game screen always shows the pills. */
+const moreInfo = $("#tally").closest(".info");   // the info panel (moves into the result screen and back)
+function setMore(open){
+  moreInfo.classList.toggle("more", open);
+  $("#more-tog").setAttribute("aria-expanded", open ? "true" : "false");
+  $("#more-lb").textContent = open ? "Show less" : "Show more";
+}
+(function(){
+  let open = false;
+  try { open = localStorage.getItem("pe-more") === "1"; } catch (e) {}
+  setMore(open);
+  $("#more-tog").addEventListener("click", () => {
+    const now = !moreInfo.classList.contains("more");
+    setMore(now);
+    try { localStorage.setItem("pe-more", now ? "1" : "0"); } catch (e) {}
+  });
+})();

@@ -4,7 +4,7 @@
 
 import { $ } from "./dom.js";
 import { POSITION_LEVEL, POSITION_NAME, POSITION_SET_BY, POSITION_SOURCE, TODAY } from "./positions.js";
-import { setBadge, weekStrip } from "./level.js";
+import { weekStrip } from "./level.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
@@ -15,16 +15,11 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
    ===================================================================== */
 // Start screen: today's position, the version, tries and streak, and the buttons
 (function startScreen(){
-  // From v4.3 the level badge ("Grandmaster") takes the place of the position's title, with the
-  // week strip under the day line. A position with no level (e.g. the built-in one) shows its title.
-  if (POSITION_LEVEL) {
-    const b = document.createElement("span");
-    setBadge(b, POSITION_LEVEL);
-    $("#st-date").replaceChildren(b);
-    weekStrip($("#st-week"), TODAY.day);
-  } else {
-    $("#st-date").textContent = POSITION_NAME;   // The position's description instead of the date
-  }
+  // A position with a level shows the week strip under the day line (v4.3; from v4.4 without
+  // the level badge, which only shows on the result screen). A position with no level
+  // (e.g. the built-in one) shows its title instead.
+  if (POSITION_LEVEL) weekStrip($("#st-week"), TODAY.day);
+  else { $("#st-date").textContent = POSITION_NAME; $("#st-date").hidden = false; }
   // The next line: the position's source when it has one (from v3.9, e.g. "From a game
   // Kasparov won"), otherwise "Set up by Rob" when the database names who set it up (v3.8)
   const by = POSITION_SOURCE || (POSITION_SET_BY ? "Set up by " + POSITION_SET_BY : "");

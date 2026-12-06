@@ -2,7 +2,7 @@
    Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { longDay } from "./level.js";
+import { longDay, tileBadge } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -40,16 +40,22 @@ $("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.
 // Start screen: "Monday 7 December · Tried 3 times" (today's day and tries at today's position;
 // "Position D1 · …" before v4.3)
 export function startMeta(){
-  // Streak line: only from a 2-day streak that is still alive (played today or yesterday).
-  // Bold while today's game is still to play, muted once it's done.
-  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const r = readStreak(), el = $("#st-streak"), alive = r.last === t || r.last === y;
-  el.hidden = !(alive && r.n >= 2);
-  el.textContent = r.n + " day streak";
-  el.classList.toggle("due", r.last !== t);
+  greeting();
   const n = readAttempts(TODAY.fen);   // tries today at today's position
   $("#st-no").textContent = longDay(TODAY.day) + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
+// Greeting line (v4.4): "Hey Rob, you’re on a 4 day streak", just "Hey Rob" with no streak, or
+// "You’re on a 4 day streak" when not signed in. The streak only counts from 2 days and while
+// still alive (played today or yesterday). The name comes from js/account.js (data-name).
+export function greeting(){
+  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const r = readStreak(), streak = (r.last === t || r.last === y) && r.n >= 2;
+  const el = $("#st-hello"), name = el.dataset.name || "";
+  const st = streak ? "on a " + r.n + " day streak" : "";
+  el.textContent = name ? "Hey " + name + (st ? ", you’re " + st : "") : st ? "You’re " + st : "";
+  el.hidden = !el.textContent;
+}
+document.addEventListener("pe-name", greeting);   // the name arrives or changes (js/account.js)
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
@@ -182,7 +188,8 @@ const TITLE_MAX = 30;   // longest title a player can type: two lines on the nar
 const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
 function favTile(o){
   const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
-  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${miniBoard(o.fen)}`
+  // Level badge above the board (v4.5): "Master", or "Rating tonight" / "Not rated"
+  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${tileBadge(o.level, o.made)}${miniBoard(o.fen)}`
     + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}`
     + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title" title="Edit title">${PENCIL}</span>` : "")
     + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;

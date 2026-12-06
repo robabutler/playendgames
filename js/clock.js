@@ -5,13 +5,16 @@
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { render } from "./screen.js";
+import { buzz } from "./haptics.js";
 
 /* =====================================================================
    4. GAME CLOCK
    Starts on the first move, stops at game end, restarts after an undo.
    Counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
    thinks too, and pauses while the Oops box or the Restart question shows.
-   At 0:00 the game ends as a loss on time; the last 30 seconds show in red.
+   At 0:00 the game ends as a loss on time; the last minute shows in red (the last 30 seconds
+   before v4.4). From v4.4 the phone also buzzes as time runs down: twice at 1:00, then once
+   at 0:50, 0:40, 0:30, 0:20 and 0:10, then every 2 seconds (0:08, 0:06, 0:04, 0:02), see BUZZ_AT.
    No clock while "Watch solution" plays.
    COUNTDOWN ON / OFF
    The player chooses in Settings > Time: "With 5 minute clock" (the default)
@@ -23,7 +26,9 @@ import { render } from "./screen.js";
    (and the "With 5 minute clock" wording in Settings).
    ===================================================================== */
 export const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
-export const CLOCK_LOW = 30;      // seconds left when the clock turns red
+export const CLOCK_LOW = 60;      // seconds left when the clock turns red (30 before v4.4)
+// Seconds left at which the phone buzzes (js/haptics.js). Empty list = no buzzes.
+export const BUZZ_AT = [60, 50, 40, 30, 20, 10, 8, 6, 4, 2];
 /* The clock stops while Black (the engine) is thinking, so it only counts your own
    thinking time. Applies to both Time settings. While stopped for any reason (Black's move,
    the Oops box, the Restart question) the label above the figure reads "Paused" and the
@@ -61,6 +66,11 @@ export function tick(){
     const left = Math.max(0, Math.ceil((G.limit * 1000 - ms) / 1000));
     $("#clk").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
     if (left <= CLOCK_LOW && G.t0 !== null) $("#clock").dataset.low = ""; else delete $("#clock").dataset.low;
+    // Time warning buzz: once per mark, only while the clock is running (not paused or before the first move)
+    if (left > BUZZ_AT[0]) G.buzzed = null;
+    else if (G.t0 !== null && G.tEnd === null && G.buzzed !== left && BUZZ_AT.includes(left)) {
+      G.buzzed = left; buzz(left === BUZZ_AT[0] ? 2 : 1);
+    }
     return;
   }
   delete $("#clock").dataset.low;
