@@ -208,9 +208,8 @@ function show(state){
   $("#acct-name-edit").textContent = name ? "Change name" : "Add your name";
   $("#acct-name-skip").textContent = editing ? "Cancel" : "Skip";
   if (ask && !$("#acct-name").value) $("#acct-name").value = name;
-  // Start screen: "Hey Rob" above today's position
-  $("#st-hello").hidden = !name;
-  $("#st-hello").textContent = "Hey " + name;
+  // Start screen: "Hey Rob, you’re on a 4 day streak" (the line is written by greeting() in js/controls.js)
+  if (($("#st-hello").dataset.name || "") !== name) { $("#st-hello").dataset.name = name; document.dispatchEvent(new Event("pe-name")); }
   // The account button's label says whether someone is signed in
   $("#acct").setAttribute("aria-label", s ? "Account and settings (signed in)" : "Account and settings");
 }

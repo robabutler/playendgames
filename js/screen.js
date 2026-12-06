@@ -235,6 +235,8 @@ export function updateTally(){
   const prev = G.tcount || {};
   $("#tally").innerHTML = L.map(([k, t]) => `<span class="rt ${k}${n[k] ? "" : " zero"}${(n[k] || 0) > (prev[k] || 0) ? " pop" : ""}">${t} ${n[k] || 0}</span>`).join("");
   G.tkey = key; G.tcount = n;
+  // Colour bar for the folded result screen (v4.4): one segment per rating, sized by its count
+  $("#more-bar").innerHTML = L.filter(([k]) => n[k]).map(([k]) => `<i class="${k}" style="flex:${n[k]}"></i>`).join("");
 }
 
 /* Evaluation stat: the engine's score for the current position from White's point of view,
