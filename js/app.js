@@ -1,0 +1,34 @@
+/* playendgames+ – js/app.js
+   The app itself: js/main.js loads this file once today's position is in (from v3.5), and
+   it loads the others.
+   Each file says at its top what it uses from the others ("import") and marks what it shares
+   ("export"), so the browser works out the loading order itself. They are listed here in the
+   order they are set up; the last three set up the buttons, the start screen and sign-in. */
+
+import "./dom.js";
+import "./pieces.js";
+import { TODAY } from "./positions.js";
+import { G } from "./state.js";
+import "./screen.js";
+import "./clock.js";
+import "./moves.js";
+import { Engine } from "./engine.js";
+import "./analysis.js";
+import { shareText } from "./results.js";
+import "./storage.js";
+import "./controls.js";
+import "./startup.js";
+import "./account.js";   // sign-in (Supabase)
+import { initCloud } from "./cloud.js";   // saving tries to the account
+import { initFavourites } from "./favourites.js";   // the heart and the favourites in My endgames
+import "./testmode.js";   // admin.html's test mode (from v3.10)
+import { initShared } from "./shared.js";   // shared links: playendgames.com/?p=D1234567 (from v3.17)
+
+/* A few parts of the app, reachable from the browser's developer console and used by the
+   automatic checks (tests/check.py): PE.G is the game in progress, PE.TODAY today's position,
+   PE.Engine the engine, PE.shareText() the share text. */
+window.PE = { G, TODAY, Engine, shareText };
+
+initFavourites();
+initCloud();   // tries today from the database, per position (js/cloud.js, from v3.14)
+initShared();  // opens a position from a shared link, if the address has one

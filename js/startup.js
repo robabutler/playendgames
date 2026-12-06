@@ -3,9 +3,10 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
-import { POSITION_NAME, TODAY } from "./positions.js";
+import { POSITION_NAME, POSITION_SET_BY, POSITION_SOURCE, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { recordAttempt } from "./storage.js";
+import { saveTry } from "./cloud.js";
 import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
 
 /* =====================================================================
@@ -14,16 +15,20 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
 // Start screen: today's position, the version, tries and streak, and the buttons
 (function startScreen(){
   $("#st-date").textContent = POSITION_NAME;   // The position's description instead of the date
+  // The next line: the position's source when it has one (from v3.9, e.g. "From a game
+  // Kasparov won"), otherwise "Set up by Rob" when the database names who set it up (v3.8)
+  const by = POSITION_SOURCE || (POSITION_SET_BY ? "Set up by " + POSITION_SET_BY : "");
+  if (by) { $("#st-by").textContent = by; $("#st-by").hidden = false; }
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v2.5" or "About v2.5 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));
-  // Account button: opens Settings (accounts themselves are still to come)
+  // Account button: opens Settings, with the Account box (sign in) at the top
   $("#acct").addEventListener("click", openSettings);
   // Today’s endgame: always starts today's position fresh, even after a finished game
-  // or a different position from Choose endgame. A game left part-way counts as a try.
+  // or a different position from My endgames. A game left part-way counts as a try.
   $("#st-play").addEventListener("click", () => {
     const daily = TODAY.fen;   // today's position, from js/positions.js
-    if (G.chess && G.chess.history().length && !G.endShown && !over()) recordAttempt();
+    if (G.chess && G.chess.history().length && !G.endShown && !over()) { saveTry(true); recordAttempt(); }
     $("#end").classList.remove("show");
     loadFen(daily);
     close();
@@ -36,12 +41,20 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
   if (!seen) openHowto();
 })();
 
-// Move the info panel onto the result screen while it is open, and back afterwards
+// Move the info panel onto the result screen while it is open, and back afterwards.
+// From v3.7 the favourites heart and its message move too, to just left of the result
+// screen's Home button (the same heart, so it stays filled in and works the same way).
 (function(){
   const end = $("#end"), info = $(".info"), home = info.parentNode, host = $("#endbox");
+  const fav = $("#fav"), msg = $("#favmsg"), favHome = fav.parentNode, msgHome = msg.parentNode, favHost = $("#end-fav");
   new MutationObserver(() => {
-    if (end.classList.contains("show")) { if (info.parentNode !== host) host.appendChild(info); }
-    else if (info.parentNode !== home) home.insertBefore(info, $(".topbar").nextSibling);   // back under the Home bar
+    if (end.classList.contains("show")) {
+      if (info.parentNode !== host) host.appendChild(info);
+      if (fav.parentNode !== favHost) { favHost.appendChild(fav); favHost.appendChild(msg); }
+    } else {
+      if (info.parentNode !== home) home.insertBefore(info, $(".topbar").nextSibling);   // back under the Home bar
+      if (fav.parentNode !== favHome) { favHome.insertBefore(fav, $("#home")); msgHome.appendChild(msg); }   // back next to Home
+    }
   }).observe(end, {attributes: true, attributeFilter: ["class"]});
 })();
 

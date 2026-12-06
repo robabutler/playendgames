@@ -12,7 +12,7 @@ Runs on every pull request (see .github/workflows/checks.yml), and can be run by
 
 What it checks
   1. Screens: takes a screenshot of every screen (start, How to play, game, Settings,
-     Choose endgame, Set up a position, About) at phone and laptop sizes and, if --base
+     My endgames, Set up a position, About) at phone and laptop sizes and, if --base
      is given, compares each one pixel by pixel with the same screen in the base version.
      The version number, the engine name and the evaluation figure are set to the same
      fixed text in both first, since they are expected to change. Differences of a shade or two, too small to
@@ -21,8 +21,13 @@ What it checks
      "expected-visual-change"), in which case differences are reported but allowed.
   2. Play-throughs: moves and the Moves / Accuracy figures, Restart, a checkmate and the
      result screen, the share text, Watch a solution, the Oops box and its takeback,
-     every Choose endgame board, Today's endgame after another position, premoves, and
+     My endgames, Today's endgame after another position, premoves, and
      Set up a position with a pasted Black-to-move FEN.
+     From v3.19, signed in (Supabase stood in for): a favourite's position card opens with
+     its stats, closes, and Play starts the position; a win sends its time.
+     From v3.21, admin.html's date calendar marks days that already have a daily position;
+     from v3.22, Edit position sends new pieces with Save, Play starts the position, and
+     Solution plays it to the end. From v3.24, Delete account asks first, deletes and signs out.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -53,6 +58,7 @@ SCREENS = [
     ("set-up-a-position", ["#pick-edit"]),
     ("about", ["#ed-x", "#pick-x", "#st-about"]),
 ]
+SUPABASE_HOST = "xsxnqamuvterdsabmdyt.supabase.co"   # the site's own database
 IGNORED_ERRORS = ("fonts.googleapis", "fonts.gstatic", "ERR_TUNNEL_CONNECTION_FAILED", "net::ERR_FAILED")
 
 OUT = Path(__file__).parent / "output"
@@ -81,10 +87,19 @@ def open_page(browser, url, w, h, stockfish=False):
     page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
     if not stockfish:
         page.route("**/stockfish-*", lambda route: route.abort())
+    # Always play the built-in position (from v3.5 today's comes from the database, and changes
+    # every day): the play-throughs below use its moves
+    page.route("**/rest/v1/positions*", lambda route: route.abort())
     # Fresh browser storage each time, so How to play opens as on a first visit
     page.add_init_script("try { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } } catch (e) {}")
     page.goto(url)
     page.wait_for_timeout(700)
+    # From v3.5 the app starts once today's position has come from the database (or the
+    # built-in one after a few seconds): wait until it is running
+    try:
+        page.wait_for_function("typeof PE !== 'undefined' || typeof G !== 'undefined'", timeout=10000)
+    except Exception:
+        pass
     return page
 
 
@@ -165,8 +180,24 @@ def shoot_only(browser, url):
         record(not errs, f"screens ({size}): all {len(SCREENS)} open without errors", "; ".join(errs[:3]))
 
 
+# The back-rank mate in one, loaded through Set up a position (from v3.8 there are no built-in
+# boards in My endgames). Starts from My endgames being open.
+MATE_IN_ONE = "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"
+def mate_in_one(page):
+    page.click("#pick-edit"); page.wait_for_timeout(200)
+    page.fill("#ed-fen", MATE_IN_ONE); page.click("#ed-load"); page.wait_for_timeout(200)
+    page.click("#ed-play"); page.wait_for_timeout(500)
+
 def play_throughs(browser, url):
     page = open_page(browser, url, 1366, 900)
+    def play_on():
+        # The "Oh no…" box can close by itself between seeing it and tapping Play on (for
+        # example when the engine's reply changes the evaluation): tap it only if it's still
+        # there, instead of waiting 30 s for it (the cause of an occasional "stopped with an error")
+        try:
+            page.click("#slip-on", timeout=1500)
+        except Exception:
+            pass
     def mv(a, b):
         page.click(f'[data-sq="{a}"]'); page.click(f'[data-sq="{b}"]')
     def check(name, cond, detail=""):
@@ -179,7 +210,7 @@ def play_throughs(browser, url):
               f'Moves {page.inner_text("#wcn")}, Accuracy {page.inner_text("#acc .vv")}')
         mv("g3", "f4"); page.wait_for_timeout(2500)
         if page.is_visible("#slip"):
-            page.click("#slip-on"); page.wait_for_timeout(300)
+            play_on(); page.wait_for_timeout(300)
         check("a move is played and counted", page.inner_text("#wcn") == "1", f'Moves {page.inner_text("#wcn")}')
         page.click("#rs"); page.wait_for_timeout(200)
         check("Restart asks first", page.is_visible("#rsc"))
@@ -187,35 +218,51 @@ def play_throughs(browser, url):
         check("Restart starts again and counts a try",
               page.inner_text("#wcn") == "0" and page.inner_text("#rsn") == "1")
 
-        # Every Choose endgame board loads its position
+        # My endgames (Choose endgame before v3.8): Set up a position comes first, and there are
+        # no built-in boards any more (signed out, so no favourites either)
         page.click("#home"); page.wait_for_timeout(300)
         page.click("#st-alt"); page.wait_for_timeout(200)
+        first = page.eval_on_selector("#pick-grid .pk", "el => el.id")
         n = page.eval_on_selector_all("#pick-grid .pk[data-fen]", "els => els.length")
-        ok = n > 0
-        for k in range(n):
-            if k:
-                page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
-            fen = page.eval_on_selector_all("#pick-grid .pk[data-fen]", f"els => els[{k}].dataset.fen")
-            page.click(f"#pick-grid .pk[data-fen] >> nth={k}"); page.wait_for_timeout(500)
-            ok = ok and app(page, "G.chess.fen()") == fen
-        check(f"every Choose endgame board loads ({n})", ok)
+        check("My endgames: Set up a position first, no built-in boards", first == "pick-edit" and n == 0,
+              f"first card {first}, {n} boards")
+        page.click("#pick-x"); page.wait_for_timeout(300)
+        page.click("#st-play"); page.wait_for_timeout(500)   # back to the game screen for the next check
 
         # Today's endgame after another position
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
         check("Today's endgame starts today's position", app(page, "G.chess.fen() === TODAY.fen"))
 
-        # Premove while the engine thinks
-        mv("g3", "f4"); page.wait_for_timeout(50)
-        mv("f3", "d4"); page.wait_for_timeout(50)
-        set_ = app(page, "!!G.pre")
-        page.wait_for_timeout(3500)
-        if page.is_visible("#slip"):
-            page.click("#slip-on"); page.wait_for_timeout(300)
-        check("a premove is set and played", set_ and page.inner_text("#wcn") == "2", f'Moves {page.inner_text("#wcn")}')
+        # Premove while the engine thinks (made reliable in v3.25). It used to fail now and then
+        # because (1) a slow run took longer than a fixed 3.5 s wait, or (2) the engine's reply
+        # was a check (e.g. ...Bc7+), which rightly cancels Nf3-d4. Now: wait until the move is
+        # actually played (up to 15 s), and if the reply cancelled the premove, start again
+        # (up to 3 tries). Failing all three is a real failure.
+        result, tries = "", 0
+        for tries in range(1, 4):
+            if tries > 1:
+                page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
+            mv("g3", "f4"); page.wait_for_timeout(50)
+            mv("f3", "d4"); page.wait_for_timeout(50)
+            if not app(page, "!!G.pre"):
+                result = "premove not set"; continue
+            for _ in range(75):   # up to 15 s
+                page.wait_for_timeout(200)
+                if page.is_visible("#slip"):
+                    play_on(); page.wait_for_timeout(200)
+                if page.inner_text("#wcn") == "2":
+                    result = "played"; break
+                if app(page, "!G.busy && !G.pre && G.chess.history().length >= 2"):
+                    result = "cancelled by the engine's reply " + app(page, "G.chess.history()[1]"); break
+            else:
+                result = "not played within 15 s"
+            if result == "played":
+                break
+        check("a premove is set and played", result == "played", f"{result} (try {tries})")
 
         # Checkmate, result screen and share text
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
-        page.click('.pk[data-fen^="6k1/5ppp"]'); page.wait_for_timeout(500)
+        mate_in_one(page)
         mv("a1", "a8"); page.wait_for_timeout(2500)
         check("checkmate shows the result screen",
               page.is_visible("#end") and page.inner_text("#endt").startswith("Win") and page.inner_text("#endd") == "Checkmate",
@@ -229,7 +276,7 @@ def play_throughs(browser, url):
 
         # Oops box and takeback: miss the mate in one
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
-        page.click('.pk[data-fen^="6k1/5ppp"]'); page.wait_for_timeout(500)
+        mate_in_one(page)
         mv("a1", "a2"); page.wait_for_timeout(4000)
         shown = page.is_visible("#slip") and "blunder" in page.inner_text("#slip-h")
         if shown:
@@ -246,11 +293,228 @@ def play_throughs(browser, url):
         check("Set up a position with a pasted FEN", "Changed to White to move" in msg
               and app(page, "G.chess.fen()") == "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1" and not page.is_visible("#edit"), msg)
     except Exception as e:
-        record(False, "play: stopped with an error", str(e).splitlines()[0][:200])
+        record(False, "play: stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page)
     record(not errs, "play: no errors in the page", "; ".join(errs[:3]))
     page.close()
 
+
+# Position card (from v3.19): a favourite in My endgames opens a card with your stats, the
+# board and Play; Close shrinks it back, Play starts the position. Signed in, with Supabase
+# stood in for (one favourite, two rows of results), so no real account is needed.
+def position_card(browser, url):
+    page = open_page(browser, url, 390, 844)
+    sent = []
+    fav = ('[{"position_id":"U1234567","created_at":"2026-12-05T10:00:00Z","positions":'
+           '{"id":"U1234567","fen":"' + MATE_IN_ONE + '","title":"Rook mate","is_mine":true}}]')
+    import datetime
+    today = datetime.date.today().isoformat()
+    res = ('[{"day":"2026-12-01","tries":3,"wins":2,"best_score":92.2,"fastest_win_secs":64},'
+           '{"day":"' + today + '","tries":2,"wins":1,"best_score":81.4,"fastest_win_secs":95}]')
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/favourites" in u:
+            route.fulfill(status=200, content_type="application/json", body=fav)
+        elif "/rest/v1/results" in u and "fastest_win_secs" in u:
+            route.fulfill(status=200, content_type="application/json", body=res)
+        elif "/rest/v1/rpc/" in u:
+            sent.append((u.rsplit("/", 1)[1], route.request.post_data or ""))
+            route.fulfill(status=200, content_type="application/json", body="{}")
+        else:
+            route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    name = "position card"
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        if page.is_visible("#howto"):
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        page.click("#st-alt"); page.wait_for_timeout(500)
+        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(120)
+        page.screenshot(path=str(OUT / "position-card-opening-phone.png"))
+        page.wait_for_timeout(700)
+        page.screenshot(path=str(OUT / "position-card-phone.png"))
+        stats = [page.inner_text(s) for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
+        today_ = [page.inner_text(s + "-t") for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
+        ok = (page.is_visible("#pd") and page.get_attribute("#pd", "aria-label") == "Rook mate"
+              and stats == ["5", "3", "92", "1:04"] and today_ == ["2", "1", "81", "1:35"]
+              and page.is_visible("#pd-play") and page.is_visible("#pd-x"))
+        record(ok, "play: " + name + " opens with stats (Total and Today), board and Play", f"total {stats}, today {today_}")
+        # From v3.20 the card's board and Close are where the game screen's board and Home are
+        rect = "s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); }"
+        card_board, card_x = page.evaluate(f"[({rect})('#pd-board'), ({rect})('#pd-x')]")
+        page.click("#pd-x"); page.wait_for_timeout(700)
+        record(not page.is_visible("#pd") and page.is_visible("#pick"), "play: " + name + " closes back to My endgames")
+        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
+        page.click("#pd-play"); page.wait_for_timeout(150)
+        page.screenshot(path=str(OUT / "position-card-play-phone.png"))
+        page.wait_for_timeout(600)
+        game_board, game_home = page.evaluate(f"[({rect})('#board'), ({rect})('#home')]")
+        record(card_board == game_board and card_x[:2] == game_home[:2],
+               "play: " + name + " board and Close sit where the game's board and Home are",
+               f"card {card_board} {card_x}, game {game_board} {game_home}")
+        started = app(page, "G.chess.fen()") == MATE_IN_ONE and not page.is_visible("#pd") and not page.is_visible("#pick")
+        record(started, "play: " + name + " Play starts the position")
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
+        page.wait_for_timeout(1500)
+        tries = [b for f, b in sent if f == "record_try"]
+        record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
+               "play: a win at a favourite sends its time", (tries[-1][:160] if tries else "nothing sent"))
+    except Exception as e:
+        record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, "play: " + name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
+# Admin date calendar (from v3.21): admin.html's date picker marks days that already have a
+# daily position; tapping one says which instead of choosing it; a free day can be chosen.
+# Signed in as an admin, with Supabase stood in for.
+def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
+    import datetime, json
+    t = datetime.date.today()
+    d = lambda n: (t + datetime.timedelta(days=n)).isoformat()
+    row = {"id": "D1000001", "fen": "8/5k2/8/3K4/8/8/4P3/8 w - - 0 1", "title": "Today's one", "difficulty": "master",
+           "daily_date": d(0), "start_eval": None, "source": None, "notes": "", "set_by_name": "Rob", "material": "",
+           "endgame_category": "", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z"}
+    pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1)), dict(row, id="D1000003", title="Lucena", daily_date=d(4))]
+    saved = []
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/admin_save_position" in u:
+            saved.append(route.request.post_data or "{}")
+            sent = json.loads(saved[-1])
+            out = dict(pos[1], fen=sent.get("p_fen") or pos[1]["fen"], daily_date=sent.get("p_daily_date"))
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(out)); return
+        body = ('[{"account_type":"admin"}]' if "/rest/v1/profiles" in u and "account_type" in u
+                else json.dumps(pos) if "/rest/v1/positions" in u and "or=" in u else "[]")
+        route.fulfill(status=200, content_type="application/json", body=body)
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page(); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", supabase)
+    ctx.add_init_script("""localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+        expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+        localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1");""")
+    name = "admin: date calendar"
+    try:
+        page.goto(base + "admin.html")
+        page.wait_for_function("document.querySelector('#pos') && !document.querySelector('#pos').disabled", timeout=15000)
+        page.select_option("#pos", "1"); page.wait_for_timeout(1500)   # Rook ending (tomorrow)
+        g = page.frame_locator("#game")
+        g.locator("#adm-date").click(); page.wait_for_timeout(300)
+        page.screenshot(path=str(OUT / "admin-calendar-phone.png"))
+        marked = g.locator("#adm-cal .cal-d.taken").evaluate_all("els => els.map(e => e.dataset.d)")
+        def day(x):   # the button for a day, turning to the next month if need be (near a month's end)
+            for _ in range(2):
+                if g.locator(f'#adm-cal .cal-d[data-d="{x}"]').count(): break
+                g.locator('#adm-cal [data-step="1"]').click(); page.wait_for_timeout(100)
+            return g.locator(f'#adm-cal .cal-d[data-d="{x}"]')
+        day(d(4)).click(); page.wait_for_timeout(200)
+        said = g.locator("#adm-calm").inner_text()
+        day(d(3)).click(); page.wait_for_timeout(200)
+        chosen = g.locator('#adm-form input[name="daily_date"]').input_value()
+        # The other two days are marked (not the position's own day, tomorrow); the month may not show all of them
+        want = [x for x in (d(0), d(4)) if x[:7] == d(1)[:7]]
+        ok = (marked == want and "Lucena" in said and chosen == d(3) and g.locator("#adm-cal").is_hidden())
+        record(ok, name + " marks days already taken", f"marked {marked}, message {said[:60]!r}, chosen {chosen}")
+        # Edit position and Play (from v3.22): new pieces come back to the form, Save sends them
+        new_fen = "8/8/4k3/8/8/3K4/3PP3/8 w - - 0 1"
+        g.locator("#adm-edit").click(); page.wait_for_timeout(400)
+        use_shown = g.locator("#ed-use").is_visible() and g.locator("#ed-use").inner_text() == "Use for D1000002"
+        g.locator("#ed-fen").fill(new_fen); g.locator("#ed-load").click(); page.wait_for_timeout(200)
+        g.locator("#ed-use").click(); page.wait_for_timeout(800)
+        flagged = "new pieces" in g.locator("#adm").inner_text() and g.locator("#adm-save").inner_text() == "Save"
+        g.locator("#adm-save").click(); page.wait_for_timeout(800)
+        body = json.loads(saved[-1]) if saved else {}
+        record(use_shown and flagged and body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen
+               and body.get("p_daily_date") == d(3),
+               "admin: Edit position sends the new pieces with Save", f"button {use_shown}, flagged {flagged}, sent {str(body)[:120]}")
+        g.locator("#adm-play").click(); page.wait_for_timeout(600)
+        fen_now = g.locator("body").evaluate("() => PE.G.chess.fen()")
+        record(fen_now == new_fen, "admin: Play starts the position", fen_now)
+        # Solution: the engine plays both sides (watched for a few moves; the whole game takes a while)
+        g.locator("#adm-sol").click(); page.wait_for_timeout(4500)
+        watching = g.locator("body").evaluate("() => PE.G.watch === true")
+        plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
+        record(watching and plies >= 2, "admin: Solution plays both sides", f"{plies} moves played in 4.5 s")
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = [e for e in errors if not any(x in e for x in IGNORED_ERRORS)]
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
+# Delete account (from v3.24): Settings → Delete account asks first, then calls
+# delete_my_account and signs out; playendgames.com/#delete-account opens the same box.
+# Signed in, with Supabase stood in for.
+def delete_account(browser, url):
+    page = open_page(browser, url, 390, 844)
+    calls = []
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/delete_my_account" in u:
+            calls.append("delete")
+            route.fulfill(status=204, body=""); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    name = "account: delete"
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); }""")
+        page.goto(url + "#delete-account")
+        page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        linked = page.is_visible("#settings") and page.is_visible("#acct-del-box")
+        if page.is_visible("#howto"):   # How to play, from the first visit, sits on top
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        page.click("#acct-del-no"); page.wait_for_timeout(100)
+        cancelled = not page.is_visible("#acct-del-box") and not calls
+        page.click("#acct-del"); page.wait_for_timeout(100)
+        page.screenshot(path=str(OUT / "delete-account-phone.png"))
+        page.click("#acct-del-yes"); page.wait_for_timeout(800)
+        gone = page.evaluate("() => !localStorage.getItem('pe-auth')")
+        msg = page.inner_text("#acct-msg")
+        ok = linked and cancelled and calls == ["delete"] and gone and page.is_visible("#acct-out") and "deleted" in msg
+        record(ok, name + ": asks first, deletes, signs out", f"link opens box {linked}, cancel {cancelled}, calls {calls}, signed out {gone}, message {msg!r}")
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
+# Sign-in (from v3.11): an expired sign-in is renewed with Supabase, and the database is then
+# asked with the new one. Supabase is stood in for here, so no real account is needed.
+def sign_in_renews(browser, url):
+    page = open_page(browser, url, 1366, 900)
+    calls = []
+    def supabase(route):
+        u = route.request.url
+        if "/auth/v1/token" in u:
+            calls.append("renew")
+            route.fulfill(status=200, content_type="application/json",
+                          body='{"access_token":"new.e30.x","refresh_token":"r2","expires_in":3600,"user":{"id":"u1","email":"t@example.com"}}')
+        else:
+            calls.append("rest " + route.request.headers.get("authorization", ""))
+            route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        out = page.evaluate("""async () => {
+          localStorage.setItem("pe-auth", JSON.stringify({access_token: "old.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) - 600, email: "t@example.com", id: "u1"}));
+          const m = await import("./js/account.js");
+          await m.rest("profiles?select=first_name");
+          return JSON.parse(localStorage.getItem("pe-auth")).access_token;
+        }""")
+        ok = out == "new.e30.x" and "renew" in calls and "rest Bearer new.e30.x" in calls
+        record(ok, "sign-in: an expired sign-in is renewed", "" if ok else f"token {out}, calls {calls}")
+    except Exception as e:
+        record(False, "sign-in: an expired sign-in is renewed", str(e)[:200])
+    page.close()
 
 def stockfish_loads(browser, url):
     page = open_page(browser, url, 1366, 900, stockfish=True)
@@ -265,11 +529,12 @@ def stockfish_loads(browser, url):
 
 
 def own_files_only(browser, url):
-    """From v2.9: Inter comes from the site's own fonts/ folder, and nothing is fetched from other sites."""
+    """From v2.9: Inter comes from the site's own fonts/ folder, and nothing is fetched from other sites
+    (except the site's own database, Supabase, which from v3.5 gives today's position)."""
     page = browser.new_page(viewport={"width": 1366, "height": 900})
     host = url.split("/")[2]
     others = []
-    page.on("request", lambda r: others.append(r.url) if r.url.split("/")[2:3] != [host] and not r.url.startswith(("data:", "blob:")) else None)
+    page.on("request", lambda r: others.append(r.url) if r.url.split("/")[2:3] != [host] and not r.url.startswith(("data:", "blob:")) and "://" + SUPABASE_HOST + "/" not in r.url else None)
     page.route("**/stockfish-*", lambda route: route.abort())
     page.goto(url)
     page.wait_for_timeout(1500)
@@ -296,6 +561,10 @@ def main():
         else:
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
+        position_card(browser, new_url)
+        admin_calendar(browser, new_url)
+        delete_account(browser, new_url)
+        sign_in_renews(browser, new_url)
         stockfish_loads(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()

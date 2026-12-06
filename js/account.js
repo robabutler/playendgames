@@ -1,0 +1,328 @@
+/* playendgames+ – js/account.js
+   Accounts: sign in with a link sent by email (a "magic link"), and sign out.
+   One of the app's script files (modules): what it uses from the others is listed below.
+
+   How it works
+   - Sign-in is run by Supabase Auth. This file talks to it directly with fetch (no library),
+     so nothing is loaded from any other site.
+   - "Email me a sign-in link" asks Supabase to email a link. Tapping the link opens the page
+     again with the sign-in details after a "#" in the address (#access_token=…). The page
+     reads them, saves them in this browser as "pe-auth", and takes them out of the address.
+   - Supabase only sends people back to addresses on its list of Redirect URLs
+     (Authentication → URL Configuration): playendgames.com, www.playendgames.com and
+     uat.playendgames.com. Any other address goes to the Site URL (playendgames.com).
+   - Until a sending service is connected in Supabase, its built-in emails only go to members
+     of the Supabase team, at most a couple an hour.
+   - Nothing is sent to Supabase when the page loads unless the address holds sign-in details:
+     a signed-in player is shown from what is saved in this browser.
+
+   session() gives a signed-in player's details, renewing the sign-in when it has run out
+   (about an hour). rest() sends a request to the database (tables profiles and results,
+   see supabase/migrations) as the signed-in player; js/cloud.js uses it to save each try.
+
+   First name (from v3.4)
+   - Straight after the first sign-in on a device, the Account box asks "What should we call
+     you?" (Save or Skip). It is kept in the player's profile (profiles.first_name) and in
+     this browser as "pe-name", so the greeting ("Hey Rob") shows without asking Supabase.
+   - Skip is remembered as "pe-name-asked", so the question isn't asked again on this device;
+     "Change name" in the Account box brings it back. Signing out forgets both.
+
+   Delete account (from v3.24)
+   - "Delete account" under Sign out opens a box that asks first ("Delete my account" or
+     Cancel). Yes calls delete_my_account in the database, which deletes the sign-in and,
+     with it, the profile, saved tries and favourites; positions the player set up stay, with
+     their name taken off (supabase/migrations/20261205_v3.24_delete_account.sql).
+   - Then this browser forgets the sign-in as if signed out, and says the account is deleted.
+     The streak and settings kept in this browser (not the account) stay, as after sign-out.
+   - playendgames.com/#delete-account opens Settings at the box (a web link for deleting an
+     account, which Google Play asks for). Signed out, it says to sign in first.
+   - Admin accounts are refused by the database, and the message is shown. */
+
+import { $ } from "./dom.js";
+import { openSettings } from "./controls.js";
+
+// The Supabase project. The publishable key is meant to be public: what each player can
+// read or change in the database is controlled by the database's own rules (row-level
+// security). Never put the secret key (sb_secret_…) in the site.
+const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
+const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";
+const STORE = "pe-auth";
+
+/* ---------- saved sign-in ---------- */
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.access_token && s.refresh_token) return s; } catch (e) {}
+  return null;
+}
+function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
+function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-admin"); } catch (e) {} }
+
+/* ---------- talking to Supabase Auth ---------- */
+async function call(path, {method = "GET", body, token} = {}){
+  const headers = {apikey: SB_KEY};
+  if (body) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = "Bearer " + token;
+  const r = await fetch(SB_URL + "/auth/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const err = new Error((data && (data.msg || data.error_description || data.message || data.error)) || ("Error " + r.status));
+    err.status = r.status; err.code = data && (data.error_code || data.code);
+    throw err;
+  }
+  return data;
+}
+// Where the emailed link brings the player back to: this page, on this address (live or UAT)
+const backTo = () => location.origin + location.pathname;
+
+// A message a player can act on, from Supabase's error
+function plain(e){
+  if (e.status === 429 || /rate limit/i.test(e.message)) return "Too many sign-in emails just now. Please wait a few minutes and try again.";
+  if (/not authorized/i.test(e.message)) return "Sign-in emails can’t be sent to this address yet. Please try again later.";
+  if (e instanceof TypeError) return "Couldn’t reach the sign-in service. Check you’re online and try again.";
+  return "Something went wrong (" + e.message + "). Please try again.";
+}
+
+/* ---------- the signed-in player ---------- */
+// When the sign-in's access token runs out (seconds): the earlier of the saved time and the
+// time written inside the token itself (from v3.11, so a wrong saved time can't keep an
+// expired token in use)
+function expiry(s){
+  let exp = +s.expires_at || 0;
+  try {
+    const part = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const t = +JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).exp;
+    if (t && (!exp || t < exp)) exp = t;
+  } catch (e) {}
+  return exp;
+}
+// The current sign-in, renewed if it has run out (or null if not signed in).
+// force = true renews it even if it looks current (rest() does this when the database says
+// the token has expired).
+let renewing = null;   // a renewal in progress: requests at the same moment share it (v3.11)
+export async function session(force){
+  const s = load();
+  if (!s) return null;
+  if (!force && Date.now() < (expiry(s) - 60) * 1000) return s;
+  if (renewing) return renewing;
+  renewing = (async () => {
+    try {
+      const d = await call("token?grant_type=refresh_token", {method: "POST", body: {refresh_token: s.refresh_token}});
+      const n = {access_token: d.access_token, refresh_token: d.refresh_token,
+                 expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
+                 email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
+      save(n); return n;
+    } catch (e) {
+      if (e.status >= 400 && e.status < 500) { forget(); show(); return null; }   // sign-in no longer valid
+      return s;   // offline or the service is down: keep the sign-in and try again later
+    } finally { renewing = null; }
+  })();
+  return renewing;
+}
+export const signedIn = () => !!load();
+
+/* ---------- the database, as the signed-in player ---------- */
+// rest("profiles?select=first_name&id=eq.…") or rest("rpc/record_try", {method: "POST", body})
+export async function rest(path, {method = "GET", body, prefer} = {}){
+  let s = await session();
+  if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
+  const ask = tok => {
+    const headers = {apikey: SB_KEY, Authorization: "Bearer " + tok};
+    if (body) headers["Content-Type"] = "application/json";
+    if (prefer) headers.Prefer = prefer;   // e.g. "return=representation": send back the changed rows
+    return fetch(SB_URL + "/rest/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  };
+  let r = await ask(s.access_token);
+  // The database says the token has run out (from v3.11): renew it and try once more
+  if (r.status === 401) {
+    const n = await session(true);
+    if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; }
+    if (n.access_token !== s.access_token) { s = n; r = await ask(s.access_token); }
+  }
+  let data = null;
+  try { data = await r.json(); } catch (e) {}   // PATCH answers with no body
+  if (!r.ok) {
+    const err = new Error((data && (data.message || data.msg)) || ("Error " + r.status));
+    err.status = r.status;
+    err.details = data && data.details;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------- first name ---------- */
+const NAME = "pe-name", ASKED = "pe-name-asked";
+const ADMIN = "pe-admin";   // "1" when the account is an admin (from v3.12): shows the Admin page link
+const getLocal = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const setLocal = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
+const firstName = () => getLocal(NAME);
+
+// After signing in: fetch the name from the profile (the question shows if there is none)
+let fetching = false;   // waiting for the profile after signing in: don't ask yet
+async function fetchName(){
+  fetching = true; show();
+  try {
+    const s = load();
+    const rows = await rest("profiles?select=first_name,account_type&id=eq." + encodeURIComponent(s.id));
+    setLocal(NAME, (rows && rows[0] && rows[0].first_name) || "");
+    setLocal(ADMIN, rows && rows[0] && rows[0].account_type === "admin" ? "1" : "");
+  } catch (e) {}
+  fetching = false; show();
+}
+async function saveName(){
+  const box = $("#acct-name"), name = box.value.trim().replace(/\s+/g, " ").slice(0, 30);
+  if (!name) { message("Please type a name, or tap Skip.", true); box.focus(); return; }
+  const btn = $("#acct-name-save");
+  btn.disabled = true; message("Saving…");
+  try {
+    await rest("profiles?id=eq." + encodeURIComponent(load().id), {method: "PATCH", body: {first_name: name}});
+    setLocal(NAME, name); setLocal(ASKED, "1");
+    editing = false; message(""); show();
+  } catch (e) {
+    message(e instanceof TypeError ? "Couldn’t save your name. Check you’re online and try again." : "Couldn’t save your name (" + e.message + "). Please try again.", true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+let editing = false;   // "Change name" was tapped
+
+/* ---------- the Account box in Settings ---------- */
+function show(state){
+  const s = load();
+  const view = s ? "in" : (state || "out");
+  $("#acct-form").hidden = view !== "out";
+  $("#acct-out").hidden = view !== "out";
+  $("#acct-sent").hidden = view !== "sent";
+  $("#acct-in").hidden = view !== "in";
+  if (view !== "in") $("#acct-del-box").hidden = true;
+  // Admin page link at the bottom of Settings (from v3.12): admins only, and not inside
+  // admin.html itself. Only a link: the database decides what admin.html can see.
+  $("#set-admin").hidden = !(s && getLocal(ADMIN) === "1" && !PE_TEST);
+  if (s) $("#acct-email-in").textContent = s.email || "your account";
+  // Greeting and the name question
+  const name = s ? firstName() : "";
+  const ask = !!s && (editing || (!name && !getLocal(ASKED) && !fetching));
+  $("#acct-hi").hidden = !name || ask;
+  $("#acct-hi").textContent = "Hey " + name;
+  $("#acct-name-form").hidden = !ask;
+  $("#acct-name-edit").hidden = ask;
+  $("#acct-name-edit").textContent = name ? "Change name" : "Add your name";
+  $("#acct-name-skip").textContent = editing ? "Cancel" : "Skip";
+  if (ask && !$("#acct-name").value) $("#acct-name").value = name;
+  // Start screen: "Hey Rob" above today's position
+  $("#st-hello").hidden = !name;
+  $("#st-hello").textContent = "Hey " + name;
+  // The account button's label says whether someone is signed in
+  $("#acct").setAttribute("aria-label", s ? "Account and settings (signed in)" : "Account and settings");
+}
+function message(text, bad){
+  const m = $("#acct-msg");
+  m.textContent = text || "";
+  m.classList.toggle("bad", !!bad);
+}
+
+async function sendLink(){
+  const box = $("#acct-email"), email = box.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { message("Please enter your email address.", true); box.focus(); return; }
+  const btn = $("#acct-send");
+  btn.disabled = true; message("Sending…");
+  try {
+    await call("otp?redirect_to=" + encodeURIComponent(backTo()), {method: "POST", body: {email, create_user: true}});
+    message("");
+    $("#acct-sent-to").textContent = email;
+    show("sent");
+  } catch (e) {
+    message(plain(e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function signOut(){
+  const s = load();
+  forget(); editing = false; show(); message("");
+  // Tell Supabase too, so the sign-in can't be renewed (this device only)
+  if (s) { try { await call("logout?scope=local", {method: "POST", token: s.access_token}); } catch (e) {} }
+}
+
+/* ---------- delete account (from v3.24) ---------- */
+function askDelete(){
+  $("#acct-del-box").hidden = false;
+  $("#acct-del").hidden = true;
+  message("");
+  $("#acct-del-box").scrollIntoView({block: "nearest", behavior: "smooth"});
+  $("#acct-del-no").focus({preventScroll: true});
+}
+function cancelDelete(){ $("#acct-del-box").hidden = true; $("#acct-del").hidden = false; message(""); }
+async function deleteAccount(){
+  const yes = $("#acct-del-yes"), no = $("#acct-del-no");
+  yes.disabled = no.disabled = true; message("Deleting your account…");
+  try {
+    await rest("rpc/delete_my_account", {method: "POST", body: {}});
+    forget(); editing = false;
+    $("#acct-del-box").hidden = true; $("#acct-del").hidden = false;
+    show("out");
+    message("Your account has been deleted.");
+  } catch (e) {
+    message(e instanceof TypeError ? "Couldn’t delete your account. Check you’re online and try again."
+            : (e.details || "Couldn’t delete your account (" + e.message + "). Please try again, or email hello@playendgames.com."), true);
+  } finally {
+    yes.disabled = no.disabled = false;
+  }
+}
+// playendgames.com/#delete-account: open Settings at the delete box
+function fromDeleteLink(){
+  if (location.hash !== "#delete-account") return;
+  history.replaceState(null, "", location.pathname + location.search);
+  show(); openSettings();
+  if (load()) askDelete();
+  else { show("out"); message("Sign in first, then tap Delete account under Sign out."); }
+}
+
+// Back from the emailed link: the sign-in details (or an error) are after "#" in the address
+async function fromLink(){
+  const h = location.hash.slice(1);
+  if (!/(^|&)(access_token|error|error_code)=/.test(h)) return;
+  const p = new URLSearchParams(h);
+  history.replaceState(null, "", location.pathname + location.search);   // take them out of the address
+  if (p.get("error") || p.get("error_code")) {
+    show("out");
+    const why = (p.get("error_description") || "").replace(/\+/g, " ");
+    message(/expired|invalid/i.test(why) ? "That sign-in link has expired or been used. Please ask for a new one." : "Couldn’t sign in" + (why ? " (" + why + ")" : "") + ". Please try again.", true);
+    openSettings();
+    return;
+  }
+  const s = {access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
+             expires_at: +p.get("expires_at") || Math.floor(Date.now() / 1000) + (+p.get("expires_in") || 3600)};
+  try {
+    const u = await call("user", {token: s.access_token});
+    s.email = u.email; s.id = u.id;
+  } catch (e) {}
+  save(s);
+  show(); message("");
+  openSettings();   // shows "Signed in as …"
+  fetchName();      // then "Hey Rob", or "What should we call you?" if there's no name yet
+}
+
+/* ---------- set-up ---------- */
+$("#acct-form").addEventListener("submit", e => { e.preventDefault(); sendLink(); });
+$("#acct-again").addEventListener("click", () => { show("out"); message(""); $("#acct-email").focus(); });
+$("#acct-signout").addEventListener("click", () => { cancelDelete(); signOut(); });
+$("#acct-del").addEventListener("click", askDelete);
+$("#acct-del-no").addEventListener("click", cancelDelete);
+$("#acct-del-yes").addEventListener("click", deleteAccount);
+$("#acct-name-form").addEventListener("submit", e => { e.preventDefault(); saveName(); });
+$("#acct-name-skip").addEventListener("click", () => { if (!editing) setLocal(ASKED, "1"); editing = false; $("#acct-name").value = ""; message(""); show(); });
+$("#acct-name-edit").addEventListener("click", () => { editing = true; $("#acct-name").value = firstName(); message(""); show(); $("#acct-name").focus(); });
+show();
+fromLink();
+window.addEventListener("hashchange", () => { fromLink(); fromDeleteLink(); });
+setTimeout(fromDeleteLink, 0);   // once every file has loaded (it opens Settings)
+// Signed in already: check the account type (from v3.12), for the Admin page link
+(async () => {
+  if (!load() || PE_TEST) return;
+  try {
+    const rows = await rest("profiles?select=account_type");
+    setLocal(ADMIN, rows && rows[0] && rows[0].account_type === "admin" ? "1" : "");
+    show();
+  } catch (e) {}
+})();   // in case the link opens in a tab that already has the page

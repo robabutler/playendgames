@@ -1,0 +1,144 @@
+/* playendgames+ – js/cloud.js
+   Saving tries to the player's account (from v3.4).
+   One of the app's script files (modules): what it uses from the others is listed below.
+
+   When a signed-in player finishes a game, or leaves one part-way (Restart, Home, Today's
+   endgame, or starting again from the "Oh no…" box), the try is sent to the database with
+   one call: record_try (supabase/migrations). The database does the counting (tries, wins,
+   best score, streak), so nothing here can change those figures.
+   - From v3.14 any position with a code is saved: today's position (against its own day,
+     TODAY.day) and your favourites (against today's date), at the opponent strength chosen
+     in Settings. A position with no code (set up on the board, not favourited) only keeps
+     the streak going (record_play). The built-in fallback position and admin.html's test
+     mode save nothing.
+   - When a game starts, the number of tries today at that position is fetched (syncTries),
+     so the restart badge, "2nd try" and the +rating match across devices.
+   - A finished game waits for its +rating, which comes once Stockfish has rated every move
+     (usually within a second or two). If the player starts another game first, it is saved
+     without one, as 0.
+   - A game left part-way counts as resigned: a loss with a +rating of 0, as in the
+     streak and tries count in this browser.
+   - If saving fails because the player is offline, the try is kept in this browser
+     ("pe-unsent", at most 20) and sent with the next one. The database only accepts tries
+     from today or yesterday, so older ones are dropped.
+   - A win also sends its time on the game clock (p_seconds, from v3.19), kept by the
+     database as the fastest win for the position card in My endgames.
+   - Signed out: nothing is sent. The streak and tries in this browser work as before. */
+
+import { $ } from "./dom.js";
+import { TODAY } from "./positions.js";
+import { G } from "./state.js";
+import { gameResult, plusRating, whiteAccuracy, updateUndo } from "./screen.js";
+import { rest, signedIn } from "./account.js";
+import { dayKey, readAttempts, triesAtLeast } from "./storage.js";
+import { startMeta } from "./controls.js";
+
+// The code of the position being played (null if none), and the day its tries count for
+const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
+const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Date());
+
+const UNSENT = "pe-unsent";
+const WAIT_MS = 20000;   // longest wait for a finished game's +rating
+
+// Call when a try ends: resigned = true for a game left part-way
+export function saveTry(resigned){
+  if (PE_TEST || !signedIn() || !G.chess || G.watch) return;
+  const id = gameId();
+  if (!id) {   // no code: just keep the streak going (from v3.14)
+    send({fn: "record_play", body: {p_day: dayKey(new Date())}});
+    return;
+  }
+  const ver = G.ver;
+  const base = {
+    p_day: dayFor(id),
+    p_position_id: id,
+    p_strength: $("#lvl").value,
+    p_takebacks: Math.max(0, Math.min(3, 3 - G.undos)),
+    p_mistakes: (G.rated || []).filter(r => r.cls === "mist").length,
+    p_blunders: (G.rated || []).filter(r => r.cls === "blun").length
+  };
+  if (resigned) { send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true}); return; }
+
+  const result = gameResult() || "loss";
+  // Time on the game clock (your own thinking time), for a win: the position card's
+  // "Fastest win" (from v3.19)
+  // (the clock starts on the first tick after your first move, so a win straight away is 0)
+  const secs = result !== "win" ? null : G.t0 === null ? 0
+             : Math.max(0, Math.round(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));
+  const started = Date.now();
+  (function wait(){
+    const same = G.ver === ver;
+    const a = same ? whiteAccuracy() : null;
+    if (a === null && same && Date.now() - started < WAIT_MS) { setTimeout(wait, 300); return; }
+    const p = a === null ? null : plusRating(a);
+    const counts = same ? {   // the move ratings may have filled in while waiting
+      p_mistakes: (G.rated || []).filter(r => r.cls === "mist").length,
+      p_blunders: (G.rated || []).filter(r => r.cls === "blun").length
+    } : {};
+    send({...base, ...counts, p_result: result,
+          p_score: p === null ? 0 : round1(p),
+          p_accuracy: a === null ? null : round1(Math.min(100, Math.max(0, a))),
+          p_resigned: false,
+          ...(secs === null ? {} : {p_seconds: secs})});
+  })();
+}
+
+const round1 = x => Math.round(x * 10) / 10;
+
+// Send one try, and any kept from before (oldest first). An item is a record_try body, or
+// {fn, body} for another function (record_play).
+async function send(t){
+  const list = readUnsent();
+  list.push(t);
+  writeUnsent([]);
+  const keep = [];
+  for (const item of list) {
+    try {
+      if (item.fn) await rest("rpc/" + item.fn, {method: "POST", body: item.body});
+      else {
+        try { await rest("rpc/record_try", {method: "POST", body: item}); }
+        catch (e) {
+          // A database from before v3.19 has no p_seconds: send the try without it
+          if (!("p_seconds" in item) || !(e.status === 404 || e.status === 400)) throw e;
+          const {p_seconds, ...rest0} = item;
+          await rest("rpc/record_try", {method: "POST", body: rest0});
+        }
+      }
+    } catch (e) {
+      // Offline, or the service is down: try again next time. A refusal (e.g. too old): drop it.
+      if (e instanceof TypeError || !e.status || e.status >= 500 || e.status === 401) keep.push(item);
+    }
+  }
+  if (keep.length) writeUnsent(readUnsent().concat(keep));
+}
+function readUnsent(){
+  try { const a = JSON.parse(localStorage.getItem(UNSENT) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function writeUnsent(a){
+  try { if (a.length) localStorage.setItem(UNSENT, JSON.stringify(a.slice(-20))); else localStorage.removeItem(UNSENT); } catch (e) {}
+}
+
+/* ---------- tries today from the database (from v3.14) ---------- */
+// When a game starts: fetch the tries today at this position (all opponent strengths) and,
+// if there are more than this browser knows about, use that number: for the restart badge,
+// which try this game is (and so its +rating), and the start screen.
+export async function syncTries(){
+  if (PE_TEST || !signedIn() || !G.fen0) return;
+  const id = gameId();
+  if (!id) return;
+  const fen = G.fen0, ver = G.ver;
+  try {
+    const rows = await rest("results?select=tries&position_id=eq." + encodeURIComponent(id) + "&day=eq." + dayFor(id));
+    const n = (rows || []).reduce((s, r) => s + (r.tries || 0), 0);
+    if (!triesAtLeast(fen, n)) return;
+    if (G.ver === ver && G.chess && !G.chess.history().length && !G.endShown) G.attempt = readAttempts() + 1;
+    updateUndo();
+    if (!$("#start").classList.contains("gone")) startMeta();
+  } catch (e) {}   // offline: this browser's count is used
+}
+// Set-up: called by js/app.js after initFavourites (which sets G.onLoad)
+export function initCloud(){
+  const before = G.onLoad;
+  G.onLoad = () => { if (before) before(); syncTries(); };
+  syncTries();
+}

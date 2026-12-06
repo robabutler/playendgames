@@ -1,10 +1,10 @@
 /* playendgames+ – js/controls.js
-   Buttons, screens (Settings, Choose endgame, board editor, About, How to play) and sharing.
+   Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
-import { EXAMPLES, POSITION_ID, TODAY } from "./positions.js";
+import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { render } from "./screen.js";
 import { click, undo } from "./moves.js";
@@ -12,6 +12,10 @@ import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
+import { saveTry } from "./cloud.js";
+import { favourites, refreshFavourites, renameFavourite } from "./favourites.js";
+import { signedIn } from "./account.js";
+import { cardOpen, closeCard, openCard } from "./poscard.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -24,7 +28,7 @@ $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); 
 $("#home").addEventListener("click", () => {
   if (G.watch) loadFen(G.fen0 || TODAY.fen);
   else if (G.chess && G.chess.history().length && !G.endShown) {
-    recordAttempt();
+    saveTry(true); recordAttempt();
     loadFen(G.fen0 || TODAY.fen);
   }
   flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
@@ -41,14 +45,14 @@ export function startMeta(){
   el.hidden = !(alive && r.n >= 2);
   el.textContent = r.n + " day streak";
   el.classList.toggle("due", r.last !== t);
-  const n = readAttempts();
+  const n = readAttempts(TODAY.fen);   // tries today at today's position
   $("#st-no").textContent = "Position " + POSITION_ID + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
   if (G.undos > 0) { G.busy = false; G.forceEnd = false; undo(); return; }
-  if (G.chess.history().length && !G.endShown) recordAttempt();   // a held-back result still counts as a try
+  if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }   // a held-back result still counts as a try
   loadFen(G.fen0 || TODAY.fen);
 });
 // "Play on": close the box and carry on from here (if the game is already over, show the result)
@@ -62,7 +66,7 @@ $("#slip-on").addEventListener("click", () => {
    then starts the position again. Counts as a try, like Resign did. */
 export function restartGame(){
   closeRestart();
-  if (G.chess.history().length && !G.endShown) recordAttempt();
+  if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }
   loadFen(G.fen0 || TODAY.fen);
 }
 export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
@@ -82,6 +86,18 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
     const v = sel.value;
     if (v === "slate") delete document.documentElement.dataset.board; else document.documentElement.dataset.board = v;
     try { if (v === "slate") localStorage.removeItem("pe-board"); else localStorage.setItem("pe-board", v); } catch (e) {}
+  });
+})();
+
+// Appearance (from v3.16): Same as device (default), Light or Dark. Switches straight away and
+// is remembered in this browser ("pe-theme"); style.css has the colours for data-theme.
+(function(){
+  const sel = $("#theme"), cur = document.documentElement.dataset.theme;
+  sel.value = cur === "light" || cur === "dark" ? cur : "auto";
+  sel.addEventListener("change", () => {
+    const v = sel.value;
+    if (v === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+    try { if (v === "auto") localStorage.removeItem("pe-theme"); else localStorage.setItem("pe-theme", v); } catch (e) {}
   });
 })();
 
@@ -121,12 +137,14 @@ document.addEventListener("keydown", e => {
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
+  else if (cardOpen()) closeCard();   // the position card sits on top of My endgames
   else if ($("#edit").classList.contains("show")) closeEditor();
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
 });
 
-/* Settings screen: opened from the account button on the start screen.
+/* Settings screen: opened from the account button on the start screen. The Account box
+   at the top is run by js/account.js.
    Done, Escape or tapping outside closes it; Home goes back to the start screen. */
 export function openSettings(){
   G.setFrom = document.activeElement;
@@ -140,8 +158,14 @@ export function closeSettings(){
 }
 export function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
-/* Position picker (Choose endgame): one board for each entry in EXAMPLES (js/positions.js),
-   so adding a line there adds a board here too. The first card opens the board editor. */
+/* Position picker (My endgames; "Choose endgame" before v3.8): the Set up a position card,
+   which opens the board editor, then your favourites (from v3.6, js/favourites.js). The
+   built-in example boards were removed in v3.8.
+   Each favourite shows its title (never more than two lines), and "Set up by you" with a
+   pencil after the title for positions you set up: the pencil opens a box on the tile to
+   change the title (up to TITLE_MAX characters, so it fits in two lines).
+   From v3.19 tapping a favourite opens its position card (js/poscard.js): the tile grows to
+   the whole screen with your stats, the board and Play, instead of going straight to the game. */
 export function miniBoard(fen){
   let html = "", sq = 0;
   for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
@@ -151,20 +175,69 @@ export function miniBoard(fen){
   }
   return `<span class="mb" aria-hidden="true">${html}</span>`;
 }
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
+const TITLE_MAX = 30;   // longest title a player can type: two lines on the narrowest tile
+const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
+function favTile(o){
+  const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
+  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${miniBoard(o.fen)}`
+    + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}`
+    + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title" title="Edit title">${PENCIL}</span>` : "")
+    + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;
+}
+function fillPick(){
+  const favs = favourites();
+  $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
+  $("#pick-grid").innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
+    + favs.map(favTile).join("");
+}
+// The pencil: swap the tile for a box to type the new title (Save or Cancel)
+function editTitle(id){
+  const o = favourites().find(x => x.id === id), old = $(`#pick-grid .pk[data-id="${CSS.escape(id)}"]`);
+  if (!o || !old) return;
+  const box = document.createElement("div");
+  box.className = "pk editing";
+  box.innerHTML = miniBoard(o.fen)
+    + `<input type="text" maxlength="${TITLE_MAX}" aria-label="Title" value="${esc(o.title.slice(0, TITLE_MAX))}">`
+    + `<span class="pe-row"><button type="button" class="pe-save">Save</button><button type="button" class="pe-cancel">Cancel</button></span>`
+    + `<p class="pe-err" aria-live="polite">Up to ${TITLE_MAX} characters. Leave blank to name it from the pieces.</p>`;
+  old.replaceWith(box);
+  const input = box.querySelector("input"), err = box.querySelector(".pe-err");
+  input.focus(); input.select();
+  let saving = false;
+  const save = async () => {
+    if (saving) return; saving = true; err.textContent = "Saving…";
+    try { await renameFavourite(id, input.value.slice(0, TITLE_MAX)); fillPick(); }
+    catch (e) { saving = false; err.textContent = e.status === 403 ? "Only the player who set it up can change its title." : "Couldn’t save. Check you’re online and try again."; }
+  };
+  box.querySelector(".pe-save").addEventListener("click", save);
+  box.querySelector(".pe-cancel").addEventListener("click", fillPick);
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); save(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fillPick(); }
+  });
+}
+let pickReady = false;
 export function openPick(){
   const g = $("#pick-grid");
-  if (!g.children.length) {
-    const opts = EXAMPLES;   // from js/positions.js
-    // The Set up a position card comes first, then a board for each example
-    g.innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
-      + opts.map(o => `<button class="pk" type="button" data-fen="${o.fen}">${miniBoard(o.fen)}`
-      + `<span class="nm">${o.name}</span><span class="tm">${o.fen.split(" ")[1] === "w" ? "White" : "Black"} to move</span></button>`).join("");
+  fillPick();
+  if (!pickReady) {
+    pickReady = true;
     g.addEventListener("click", e => {
-      const b = e.target.closest(".pk"); if (!b) return;
+      const pe = e.target.closest(".pe");
+      if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
+      const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
-      loadFen(b.dataset.fen); if (!G.err) toBoard();
+      openCard(b);   // the position card: stats, board and Play (js/poscard.js, from v3.19)
+    });
+    g.addEventListener("keydown", e => {   // the pencil from the keyboard
+      const pe = e.target.closest(".pe");
+      if (pe && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); editTitle(pe.dataset.edit); }
     });
   }
+  // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
+  const before = JSON.stringify(favourites());
+  refreshFavourites().then(() => { if ($("#pick").classList.contains("show") && !g.querySelector(".editing") && JSON.stringify(favourites()) !== before) fillPick(); });
   G.pickFrom = document.activeElement;
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
@@ -301,12 +374,12 @@ $("#ed-play").addEventListener("click", () => {
   loadFen(fen);
   if (!G.err) toBoard(); else edMsg(G.err, true);
 });
-/* The corner buttons on Settings, Choose endgame and About are Home buttons: they close
-   every screen opened from the start screen (How to play, About, Settings, the editor, Choose endgame)
-   and show the start screen. Set up a position has a back arrow instead (back to Choose endgame);
+/* The corner buttons on Settings, My endgames and About are Home buttons: they close
+   every screen opened from the start screen (How to play, About, Settings, the editor, My endgames)
+   and show the start screen. Set up a position has a back arrow instead (back to My endgames);
    How to play keeps its ✕ because it is a pop-up. */
 export function goHome(){
-  ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+  ["#howto", "#about", "#settings", "#edit", "#pd", "#pick"].forEach(id => $(id).classList.remove("show"));
   if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
   $("#st-play").focus();
 }
@@ -355,11 +428,25 @@ $("#howto-close").addEventListener("click", closeHowto);
 $("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });
 
 // Share result: phone share sheet if available, otherwise copy to clipboard
+// Signed out, after sharing (from v3.18): suggest an account, at most once a day
+function nudge(){
+  if (signedIn() || PE_TEST) return;
+  const t = dayKey(new Date());
+  try { if (localStorage.getItem("pe-nudge") === t) return; localStorage.setItem("pe-nudge", t); } catch (e) {}
+  $("#end-nudge").hidden = false;
+  $("#end-nudge").scrollIntoView({behavior: "smooth", block: "nearest"});
+}
+$("#nudge-no").addEventListener("click", () => { $("#end-nudge").hidden = true; $("#endshare").focus(); });
+$("#nudge-yes").addEventListener("click", () => {
+  $("#end-nudge").hidden = true;
+  openSettings();   // the Account box is at the top of Settings
+  setTimeout(() => { const e = $("#acct-email"); if (e && !e.closest("[hidden]")) e.focus(); }, 50);
+});
 $("#endshare").addEventListener("click", async () => {
   const text = shareText(), btn = $("#endshare");
   const label = btn.innerHTML;   // "Share" and its icon, put back after a message
-  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); };
-  try { if (navigator.share) { await navigator.share({text: text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); if (msg !== "Couldn’t share") nudge(); };
+  try { if (navigator.share) { await navigator.share({text: text}); nudge(); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   // Copy as both plain text and HTML (each line ending in <br>), so mail apps that paste
   // the formatted version keep the line breaks too
   try {

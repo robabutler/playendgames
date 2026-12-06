@@ -11,6 +11,8 @@ import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
+import { saveTry } from "./cloud.js";
+import { shareLink } from "./shared.js";
 
 /* =====================================================================
    8. END OF GAME
@@ -28,10 +30,12 @@ export function showEnd(c){
   // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
+  const nd = $("#end-nudge"); if (nd) nd.hidden = true;   // the account nudge only shows after sharing (v3.18)
 
   // Streak (no full stop at the end)
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
+  saveTry(false);                // to the account, if signed in (js/cloud.js)
   const sr = readStreak();
   $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
 
@@ -134,9 +138,10 @@ export function shareText(){
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
   return [
-    SITE,
+    shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
     "➕rating " + (pr === null ? "–" : pr) + flag,
-    "position " + POSITION_ID + (res ? " " + res : ""),
+    // The position played (from v3.14: a favourite's own code, not always today's)
+    ((G.idOf && G.idOf(G.fen0)) ? "position " + G.idOf(G.fen0) : G.fen0 === TODAY.fen ? "position " + POSITION_ID : "own position") + (res ? " " + res : ""),
     "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
     "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),
     "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos) + " 🎚️ " + levelNo(),
