@@ -23,6 +23,9 @@
      from today or yesterday, so older ones are dropped.
    - A win also sends its time on the game clock (p_seconds, from v3.19), kept by the
      database as the fastest win for the position card in My endgames.
+   - Every try also sends how many moves White made (p_moves, from v4.2), for the first-try,
+     fewest and average (winning tries) move counts the database keeps (moves against par, and the monthly
+     check of the difficulty scale).
    - Signed out: nothing is sent. The streak and tries in this browser work as before. */
 
 import { $ } from "./dom.js";
@@ -35,6 +38,8 @@ import { startMeta } from "./controls.js";
 
 // The code of the position being played (null if none), and the day its tries count for
 const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
+// White's moves in the game as it stands (taken-back moves don't count) (from v4.2)
+const whiteMoves = () => G.chess.history({verbose: true}).filter(m => m.color === "w").length;
 const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Date());
 
 const UNSENT = "pe-unsent";
@@ -55,7 +60,8 @@ export function saveTry(resigned){
     p_strength: $("#lvl").value,
     p_takebacks: Math.max(0, Math.min(3, 3 - G.undos)),
     p_mistakes: (G.rated || []).filter(r => r.cls === "mist").length,
-    p_blunders: (G.rated || []).filter(r => r.cls === "blun").length
+    p_blunders: (G.rated || []).filter(r => r.cls === "blun").length,
+    p_moves: whiteMoves()
   };
   if (resigned) { send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true}); return; }
 
@@ -96,12 +102,19 @@ async function send(t){
     try {
       if (item.fn) await rest("rpc/" + item.fn, {method: "POST", body: item.body});
       else {
-        try { await rest("rpc/record_try", {method: "POST", body: item}); }
-        catch (e) {
-          // A database from before v3.19 has no p_seconds: send the try without it
-          if (!("p_seconds" in item) || !(e.status === 404 || e.status === 400)) throw e;
-          const {p_seconds, ...rest0} = item;
-          await rest("rpc/record_try", {method: "POST", body: rest0});
+        // A database from before v4.2 has no p_moves, and from before v3.19 no p_seconds:
+        // if the try is refused, send it again without them, newest first
+        let body = item;
+        for (const drop of [null, "p_moves", "p_seconds"]) {
+          if (drop) {
+            if (!(drop in body)) continue;
+            const {[drop]: _, ...rest0} = body; body = rest0;
+          }
+          try { await rest("rpc/record_try", {method: "POST", body}); break; }
+          catch (e) {
+            const older = (e.status === 404 || e.status === 400) && ("p_moves" in body || "p_seconds" in body);
+            if (!older) throw e;
+          }
         }
       }
     } catch (e) {

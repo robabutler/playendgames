@@ -362,6 +362,9 @@ def position_card(browser, url):
         tries = [b for f, b in sent if f == "record_try"]
         record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
                "play: a win at a favourite sends its time", (tries[-1][:160] if tries else "nothing sent"))
+        # From v4.2 every try sends White's move count (mate in one: 1 move)
+        record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
+               "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))
     except Exception as e:
         record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
