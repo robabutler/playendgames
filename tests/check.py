@@ -190,6 +190,14 @@ def mate_in_one(page):
 
 def play_throughs(browser, url):
     page = open_page(browser, url, 1366, 900)
+    def play_on():
+        # The "Oh no…" box can close by itself between seeing it and tapping Play on (for
+        # example when the engine's reply changes the evaluation): tap it only if it's still
+        # there, instead of waiting 30 s for it (the cause of an occasional "stopped with an error")
+        try:
+            page.click("#slip-on", timeout=1500)
+        except Exception:
+            pass
     def mv(a, b):
         page.click(f'[data-sq="{a}"]'); page.click(f'[data-sq="{b}"]')
     def check(name, cond, detail=""):
@@ -202,7 +210,7 @@ def play_throughs(browser, url):
               f'Moves {page.inner_text("#wcn")}, Accuracy {page.inner_text("#acc .vv")}')
         mv("g3", "f4"); page.wait_for_timeout(2500)
         if page.is_visible("#slip"):
-            page.click("#slip-on"); page.wait_for_timeout(300)
+            play_on(); page.wait_for_timeout(300)
         check("a move is played and counted", page.inner_text("#wcn") == "1", f'Moves {page.inner_text("#wcn")}')
         page.click("#rs"); page.wait_for_timeout(200)
         check("Restart asks first", page.is_visible("#rsc"))
@@ -241,7 +249,7 @@ def play_throughs(browser, url):
             for _ in range(75):   # up to 15 s
                 page.wait_for_timeout(200)
                 if page.is_visible("#slip"):
-                    page.click("#slip-on"); page.wait_for_timeout(200)
+                    play_on(); page.wait_for_timeout(200)
                 if page.inner_text("#wcn") == "2":
                     result = "played"; break
                 if app(page, "!G.busy && !G.pre && G.chess.history().length >= 2"):
@@ -285,7 +293,7 @@ def play_throughs(browser, url):
         check("Set up a position with a pasted FEN", "Changed to White to move" in msg
               and app(page, "G.chess.fen()") == "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1" and not page.is_visible("#edit"), msg)
     except Exception as e:
-        record(False, "play: stopped with an error", str(e).splitlines()[0][:200])
+        record(False, "play: stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page)
     record(not errs, "play: no errors in the page", "; ".join(errs[:3]))
     page.close()
