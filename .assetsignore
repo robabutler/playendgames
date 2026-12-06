@@ -1,0 +1,6 @@
+# Files in the repo that are not part of the website: Cloudflare leaves these out when it
+# publishes the site (they stay in GitHub, and the automatic checks still use them).
+supabase/
+tests/
+.github/
+.git/
