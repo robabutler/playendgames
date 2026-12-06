@@ -15,6 +15,8 @@
              as "Set up by …" on the start screen; null for none
      source – where it came from (positions.source, from v3.9), e.g. "From a game Kasparov
              won": shown on the start screen in place of "Set up by …"; null for none
+     difficulty – beginner / intermediate / master / grandmaster (positions.difficulty, worked
+             out from the engine rating): the level badge (from v4.3, js/level.js); null for none
 
    If the database has no position for today, or can't be reached within WAIT_MS, the
    built-in position below is played and tries aren't saved to the account. */
@@ -30,7 +32,8 @@ export const today = {
   day: null,
   saved: false,
   setBy: null,
-  source: null
+  source: null,
+  difficulty: null
 };
 
 export async function loadToday(){
@@ -40,7 +43,8 @@ export async function loadToday(){
     const ask = cols => fetch(SB_URL + "/rest/v1/positions?select=" + cols
       + "&daily_date=not.is.null&order=daily_date.desc&limit=1",
       {headers: {apikey: SB_KEY}, signal: ctl ? ctl.signal : undefined});
-    let r = await ask("id,fen,title,material,daily_date,set_by_name,source");
+    let r = await ask("id,fen,title,material,daily_date,set_by_name,source,difficulty");
+    if (r.status === 400) r = await ask("id,fen,title,material,daily_date,set_by_name,source");   // database without difficulty
     if (r.status === 400) r = await ask("id,fen,title,material,daily_date");   // database without set_by_name yet
     if (!r.ok) return;
     const rows = await r.json();
@@ -49,7 +53,8 @@ export async function loadToday(){
     Object.assign(today, {id: p.id, name: p.title || p.material || "Today’s endgame",
                           fen: p.fen, day: p.daily_date, saved: true,
                           setBy: (p.set_by_name || "").trim() || null,
-                          source: (p.source || "").trim() || null});
+                          source: (p.source || "").trim() || null,
+                          difficulty: p.difficulty || null});
   } catch (e) {
     // offline, or too slow: keep the built-in position
   } finally {

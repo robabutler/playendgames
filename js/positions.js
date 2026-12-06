@@ -25,3 +25,4 @@ export const POSITION_ID = TODAY.id;
 export const POSITION_NAME = TODAY.name;
 export const POSITION_SET_BY = TODAY.setBy;   // first name for "Set up by …", or null
 export const POSITION_SOURCE = TODAY.source;  // e.g. "From a game Kasparov won", or null
+export const POSITION_LEVEL = TODAY.difficulty;  // e.g. "grandmaster" (from v4.3), or null

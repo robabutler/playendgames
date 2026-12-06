@@ -372,6 +372,49 @@ def position_card(browser, url):
     page.close()
 
 
+# Level badge and week strip (from v4.3): today's position from the database with a difficulty
+# shows its level badge (not its title) and the week strip with today ringed; the result screen
+# shows the badge, and the share text says "📅 Sunday · Grandmaster".
+def level_badges(browser, url):
+    import datetime, json
+    name = "level badge"
+    t = datetime.date.today()
+    day_name = t.strftime("%A")
+    row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
+           "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page(); page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
+              body=json.dumps([row]) if "/rest/v1/positions" in route.request.url and "daily_date=not.is.null" in route.request.url else "[]"))
+    ctx.add_init_script('localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1");')
+    try:
+        page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        badge = page.inner_text("#st-date .lvl-grandmaster") if page.query_selector("#st-date .lvl-grandmaster") else ""
+        record(badge.strip().lower() == "grandmaster" and "Rook mate" not in page.inner_text("#st-date"),
+               "level: the start screen shows the level badge instead of the title", page.inner_text("#st-date"))
+        bars = page.eval_on_selector_all("#st-week .wk > div", "els => els.map(e => e.className)")
+        record(page.is_visible("#st-week") and len(bars) == 7 and "now" in bars[t.isoweekday() - 1]
+               and "wk-beginner" in bars[0] and "wk-grandmaster" in bars[6],
+               "level: the week strip shows Monday to Sunday with today ringed", str(bars))
+        record(page.inner_text("#st-no").startswith(day_name + " "), "level: the start screen says the day",
+               page.inner_text("#st-no"))
+        page.screenshot(path=str(OUT / "level-start-phone.png"))
+        page.click("#st-play"); page.wait_for_timeout(500)
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
+        record(page.is_visible("#end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
+               "level: the result screen shows the level badge", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
+        page.screenshot(path=str(OUT / "level-result-phone.png"))
+        share = app(page, "shareText()")
+        record(("📅 " + day_name + " · Grandmaster") in share, "level: the share text says the day and level", share[:120])
+    except Exception as e:
+        record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, "play: " + name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
 # Admin date calendar (from v3.21): admin.html's date picker marks days that already have a
 # daily position; tapping one says which instead of choosing it; a free day can be chosen.
 # Signed in as an admin, with Supabase stood in for.
@@ -565,6 +608,7 @@ def main():
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
         position_card(browser, new_url)
+        level_badges(browser, new_url)
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
         sign_in_renews(browser, new_url)
