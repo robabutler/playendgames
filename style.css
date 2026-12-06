@@ -138,7 +138,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .wc,#acc,.ev,#clock{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap}
 .wc,#clock{color:var(--ink);font:600 1.1rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #clock{letter-spacing:.02em}
-#clock[data-low] #clk{color:var(--err)}   /* Last 30 seconds of the countdown */
+#clock[data-low] #clk{color:var(--err)}   /* Last minute of the countdown (last 30 seconds before v4.4) */
 #clock[data-paused] #clk{opacity:.4}      /* Clock paused (Black thinking, Oops box, Restart question): figure dimmed, red too */
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 
@@ -272,15 +272,13 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* Account button (placeholder until user accounts exist): top-right corner, dark blue outline */
 #start .acct{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
 /* The big streak sentence is gone; a small streak line sits under the position instead */
-#st-streak{margin-top:2px;font-size:.95rem;color:var(--muted)}
-#st-streak.due{color:var(--ink);font-weight:700}   /* not played yet today: a gentle nudge */
 #start .st-meta{margin-top:34px;line-height:1.5}
 #st-date{font-weight:600}
 #st-by{color:var(--muted)}   /* "Set up by Rob", under the position's description (v3.8) */
 /* The start-screen description is hidden on screen but kept for search engines and screen readers */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #st-no{color:var(--muted)}
-/* Level badge (v4.3): start screen (in #st-date) and result screen (#end-lvl) */
+/* Level badge (v4.3): result screen (#end-lvl); also the start screen in v4.3 only */
 .lvl{display:inline-block;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
   padding:6px 11px 5px;border-radius:999px;margin:0 0 8px}
 .lvl[hidden]{display:none}
@@ -289,6 +287,25 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 .lvl-master{background:var(--lv3);color:var(--lv3ink)}
 .lvl-grandmaster{background:var(--lv4);color:var(--lv4ink)}
 #end .lvl{margin:4px 0 2px}
+/* From v4.4 the result screen's badge sits at the top of the box, above +rating; never on the game screen */
+.info > #end-lvl{display:none}
+#endbox .info > #end-lvl:not([hidden]){display:table;margin:2px auto 8px}
+/* "Show more" (v4.4): result screen only. Folded, the pills are hidden and a colour bar shows instead */
+.more-tog{display:none}
+#endbox .more-tog{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;margin:14px 0 0;padding:12px 2px 2px;
+  border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#endbox .info:not(.more) #tally{display:none}
+#endbox .info.more .more-tog{margin-top:12px}
+.more-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
+.more-bar:empty{display:none}
+.more-bar i{display:block;min-width:4px}
+.more-bar .best{background:#178A6A}.more-bar .exc{background:#3A9A3A}.more-bar .good{background:#5B7C99}
+.more-bar .inacc{background:#A67C00}.more-bar .mist{background:#C8621A}.more-bar .blun{background:#C03A36}
+.info.more .more-bar{display:none}
+.more-row{display:flex;justify-content:center;align-items:center;gap:8px;font:600 15px Inter,system-ui,sans-serif;color:var(--accent)}
+.more-row svg{transition:transform .2s}
+.info.more .more-row svg{transform:rotate(180deg)}
+.more-tog:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 /* Week strip (v4.3): seven bars Monday to Sunday, shaded by the level of the day, today ringed */
 #st-week .wk{display:flex;gap:6px;justify-content:center;margin:16px auto 4px;max-width:300px}
 #st-week .wk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font:600 11px Inter,system-ui,sans-serif;color:var(--muted)}

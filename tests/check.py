@@ -388,12 +388,14 @@ def level_badges(browser, url):
     ctx.route("**/stockfish-*", lambda route: route.abort())
     ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
               body=json.dumps([row]) if "/rest/v1/positions" in route.request.url and "daily_date=not.is.null" in route.request.url else "[]"))
-    ctx.add_init_script('localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1");')
+    streak = json.dumps({"n": 4, "last": t.isoformat()})
+    ctx.add_init_script('localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(streak) + ');')
     try:
         page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
-        badge = page.inner_text("#st-date .lvl-grandmaster") if page.query_selector("#st-date .lvl-grandmaster") else ""
-        record(badge.strip().lower() == "grandmaster" and "Rook mate" not in page.inner_text("#st-date"),
-               "level: the start screen shows the level badge instead of the title", page.inner_text("#st-date"))
+        record(not page.query_selector("#start .lvl") and not page.is_visible("#st-date"),
+               "level: the start screen has no level badge or title (v4.4)", page.inner_text("#st-date"))
+        record(page.inner_text("#st-hello").strip() == "You’re on a 4 day streak",
+               "start: the greeting line carries the streak (v4.4)", page.inner_text("#st-hello"))
         bars = page.eval_on_selector_all("#st-week .wk > div", "els => els.map(e => e.className)")
         record(page.is_visible("#st-week") and len(bars) == 7 and "now" in bars[t.isoweekday() - 1]
                and "wk-beginner" in bars[0] and "wk-grandmaster" in bars[6],
@@ -403,8 +405,20 @@ def level_badges(browser, url):
         page.screenshot(path=str(OUT / "level-start-phone.png"))
         page.click("#st-play"); page.wait_for_timeout(500)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
-        record(page.is_visible("#end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
-               "level: the result screen shows the level badge", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
+        record(page.is_visible("#endbox #end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
+               "level: the result screen shows the level badge in the box", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
+        record(page.evaluate("document.querySelector('#end-lvl').getBoundingClientRect().bottom <= document.querySelector('#endbox .plus').getBoundingClientRect().top"),
+               "level: the badge sits above +rating (v4.4)")
+        # "Show more" (v4.4): pills folded away, colour bar showing; tap to open, remembered
+        segs = page.eval_on_selector_all("#more-bar i", "els => els.length")
+        record(not page.is_visible("#tally") and page.is_visible("#more-tog") and segs >= 1
+               and page.inner_text("#more-lb").strip() == "Show more",
+               "result: move ratings folded behind Show more, with the colour bar", f"{segs} segments")
+        page.click("#more-tog"); page.wait_for_timeout(200)
+        record(page.is_visible("#tally") and not page.is_visible("#more-bar") and page.inner_text("#more-lb").strip() == "Show less"
+               and page.evaluate("localStorage.getItem('pe-more')") == "1",
+               "result: Show more opens the move ratings and remembers it",
+               f"tally {page.is_visible('#tally')}, bar {page.is_visible('#more-bar')}, label {page.inner_text('#more-lb')!r}, saved {page.evaluate('localStorage.getItem(`pe-more`)')}")
         page.screenshot(path=str(OUT / "level-result-phone.png"))
         share = app(page, "shareText()")
         record(("📅 " + day_name + " · Grandmaster") in share, "level: the share text says the day and level", share[:120])
@@ -413,6 +427,45 @@ def level_badges(browser, url):
     errs = real_errors(page)
     record(not errs, "play: " + name + ": no errors in the page", "; ".join(errs[:3]))
     ctx.close()
+
+
+# Clock warnings (v4.4): the figure turns red from 1:00; the phone buzzes twice at 1:00, once at
+# 0:50 … 0:10, then every 2 seconds. navigator.vibrate is stood in for to count the buzzes.
+def clock_warnings(browser, url):
+    name = "clock warnings"
+    page = open_page(browser, url, 390, 844, stockfish=True)
+    page.evaluate("() => { window.__buzz = []; navigator.vibrate = p => { window.__buzz.push([Math.ceil((PE.G.limit * 1000 - (Date.now() - PE.G.t0)) / 1000), p]); return true; }; }")
+    try:
+        if page.is_visible("#howto"):
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        page.click("#st-alt"); page.wait_for_timeout(400)
+        page.click("#pick-edit"); page.wait_for_timeout(200)
+        page.fill("#ed-fen", "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
+        page.click("#ed-play"); page.wait_for_timeout(800)
+        page.click('[data-sq="e1"]'); page.click('[data-sq="e2"]')
+        page.wait_for_function("!PE.G.busy && PE.G.chess.history().length === 2", timeout=20000)
+        record(app(page, "G.limit") == 300, "clock: a 5 minute game", str(app(page, "G.limit")))
+        app(page, "G.t0 = Date.now() - 238500")   # 61.5 seconds left
+        page.wait_for_timeout(1000)
+        low = page.evaluate("document.querySelector('#clock').hasAttribute('data-low')")
+        page.wait_for_timeout(1200)
+        record(not low and page.evaluate("document.querySelector('#clock').hasAttribute('data-low')") and page.inner_text("#clk") == "1:00",
+               "clock: red from 1:00 (not before)", page.inner_text("#clk"))
+        page.wait_for_timeout(10000)
+        app(page, "G.t0 = Date.now() - 288500")   # 11.5 seconds left
+        page.wait_for_timeout(12500)
+        got = page.evaluate("window.__buzz")
+        marks = [b[0] for b in got]
+        record(marks == [60, 50, 10, 8, 6, 4, 2] and isinstance(got[0][1], list) and not isinstance(got[1][1], list),
+               "clock: buzzes twice at 1:00, then at 0:50, 0:10 and every 2 seconds", str(got))
+        page.wait_for_timeout(1500)
+        record(page.is_visible("#end") and "Time ran out" in page.inner_text("#endd"), "clock: the game ends on time",
+               f"{page.inner_text('#clk')} {app(page, 'G.timeUp')} end shown {page.is_visible('#end')} {page.inner_text('#endd')!r}")
+    except Exception as e:
+        record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, "play: " + name + ": no errors in the page", "; ".join(errs[:3]))
+    page.context.close()
 
 
 # Admin date calendar (from v3.21): admin.html's date picker marks days that already have a
@@ -609,6 +662,7 @@ def main():
         play_throughs(browser, new_url)
         position_card(browser, new_url)
         level_badges(browser, new_url)
+        clock_warnings(browser, new_url)
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
         sign_in_renews(browser, new_url)

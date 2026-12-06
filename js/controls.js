@@ -40,16 +40,22 @@ $("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.
 // Start screen: "Monday 7 December · Tried 3 times" (today's day and tries at today's position;
 // "Position D1 · …" before v4.3)
 export function startMeta(){
-  // Streak line: only from a 2-day streak that is still alive (played today or yesterday).
-  // Bold while today's game is still to play, muted once it's done.
-  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const r = readStreak(), el = $("#st-streak"), alive = r.last === t || r.last === y;
-  el.hidden = !(alive && r.n >= 2);
-  el.textContent = r.n + " day streak";
-  el.classList.toggle("due", r.last !== t);
+  greeting();
   const n = readAttempts(TODAY.fen);   // tries today at today's position
   $("#st-no").textContent = longDay(TODAY.day) + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
+// Greeting line (v4.4): "Hey Rob, you’re on a 4 day streak", just "Hey Rob" with no streak, or
+// "You’re on a 4 day streak" when not signed in. The streak only counts from 2 days and while
+// still alive (played today or yesterday). The name comes from js/account.js (data-name).
+export function greeting(){
+  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const r = readStreak(), streak = (r.last === t || r.last === y) && r.n >= 2;
+  const el = $("#st-hello"), name = el.dataset.name || "";
+  const st = streak ? "on a " + r.n + " day streak" : "";
+  el.textContent = name ? "Hey " + name + (st ? ", you’re " + st : "") : st ? "You’re " + st : "";
+  el.hidden = !el.textContent;
+}
+document.addEventListener("pe-name", greeting);   // the name arrives or changes (js/account.js)
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
