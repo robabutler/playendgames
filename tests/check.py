@@ -305,10 +305,18 @@ def play_throughs(browser, url):
 def position_card(browser, url):
     page = open_page(browser, url, 390, 844)
     sent = []
-    fav = ('[{"position_id":"U1234567","created_at":"2026-12-05T10:00:00Z","positions":'
-           '{"id":"U1234567","fen":"' + MATE_IN_ONE + '","title":"Rook mate","is_mine":true}}]')
-    import datetime
+    import datetime, json
     today = datetime.date.today().isoformat()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    fav = json.dumps([
+        {"position_id": "U1234567", "created_at": "2026-12-05T10:00:00Z", "positions":
+         {"id": "U1234567", "fen": MATE_IN_ONE, "title": "Rook mate", "is_mine": True, "difficulty": "master", "created_at": "2026-12-01T10:00:00Z"}},
+        {"position_id": "U1234568", "created_at": "2026-12-05T10:00:00Z", "positions":
+         {"id": "U1234568", "fen": "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", "title": "Pawn ending", "is_mine": True, "difficulty": None,
+          "created_at": (now - datetime.timedelta(hours=3)).isoformat()}},
+        {"position_id": "U1234569", "created_at": "2026-12-05T10:00:00Z", "positions":
+         {"id": "U1234569", "fen": "8/8/8/4k3/8/8/3PP3/4K3 w - - 0 1", "title": "Two pawns", "is_mine": True, "difficulty": None,
+          "created_at": (now - datetime.timedelta(days=4)).isoformat()}}])
     res = ('[{"day":"2026-12-01","tries":3,"wins":2,"best_score":92.2,"fastest_win_secs":64},'
            '{"day":"' + today + '","tries":2,"wins":1,"best_score":81.4,"fastest_win_secs":95}]')
     def supabase(route):
@@ -332,6 +340,10 @@ def position_card(browser, url):
         if page.is_visible("#howto"):
             page.click("#howto-close"); page.wait_for_timeout(200)
         page.click("#st-alt"); page.wait_for_timeout(500)
+        badges = [page.inner_text(f'#pick-grid .pk[data-id="{i}"] .lvl').strip().lower() for i in ("U1234567", "U1234568", "U1234569")]
+        record(badges == ["master", "rating tonight", "not rated"],
+               "my endgames: level badges on the tiles (v4.5)", str(badges))
+        page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
         page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(120)
         page.screenshot(path=str(OUT / "position-card-opening-phone.png"))
         page.wait_for_timeout(700)

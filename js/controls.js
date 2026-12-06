@@ -2,7 +2,7 @@
    Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { longDay } from "./level.js";
+import { longDay, tileBadge } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -188,7 +188,8 @@ const TITLE_MAX = 30;   // longest title a player can type: two lines on the nar
 const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
 function favTile(o){
   const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
-  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${miniBoard(o.fen)}`
+  // Level badge above the board (v4.5): "Master", or "Rating tonight" / "Not rated"
+  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${tileBadge(o.level, o.made)}${miniBoard(o.fen)}`
     + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}`
     + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title" title="Edit title">${PENCIL}</span>` : "")
     + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;

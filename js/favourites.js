@@ -31,7 +31,8 @@ import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 
 const STORE = "pe-favs";
-let favs = readLocal();   // [{id, fen, title, mine}], newest first (mine: you set it up)
+let favs = readLocal();   // [{id, fen, title, mine, level, made}], newest first (mine: you set it up;
+                          // level: positions.difficulty, null until rated; made: positions.created_at)
 let busy = false;
 
 function readLocal(){
@@ -84,10 +85,15 @@ export async function refreshFavourites(){
   try {
     const ask = cols => rest("favourites?select=position_id,created_at,positions(" + cols + ")&order=created_at.desc");
     let rows;
-    try { rows = await ask("id,fen,title,is_mine"); }
-    catch (e) { if (e.status !== 400) throw e; rows = await ask("id,fen,title"); }   // database without is_mine yet
+    try { rows = await ask("id,fen,title,is_mine,difficulty,created_at"); }   // difficulty and created_at for the tiles' level badges (v4.5)
+    catch (e) {
+      if (e.status !== 400) throw e;
+      try { rows = await ask("id,fen,title,is_mine"); }
+      catch (e2) { if (e2.status !== 400) throw e2; rows = await ask("id,fen,title"); }   // database without is_mine yet
+    }
     favs = (rows || []).filter(r => r.positions).map(r => ({id: r.positions.id, fen: r.positions.fen,
-      title: r.positions.title || "Favourite", mine: !!r.positions.is_mine}));
+      title: r.positions.title || "Favourite", mine: !!r.positions.is_mine,
+      level: r.positions.difficulty || null, made: r.positions.created_at || null}));
     writeLocal();
   } catch (e) {}   // offline: keep the copy in this browser
   updateHeart();
@@ -125,12 +131,13 @@ async function toggle(){
   const before = favs.slice();
   const b = $("#fav");
   if (was) favs = favs.filter(x => x.id !== id);
-  else if (id) favs = [{id, fen, title: id === TODAY.id ? TODAY.name : "Favourite", mine: false}].concat(favs);
+  else if (id) favs = [{id, fen, title: id === TODAY.id ? TODAY.name : "Favourite", mine: false,
+                        level: id === TODAY.id ? TODAY.difficulty : undefined}].concat(favs);
   else { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); }   // set-up position: no code until the database replies
   if (id) updateHeart();
   try {
     if (was) await rest("favourites?position_id=eq." + encodeURIComponent(id), {method: "DELETE"});
-    else if (id) await rest("favourites", {method: "POST", body: {position_id: id}});
+    else if (id) { await rest("favourites", {method: "POST", body: {position_id: id}}); refreshFavourites(); }   // fetches its level
     else {
       // A position set up by the player: the database finds or makes its U code
       const rows = await rest("rpc/favourite_position", {method: "POST", body: {p_fen: fen}});

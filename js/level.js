@@ -41,6 +41,19 @@ export function setBadge(el, d){
   el.textContent = name || "";
 }
 
+/* Badge for a tile in My endgames (v4.5): the level, or for a position not rated yet
+   "Rating tonight" (the ratings run every night at about 02:17 UK time), or "Not rated" if it has
+   waited longer than UNRATED_AFTER hours (something stopped the rating). Nothing while the level is
+   still being fetched (undefined). Returns the badge's HTML. */
+export const UNRATED_AFTER = 48;
+export function tileBadge(level, made){
+  if (level === undefined) return "";
+  const name = levelName(level);
+  if (name) return `<span class="lvl lvl-${level}">${name}</span>`;
+  const old = made && Date.now() - Date.parse(made) > UNRATED_AFTER * 3600 * 1000;
+  return `<span class="lvl lvl-pending">${old ? "Not rated" : "Rating tonight"}</span>`;
+}
+
 // The week strip: seven bars Monday to Sunday, today's ringed, and the caption
 export function weekStrip(el, day){
   const today = isoDay(day);
