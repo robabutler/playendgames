@@ -1,0 +1,5 @@
+# Files in the repo that aren't part of the website: Cloudflare doesn't publish these (v4.1).
+# They stay in GitHub, and the automatic checks still use them.
+supabase/
+tests/
+.github/
