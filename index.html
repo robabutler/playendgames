@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=4.0" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=4.3" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=4.0">
+<link rel="stylesheet" href="style.css?v=4.3">
 </head>
 
 <body>
@@ -84,9 +84,10 @@
     <button class="st-btn st-alt" id="st-alt" type="button">My endgames</button>  <!-- opens the position picker (My endgames; "Choose endgame" before v3.8) -->
     <div class="st-meta">
       <div id="st-hello" hidden></div>  <!-- "Hey Rob" when signed in with a first name (js/account.js) -->
-      <div id="st-date"></div>  <!-- today's position, described -->
+      <div id="st-date"></div>  <!-- today's level badge, e.g. "Grandmaster" (v4.3); the position's title if it has no level -->
       <div id="st-by" hidden></div>   <!-- "Set up by Rob" (from v3.8, positions.set_by_name), or the position's source when it has one (from v3.9, positions.source) -->
-      <div id="st-no"></div>    <!-- today's position and tries, e.g. "Position D1 · Tried 3 times" -->
+      <div id="st-no"></div>    <!-- today's day and tries, e.g. "Monday 7 December · Tried 3 times" ("Position D1 · …" before v4.3) -->
+      <div id="st-week" role="img" hidden></div>  <!-- week strip: levels Monday to Sunday, today ringed (v4.3, js/level.js) -->
       <div id="st-streak" hidden></div>  <!-- "5 day streak", shown from 2 days -->
     </div>
     <!-- Plain description: readable by search engines and link previews without running the script -->
@@ -370,6 +371,7 @@
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
     <div class="lg-tag">MASTER THE FINISH · DAILY</div>
+    <span id="end-lvl" class="lvl" hidden></span>  <!-- today's level badge, e.g. "Grandmaster" (v4.3) -->
     <h2 id="endt"></h2>     <!-- result and try: "Win 3rd try" / "Draw 1st try" / "Loss 2nd try" -->
     <p id="endd"></p>       <!-- reason: "Checkmate" / "Stalemate" … (no full stop) -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
@@ -518,7 +520,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=4.0"></script>
+<script src="chess.js?v=4.3"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -527,7 +529,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "4.0" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "4.3" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -545,31 +547,32 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=4.0",
-    "./js/app.js": "./js/app.js?v=4.0",
-    "./js/dom.js": "./js/dom.js?v=4.0",
-    "./js/pieces.js": "./js/pieces.js?v=4.0",
-    "./js/positions.js": "./js/positions.js?v=4.0",
-    "./js/state.js": "./js/state.js?v=4.0",
-    "./js/screen.js": "./js/screen.js?v=4.0",
-    "./js/clock.js": "./js/clock.js?v=4.0",
-    "./js/moves.js": "./js/moves.js?v=4.0",
-    "./js/engine.js": "./js/engine.js?v=4.0",
-    "./js/analysis.js": "./js/analysis.js?v=4.0",
-    "./js/results.js": "./js/results.js?v=4.0",
-    "./js/storage.js": "./js/storage.js?v=4.0",
-    "./js/controls.js": "./js/controls.js?v=4.0",
-    "./js/startup.js": "./js/startup.js?v=4.0",
-    "./js/account.js": "./js/account.js?v=4.0",
-    "./js/cloud.js": "./js/cloud.js?v=4.0",
-    "./js/favourites.js": "./js/favourites.js?v=4.0",
-    "./js/testmode.js": "./js/testmode.js?v=4.0",
-    "./js/admin.js": "./js/admin.js?v=4.0",
-    "./js/shared.js": "./js/shared.js?v=4.0",
-    "./js/poscard.js": "./js/poscard.js?v=4.0"
+    "./js/today.js": "./js/today.js?v=4.3",
+    "./js/app.js": "./js/app.js?v=4.3",
+    "./js/dom.js": "./js/dom.js?v=4.3",
+    "./js/pieces.js": "./js/pieces.js?v=4.3",
+    "./js/positions.js": "./js/positions.js?v=4.3",
+    "./js/state.js": "./js/state.js?v=4.3",
+    "./js/screen.js": "./js/screen.js?v=4.3",
+    "./js/clock.js": "./js/clock.js?v=4.3",
+    "./js/moves.js": "./js/moves.js?v=4.3",
+    "./js/engine.js": "./js/engine.js?v=4.3",
+    "./js/analysis.js": "./js/analysis.js?v=4.3",
+    "./js/results.js": "./js/results.js?v=4.3",
+    "./js/storage.js": "./js/storage.js?v=4.3",
+    "./js/controls.js": "./js/controls.js?v=4.3",
+    "./js/startup.js": "./js/startup.js?v=4.3",
+    "./js/account.js": "./js/account.js?v=4.3",
+    "./js/cloud.js": "./js/cloud.js?v=4.3",
+    "./js/favourites.js": "./js/favourites.js?v=4.3",
+    "./js/testmode.js": "./js/testmode.js?v=4.3",
+    "./js/admin.js": "./js/admin.js?v=4.3",
+    "./js/shared.js": "./js/shared.js?v=4.3",
+    "./js/poscard.js": "./js/poscard.js?v=4.3",
+    "./js/level.js": "./js/level.js?v=4.3"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=4.0"></script>
+<script type="module" src="./js/main.js?v=4.3"></script>
 </body>
 </html>

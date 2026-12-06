@@ -13,6 +13,10 @@ import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { shareLink } from "./shared.js";
+import { levelName, setBadge, weekdayName } from "./level.js";
+
+// Today's position being played, with a known level (for the badge and the share text, from v4.3)
+const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
 
 /* =====================================================================
    8. END OF GAME
@@ -55,6 +59,7 @@ export function showEnd(c){
     d = c.in_stalemate() ? "Stalemate" : c.insufficient_material() ? "Insufficient material" : c.in_threefold_repetition() ? "Threefold repetition" : "Fifty-move rule";
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
+  setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" above the result, for today's position (v4.3)
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
 
   // Time taken (a hidden line, used by the share text)
@@ -139,6 +144,8 @@ export function shareText(){
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
   return [
     shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
+    // From v4.3, today's position: its day and level, e.g. "📅 Sunday · Grandmaster"
+    dailyLevel() ? "📅 " + weekdayName(TODAY.day) + " · " + levelName(dailyLevel()) : "",
     "➕rating " + (pr === null ? "–" : pr) + flag,
     // The position played (from v3.14: a favourite's own code, not always today's)
     ((G.idOf && G.idOf(G.fen0)) ? "position " + G.idOf(G.fen0) : G.fen0 === TODAY.fen ? "position " + POSITION_ID : "own position") + (res ? " " + res : ""),
