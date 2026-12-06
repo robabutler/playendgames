@@ -468,6 +468,9 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk .tm{font-size:.78rem;color:var(--muted)}
 .pk.own{align-items:center;justify-content:center;min-height:120px;border-style:dashed;text-align:center}
 .pk[data-id]{-webkit-tap-highlight-color:transparent}
+/* Level badge on each tile (v4.5), smaller than the result screen's; "Rating tonight" / "Not rated" dashed and grey */
+.pk .lvl{align-self:flex-start;font-size:10px;padding:5px 8px 4px;margin:0}
+.lvl-pending{background:transparent;color:var(--muted);outline:1.5px dashed var(--muted);outline-offset:-1.5px}
 
 /* --- Position card (v3.19): a favourite's tile grown to the whole screen (js/poscard.js) ---
    Your stats (Total and Today), the board (game-board size) and Play; Close top-right.
