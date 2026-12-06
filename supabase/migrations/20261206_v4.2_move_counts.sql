@@ -5,9 +5,10 @@
 -- - first_won:     was the first try a win?
 -- - first_moves:   White's moves in the first try
 -- - fewest_moves:  the fewest moves in any winning try
--- - total_moves and moves_tries: White's moves over every try that sent a count, and how many
---   tries that was, giving
--- - average_moves: the average moves per try, over all tries (wins, losses and resigned games)
+-- - win_moves_total and win_moves_tries: White's moves over every winning try that sent a count,
+--   and how many winning tries that was, giving
+-- - average_moves: the average moves per winning try (Rob, 6 December 2026: wins only; losses
+--   and resigned games don't count)
 -- Used for the moves-against-par figure on the result screen (to come) and the monthly check of
 -- the difficulty scale in the private ratings email. Rows from before v4.2 have no counts.
 --
@@ -18,10 +19,10 @@ alter table public.results
   add column first_won     boolean,
   add column first_moves   integer check (first_moves >= 0),
   add column fewest_moves  integer check (fewest_moves >= 0),
-  add column total_moves   integer not null default 0 check (total_moves >= 0),
-  add column moves_tries   integer not null default 0 check (moves_tries >= 0),
+  add column win_moves_total integer not null default 0 check (win_moves_total >= 0),
+  add column win_moves_tries integer not null default 0 check (win_moves_tries >= 0),
   add column average_moves numeric generated always as
-    (round(total_moves::numeric / nullif(moves_tries, 0), 1)) stored;
+    (round(win_moves_total::numeric / nullif(win_moves_tries, 0), 1)) stored;
 
 drop function public.record_try(date, text, text, text, numeric, numeric, integer, integer, integer, boolean, integer);
 
@@ -57,13 +58,14 @@ begin
   insert into public.results as r
     (user_id, day, position_id, strength, tries, wins, best_result,
      first_score, best_score, first_accuracy, best_accuracy, mistakes, blunders, takebacks,
-     fastest_win_secs, first_won, first_moves, fewest_moves, total_moves, moves_tries)
+     fastest_win_secs, first_won, first_moves, fewest_moves, win_moves_total, win_moves_tries)
   values
     (v_user, p_day, p_position_id, p_strength, 1, case when p_result = 'win' then 1 else 0 end, p_result,
      p_score, p_score, p_accuracy, p_accuracy,
      coalesce(p_mistakes, 0), coalesce(p_blunders, 0), coalesce(p_takebacks, 0),
      v_win, p_result = 'win', v_moves, case when p_result = 'win' then v_moves end,
-     coalesce(v_moves, 0), case when v_moves is null then 0 else 1 end)
+     case when p_result = 'win' then coalesce(v_moves, 0) else 0 end,
+     case when p_result = 'win' and v_moves is not null then 1 else 0 end)
   on conflict (user_id, day, position_id, strength) do update set
     tries         = r.tries + 1,
     wins          = r.wins + case when excluded.best_result = 'win' then 1 else 0 end,
@@ -81,8 +83,8 @@ begin
     fewest_moves  = case when r.fewest_moves is null then excluded.fewest_moves
                          when excluded.fewest_moves is null then r.fewest_moves
                          else least(r.fewest_moves, excluded.fewest_moves) end,
-    total_moves   = r.total_moves + excluded.total_moves,
-    moves_tries   = r.moves_tries + excluded.moves_tries,
+    win_moves_total = r.win_moves_total + excluded.win_moves_total,
+    win_moves_tries = r.win_moves_tries + excluded.win_moves_tries,
     updated_at    = now()
   returning * into v_row;
 

@@ -24,7 +24,7 @@
    - A win also sends its time on the game clock (p_seconds, from v3.19), kept by the
      database as the fastest win for the position card in My endgames.
    - Every try also sends how many moves White made (p_moves, from v4.2), for the first-try,
-     fewest and average move counts the database keeps (moves against par, and the monthly
+     fewest and average (winning tries) move counts the database keeps (moves against par, and the monthly
      check of the difficulty scale).
    - Signed out: nothing is sent. The streak and tries in this browser work as before. */
 
