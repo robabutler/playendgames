@@ -190,6 +190,14 @@ def mate_in_one(page):
 
 def play_throughs(browser, url):
     page = open_page(browser, url, 1366, 900)
+    def play_on():
+        # The "Oh no…" box can close by itself between seeing it and tapping Play on (for
+        # example when the engine's reply changes the evaluation): tap it only if it's still
+        # there, instead of waiting 30 s for it (the cause of an occasional "stopped with an error")
+        try:
+            page.click("#slip-on", timeout=1500)
+        except Exception:
+            pass
     def mv(a, b):
         page.click(f'[data-sq="{a}"]'); page.click(f'[data-sq="{b}"]')
     def check(name, cond, detail=""):
@@ -202,7 +210,7 @@ def play_throughs(browser, url):
               f'Moves {page.inner_text("#wcn")}, Accuracy {page.inner_text("#acc .vv")}')
         mv("g3", "f4"); page.wait_for_timeout(2500)
         if page.is_visible("#slip"):
-            page.click("#slip-on"); page.wait_for_timeout(300)
+            play_on(); page.wait_for_timeout(300)
         check("a move is played and counted", page.inner_text("#wcn") == "1", f'Moves {page.inner_text("#wcn")}')
         page.click("#rs"); page.wait_for_timeout(200)
         check("Restart asks first", page.is_visible("#rsc"))
@@ -225,14 +233,32 @@ def play_throughs(browser, url):
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
         check("Today's endgame starts today's position", app(page, "G.chess.fen() === TODAY.fen"))
 
-        # Premove while the engine thinks
-        mv("g3", "f4"); page.wait_for_timeout(50)
-        mv("f3", "d4"); page.wait_for_timeout(50)
-        set_ = app(page, "!!G.pre")
-        page.wait_for_timeout(3500)
-        if page.is_visible("#slip"):
-            page.click("#slip-on"); page.wait_for_timeout(300)
-        check("a premove is set and played", set_ and page.inner_text("#wcn") == "2", f'Moves {page.inner_text("#wcn")}')
+        # Premove while the engine thinks (made reliable in v3.25). It used to fail now and then
+        # because (1) a slow run took longer than a fixed 3.5 s wait, or (2) the engine's reply
+        # was a check (e.g. ...Bc7+), which rightly cancels Nf3-d4. Now: wait until the move is
+        # actually played (up to 15 s), and if the reply cancelled the premove, start again
+        # (up to 3 tries). Failing all three is a real failure.
+        result, tries = "", 0
+        for tries in range(1, 4):
+            if tries > 1:
+                page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
+            mv("g3", "f4"); page.wait_for_timeout(50)
+            mv("f3", "d4"); page.wait_for_timeout(50)
+            if not app(page, "!!G.pre"):
+                result = "premove not set"; continue
+            for _ in range(75):   # up to 15 s
+                page.wait_for_timeout(200)
+                if page.is_visible("#slip"):
+                    play_on(); page.wait_for_timeout(200)
+                if page.inner_text("#wcn") == "2":
+                    result = "played"; break
+                if app(page, "!G.busy && !G.pre && G.chess.history().length >= 2"):
+                    result = "cancelled by the engine's reply " + app(page, "G.chess.history()[1]"); break
+            else:
+                result = "not played within 15 s"
+            if result == "played":
+                break
+        check("a premove is set and played", result == "played", f"{result} (try {tries})")
 
         # Checkmate, result screen and share text
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
@@ -267,7 +293,7 @@ def play_throughs(browser, url):
         check("Set up a position with a pasted FEN", "Changed to White to move" in msg
               and app(page, "G.chess.fen()") == "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1" and not page.is_visible("#edit"), msg)
     except Exception as e:
-        record(False, "play: stopped with an error", str(e).splitlines()[0][:200])
+        record(False, "play: stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page)
     record(not errs, "play: no errors in the page", "; ".join(errs[:3]))
     page.close()
