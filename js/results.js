@@ -14,7 +14,6 @@ import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
-import { rest, signedIn } from "./account.js";
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
 const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
@@ -77,64 +76,106 @@ export function showEnd(c){
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
   const toRes = () => { box.classList.add("show"); $("#endshare").focus(); };
-  // Daily wins badge on the streak screen (v4.9): wins before today from the account, plus this one
+  // Daily wins (v4.9): the first win of the day at today's daily position adds one. The count is
+  // the account's (profiles.daily_wins, fetched when a game starts: js/cloud.js); the database adds
+  // the same one itself when the try is saved (record_try)
   const wonDaily = t === "Win" && G.fen0 === TODAY.fen && TODAY.saved;
-  const wins = up ? dailyWins(wonDaily) : null;
-  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) { if (up) showStreak(up, toRes, wins, wonDaily); else flip(toRes); } }, 900);
+  let winsUp = false;
+  if (G.dw && wonDaily && G.dw.last !== TODAY.day) { G.dw = {n: G.dw.n + 1, last: TODAY.day}; winsUp = true; }
+  const o = {streak: sr.n, streakUp: !!up, dw: G.dw, winsUp};
+  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) { if (up || winsUp) showStreak(o, toRes); else flip(toRes); } }, 900);
 }
 
 /* =====================================================================
    8b. STREAK SCREEN  (from v4.9)
-   When a game puts the streak up (you played yesterday too), the screen spins round to
-   "You're on a 7 day streak" for STREAK_MS, then spins round again to the result screen.
-   A tap or a key goes straight on. Once a day: the streak only goes up with the first game.
+   Spins in before the result screen when a game puts the streak up (you played yesterday
+   too) or the daily wins up (your first win of the day at today's daily position, signed in),
+   so it can show twice in a day. The streak number grows for a moment if the streak went up;
+   the next segment round the badge's ring fills in if the daily wins went up; or both.
+   Stays STREAK_MS, then spins round to the result screen; a tap or a key goes straight on.
    ===================================================================== */
-export const STREAK_MS = 2400;
+export const STREAK_MS = 2400;   // how long it stays, after it has spun in
+const NEW_BADGE_MS = 1700;       // a win that reaches a badge: the ring fills, then the new badge pops in
 
-/* Daily wins badge (v4.9), under the streak: how many daily positions you've won on their day,
-   like parkrun's milestones, so it never goes back to 0. Badges at 5, 10, 25, then every 25
-   (50, 75, 100 …), shown as "10+" with the logo's +. Signed in only (the count comes from the
-   account: my_daily_wins in the database); hidden if it can't be fetched. */
+/* Daily wins badge (v4.9): daily positions won on their day, like parkrun's milestones, so it
+   never goes back to 0. Badges at 5, 10, 25, then every 25 (50, 75, 100 …): a shield with the +
+   at the top, the number, and a band in the badge's colour, inside a ring of one segment per win
+   from this badge to the next. Signed in only. */
 export function milestones(w){
   const at = m => m < 5 ? 5 : m < 10 ? 10 : m < 25 ? 25 : (Math.floor(m / 25) + 1) * 25;   // the next one after m
   let got = 0;
   for (let m = 5; m <= w; m = at(m)) got = m;
   return {got, next: at(w)};
 }
-function dailyWins(wonDaily){
-  if (PE_TEST || !signedIn()) return null;
-  const today = TODAY.saved ? TODAY.day : null;
-  return rest("rpc/my_daily_wins", {method: "POST", body: {p_before: today || new Date().toISOString().slice(0, 10)}})
-    .then(n => typeof n === "number" ? n + (wonDaily ? 1 : 0) : null)
-    .catch(() => null);
+const BAND = {5: "#5A6B7B", 10: "#2F7A86", 25: "#24507A", 50: "#6B4A8A", 75: "#8C3D4F"};   // 100+: ink with a gold edge
+const SHIELD = "M50 6 L88 18 V48 C88 72 70 88 50 96 C30 88 12 72 12 48 V18 Z";
+function arc(a0, a1){
+  const p = a => [50 + 45 * Math.cos((a - 90) * Math.PI / 180), 50 + 45 * Math.sin((a - 90) * Math.PI / 180)].map(v => v.toFixed(2)).join(" ");
+  return "M" + p(a0) + " A45 45 0 " + (a1 - a0 > 180 ? 1 : 0) + " 1 " + p(a1);
 }
-function drawBadge(w, wonDaily){
-  const {got, next} = milestones(w), b = $("#stk-badge");
-  const fresh = wonDaily && got && got === w;   // reached a badge with this win
+// got: the badge (0 = none yet), total: segments to the next, done: filled, fresh: index of the one that fills in now
+export function badgeSvg(got, total, done, fresh){
+  const gap = total > 12 ? 3.2 : 5, step = 360 / total;
+  let ring = "";
+  for (let i = 0; i < total; i++) {
+    const d = arc(i * step + gap / 2, (i + 1) * step - gap / 2);
+    ring += `<path d="${d}" fill="none" stroke="var(--line)" stroke-width="5"/>`;
+    if (i === fresh) ring += `<path class="seg-new" d="${d}" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="7"/>`;
+    else if (i < done) ring += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="7"/>`;
+  }
+  const g = 'transform="translate(19.6 18.4) scale(0.608)"';
+  if (!got) return ring + `<g ${g}><path d="${SHIELD}" fill="var(--panel)" stroke="var(--line)" stroke-width="4" stroke-dasharray="8 6"/>`
+    + `<path d="M50 16v14M43 23h14" stroke="var(--muted)" stroke-width="4" stroke-linecap="round"/>`
+    + `<text x="50" y="68" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="34" fill="var(--muted)">5</text></g>`;
+  const band = BAND[got] || "#1B2733", edge = got >= 100 ? "#C9A227" : band;
+  return ring + `<g ${g}><clipPath id="stk-clip"><path d="${SHIELD}"/></clipPath><path d="${SHIELD}" fill="var(--panel)"/>`
+    + `<rect width="100" height="34" fill="${band}" clip-path="url(#stk-clip)"/>`
+    + `<path d="M50 13v16M42 21h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`
+    + `<path d="${SHIELD}" fill="none" stroke="${edge}" stroke-width="4.5"/>`
+    + `<text x="50" y="72" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="${got >= 100 ? 29 : 34}" letter-spacing="-1" fill="var(--ink)">${got}</text></g>`;
+}
+// The badge for w daily wins; up: this game added the last one (its segment fills in)
+function drawBadge(w, up){
+  const b = $("#stk-badge"), svg = $("#stk-svg"), {got, next} = milestones(w);
   const wl = w === 1 ? "1 daily win" : w + " daily wins";
-  b.querySelector(".bdg").classList.toggle("none", !got);
-  $("#stk-bn").textContent = got || 5;
-  $("#stk-bl").textContent = fresh ? "New badge! " + wl : wl + " · " + (next - w) + " more to " + next + "+";
-  b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + $("#stk-bl").textContent);
-  b.classList.toggle("fresh", !!fresh);
+  const line = got && got === w && up ? "New badge! " + wl : wl + " · " + (next - w) + " more to " + next + "+";
+  const now = () => svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(got, next - got, w - got, -1)}</svg>`;
+  b.classList.remove("pop");
+  if (up && got === w) {
+    // Reached a badge: the last segment of the old ring fills in, then the new badge pops in
+    const before = milestones(w - 1).got;
+    svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
+    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) now(); else setTimeout(() => { now(); void b.offsetWidth; b.classList.add("pop"); }, NEW_BADGE_MS);
+  } else if (up) {
+    svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
+  } else now();
+  $("#stk-bl").textContent = line;
+  b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line);
   b.hidden = false;
-}   // how long it stays, after it has spun in
-function showStreak(n, toRes, wins, wonDaily){
-  const s = $("#streak");
-  $("#stk-n").textContent = n;
-  $("#stk-t").textContent = "You’re on a " + n + " day streak";
+}
+function showStreak(o, toRes){
+  const s = $("#streak"), many = o.streak >= 2;
+  $("#stk-n").textContent = o.streak;
+  $("#stk-streak").hidden = !many;   // a 1-day streak: just "Today's endgame won" above the badge
+  $("#stk-won").hidden = many;
+  $("#stk-t").textContent = many ? "You’re on a " + o.streak + " day streak" : "Today’s endgame won";
   $("#stk-badge").hidden = true;
-  if (wins) wins.then(w => { if (w != null) drawBadge(w, wonDaily); });
-  // The week's dots: the last seven days of the streak, today's last (it pops in)
-  $("#stk-dots").innerHTML = Array.from({length: 7}, (_, i) => `<i class="${i >= 7 - Math.min(n, 7) ? "on" : ""}${i === 6 ? " now" : ""}"></i>`).join("");
+  s.classList.remove("bump");
   let done = false, t = null;
   const go = () => {
     if (done) return; done = true; clearTimeout(t);
     s.removeEventListener("click", go); removeEventListener("keydown", go, true);
     flip(() => { s.classList.remove("show"); toRes(); });   // one flip: streak out, result in
   };
-  flip(() => { s.classList.remove("pop"); s.classList.add("show"); void s.offsetWidth; s.classList.add("pop"); s.focus(); });
-  t = setTimeout(go, STREAK_MS + 2 * 320);   // + the flip in (two halves, FLIP_MS)
+  flip(() => {
+    s.classList.add("show");
+    if (o.dw) drawBadge(o.dw.n, o.winsUp);
+    void s.offsetWidth; s.classList.toggle("bump", o.streakUp && many);   // the streak number grows for a moment
+    s.focus();
+  });
+  const reached = o.winsUp && o.dw && milestones(o.dw.n).got === o.dw.n;
+  t = setTimeout(go, STREAK_MS + 2 * 320 + (reached ? NEW_BADGE_MS - 600 : 0));   // + the flip in (two halves, FLIP_MS)
   s.addEventListener("click", go); addEventListener("keydown", go, true);
 }
 

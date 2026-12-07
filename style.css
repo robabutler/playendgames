@@ -548,30 +548,25 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #start .help{left:calc(50% - var(--sq) * 4)}
 #end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 48px)}   /* heart: Home's width (40px) and an 8px gap to the left of Home */
 
-/* Streak screen (v4.9): spins in before the result screen when the streak goes up */
+/* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */
 #streak{position:fixed;inset:0;z-index:55;display:none;justify-content:center;align-items:center;padding:24px;background:var(--bg);color:var(--ink);text-align:center;cursor:pointer;outline:none}
 #streak.show{display:flex}
 #streak .card{display:flex;flex-direction:column;align-items:center}
 #streak .logo{margin-bottom:28px}
 #streak .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#streak .stk-streak[hidden],#streak .stk-won[hidden],#streak .stk-badge[hidden]{display:none}
 #streak .stk-a,#streak .stk-b{margin:0;font:400 1.5rem/1.2 Inter,system-ui,sans-serif}
-#streak .stk-n{margin:2px 0;font:800 min(9rem,34vw)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em;color:var(--accent)}
-#streak .stk-dots{display:flex;gap:10px;margin:26px 0 18px}
-#streak .stk-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);box-sizing:border-box}
-#streak .stk-dots i.on{background:var(--accent)}
-#streak .stk-badge{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px}
-#streak .stk-badge[hidden]{display:none}
-#streak .bdg{display:flex;align-items:center;justify-content:center;width:84px;height:84px;box-sizing:border-box;border:3px solid var(--accent);border-radius:50%;background:var(--panel);font:800 1.9rem/1 Inter,system-ui,sans-serif;letter-spacing:-.04em;color:var(--ink)}
-#streak .bdg b{font-weight:800}
-#streak .bdg i{font-style:normal;font-weight:800;color:var(--accent)}
-#streak .bdg.none{border-style:dashed;border-color:var(--line);color:var(--muted)}   /* no badge yet: the first one (5+) to aim for */
-#streak .bdg.none i{color:var(--muted)}
+#streak .stk-n{margin:2px 0;font:800 min(8.25rem,34vw)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em;color:var(--accent)}
+#streak .stk-won{margin:0;font:800 1.9rem/1.2 Inter,system-ui,sans-serif;letter-spacing:-.02em}
+#streak .stk-badge{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:26px}
+#streak #stk-svg{display:block;width:132px;height:132px}
 #streak .stk-badge p{margin:0;font:600 1rem/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
-#streak .stk-badge.fresh .bdg{animation:stk-pop .6s cubic-bezier(.2,1.4,.4,1) 1.2s both}
 #streak .stk-tap{margin:22px 0 0;font:400 .85rem/1 Inter,system-ui,sans-serif;color:var(--muted)}
-/* The number and today's dot pop in once the screen has spun round */
-#streak.pop .stk-n{animation:stk-pop .55s cubic-bezier(.2,1.4,.4,1) .5s both}
-#streak.pop .stk-dots i.now{animation:stk-dot .45s ease-out 1s both}
+/* The streak number grows for a moment; the new segment round the ring fills in; a new badge pops in */
+#streak.bump .stk-n{animation:stk-bump .7s ease-in-out .5s both}
+#streak .seg-new{stroke-dasharray:1;stroke-dashoffset:1;animation:stk-seg .6s ease-out .9s forwards}
+#streak .stk-badge.pop #stk-svg{animation:stk-pop .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes stk-bump{0%,100%{transform:scale(1)}45%{transform:scale(1.28)}}
+@keyframes stk-seg{to{stroke-dashoffset:0}}
 @keyframes stk-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
-@keyframes stk-dot{0%{transform:scale(0)}70%{transform:scale(1.5)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){#streak.pop .stk-n,#streak.pop .stk-dots i.now,#streak .stk-badge.fresh .bdg{animation:none}}
+@media (prefers-reduced-motion:reduce){#streak.bump .stk-n,#streak .stk-badge.pop #stk-svg{animation:none}#streak .seg-new{animation:none;stroke-dashoffset:0}}

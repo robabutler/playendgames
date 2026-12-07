@@ -149,9 +149,22 @@ export async function syncTries(){
     if (!$("#start").classList.contains("gone")) startMeta();
   } catch (e) {}   // offline: this browser's count is used
 }
+/* ---------- daily wins from the account (from v4.9) ---------- */
+// profiles.daily_wins and the last day that counted, for the streak screen's badge (G.dw).
+// Fetched when a game starts; an older count than this page already has is ignored (a win
+// still being saved), so a day is only counted once.
+export async function syncDailyWins(){
+  if (PE_TEST || !signedIn()) { G.dw = null; return; }
+  try {
+    const r = await rest("profiles?select=daily_wins,daily_wins_last_day");
+    const p = r && r[0];
+    if (!p || typeof p.daily_wins !== "number") return;
+    if (!G.dw || p.daily_wins >= G.dw.n) G.dw = {n: p.daily_wins, last: p.daily_wins_last_day};
+  } catch (e) {}   // offline, or the database doesn't have it yet: no badge
+}
 // Set-up: called by js/app.js after initFavourites (which sets G.onLoad)
 export function initCloud(){
   const before = G.onLoad;
-  G.onLoad = () => { if (before) before(); syncTries(); };
-  syncTries();
+  G.onLoad = () => { if (before) before(); syncTries(); syncDailyWins(); };
+  syncTries(); syncDailyWins();
 }

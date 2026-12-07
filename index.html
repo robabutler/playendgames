@@ -411,14 +411,16 @@
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
     <h2 class="sr" id="stk-t"></h2>   <!-- "You're on a 7 day streak", for screen readers -->
-    <p class="stk-a" aria-hidden="true">You’re on a</p>
-    <p class="stk-n" id="stk-n" aria-hidden="true"></p>
-    <p class="stk-b" aria-hidden="true">day streak</p>
-    <div class="stk-dots" id="stk-dots" aria-hidden="true"></div>
-    <!-- Daily wins badge (v4.9): "10+", like parkrun's milestones; signed in only -->
+    <div class="stk-streak" id="stk-streak" aria-hidden="true">
+      <p class="stk-a">You’re on a</p>
+      <p class="stk-n" id="stk-n"></p>   <!-- grows for a moment when the streak goes up -->
+      <p class="stk-b">day streak</p>
+    </div>
+    <p class="stk-won" id="stk-won" aria-hidden="true" hidden>Today’s endgame won</p>   <!-- in place of a 1-day streak -->
+    <!-- Daily wins badge (v4.9): shield in a ring of segments, one per win to the next badge; signed in only -->
     <div class="stk-badge" id="stk-badge" role="img" hidden>
-      <span class="bdg" aria-hidden="true"><b id="stk-bn"></b><i>+</i></span>
-      <p id="stk-bl" aria-hidden="true"></p>   <!-- "12 daily wins · 13 more to 25+" -->
+      <span id="stk-svg" aria-hidden="true"></span>
+      <p id="stk-bl" aria-hidden="true"></p>   <!-- "18 daily wins · 7 more to 25+" -->
     </div>
     <p class="stk-tap" aria-hidden="true">Tap to see your result</p>
   </div>
