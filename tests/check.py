@@ -500,8 +500,10 @@ def streak_screen(browser, url):
                "streak: then the new 10+ badge pops in (v4.9)", f"badge {badge!r}, line {page.inner_text('#stk-bl')!r}")
         page.screenshot(path=str(OUT / "streak-new-badge-phone.png"))
         page.wait_for_timeout(2600)
-        record(page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
-               "streak: then spins round to the result screen by itself", f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+        stays = page.is_visible("#streak") and not page.is_visible("#end")
+        page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
+        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
+               "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
         page.click("#endagain"); page.wait_for_timeout(1200)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2600)
         record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: a second win the same day goes straight to the result",

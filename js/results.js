@@ -92,9 +92,8 @@ export function showEnd(c){
    too) or the daily wins up (your first win of the day at today's daily position, signed in),
    so it can show twice in a day. The streak number grows for a moment if the streak went up;
    the next segment round the badge's ring fills in if the daily wins went up; or both.
-   Stays STREAK_MS, then spins round to the result screen; a tap or a key goes straight on.
+   It stays until you tap anywhere (or press a key), then spins round to the result screen.
    ===================================================================== */
-export const STREAK_MS = 2400;   // how long it stays, after it has spun in
 const NEW_BADGE_MS = 1700;       // a win that reaches a badge: the ring fills, then the new badge pops in
 
 /* Daily wins badge (v4.9): daily positions won on their day, like parkrun's milestones, so it
@@ -167,10 +166,10 @@ function showStreak(o, toRes){
   $("#stk-t").textContent = many ? "You’re on a " + o.streak + " day streak" : "Today’s endgame won";
   $("#stk-badge").hidden = true;
   s.classList.remove("bump");
-  let done = false, t = null;
+  let done = false;
   const go = () => {
-    if (done) return; done = true; clearTimeout(t);
-    s.removeEventListener("click", go); removeEventListener("keydown", go, true);
+    if (done || G.flipping) return; done = true;   // not while it's still spinning in
+    document.removeEventListener("click", go, true); removeEventListener("keydown", go, true);
     flip(() => { s.classList.remove("show"); toRes(); });   // one flip: streak out, result in
   };
   flip(() => {
@@ -179,9 +178,7 @@ function showStreak(o, toRes){
     void s.offsetWidth; s.classList.toggle("bump", o.streakUp && many);   // the streak number grows for a moment
     s.focus();
   });
-  const reached = o.winsUp && o.dw && milestones(o.dw.n).got === o.dw.n;
-  t = setTimeout(go, STREAK_MS + 2 * 320 + (reached ? NEW_BADGE_MS - 600 : 0));   // + the flip in (two halves, FLIP_MS)
-  s.addEventListener("click", go); addEventListener("keydown", go, true);
+  document.addEventListener("click", go, true); addEventListener("keydown", go, true);   // a tap anywhere on the page
 }
 
 /* =====================================================================
