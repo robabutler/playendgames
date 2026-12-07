@@ -37,10 +37,14 @@ export function showEnd(c){
   const nd = $("#end-nudge"); if (nd) nd.hidden = true;   // the account nudge only shows after sharing (v3.18)
 
   // Streak (no full stop at the end)
+  const was = readStreak();
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
   saveTry(false);                // to the account, if signed in (js/cloud.js)
   const sr = readStreak();
+  // The streak went up today (v4.9): played yesterday too, so the streak screen spins in first.
+  // From 2 days, as the start screen's greeting; once a day (recordPlay only counts the first game)
+  const up = sr.n >= 2 && sr.n > was.n && sr.last !== was.last ? sr.n : 0;
   $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
 
   // Result and reason (no full stop at the end of the reason line)
@@ -71,7 +75,33 @@ export function showEnd(c){
 
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
-  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) flip(() => { box.classList.add("show"); $("#endshare").focus(); }); }, 900);
+  const toRes = () => { box.classList.add("show"); $("#endshare").focus(); };
+  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) { if (up) showStreak(up, toRes); else flip(toRes); } }, 900);
+}
+
+/* =====================================================================
+   8b. STREAK SCREEN  (from v4.9)
+   When a game puts the streak up (you played yesterday too), the screen spins round to
+   "You're on a 7 day streak" for STREAK_MS, then spins round again to the result screen.
+   A tap or a key goes straight on. Once a day: the streak only goes up with the first game.
+   ===================================================================== */
+export const STREAK_MS = 2400;   // how long it stays, after it has spun in
+function showStreak(n, toRes){
+  const s = $("#streak");
+  $("#stk-n").textContent = n;
+  $("#stk-t").textContent = "You’re on a " + n + " day streak";
+  $("#stk-m").textContent = "Come back tomorrow for day " + (n + 1);
+  // The week's dots: the last seven days of the streak, today's last (it pops in)
+  $("#stk-dots").innerHTML = Array.from({length: 7}, (_, i) => `<i class="${i >= 7 - Math.min(n, 7) ? "on" : ""}${i === 6 ? " now" : ""}"></i>`).join("");
+  let done = false, t = null;
+  const go = () => {
+    if (done) return; done = true; clearTimeout(t);
+    s.removeEventListener("click", go); removeEventListener("keydown", go, true);
+    flip(() => { s.classList.remove("show"); toRes(); });   // one flip: streak out, result in
+  };
+  flip(() => { s.classList.remove("pop"); s.classList.add("show"); void s.offsetWidth; s.classList.add("pop"); s.focus(); });
+  t = setTimeout(go, STREAK_MS + 2 * 320);   // + the flip in (two halves, FLIP_MS)
+  s.addEventListener("click", go); addEventListener("keydown", go, true);
 }
 
 /* =====================================================================

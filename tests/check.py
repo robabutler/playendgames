@@ -454,6 +454,45 @@ def level_badges(browser, url):
     ctx.close()
 
 
+# Streak screen (v4.9): when a game puts the streak up, "You're on a 4 day streak" spins in, then
+# the result screen; a second game the same day goes straight to the result. Phone size.
+def streak_screen(browser, url):
+    import datetime, json
+    name = "streak screen"
+    t = datetime.date.today(); y = t - datetime.timedelta(days=1)
+    row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
+           "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page(); page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
+              body=json.dumps([row]) if "/rest/v1/positions" in route.request.url and "daily_date=not.is.null" in route.request.url else "[]"))
+    streak = json.dumps({"n": 3, "last": y.isoformat()})
+    ctx.add_init_script('if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(streak) + '); }')
+    try:
+        page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        page.click("#st-play"); page.wait_for_timeout(500)
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2200)
+        shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.is_visible("#end")
+        page.screenshot(path=str(OUT / "streak-phone.png"))
+        dots = page.eval_on_selector_all("#stk-dots i.on", "els => els.length")
+        record(shown and dots == 4 and "day 5" in page.inner_text("#stk-m"), "streak: the streak screen spins in when the streak goes up (v4.9)",
+               f"shown {shown}, number {page.inner_text('#stk-n')!r}, dots {dots}, {page.inner_text('#stk-m')!r}")
+        page.wait_for_timeout(3200)
+        record(page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
+               "streak: then spins round to the result screen by itself", f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+        page.click("#endagain"); page.wait_for_timeout(1200)
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2600)
+        record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: a second game the same day goes straight to the result",
+               f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+    except Exception as e:
+        record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, "play: " + name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
 # Clock warnings (v4.4): the figure turns red from 1:00; the phone buzzes twice at 1:00, once at
 # 0:50 … 0:10, then every 2 seconds. navigator.vibrate is stood in for to count the buzzes.
 def clock_warnings(browser, url):
@@ -727,6 +766,7 @@ def main():
         play_throughs(browser, new_url)
         position_card(browser, new_url)
         level_badges(browser, new_url)
+        streak_screen(browser, new_url)
         clock_warnings(browser, new_url)
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
