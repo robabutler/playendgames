@@ -432,10 +432,14 @@ def level_badges(browser, url):
         page.screenshot(path=str(OUT / "level-start-phone.png"))
         page.click("#st-play"); page.wait_for_timeout(500)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
-        record(page.is_visible("#endbox #end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
-               "level: the result screen shows the level badge in the box", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
-        record(page.evaluate("document.querySelector('#end-lvl').getBoundingClientRect().bottom <= document.querySelector('#endbox .plus').getBoundingClientRect().top"),
-               "level: the badge sits above +rating (v4.4)")
+        # v4.13: the badge is in the Show more part (hidden while folded), below the figures
+        folded_hidden = not page.is_visible("#endbox #end-lvl")
+        if page.inner_text("#more-lb").strip() == "Show more": page.click("#more-tog"); page.wait_for_timeout(200)
+        record(folded_hidden and page.is_visible("#endbox #end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
+               "level: the level badge is in Show more on the result screen (v4.13)", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
+        record(page.evaluate("document.querySelector('#end-lvl').getBoundingClientRect().top >= document.querySelector('#endbox .irow').getBoundingClientRect().bottom"),
+               "level: the badge sits below the figures, above the move ratings (v4.13)")
+        page.click("#more-tog"); page.wait_for_timeout(200)   # folded again, as the next checks expect
         # "Show more" (v4.4): pills folded away, colour bar showing; tap to open, remembered
         segs = page.eval_on_selector_all("#more-bar i", "els => els.length")
         record(not page.is_visible("#tally") and page.is_visible("#more-tog") and segs >= 1
@@ -503,7 +507,12 @@ def streak_screen(browser, url):
         page.screenshot(path=str(OUT / "streak-new-badge-phone.png"))
         page.wait_for_timeout(2600)
         stays = page.is_visible("#streak") and not page.is_visible("#end")
+        lg1 = page.evaluate("JSON.stringify(document.querySelector('#streak .logo').getBoundingClientRect())")
         page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
+        lg2 = page.evaluate("JSON.stringify(document.querySelector('#end .logo').getBoundingClientRect())")
+        a, b = json.loads(lg1), json.loads(lg2)
+        record(abs(a["top"] - b["top"]) < 1 and abs(a["left"] - b["left"]) < 1 and abs(a["width"] - b["width"]) < 1,
+               "streak: the logo is in the same place as on the result screen (v4.13)", f"streak {a['left']:.1f},{a['top']:.1f} result {b['left']:.1f},{b['top']:.1f}")
         record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
                "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
         # v4.11: "4 days" on the result screen opens the streak screen again; a tap goes back
@@ -589,6 +598,7 @@ def flip_no_jump(browser, url):
 def clock_warnings(browser, url):
     name = "clock warnings"
     page = open_page(browser, url, 390, 844, stockfish=True)
+    page.evaluate("() => { window.__final = 0; new MutationObserver(() => { if (document.querySelector('#clock').hasAttribute('data-final')) window.__final++; }).observe(document.querySelector('#clock'), {attributes: true}); }")
     page.evaluate("() => { window.__buzz = []; navigator.vibrate = p => { window.__buzz.push([Math.ceil((PE.G.limit * 1000 - (Date.now() - PE.G.t0)) / 1000), p]); return true; }; }")
     try:
         if page.is_visible("#howto"):
@@ -613,6 +623,8 @@ def clock_warnings(browser, url):
         marks = [b[0] for b in got]
         record(marks == [60, 50, 10, 8, 6, 4, 2] and isinstance(got[0][1], list) and not isinstance(got[1][1], list),
                "clock: buzzes twice at 1:00, then at 0:50, 0:10 and every 2 seconds", str(got))
+        record(app(page, "G.pulses") == 8 and page.evaluate("window.__final") > 0,
+               "clock: the figure pulses at each mark (twice at 1:00) and glows in the last 10 s (v4.13)", f"pulses {app(page, 'G.pulses')}, glow seen {page.evaluate('window.__final')}")
         page.wait_for_timeout(1500)
         record(page.is_visible("#end") and "Time ran out" in page.inner_text("#endd"), "clock: the game ends on time",
                f"{page.inner_text('#clk')} {app(page, 'G.timeUp')} end shown {page.is_visible('#end')} {page.inner_text('#endd')!r}")

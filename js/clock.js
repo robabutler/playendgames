@@ -66,15 +66,31 @@ export function tick(){
     const left = Math.max(0, Math.ceil((G.limit * 1000 - ms) / 1000));
     $("#clk").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
     if (left <= CLOCK_LOW && G.t0 !== null) $("#clock").dataset.low = ""; else delete $("#clock").dataset.low;
+    // Soft red glow round the Time box in the last 10 seconds, while the clock runs (v4.13)
+    if (left <= 10 && G.t0 !== null && G.tEnd === null) $("#clock").dataset.final = ""; else delete $("#clock").dataset.final;
     // Time warning buzz: once per mark, only while the clock is running (not paused or before the first move)
     if (left > BUZZ_AT[0]) G.buzzed = null;
     else if (G.t0 !== null && G.tEnd === null && G.buzzed !== left && BUZZ_AT.includes(left)) {
       G.buzzed = left; buzz(left === BUZZ_AT[0] ? 2 : 1);
+      pulse(left === BUZZ_AT[0] ? 2 : 1);   // and the figure pulses, which you can see on an iPhone too (v4.13)
     }
     return;
   }
-  delete $("#clock").dataset.low;
+  delete $("#clock").dataset.low; delete $("#clock").dataset.final;
   const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = String(s % 60).padStart(2, "0");
   $("#clk").textContent = s ? (h ? h + ":" + String(m).padStart(2, "0") + ":" : m + ":") + sec : "–";
 }
 setInterval(tick, 100);   // update the clock ten times a second
+
+/* Clock pulse (v4.13): at each buzz mark the figure grows to about 1.3x and flashes a stronger
+   red for about 0.3 s (twice at 1:00), as the iPhone can't buzz from Safari. With reduce
+   motion on, it only flashes. G.pulses counts them (for the automatic checks). */
+export const PULSE_GAP_MS = 380;
+function pulse(times){
+  const el = $("#clk");
+  for (let i = 0; i < times; i++) setTimeout(() => {
+    el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
+    G.pulses = (G.pulses || 0) + 1;
+  }, i * PULSE_GAP_MS);
+}
+$("#clk").addEventListener("animationend", e => e.target.classList.remove("pulse"));
