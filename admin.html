@@ -11,6 +11,9 @@
   - From v3.13: the list also has daily positions with no date yet; the position's fields show
     under the board to change and save (js/admin.js); ＋ opens Set up a position, where "New
     daily position" adds one.
+  - From v4.7: a row of buttons under the list – Confirm (filled once confirmed; the badge is
+    how many positions from today on are still Provisional), Edit, Save, Play, Show solution,
+    Delete (asks first) and Next day. They act on the position under the board (js/admin.js).
   - The list and the game talk with messages (js/testmode.js has the details).
 -->
 <html lang="en-GB">
@@ -22,10 +25,10 @@
 <title>Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
-@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=4.6) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=4.6) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=4.6) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=4.6) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=4.7) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=4.7) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=4.7) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=4.7) format("woff")}
 /* The same colours as the game (style.css) */
 :root{--bg:#E6EAEE;--panel:#F5F7F9;--ink:#1B2733;--muted:#5A6B7B;--line:#C3CCD5;--accent:#24507A;--onaccent:#fff}
 /* Dark: as the device, unless Appearance in Settings says Light or Dark (data-theme, from v3.16) */
@@ -47,9 +50,27 @@ button{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radi
 .home{flex:none;display:grid;place-items:center;width:40px;height:40px;box-sizing:border-box;border:1px solid var(--accent);border-radius:10px;color:var(--accent);order:3}
 .home:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pick{order:2}
-.info{order:4}
-@media (max-width:640px){.home{order:1;margin-left:auto}.pick{flex-basis:100%}}
+.info{order:5}
+@media (max-width:640px){.home{order:1;margin-left:auto}.pick{flex-basis:100%}.tools{max-width:none}}
 .info{flex-basis:100%;margin:0;font-size:.8rem;color:var(--muted);min-height:1.1em}
+.info.bad{color:#c62828;font-weight:600}
+/* The buttons row (v4.7): the position under the board */
+.tools{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;max-width:520px}
+.tools button{position:relative;width:auto;height:44px;display:grid;place-items:center;color:var(--accent);padding:0}
+.tools button svg{width:24px;height:24px}
+.tools button:disabled{opacity:.35;cursor:default}
+.tools #t-del{color:#c62828}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tools #t-del{color:#ef8a80}}
+:root[data-theme="dark"] .tools #t-del{color:#ef8a80}
+.tools .on .tick-bg{fill:currentColor}
+.tools .on .tick{stroke:var(--onaccent)}
+.badge{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;border:2px solid var(--panel);border-radius:999px;background:var(--accent);color:var(--onaccent);font:700 .68rem/16px Inter,system-ui,sans-serif;text-align:center}
+.badge[hidden]{display:none}
+.ask{order:4;flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:.85rem;font-weight:600}
+.ask[hidden]{display:none}
+.ask span{flex:1 1 200px}
+.ask button{width:auto;height:36px;padding:0 14px;font-size:.85rem}
+.ask .yes{background:#c62828;border-color:#c62828;color:#fff}
 /* The game, below the bar */
 iframe{flex:1;width:100%;border:0;display:block}
 </style>
@@ -65,6 +86,17 @@ iframe{flex:1;width:100%;border:0;display:block}
     <button id="reload" type="button" aria-label="Reload the list" title="Reload the list">↻</button>
     <button id="add" type="button" aria-label="New daily position" title="New daily position: set it up on the board">＋</button>
   </div>
+  <!-- The buttons row (v4.7): act on the position under the board -->
+  <div class="tools" role="toolbar" aria-label="Position">
+    <button id="t-conf" type="button" aria-label="Confirm" title="Confirm" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg><span class="badge" id="t-count" hidden></span></button>
+    <button id="t-edit" type="button" aria-label="Edit position" title="Edit position (the pieces)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V13"/><path d="M17.6 3.6a2.1 2.1 0 0 1 3 3L12 15.2l-4 1 1-4z"/></svg></button>
+    <button id="t-save" type="button" aria-label="Save" title="Save" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h10.8L20 7.7v10.8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M8 4v4.5h7V4"/><path d="M7.5 20v-6h9v6"/></svg></button>
+    <button id="t-play" type="button" aria-label="Play" title="Play from the start" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.8-3.5z" fill="currentColor"/></svg></button>
+    <button id="t-sol" type="button" aria-label="Show solution" title="Show solution (the engine plays both sides)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg></button>
+    <button id="t-del" type="button" aria-label="Delete" title="Delete" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+    <button id="t-next" type="button" aria-label="Next day" title="Next day" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <p class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="yes" id="ask-yes" type="button">Delete</button><button id="ask-no" type="button">Cancel</button></p>
   <p class="info" id="info" aria-live="polite"></p>
 </div>
 <iframe id="game" src="./?test" title="Game (test mode)"></iframe>
@@ -73,6 +105,10 @@ iframe{flex:1;width:100%;border:0;display:block}
 (function(){
   const sel = document.getElementById("pos"), info = document.getElementById("info"), game = document.getElementById("game");
   let list = [], pick = null;   // pick: a position ID to select once the list arrives (after a save)
+  let note = "";   // shown before the next position's line (after a delete, v4.7)
+  let loadPick = false;   // …and play it (after a delete: the next one, v4.7)
+  let state = {shown: false};   // what's under the board (js/admin.js), for the buttons (v4.7)
+  const T = id => document.getElementById(id);
   const send = m => game.contentWindow && game.contentWindow.postMessage(m, location.origin);
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
   const day = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
@@ -82,16 +118,18 @@ iframe{flex:1;width:100%;border:0;display:block}
     "failed": "Couldn’t load the positions. Check you’re online and tap ↻."
   };
   function describe(p){
+    info.classList.remove("bad");
     if (!p) { info.textContent = ""; return; }
     const by = p.source || (p.set_by_name ? "Set up by " + p.set_by_name : "");
-    info.textContent = p.id + (by ? " · " + by : "") + " · nothing is saved while testing";
+    info.textContent = note + p.id + (by ? " · " + by : "") + " · nothing is saved while testing";
   }
   function fill(positions, today){
     list = positions;
-    if (!list.length) { sel.innerHTML = "<option>No positions from today on</option>"; sel.disabled = true; info.textContent = ""; return; }
+    count();
+    if (!list.length) { sel.innerHTML = "<option>No positions from today on</option>"; sel.disabled = true; info.textContent = ""; buttons(); return; }
     sel.innerHTML = '<option value="">Choose a position to test…</option>' + list.map((p, i) => {
       const when = !p.daily_date ? "No date" : p.daily_date === today ? "Today" : day(p.daily_date);
-      const label = when + " · " + (p.title || p.id) + (p.difficulty ? " · " + cap(p.difficulty) : "");
+      const label = (p.status === "provisional" ? "○ " : "") + when + " · " + (p.title || p.id) + (p.difficulty ? " · " + cap(p.difficulty) : "");
       return '<option value="' + i + '">' + label.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]) + "</option>";
     }).join("");
     sel.disabled = false;
@@ -100,27 +138,74 @@ iframe{flex:1;width:100%;border:0;display:block}
     if (pick) {   // after a save: select it again (its fields stay under the board)
       const i = list.findIndex(p => p.id === pick);
       pick = null;
-      if (i >= 0) { sel.value = String(i); describe(list[i]); }
+      if (i >= 0) { sel.value = String(i); if (loadPick) load(); else describe(list[i]); }
     }
+    loadPick = false;
+    buttons();
   }
+  // The buttons row (v4.7)
+  function count(){   // positions from today on still Provisional
+    const n = list.filter(p => p.status === "provisional").length, b = T("t-count");
+    b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n;
+    T("t-conf").setAttribute("aria-label", "Confirm" + (n ? " (" + n + " not confirmed yet)" : ""));
+  }
+  function buttons(){
+    const s = state, has = !!s.shown, saved = has && !!s.id;
+    const c = T("t-conf"), on = saved && s.status === "confirmed";
+    c.disabled = !saved; c.classList.toggle("on", on); c.setAttribute("aria-pressed", on ? "true" : "false");
+    c.title = on ? "Confirmed" : saved ? "Confirm this position" : "Confirm";
+    T("t-edit").disabled = !has || s.used;
+    T("t-save").disabled = !has;
+    T("t-play").disabled = !has;
+    T("t-sol").disabled = !has;
+    T("t-del").disabled = !saved || s.used;
+    T("t-next").disabled = !list.length || sel.disabled || +sel.value >= list.length - 1 && sel.value !== "";
+  }
+  function load(){
+    const p = list[+sel.value];
+    if (sel.value === "" || !p) { describe(null); return; }
+    send({type: "pe-test-load", fen: p.fen, position: p});
+    describe(p);
+  }
+  const ask = T("ask");
+  function closeAsk(){ ask.hidden = true; }
+  T("t-conf").addEventListener("click", () => send({type: "pe-test-do", action: "confirm"}));
+  for (const [id, a] of [["t-edit", "edit"], ["t-save", "save"], ["t-play", "play"], ["t-sol", "solution"]])
+    T(id).addEventListener("click", () => { closeAsk(); send({type: "pe-test-do", action: a}); });
+  T("t-del").addEventListener("click", () => {
+    if (!state.id) return;
+    T("ask-t").textContent = "Delete " + state.id + "? This can’t be undone.";
+    ask.hidden = false; T("ask-no").focus();
+  });
+  T("ask-no").addEventListener("click", () => { closeAsk(); T("t-del").focus(); });
+  T("ask-yes").addEventListener("click", () => {
+    closeAsk();
+    const i = list.findIndex(p => p.id === state.id), nx = list[i + 1] || list[i - 1];
+    pick = nx ? nx.id : null; loadPick = !!nx;   // then play the next one
+    send({type: "pe-test-do", action: "delete"});
+  });
+  T("t-next").addEventListener("click", () => {
+    closeAsk();
+    const i = sel.value === "" ? -1 : +sel.value;
+    if (i + 1 >= list.length) return;
+    sel.value = String(i + 1); load(); buttons();
+  });
   // Messages from the game (js/testmode.js)
   addEventListener("message", e => {
     if (e.source !== game.contentWindow || e.origin !== location.origin) return;
     const m = e.data || {};
     if (m.type === "pe-test-saved") { pick = m.id; send({type: "pe-test-list"}); return; }
+    if (m.type === "pe-test-deleted") { note = "Deleted " + m.id + ". "; if (!pick) sel.value = ""; send({type: "pe-test-list"}); return; }
+    if (m.type === "pe-test-state") { state = m; if (!m.shown) closeAsk(); buttons(); return; }
+    if (m.type === "pe-test-say") { info.textContent = m.text || ""; info.classList.toggle("bad", !!m.bad); return; }
     if (m.type !== "pe-test-list") return;
-    if (m.error) { sel.innerHTML = "<option>No positions</option>"; sel.disabled = true; info.textContent = msg[m.error] || msg.failed; return; }
+    if (m.error) { list = []; count(); sel.innerHTML = "<option>No positions</option>"; sel.disabled = true; info.textContent = msg[m.error] || msg.failed; buttons(); return; }
     fill(m.positions || [], m.today);
   });
-  sel.addEventListener("change", () => {
-    const p = list[+sel.value];
-    if (sel.value === "" || !p) { describe(null); return; }
-    send({type: "pe-test-load", fen: p.fen, position: p});
-    describe(p);
-  });
+  sel.addEventListener("change", () => { closeAsk(); load(); buttons(); });
   document.getElementById("add").addEventListener("click", () => { sel.value = ""; describe(null); send({type: "pe-test-new"}); });
   document.getElementById("reload").addEventListener("click", () => {
-    sel.disabled = true; sel.innerHTML = "<option>Loading positions…</option>"; info.textContent = "";
+    closeAsk(); sel.disabled = true; sel.innerHTML = "<option>Loading positions…</option>"; info.textContent = ""; buttons();
     send({type: "pe-test-list"});
   });
 })();
