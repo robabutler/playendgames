@@ -566,7 +566,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak{position:fixed;inset:0;min-height:100vh;min-height:100dvh;box-sizing:border-box;z-index:55;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center;cursor:pointer;outline:none}
 #streak.show{display:flex}
 #streak .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}   /* the logo at the same place as on the result screen (v4.13) */
-#streak .logo{margin-bottom:28px}
+#streak .lg-tag{margin-bottom:26px}   /* the logo and its line as on the result screen (v4.14) */
 #streak .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #streak .stk-streak[hidden],#streak .stk-won[hidden],#streak .stk-badge[hidden]{display:none}
 #streak .stk-a,#streak .stk-b{margin:0;font:400 1.5rem/1.2 Inter,system-ui,sans-serif}
@@ -584,3 +584,4 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 @keyframes stk-seg{to{stroke-dashoffset:0}}
 @keyframes stk-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){#streak.bump .stk-n,#streak .stk-badge.pop #stk-svg{animation:none}#streak .seg-new{animation:none;stroke-dashoffset:0}}
+.pd-board .mb img{cursor:pointer}   /* tap a White piece to start playing (v4.14) */
