@@ -349,9 +349,9 @@ def position_card(browser, url):
         record(badges == ["master", "rating tonight", "not rated"],
                "my endgames: level badges on the tiles (v4.5)", str(badges))
         rings = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
-        record([r[0] for r in rings] == ["U1234569", "U1234568", "U1234567"]
-               and [r[1] for r in rings] == ["prog st0", "prog st1", "prog st4"],
-               "my endgames: progress rings, sorted New first and Mastered last (v4.6)", str(rings))
+        record([r[0] for r in rings] == ["U1234567", "U1234568", "U1234569"]
+               and [r[1] for r in rings] == ["prog st4", "prog st1", "prog st0"],
+               "my endgames: progress rings; sorted by difficulty, not rated yet last (v4.14)", str(rings))
         stages = page.evaluate("""async () => { const m = await import('./js/favourites.js');
             return [null, {tries: 1, wins: 0, wins_in_row: 0}, {tries: 3, wins: 0, wins_in_row: 0},
                     {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3}].map(m.stageOf); }""")
@@ -390,6 +390,16 @@ def position_card(browser, url):
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
                "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))
+        # v4.14: tapping one of White's pieces on the card's board starts the game with it picked up
+        if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
+        page.click("#end-home"); page.wait_for_timeout(1200)
+        page.click("#st-alt"); page.wait_for_timeout(500)
+        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
+        page.click("#pd-board .mb > i:nth-child(57)"); page.wait_for_timeout(700)   # a1: White's rook
+        picked = not page.is_visible("#pd") and app(page, "G.sel") == "a1"
+        page.click('[data-sq="a8"]'); page.wait_for_timeout(1500)
+        record(picked and app(page, "G.chess.in_checkmate()"),
+               "play: tapping a piece on the card's board starts the game, no Play needed (v4.14)", f"picked {picked}, sel {app(page, 'G.sel')}")
     except Exception as e:
         record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -508,12 +518,13 @@ def streak_screen(browser, url):
         page.wait_for_timeout(2600)
         stays = page.is_visible("#streak") and not page.is_visible("#end")
         lg1 = page.evaluate("JSON.stringify(document.querySelector('#streak .logo').getBoundingClientRect())")
+        record(page.inner_text("#streak .lg-tag").strip() == "MASTER THE FINISH · DAILY", "streak: the full logo, with its line (v4.14)", page.inner_text("#streak .lg-tag"))
         page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
         lg2 = page.evaluate("JSON.stringify(document.querySelector('#end .logo').getBoundingClientRect())")
         a, b = json.loads(lg1), json.loads(lg2)
         record(abs(a["top"] - b["top"]) < 1 and abs(a["left"] - b["left"]) < 1 and abs(a["width"] - b["width"]) < 1,
                "streak: the logo is in the same place as on the result screen (v4.13)", f"streak {a['left']:.1f},{a['top']:.1f} result {b['left']:.1f},{b['top']:.1f}")
-        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
+        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "on a 4 day streak" in page.inner_text("#ende"),
                "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
         # v4.11: "4 days" on the result screen opens the streak screen again; a tap goes back
         page.click("#ende-n"); page.wait_for_timeout(1200)
