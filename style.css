@@ -559,11 +559,19 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak .stk-dots{display:flex;gap:10px;margin:26px 0 18px}
 #streak .stk-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);box-sizing:border-box}
 #streak .stk-dots i.on{background:var(--accent)}
-#streak .stk-m{margin:0;font:600 1rem/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
+#streak .stk-badge{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px}
+#streak .stk-badge[hidden]{display:none}
+#streak .bdg{display:flex;align-items:center;justify-content:center;width:84px;height:84px;box-sizing:border-box;border:3px solid var(--accent);border-radius:50%;background:var(--panel);font:800 1.9rem/1 Inter,system-ui,sans-serif;letter-spacing:-.04em;color:var(--ink)}
+#streak .bdg b{font-weight:800}
+#streak .bdg i{font-style:normal;font-weight:800;color:var(--accent)}
+#streak .bdg.none{border-style:dashed;border-color:var(--line);color:var(--muted)}   /* no badge yet: the first one (5+) to aim for */
+#streak .bdg.none i{color:var(--muted)}
+#streak .stk-badge p{margin:0;font:600 1rem/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
+#streak .stk-badge.fresh .bdg{animation:stk-pop .6s cubic-bezier(.2,1.4,.4,1) 1.2s both}
 #streak .stk-tap{margin:22px 0 0;font:400 .85rem/1 Inter,system-ui,sans-serif;color:var(--muted)}
 /* The number and today's dot pop in once the screen has spun round */
 #streak.pop .stk-n{animation:stk-pop .55s cubic-bezier(.2,1.4,.4,1) .5s both}
 #streak.pop .stk-dots i.now{animation:stk-dot .45s ease-out 1s both}
 @keyframes stk-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes stk-dot{0%{transform:scale(0)}70%{transform:scale(1.5)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){#streak.pop .stk-n,#streak.pop .stk-dots i.now{animation:none}}
+@media (prefers-reduced-motion:reduce){#streak.pop .stk-n,#streak.pop .stk-dots i.now,#streak .stk-badge.fresh .bdg{animation:none}}

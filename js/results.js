@@ -14,6 +14,7 @@ import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
+import { rest, signedIn } from "./account.js";
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
 const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
@@ -76,7 +77,10 @@ export function showEnd(c){
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
   const toRes = () => { box.classList.add("show"); $("#endshare").focus(); };
-  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) { if (up) showStreak(up, toRes); else flip(toRes); } }, 900);
+  // Daily wins badge on the streak screen (v4.9): wins before today from the account, plus this one
+  const wonDaily = t === "Win" && G.fen0 === TODAY.fen && TODAY.saved;
+  const wins = up ? dailyWins(wonDaily) : null;
+  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) { if (up) showStreak(up, toRes, wins, wonDaily); else flip(toRes); } }, 900);
 }
 
 /* =====================================================================
@@ -85,12 +89,42 @@ export function showEnd(c){
    "You're on a 7 day streak" for STREAK_MS, then spins round again to the result screen.
    A tap or a key goes straight on. Once a day: the streak only goes up with the first game.
    ===================================================================== */
-export const STREAK_MS = 2400;   // how long it stays, after it has spun in
-function showStreak(n, toRes){
+export const STREAK_MS = 2400;
+
+/* Daily wins badge (v4.9), under the streak: how many daily positions you've won on their day,
+   like parkrun's milestones, so it never goes back to 0. Badges at 5, 10, 25, then every 25
+   (50, 75, 100 …), shown as "10+" with the logo's +. Signed in only (the count comes from the
+   account: my_daily_wins in the database); hidden if it can't be fetched. */
+export function milestones(w){
+  const at = m => m < 5 ? 5 : m < 10 ? 10 : m < 25 ? 25 : (Math.floor(m / 25) + 1) * 25;   // the next one after m
+  let got = 0;
+  for (let m = 5; m <= w; m = at(m)) got = m;
+  return {got, next: at(w)};
+}
+function dailyWins(wonDaily){
+  if (PE_TEST || !signedIn()) return null;
+  const today = TODAY.saved ? TODAY.day : null;
+  return rest("rpc/my_daily_wins", {method: "POST", body: {p_before: today || new Date().toISOString().slice(0, 10)}})
+    .then(n => typeof n === "number" ? n + (wonDaily ? 1 : 0) : null)
+    .catch(() => null);
+}
+function drawBadge(w, wonDaily){
+  const {got, next} = milestones(w), b = $("#stk-badge");
+  const fresh = wonDaily && got && got === w;   // reached a badge with this win
+  const wl = w === 1 ? "1 daily win" : w + " daily wins";
+  b.querySelector(".bdg").classList.toggle("none", !got);
+  $("#stk-bn").textContent = got || 5;
+  $("#stk-bl").textContent = fresh ? "New badge! " + wl : wl + " · " + (next - w) + " more to " + next + "+";
+  b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + $("#stk-bl").textContent);
+  b.classList.toggle("fresh", !!fresh);
+  b.hidden = false;
+}   // how long it stays, after it has spun in
+function showStreak(n, toRes, wins, wonDaily){
   const s = $("#streak");
   $("#stk-n").textContent = n;
   $("#stk-t").textContent = "You’re on a " + n + " day streak";
-  $("#stk-m").textContent = "Come back tomorrow for day " + (n + 1);
+  $("#stk-badge").hidden = true;
+  if (wins) wins.then(w => { if (w != null) drawBadge(w, wonDaily); });
   // The week's dots: the last seven days of the streak, today's last (it pops in)
   $("#stk-dots").innerHTML = Array.from({length: 7}, (_, i) => `<i class="${i >= 7 - Math.min(n, 7) ? "on" : ""}${i === 6 ? " now" : ""}"></i>`).join("");
   let done = false, t = null;

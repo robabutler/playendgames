@@ -466,10 +466,15 @@ def streak_screen(browser, url):
     page = ctx.new_page(); page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     ctx.route("**/stockfish-*", lambda route: route.abort())
-    ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
-              body=json.dumps([row]) if "/rest/v1/positions" in route.request.url and "daily_date=not.is.null" in route.request.url else "[]"))
+    def supabase(route):
+        u = route.request.url
+        body = (json.dumps([row]) if "/rest/v1/positions" in u and "daily_date=not.is.null" in u
+                else "9" if "/rest/v1/rpc/my_daily_wins" in u else "[]")   # 9 daily wins before today (v4.9 badge)
+        route.fulfill(status=200, content_type="application/json", body=body)
+    ctx.route("**/*.supabase.co/**", supabase)
     streak = json.dumps({"n": 3, "last": y.isoformat()})
-    ctx.add_init_script('if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(streak) + '); }')
+    ctx.add_init_script('if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(streak) + '); '
+        + 'localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1", expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"})); }')
     try:
         page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
         page.click("#st-play"); page.wait_for_timeout(500)
@@ -477,8 +482,11 @@ def streak_screen(browser, url):
         shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.is_visible("#end")
         page.screenshot(path=str(OUT / "streak-phone.png"))
         dots = page.eval_on_selector_all("#stk-dots i.on", "els => els.length")
-        record(shown and dots == 4 and "day 5" in page.inner_text("#stk-m"), "streak: the streak screen spins in when the streak goes up (v4.9)",
-               f"shown {shown}, number {page.inner_text('#stk-n')!r}, dots {dots}, {page.inner_text('#stk-m')!r}")
+        record(shown and dots == 4, "streak: the streak screen spins in when the streak goes up (v4.9)",
+               f"shown {shown}, number {page.inner_text('#stk-n')!r}, dots {dots}")
+        bl = page.inner_text("#stk-bl") if page.is_visible("#stk-badge") else "hidden"
+        record(page.inner_text("#stk-bn") == "10" and bl == "New badge! 10 daily wins",
+               "streak: daily wins badge 10+ when today's win reaches it (v4.9)", f"badge {page.inner_text('#stk-bn')!r}, line {bl!r}")
         page.wait_for_timeout(3200)
         record(page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
                "streak: then spins round to the result screen by itself", f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
