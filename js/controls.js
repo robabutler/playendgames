@@ -2,7 +2,7 @@
    Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { longDay, tileBadge } from "./level.js";
+import { longDay, progressRing, tileBadge } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -189,7 +189,8 @@ const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stro
 function favTile(o){
   const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
   // Level badge above the board (v4.5): "Master", or "Rating tonight" / "Not rated"
-  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${tileBadge(o.level, o.made)}${miniBoard(o.fen)}`
+  // and your progress ring top right (v4.6)
+  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${tileBadge(o.level, o.made)}${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}`
     + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title" title="Edit title">${PENCIL}</span>` : "")
     + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;
@@ -198,8 +199,11 @@ function fillPick(){
   const favs = favourites();
   $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
-    + favs.map(favTile).join("");
+    + byStage(favs).map(favTile).join("");
 }
+// Order of the tiles (v4.6): New, Started, Learning, Winning, Mastered; newest favourite first
+// within each. Without progress (database not ready) they stay newest first.
+const byStage = favs => favs.map((o, i) => [o, i]).sort((a, b) => ((a[0].stage ?? 0) - (b[0].stage ?? 0)) || a[1] - b[1]).map(x => x[0]);
 // The pencil: swap the tile for a box to type the new title (Save or Cancel)
 function editTitle(id){
   const o = favourites().find(x => x.id === id), old = $(`#pick-grid .pk[data-id="${CSS.escape(id)}"]`);
