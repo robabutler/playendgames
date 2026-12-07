@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=4.8" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=4.9" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=4.8">
+<link rel="stylesheet" href="style.css?v=4.9">
 </head>
 
 <body>
@@ -404,6 +404,29 @@
 </div>
 
 <!-- =====================================================================
+     STREAK SCREEN (from v4.9): spins in before the result screen when a game puts the
+     streak up, then spins round to the result (js/results.js, showStreak). Tap to go on.
+     ===================================================================== -->
+<div id="streak" role="dialog" aria-modal="true" aria-labelledby="stk-t" tabindex="-1">
+  <div class="card">
+    <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+    <h2 class="sr" id="stk-t"></h2>   <!-- "You're on a 7 day streak", for screen readers -->
+    <div class="stk-streak" id="stk-streak" aria-hidden="true">
+      <p class="stk-a">You’re on a</p>
+      <p class="stk-n" id="stk-n"></p>   <!-- grows for a moment when the streak goes up -->
+      <p class="stk-b">day streak</p>
+    </div>
+    <p class="stk-won" id="stk-won" aria-hidden="true" hidden>Today’s endgame won</p>   <!-- in place of a 1-day streak -->
+    <!-- Daily wins badge (v4.9): shield in a ring of segments, one per win to the next badge; signed in only -->
+    <div class="stk-badge" id="stk-badge" role="img" hidden>
+      <span id="stk-svg" aria-hidden="true"></span>
+      <p id="stk-bl" aria-hidden="true"></p>   <!-- "18 daily wins · 7 more to 25+" -->
+    </div>
+    <p class="stk-tap" aria-hidden="true">Tap to see your result</p>
+  </div>
+</div>
+
+<!-- =====================================================================
      ABOUT SCREEN (opened from the start screen or the options panel)
      Version, credits, and the full licence texts the credits require.
      ===================================================================== -->
@@ -526,7 +549,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=4.8"></script>
+<script src="chess.js?v=4.9"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -535,7 +558,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "4.8" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "4.9" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -553,33 +576,33 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=4.8",
-    "./js/app.js": "./js/app.js?v=4.8",
-    "./js/dom.js": "./js/dom.js?v=4.8",
-    "./js/pieces.js": "./js/pieces.js?v=4.8",
-    "./js/positions.js": "./js/positions.js?v=4.8",
-    "./js/state.js": "./js/state.js?v=4.8",
-    "./js/screen.js": "./js/screen.js?v=4.8",
-    "./js/clock.js": "./js/clock.js?v=4.8",
-    "./js/moves.js": "./js/moves.js?v=4.8",
-    "./js/engine.js": "./js/engine.js?v=4.8",
-    "./js/analysis.js": "./js/analysis.js?v=4.8",
-    "./js/results.js": "./js/results.js?v=4.8",
-    "./js/storage.js": "./js/storage.js?v=4.8",
-    "./js/controls.js": "./js/controls.js?v=4.8",
-    "./js/startup.js": "./js/startup.js?v=4.8",
-    "./js/account.js": "./js/account.js?v=4.8",
-    "./js/cloud.js": "./js/cloud.js?v=4.8",
-    "./js/favourites.js": "./js/favourites.js?v=4.8",
-    "./js/testmode.js": "./js/testmode.js?v=4.8",
-    "./js/haptics.js": "./js/haptics.js?v=4.8",
-    "./js/admin.js": "./js/admin.js?v=4.8",
-    "./js/shared.js": "./js/shared.js?v=4.8",
-    "./js/poscard.js": "./js/poscard.js?v=4.8",
-    "./js/level.js": "./js/level.js?v=4.8"
+    "./js/today.js": "./js/today.js?v=4.9",
+    "./js/app.js": "./js/app.js?v=4.9",
+    "./js/dom.js": "./js/dom.js?v=4.9",
+    "./js/pieces.js": "./js/pieces.js?v=4.9",
+    "./js/positions.js": "./js/positions.js?v=4.9",
+    "./js/state.js": "./js/state.js?v=4.9",
+    "./js/screen.js": "./js/screen.js?v=4.9",
+    "./js/clock.js": "./js/clock.js?v=4.9",
+    "./js/moves.js": "./js/moves.js?v=4.9",
+    "./js/engine.js": "./js/engine.js?v=4.9",
+    "./js/analysis.js": "./js/analysis.js?v=4.9",
+    "./js/results.js": "./js/results.js?v=4.9",
+    "./js/storage.js": "./js/storage.js?v=4.9",
+    "./js/controls.js": "./js/controls.js?v=4.9",
+    "./js/startup.js": "./js/startup.js?v=4.9",
+    "./js/account.js": "./js/account.js?v=4.9",
+    "./js/cloud.js": "./js/cloud.js?v=4.9",
+    "./js/favourites.js": "./js/favourites.js?v=4.9",
+    "./js/testmode.js": "./js/testmode.js?v=4.9",
+    "./js/haptics.js": "./js/haptics.js?v=4.9",
+    "./js/admin.js": "./js/admin.js?v=4.9",
+    "./js/shared.js": "./js/shared.js?v=4.9",
+    "./js/poscard.js": "./js/poscard.js?v=4.9",
+    "./js/level.js": "./js/level.js?v=4.9"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=4.8"></script>
+<script type="module" src="./js/main.js?v=4.9"></script>
 </body>
 </html>

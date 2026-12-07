@@ -454,6 +454,80 @@ def level_badges(browser, url):
     ctx.close()
 
 
+# Streak screen (v4.9): spins in when a game puts the streak up or the daily wins up (first win of
+# the day at today's daily position, signed in), then the result screen; the streak number grows
+# if the streak went up, the next segment round the badge fills in if the daily wins did. Phone size.
+def streak_screen(browser, url):
+    import datetime, json
+    t = datetime.date.today(); y = (t - datetime.timedelta(days=1)).isoformat()
+    row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
+           "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+    def run(name, streak, wins, checks):
+        ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        page = ctx.new_page(); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        ctx.route("**/stockfish-*", lambda route: route.abort())
+        def supabase(route):
+            u = route.request.url
+            body = (json.dumps([row]) if "/rest/v1/positions" in u and "daily_date=not.is.null" in u
+                    else json.dumps([wins]) if "/rest/v1/profiles" in u and "daily_wins" in u else "[]")
+            route.fulfill(status=200, content_type="application/json", body=body)
+        ctx.route("**/*.supabase.co/**", supabase)
+        ctx.add_init_script('if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps(streak)) + '); '
+            + 'localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1", expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"})); }')
+        try:
+            page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1000)
+            page.click("#st-play"); page.wait_for_timeout(600)
+            page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]')
+            checks(page)
+        except Exception as e:
+            record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
+        errs = real_errors(page)
+        record(not errs, "play: " + name + ": no errors in the page", "; ".join(errs[:3]))
+        ctx.close()
+
+    def both(page):   # streak 3 → 4 and daily wins 9 → 10: a new badge
+        page.wait_for_timeout(2000)
+        shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.is_visible("#end")
+        bump = page.evaluate("document.querySelector('#streak').classList.contains('bump')")
+        fresh = page.eval_on_selector_all("#stk-svg .seg-new", "els => els.length")
+        page.screenshot(path=str(OUT / "streak-phone.png"))
+        record(shown and bump and fresh == 1 and not page.query_selector("#stk-dots"),
+               "streak: streak and daily wins up: the number grows, the last segment fills (v4.9)", f"shown {shown}, bump {bump}, new segments {fresh}")
+        page.wait_for_timeout(1400)
+        badge = page.text_content("#stk-svg text") if page.query_selector("#stk-svg text") else ""
+        record(badge == "10" and page.inner_text("#stk-bl") == "New badge! 10 daily wins",
+               "streak: then the new 10+ badge pops in (v4.9)", f"badge {badge!r}, line {page.inner_text('#stk-bl')!r}")
+        page.screenshot(path=str(OUT / "streak-new-badge-phone.png"))
+        page.wait_for_timeout(2600)
+        stays = page.is_visible("#streak") and not page.is_visible("#end")
+        page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
+        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
+               "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+        page.click("#endagain"); page.wait_for_timeout(1200)
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2600)
+        record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: a second win the same day goes straight to the result",
+               f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+    run("streak screen", {"n": 3, "last": y}, {"daily_wins": 9, "daily_wins_last_day": y}, both)
+
+    def wins_only(page):   # streak already counted today; first daily win today: 8 → 9
+        page.wait_for_timeout(2000)
+        shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4"
+        bump = page.evaluate("document.querySelector('#streak').classList.contains('bump')")
+        fresh = page.eval_on_selector_all("#stk-svg .seg-new", "els => els.length")
+        record(shown and not bump and fresh == 1 and page.inner_text("#stk-bl") == "9 daily wins · 1 more to 10+",
+               "streak: daily wins up on its own: the screen shows again, the next segment fills (v4.9)",
+               f"shown {shown}, bump {bump}, new segments {fresh}, line {page.inner_text('#stk-bl')!r}")
+        page.screenshot(path=str(OUT / "streak-wins-only-phone.png"))
+    run("streak screen (daily wins only)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 8, "daily_wins_last_day": y}, wins_only)
+
+    def neither(page):   # streak and daily win both already counted today
+        page.wait_for_timeout(2400)
+        record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: nothing new today: straight to the result",
+               f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+    run("streak screen (nothing new)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, neither)
+
+
 # Clock warnings (v4.4): the figure turns red from 1:00; the phone buzzes twice at 1:00, once at
 # 0:50 … 0:10, then every 2 seconds. navigator.vibrate is stood in for to count the buzzes.
 def clock_warnings(browser, url):
@@ -727,6 +801,7 @@ def main():
         play_throughs(browser, new_url)
         position_card(browser, new_url)
         level_badges(browser, new_url)
+        streak_screen(browser, new_url)
         clock_warnings(browser, new_url)
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
