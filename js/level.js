@@ -54,6 +54,20 @@ export function tileBadge(level, made){
   return `<span class="lvl lvl-pending">${old ? "Not rated" : "Rating tonight"}</span>`;
 }
 
+/* Progress ring for a tile in My endgames (v4.6), top right: fills a quarter at each stage,
+   New (empty) · Started (¼) · Learning (½) · Winning (¾) · Mastered (solid with a tick).
+   stage is 0–4 (js/favourites.js stageOf); nothing when it isn't known. Returns the ring's HTML. */
+const RING_SAYS = ["New, not played yet", "Started, played once, not won yet", "Learning, not won yet",
+                   "Winning, won but not every time", "Mastered"];
+export function progressRing(stage){
+  if (!(stage >= 0 && stage <= 4)) return "";
+  const lab = `role="img" aria-label="${RING_SAYS[stage]}"`;
+  if (stage === 4) return `<svg class="prog st4" viewBox="0 0 22 22" ${lab}><title>Mastered</title><circle class="full" cx="11" cy="11" r="10.5"/><path d="M6.5 11.3l3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const r = 9, c = 2 * Math.PI * r, f = stage / 4;
+  return `<svg class="prog st${stage}" viewBox="0 0 22 22" ${lab}><title>${["New", "Started", "Learning", "Winning"][stage]}</title><circle class="trk" cx="11" cy="11" r="${r}" fill="none" stroke-width="3"/>`
+    + (f ? `<circle class="arc" cx="11" cy="11" r="${r}" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 11 11)"/>` : "") + `</svg>`;
+}
+
 // The week strip: seven bars Monday to Sunday, today's ringed, and the caption
 export function weekStrip(el, day){
   const today = isoDay(day);
