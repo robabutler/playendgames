@@ -48,6 +48,11 @@ export function flip(swap){
   if (still || !phone || G.flipping || !b.animate) { swap(); return; }
   G.flipping = true;
   window.scrollTo(0, 0);
+  // While it turns, the page's screens (position: fixed) are laid out inside the turning page, so
+  // pin the page to exactly the height you can see (v4.12). With 100vh, iPhone Safari used its
+  // height with the toolbars hidden, and the screen jumped up a little as the turn finished.
+  const h = window.innerHeight + "px";
+  b.style.height = b.style.minHeight = h; b.style.overflow = "hidden"; b.style.transformOrigin = "50% " + window.innerHeight / 2 + "px";
   document.documentElement.classList.add("flipping");
   const turn = (a, z, ease) => b.animate([{transform: "perspective(1400px) rotateY(" + a + "deg)"},
                                           {transform: "perspective(1400px) rotateY(" + z + "deg)"}],
@@ -56,7 +61,11 @@ export function flip(swap){
     .then(() => { swap(); return new Promise(r => requestAnimationFrame(() => r())); })   // let the new screen draw
     .then(() => turn(90, 0, "ease-out"))
     .catch(() => {})
-    .then(() => { b.getAnimations().forEach(a => a.cancel()); document.documentElement.classList.remove("flipping"); G.flipping = false; });
+    .then(() => {
+      b.getAnimations().forEach(a => a.cancel());
+      b.style.height = b.style.minHeight = b.style.overflow = b.style.transformOrigin = "";
+      document.documentElement.classList.remove("flipping"); G.flipping = false;
+    });
 }
 export const over = () => G.chess.game_over();
 export const legal = sq => G.chess.moves({square:sq, verbose:true});
