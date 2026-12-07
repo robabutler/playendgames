@@ -146,7 +146,12 @@ function drawBadge(w, up){
     const before = milestones(w - 1).got;
     svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
     const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) now(); else setTimeout(() => { now(); void b.offsetWidth; b.classList.add("pop"); }, NEW_BADGE_MS);
+    $("#stk-bl").textContent = wl;   // "New badge!" comes with the badge
+    const show = () => { now(); $("#stk-bl").textContent = line; void b.offsetWidth; b.classList.add("pop"); };
+    if (still) show(); else setTimeout(show, NEW_BADGE_MS);
+    b.setAttribute("aria-label", got + "+ badge. " + line);
+    b.hidden = false;
+    return;
   } else if (up) {
     svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
   } else now();
