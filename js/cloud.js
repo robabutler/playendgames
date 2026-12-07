@@ -33,7 +33,7 @@ import { TODAY } from "./positions.js";
 import { G } from "./state.js";
 import { gameResult, plusRating, whiteAccuracy, updateUndo } from "./screen.js";
 import { rest, signedIn } from "./account.js";
-import { dayKey, readAttempts, triesAtLeast } from "./storage.js";
+import { dayKey, readAttempts, readLocalStreak, triesAtLeast } from "./storage.js";
 import { startMeta } from "./controls.js";
 
 // The code of the position being played (null if none), and the day its tries count for
@@ -149,22 +149,39 @@ export async function syncTries(){
     if (!$("#start").classList.contains("gone")) startMeta();
   } catch (e) {}   // offline: this browser's count is used
 }
-/* ---------- daily wins from the account (from v4.9) ---------- */
-// profiles.daily_wins and the last day that counted, for the streak screen's badge (G.dw).
-// Fetched when a game starts; an older count than this page already has is ignored (a win
-// still being saved), so a day is only counted once.
-export async function syncDailyWins(){
-  if (PE_TEST || !signedIn()) { G.dw = null; return; }
+/* ---------- streak and daily wins from the account (from v4.9; streak from v4.10) ---------- */
+// profiles.streak / streak_last_day (G.acct: the streak shown everywhere while signed in) and
+// profiles.daily_wins / daily_wins_last_day (G.dw: the streak screen's badge). Fetched when the
+// page opens and when a game starts. An older copy than this page already has is ignored (a game
+// still being saved), so a day is never counted twice.
+const newer = (a, b) => !b || (a.last || "") > (b.last || "") || (a.last === b.last && a.n >= b.n);
+export async function syncAccount(){
+  if (PE_TEST || !signedIn()) { G.acct = null; G.dw = null; return; }
   try {
-    const r = await rest("profiles?select=daily_wins,daily_wins_last_day");
+    const r = await rest("profiles?select=streak,streak_last_day,daily_wins,daily_wins_last_day");
     const p = r && r[0];
-    if (!p || typeof p.daily_wins !== "number") return;
-    if (!G.dw || p.daily_wins >= G.dw.n) G.dw = {n: p.daily_wins, last: p.daily_wins_last_day};
-  } catch (e) {}   // offline, or the database doesn't have it yet: no badge
+    if (!p) return;
+    if (typeof p.streak === "number") {
+      const a = {n: p.streak, last: p.streak_last_day};
+      if (newer(a, G.acct)) G.acct = a;
+    }
+    if (typeof p.daily_wins === "number" && (!G.dw || p.daily_wins >= G.dw.n)) G.dw = {n: p.daily_wins, last: p.daily_wins_last_day};
+    if (!$("#start").classList.contains("gone")) startMeta();   // the greeting's streak
+  } catch (e) {}   // offline: this browser's streak is shown, and no badge
 }
+// A new account takes over this browser's streak (from v4.10): once, on the first sign-in of an
+// account made in the last day, if the streak is still going (played today or yesterday) and
+// longer than the account's. The database checks all of that (adopt_streak).
+async function adoptStreak(){
+  const r = readLocalStreak();
+  if (PE_TEST || !signedIn() || !r.last || r.n < 1) return;
+  try { await rest("rpc/adopt_streak", {method: "POST", body: {p_n: r.n, p_last: r.last}}); } catch (e) {}
+}
+document.addEventListener("pe-signed-in", () => { G.acct = null; G.dw = null; adoptStreak().then(syncAccount); });
+document.addEventListener("pe-signed-out", () => { G.acct = null; G.dw = null; if (!$("#start").classList.contains("gone")) startMeta(); });
 // Set-up: called by js/app.js after initFavourites (which sets G.onLoad)
 export function initCloud(){
   const before = G.onLoad;
-  G.onLoad = () => { if (before) before(); syncTries(); syncDailyWins(); };
-  syncTries(); syncDailyWins();
+  G.onLoad = () => { if (before) before(); syncTries(); syncAccount(); };
+  syncTries(); syncAccount();
 }

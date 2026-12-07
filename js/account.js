@@ -54,7 +54,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-admin"); } catch (e) {} }
+function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-admin"); } catch (e) {} }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -238,7 +238,7 @@ async function sendLink(){
 
 async function signOut(){
   const s = load();
-  forget(); editing = false; show(); message("");
+  forget(); editing = false; show(); message("");   // forget() also tells js/cloud.js (pe-signed-out): back to this browser's streak (v4.10)
   // Tell Supabase too, so the sign-in can't be renewed (this device only)
   if (s) { try { await call("logout?scope=local", {method: "POST", token: s.access_token}); } catch (e) {} }
 }
@@ -300,6 +300,7 @@ async function fromLink(){
   show(); message("");
   openSettings();   // shows "Signed in as …"
   fetchName();      // then "Hey Rob", or "What should we call you?" if there's no name yet
+  document.dispatchEvent(new Event("pe-signed-in"));   // the account's streak, and a new account takes over this browser's (js/cloud.js, v4.10)
 }
 
 /* ---------- set-up ---------- */
