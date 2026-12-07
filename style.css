@@ -350,6 +350,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end #ends{display:none}  /* time line: used by Share, not shown */
 #end #ende{margin:0;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}               /* streak line */
 #end #ende b{font-weight:800}
+#end #ende .stk-link{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent);cursor:pointer}   /* opens the streak screen (v4.11) */
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
