@@ -349,9 +349,9 @@ def position_card(browser, url):
         record(badges == ["master", "rating tonight", "not rated"],
                "my endgames: level badges on the tiles (v4.5)", str(badges))
         rings = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
-        record([r[0] for r in rings] == ["U1234569", "U1234568", "U1234567"]
-               and [r[1] for r in rings] == ["prog st0", "prog st1", "prog st4"],
-               "my endgames: progress rings, sorted New first and Mastered last (v4.6)", str(rings))
+        record([r[0] for r in rings] == ["U1234567", "U1234568", "U1234569"]
+               and [r[1] for r in rings] == ["prog st4", "prog st1", "prog st0"],
+               "my endgames: progress rings; sorted by difficulty, not rated yet last (v4.14)", str(rings))
         stages = page.evaluate("""async () => { const m = await import('./js/favourites.js');
             return [null, {tries: 1, wins: 0, wins_in_row: 0}, {tries: 3, wins: 0, wins_in_row: 0},
                     {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3}].map(m.stageOf); }""")
@@ -390,6 +390,16 @@ def position_card(browser, url):
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
                "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))
+        # v4.14: tapping one of White's pieces on the card's board starts the game with it picked up
+        if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
+        page.click("#end-home"); page.wait_for_timeout(1200)
+        page.click("#st-alt"); page.wait_for_timeout(500)
+        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
+        page.click("#pd-board .mb > i:nth-child(57)"); page.wait_for_timeout(700)   # a1: White's rook
+        picked = not page.is_visible("#pd") and app(page, "G.sel") == "a1"
+        page.click('[data-sq="a8"]'); page.wait_for_timeout(1500)
+        record(picked and app(page, "G.chess.in_checkmate()"),
+               "play: tapping a piece on the card's board starts the game, no Play needed (v4.14)", f"picked {picked}, sel {app(page, 'G.sel')}")
     except Exception as e:
         record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -406,7 +416,7 @@ def level_badges(browser, url):
     t = datetime.date.today()
     day_name = t.strftime("%A")
     row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
-           "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+           "set_by_name": "Rob", "source": None, "difficulty": "grandmaster"}
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page(); page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -425,15 +435,21 @@ def level_badges(browser, url):
         record(page.is_visible("#st-week") and len(bars) == 7 and "now" in bars[t.isoweekday() - 1]
                and "wk-beginner" in bars[0] and "wk-grandmaster" in bars[6],
                "level: the week strip shows Monday to Sunday with today ringed", str(bars))
+        record("Beginner Monday · Grandmaster Sunday" in page.inner_text("#st-week"), "level: week strip caption (v4.11)", page.inner_text("#st-week")[-60:])
+        record(page.inner_text("#st-by").strip() == "Today’s endgame set up by Rob", "start: set-up line wording (v4.11)", page.inner_text("#st-by"))
         record(page.inner_text("#st-no").startswith(day_name + " "), "level: the start screen says the day",
                page.inner_text("#st-no"))
         page.screenshot(path=str(OUT / "level-start-phone.png"))
         page.click("#st-play"); page.wait_for_timeout(500)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
-        record(page.is_visible("#endbox #end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
-               "level: the result screen shows the level badge in the box", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
-        record(page.evaluate("document.querySelector('#end-lvl').getBoundingClientRect().bottom <= document.querySelector('#endbox .plus').getBoundingClientRect().top"),
-               "level: the badge sits above +rating (v4.4)")
+        # v4.13: the badge is in the Show more part (hidden while folded), below the figures
+        folded_hidden = not page.is_visible("#endbox #end-lvl")
+        if page.inner_text("#more-lb").strip() == "Show more": page.click("#more-tog"); page.wait_for_timeout(200)
+        record(folded_hidden and page.is_visible("#endbox #end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
+               "level: the level badge is in Show more on the result screen (v4.13)", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
+        record(page.evaluate("document.querySelector('#end-lvl').getBoundingClientRect().top >= document.querySelector('#endbox .irow').getBoundingClientRect().bottom"),
+               "level: the badge sits below the figures, above the move ratings (v4.13)")
+        page.click("#more-tog"); page.wait_for_timeout(200)   # folded again, as the next checks expect
         # "Show more" (v4.4): pills folded away, colour bar showing; tap to open, remembered
         segs = page.eval_on_selector_all("#more-bar i", "els => els.length")
         record(not page.is_visible("#tally") and page.is_visible("#more-tog") and segs >= 1
@@ -501,9 +517,21 @@ def streak_screen(browser, url):
         page.screenshot(path=str(OUT / "streak-new-badge-phone.png"))
         page.wait_for_timeout(2600)
         stays = page.is_visible("#streak") and not page.is_visible("#end")
+        lg1 = page.evaluate("JSON.stringify(document.querySelector('#streak .logo').getBoundingClientRect())")
+        record(page.inner_text("#streak .lg-tag").strip() == "MASTER THE FINISH · DAILY", "streak: the full logo, with its line (v4.14)", page.inner_text("#streak .lg-tag"))
         page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
-        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
+        lg2 = page.evaluate("JSON.stringify(document.querySelector('#end .logo').getBoundingClientRect())")
+        a, b = json.loads(lg1), json.loads(lg2)
+        record(abs(a["top"] - b["top"]) < 1 and abs(a["left"] - b["left"]) < 1 and abs(a["width"] - b["width"]) < 1,
+               "streak: the logo is in the same place as on the result screen (v4.13)", f"streak {a['left']:.1f},{a['top']:.1f} result {b['left']:.1f},{b['top']:.1f}")
+        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "on a 4 day streak" in page.inner_text("#ende"),
                "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+        # v4.11: "4 days" on the result screen opens the streak screen again; a tap goes back
+        page.click("#ende-n"); page.wait_for_timeout(1200)
+        again = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.query_selector("#stk-svg .seg-new")
+        page.mouse.click(60, 780); page.wait_for_timeout(1200)
+        record(again and page.is_visible("#end") and not page.is_visible("#streak"),
+               "streak: tapping the streak on the result screen shows the streak screen again (v4.11)", f"shown {again}, back {page.is_visible('#end')}")
         page.click("#endagain"); page.wait_for_timeout(1200)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2600)
         record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: a second win the same day goes straight to the result",
@@ -540,11 +568,48 @@ def streak_screen(browser, url):
     run("streak screen (account streak)", {"n": 2, "last": y}, {"streak": 9, "streak_last_day": y, "daily_wins": 9, "daily_wins_last_day": t.isoformat()}, account)
 
 
+# No jump at the end of a card flip (v4.12): on iPhone Safari 100vh is the height with the toolbars
+# hidden, taller than what you see. Made to happen here, then the streak screen's content must be
+# in the same place on the last frame of the turn as once it has settled.
+def flip_no_jump(browser, url):
+    import datetime, json
+    name = "flip: no jump at the end"
+    t = datetime.date.today(); y = (t - datetime.timedelta(days=1)).isoformat()
+    row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
+           "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+    ctx = browser.new_context(viewport={"width": 390, "height": 760})
+    page = ctx.new_page(); page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
+              body=json.dumps([row]) if "daily_date=not.is.null" in route.request.url else "[]"))
+    ctx.add_init_script('localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps({"n": 3, "last": y})) + '); }')
+    ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'html.flipping body{min-height:900px}'; document.head.appendChild(s); });")
+    sample = """sel => new Promise(res => { const out = [], t0 = performance.now();
+      (function f(){ const e = document.querySelector(sel), box = e && e.closest('#end, #streak');
+        if (box && getComputedStyle(box).display !== 'none') out.push([PE.G.flipping ? 1 : 0, e.getBoundingClientRect().top]);
+        if (performance.now() - t0 < 1600) requestAnimationFrame(f); else res(out); })(); })"""
+    try:
+        page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        page.click("#st-play"); page.wait_for_timeout(600)
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]')
+        s = page.evaluate(sample, "#streak .card")
+        turning, settled = [x[1] for x in s if x[0]], [x[1] for x in s if not x[0]]
+        ok = bool(turning and settled) and abs(turning[-1] - settled[-1]) < 2
+        record(ok, name + " (v4.12)", f"last frame turning {turning[-1] if turning else None:.1f}, settled {settled[-1] if settled else None:.1f}" if turning and settled else str(s[-3:]))
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
 # Clock warnings (v4.4): the figure turns red from 1:00; the phone buzzes twice at 1:00, once at
 # 0:50 … 0:10, then every 2 seconds. navigator.vibrate is stood in for to count the buzzes.
 def clock_warnings(browser, url):
     name = "clock warnings"
     page = open_page(browser, url, 390, 844, stockfish=True)
+    page.evaluate("() => { window.__final = 0; new MutationObserver(() => { if (document.querySelector('#clock').hasAttribute('data-final')) window.__final++; }).observe(document.querySelector('#clock'), {attributes: true}); }")
     page.evaluate("() => { window.__buzz = []; navigator.vibrate = p => { window.__buzz.push([Math.ceil((PE.G.limit * 1000 - (Date.now() - PE.G.t0)) / 1000), p]); return true; }; }")
     try:
         if page.is_visible("#howto"):
@@ -569,6 +634,8 @@ def clock_warnings(browser, url):
         marks = [b[0] for b in got]
         record(marks == [60, 50, 10, 8, 6, 4, 2] and isinstance(got[0][1], list) and not isinstance(got[1][1], list),
                "clock: buzzes twice at 1:00, then at 0:50, 0:10 and every 2 seconds", str(got))
+        record(app(page, "G.pulses") == 8 and page.evaluate("window.__final") > 0,
+               "clock: the figure pulses at each mark (twice at 1:00) and glows in the last 10 s (v4.13)", f"pulses {app(page, 'G.pulses')}, glow seen {page.evaluate('window.__final')}")
         page.wait_for_timeout(1500)
         record(page.is_visible("#end") and "Time ran out" in page.inner_text("#endd"), "clock: the game ends on time",
                f"{page.inner_text('#clk')} {app(page, 'G.timeUp')} end shown {page.is_visible('#end')} {page.inner_text('#endd')!r}")
@@ -814,6 +881,7 @@ def main():
         position_card(browser, new_url)
         level_badges(browser, new_url)
         streak_screen(browser, new_url)
+        flip_no_jump(browser, new_url)
         clock_warnings(browser, new_url)
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)

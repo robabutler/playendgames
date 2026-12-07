@@ -199,11 +199,13 @@ function fillPick(){
   const favs = favourites();
   $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
-    + byStage(favs).map(favTile).join("");
+    + byLevel(favs).map(favTile).join("");
 }
-// Order of the tiles (v4.6): New, Started, Learning, Winning, Mastered; newest favourite first
-// within each. Without progress (database not ready) they stay newest first.
-const byStage = favs => favs.map((o, i) => [o, i]).sort((a, b) => ((a[0].stage ?? 0) - (b[0].stage ?? 0)) || a[1] - b[1]).map(x => x[0]);
+// Order of the tiles (v4.14): by difficulty, Beginner, Intermediate, Master, Grandmaster, then
+// positions not rated yet; newest favourite first within each. (v4.6–v4.13: by progress.)
+const LEVEL_ORDER = ["beginner", "intermediate", "master", "grandmaster"];
+const levelRank = o => { const i = LEVEL_ORDER.indexOf(o.level); return i < 0 ? LEVEL_ORDER.length : i; };
+const byLevel = favs => favs.map((o, i) => [o, i]).sort((a, b) => (levelRank(a[0]) - levelRank(b[0])) || a[1] - b[1]).map(x => x[0]);
 // The pencil: swap the tile for a box to type the new title (Save or Cancel)
 function editTitle(id){
   const o = favourites().find(x => x.id === id), old = $(`#pick-grid .pk[data-id="${CSS.escape(id)}"]`);

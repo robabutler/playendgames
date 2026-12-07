@@ -20,6 +20,8 @@
                        have no time.
      Each shows "–" until there is something to show (or while offline).
    - The board, the same size as the game board.
+   - Tapping one of White's pieces on the board (v4.14) starts the game with that piece
+     picked up, the same as Play then the piece.
    - Play: starts the position. The board stays where it is and the rest of the game screen
      fades in (no card flip). If the card couldn't be lined up, the board slides into place.
 
@@ -200,5 +202,25 @@ function play(){
 }
 
 // Set-up (runs once, when this file loads)
+// Tapping one of White's pieces on the card's board starts the game with that piece picked
+// up (v4.14), so you can play straight away without Play first. The card's board sits exactly
+// over the game board, so the next tap (where to move it) lands on the real board.
+const SQ_FILES = "abcdefgh";
+function pieceAt(fen, sq){
+  const rows = fen.split(" ")[0].split("/"), r = rows[8 - +sq[1]];
+  let f = 0;
+  for (const ch of r) { if (/\d/.test(ch)) f += +ch; else { if (SQ_FILES[f] === sq[0]) return ch; f++; } }
+  return null;
+}
+$("#pd-board").addEventListener("click", e => {
+  if (busy || !cur) return;
+  const cells = Array.from($("#pd-board").querySelectorAll(".mb > i")), i = cells.indexOf(e.target.closest(".mb > i"));
+  if (i < 0) return;
+  const sq = SQ_FILES[i % 8] + (8 - Math.floor(i / 8)), p = pieceAt(cur.fen, sq);
+  if (!p || p !== p.toUpperCase()) return;   // only White's own pieces
+  play();
+  const b = $(`#board .sq[data-sq="${sq}"]`);
+  if (b && !G.err) b.click();
+});
 $("#pd-x").addEventListener("click", closeCard);
 $("#pd-play").addEventListener("click", play);

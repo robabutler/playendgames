@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=4.10" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=4.14" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=4.10">
+<link rel="stylesheet" href="style.css?v=4.14">
 </head>
 
 <body>
@@ -85,7 +85,7 @@
     <div class="st-meta">
       <div id="st-hello" hidden></div>  <!-- "Hey Rob, you’re on a 4 day streak", "Hey Rob", or "You’re on a 4 day streak" (v4.4, js/controls.js) -->
       <div id="st-date" hidden></div>  <!-- the position's title, only when it has no level (the level badge was here in v4.3) -->
-      <div id="st-by" hidden></div>   <!-- "Set up by Rob" (from v3.8, positions.set_by_name), or the position's source when it has one (from v3.9, positions.source) -->
+      <div id="st-by" hidden></div>   <!-- "Today’s endgame set up by Rob" (from v3.8; wording v4.11, positions.set_by_name), or the position's source when it has one (from v3.9, positions.source) -->
       <div id="st-no"></div>    <!-- today's day and tries, e.g. "Monday 7 December · Tried 3 times" ("Position D1 · …" before v4.3) -->
       <div id="st-week" role="img" hidden></div>  <!-- week strip: levels Monday to Sunday, today ringed (v4.3, js/level.js) -->
     </div>
@@ -410,6 +410,7 @@
 <div id="streak" role="dialog" aria-modal="true" aria-labelledby="stk-t" tabindex="-1">
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+    <div class="lg-tag" aria-hidden="true">MASTER THE FINISH · DAILY</div>   <!-- the full logo, as on the result screen (v4.14) -->
     <h2 class="sr" id="stk-t"></h2>   <!-- "You're on a 7 day streak", for screen readers -->
     <div class="stk-streak" id="stk-streak" aria-hidden="true">
       <p class="stk-a">You’re on a</p>
@@ -549,7 +550,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=4.10"></script>
+<script src="chess.js?v=4.14"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -558,7 +559,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "4.10" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "4.14" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -576,33 +577,33 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=4.10",
-    "./js/app.js": "./js/app.js?v=4.10",
-    "./js/dom.js": "./js/dom.js?v=4.10",
-    "./js/pieces.js": "./js/pieces.js?v=4.10",
-    "./js/positions.js": "./js/positions.js?v=4.10",
-    "./js/state.js": "./js/state.js?v=4.10",
-    "./js/screen.js": "./js/screen.js?v=4.10",
-    "./js/clock.js": "./js/clock.js?v=4.10",
-    "./js/moves.js": "./js/moves.js?v=4.10",
-    "./js/engine.js": "./js/engine.js?v=4.10",
-    "./js/analysis.js": "./js/analysis.js?v=4.10",
-    "./js/results.js": "./js/results.js?v=4.10",
-    "./js/storage.js": "./js/storage.js?v=4.10",
-    "./js/controls.js": "./js/controls.js?v=4.10",
-    "./js/startup.js": "./js/startup.js?v=4.10",
-    "./js/account.js": "./js/account.js?v=4.10",
-    "./js/cloud.js": "./js/cloud.js?v=4.10",
-    "./js/favourites.js": "./js/favourites.js?v=4.10",
-    "./js/testmode.js": "./js/testmode.js?v=4.10",
-    "./js/haptics.js": "./js/haptics.js?v=4.10",
-    "./js/admin.js": "./js/admin.js?v=4.10",
-    "./js/shared.js": "./js/shared.js?v=4.10",
-    "./js/poscard.js": "./js/poscard.js?v=4.10",
-    "./js/level.js": "./js/level.js?v=4.10"
+    "./js/today.js": "./js/today.js?v=4.14",
+    "./js/app.js": "./js/app.js?v=4.14",
+    "./js/dom.js": "./js/dom.js?v=4.14",
+    "./js/pieces.js": "./js/pieces.js?v=4.14",
+    "./js/positions.js": "./js/positions.js?v=4.14",
+    "./js/state.js": "./js/state.js?v=4.14",
+    "./js/screen.js": "./js/screen.js?v=4.14",
+    "./js/clock.js": "./js/clock.js?v=4.14",
+    "./js/moves.js": "./js/moves.js?v=4.14",
+    "./js/engine.js": "./js/engine.js?v=4.14",
+    "./js/analysis.js": "./js/analysis.js?v=4.14",
+    "./js/results.js": "./js/results.js?v=4.14",
+    "./js/storage.js": "./js/storage.js?v=4.14",
+    "./js/controls.js": "./js/controls.js?v=4.14",
+    "./js/startup.js": "./js/startup.js?v=4.14",
+    "./js/account.js": "./js/account.js?v=4.14",
+    "./js/cloud.js": "./js/cloud.js?v=4.14",
+    "./js/favourites.js": "./js/favourites.js?v=4.14",
+    "./js/testmode.js": "./js/testmode.js?v=4.14",
+    "./js/haptics.js": "./js/haptics.js?v=4.14",
+    "./js/admin.js": "./js/admin.js?v=4.14",
+    "./js/shared.js": "./js/shared.js?v=4.14",
+    "./js/poscard.js": "./js/poscard.js?v=4.14",
+    "./js/level.js": "./js/level.js?v=4.14"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=4.10"></script>
+<script type="module" src="./js/main.js?v=4.14"></script>
 </body>
 </html>

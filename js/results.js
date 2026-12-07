@@ -45,7 +45,9 @@ export function showEnd(c){
   // The streak went up today (v4.9): played yesterday too, so the streak screen spins in first.
   // From 2 days, as the start screen's greeting; once a day (recordPlay only counts the first game)
   const up = sr.n >= 2 && sr.n > was.n && sr.last !== was.last ? sr.n : 0;
-  $("#ende").innerHTML = "You’re on a <b>" + sr.n + (sr.n === 1 ? " day" : " days") + "</b> streak";
+  // The streak ("4 days") opens the streak screen again (v4.11), signed in or not
+  $("#ende").innerHTML = "You’re on a <button type=\"button\" class=\"stk-link\" id=\"ende-n\" aria-label=\"" + sr.n + " day streak: show the streak screen\">" + sr.n + " day</button> streak";   // "4 day streak" (v4.14)
+  $("#ende-n").addEventListener("click", () => showStreak({streak: readStreak().n, streakUp: false, dw: G.dw, winsUp: false, again: true}, () => $("#ende-n").focus()));
 
   // Result and reason (no full stop at the end of the reason line)
   // Heading from your side (White), with the try number: "Win 3rd try"
@@ -159,7 +161,7 @@ function drawBadge(w, up){
   b.hidden = false;
 }
 function showStreak(o, toRes){
-  const s = $("#streak"), many = o.streak >= 2;
+  const s = $("#streak"), many = o.streak >= 2 || o.again;   // opened again from the result screen: "You're on a 1 day streak" too
   $("#stk-n").textContent = o.streak;
   $("#stk-streak").hidden = !many;   // a 1-day streak: just "Today's endgame won" above the badge
   $("#stk-won").hidden = many;
