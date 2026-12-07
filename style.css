@@ -435,6 +435,14 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .acct-small{color:var(--muted);font-size:.85rem}
 .acct-p b{overflow-wrap:anywhere}
 .acct-link{color:var(--accent);font-weight:600;text-underline-offset:3px}
+/* Sign-in code (v4.15): six boxes, with the real field laid over them with its text hidden.
+   The boxes show the digits (js/account.js paint()); the next one to fill is outlined. */
+.acct-code{position:relative;display:block}
+.acct-boxes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.acct-boxes i{display:flex;align-items:center;justify-content:center;height:52px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font:700 1.5rem/1 Inter,system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink)}
+.acct-code:focus-within .acct-boxes i.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+#acct-code{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;letter-spacing:0;outline:none;-webkit-text-fill-color:transparent}
+#acct-code::selection{background:transparent}
 #acct-msg:empty{display:none}
 #acct-msg.bad{color:var(--err);font-weight:600}
 /* Delete account (v3.24): a quiet link under Sign out, then a box that asks first */
