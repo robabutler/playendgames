@@ -11,9 +11,15 @@
                                                                    its fields under the board)
                           {type: "pe-test-new"}                    open Set up a position, to
                                                                    add a new daily position
+                          {type: "pe-test-do", action}             a button at the top (v4.7):
+                                                                   confirm, edit, save, play,
+                                                                   solution or delete (js/admin.js)
        here → admin.html  {type: "pe-test-list", positions: [...]} or {type: "pe-test-list", error}
                           error: "signed-out", "not-admin" or "failed"
                           {type: "pe-test-saved", id}     a position was added or changed
+                          {type: "pe-test-deleted", id}   a position was deleted (v4.7)
+                          {type: "pe-test-state", …}      what's under the board, for the buttons
+                          {type: "pe-test-say", text, bad} a message for the info line
    - The list is today's daily position, every one after it, and daily positions with no date
      yet (from v3.13), fetched with your sign-in. The database only shows these to admins
      (account type admin, from v3.10).
@@ -38,7 +44,7 @@ if (PE_TEST) {
       if (!me || !me[0] || me[0].account_type !== "admin") { post({type: "pe-test-list", error: "not-admin"}); return; }
       const from = TODAY.day || localDay();
       const rows = await rest("positions?select=id,fen,title,difficulty,daily_date,start_eval,source,notes,set_by_name,"
-        + "material,endgame_category,based_on,created_by,created_at"
+        + "material,endgame_category,based_on,created_by,created_at,num,fen_key,is_daily,status"
         + "&or=(daily_date.gte." + from + ",and(daily_date.is.null,is_daily.is.true))"
         + "&order=daily_date.asc.nullslast,created_at.asc");
       post({type: "pe-test-list", positions: rows || [], today: from});
@@ -61,6 +67,7 @@ if (PE_TEST) {
       if (!G.err) toBoard();
       if (m.position) admin().then(a => a.showPosition(m.position));
     }
+    else if (m.type === "pe-test-do" && typeof m.action === "string") admin().then(a => a.act(m.action));   // v4.7
     else if (m.type === "pe-test-new") { if (adminFile) adminFile.then(a => a.stopEditing()); openEditor(); }   // not editing a position's pieces (v3.22)
   });
 

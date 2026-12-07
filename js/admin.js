@@ -28,6 +28,17 @@
    - Saving goes through the database function admin_save_position, which only admins can use
      and which checks the rules (one position per day, today or later, difficulty required,
      dates that have been used stay put). Its message is shown if it says no.
+   - From v4.7 the action buttons sit in a row at the top of admin.html (Confirm, Edit, Save,
+     Play, Show solution, Delete, Next day) instead of under the form. admin.html sends
+     {type: "pe-test-do", action} through js/testmode.js to act() here; this file tells
+     admin.html what's showing ({type: "pe-test-state"}) so it can grey out buttons, and
+     sends messages for its info line ({type: "pe-test-say"}).
+       Confirm: admin_confirm_position, a Provisional daily position becomes Confirmed.
+       Delete: admin_delete_position (admin.html asks first). Not allowed once a position has
+       been the daily one or someone has played it; its Lichess candidate is marked rejected.
+   - The box under the board (from v4.7) shows every field of the position (positions table)
+     and its engine rating (position_ratings table: overall difficulty 1–7, the five measures,
+     the checks and the details), fetched when the position is shown.
    - Everything here builds its own markup and styles, so index.html only has the one line
      that loads js/testmode.js. */
 
@@ -43,6 +54,13 @@ const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp
 let ready = false, today = "", onSaved = () => {};
 let dated = new Map();   // "2026-12-12" → the daily position on that day (from today on)
 let current = null;   // the position shown (a row from the database), or {fen, new: true}
+const ratings = new Map();   // position ID → its row from position_ratings (null: none), from v4.7
+const post = m => parent.postMessage(m, location.origin);   // to admin.html (v4.7)
+function tell(){   // what's showing, for the buttons at the top of admin.html (v4.7)
+  const p = current;
+  post({type: "pe-test-state", shown: !!p, id: p && !p.new ? p.id : null, isNew: !!(p && p.new),
+        status: p && !p.new ? (p.status || "") : "", used: !!(p && !p.new && p.daily_date && p.daily_date <= today)});
+}
 
 /* ---------- set-up (once) ---------- */
 export function init(o){
@@ -80,6 +98,21 @@ export function init(o){
 #adm .adm-row .adm-msg{flex-basis:100%}   /* the message on its own line, under the buttons */
 #adm .adm-fix{margin:8px 0 0;font-size:.78rem;color:var(--muted)}
 #adm .adm-new{color:var(--accent);font-weight:600}
+#adm h4{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:.95rem}
+#adm h5{margin:12px 0 4px;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+#adm #adm-rating dl{margin-top:8px;padding-top:0;border-top:0}
+#adm #adm-rating dl.adm-d{margin-top:0}
+#adm .adm-fix.bad{color:var(--err,#c62828);font-weight:600}
+#adm .adm-t{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.8rem}   /* fixed: long reasons wrap, the box never gets wider than the page (v4.8) */
+#adm #adm-rating{max-width:100%;overflow-wrap:anywhere}
+#adm .adm-t th,#adm .adm-t td{padding:5px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#adm .adm-t th{width:28%;color:var(--muted);font-weight:600}
+#adm .adm-t td.n{width:2.5em;font-weight:700;color:var(--accent)}
+#adm .adm-t td.l{width:4.8em;font-weight:700;color:var(--accent)}
+#adm .lvl{display:inline-block;white-space:nowrap;overflow-wrap:normal;padding:2px 6px;border-radius:6px;font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;background:color-mix(in srgb,var(--muted) 18%,transparent)}
+#adm .lvl.lvl-pass{background:color-mix(in srgb,#2e7d32 18%,transparent);color:#2e7d32}
+#adm .lvl.lvl-fail{background:color-mix(in srgb,var(--err,#c62828) 18%,transparent);color:var(--err,#c62828)}
+#adm .lvl.lvl-warn{background:color-mix(in srgb,#b26a00 20%,transparent);color:#b26a00}
 #adm .adm-date{position:relative;display:block}
 #adm .adm-dbtn{width:100%;height:auto;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .9rem/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
 #adm .adm-dbtn:disabled{opacity:.6;cursor:default}
@@ -141,14 +174,14 @@ export function init(o){
 }
 
 /* ---------- show a position ---------- */
-export function showPosition(p){ current = Object.assign({}, p); draw(); }
+export function showPosition(p){ current = Object.assign({}, p); draw(); loadRating(current.id); }
 function showNew(fen){
   const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
   current = {new: true, fen, title: "", daily_date: null, difficulty: "", start_eval: null, source: "", notes: "", set_by_name: me};
   draw();
   $("#adm").scrollIntoView({behavior: "smooth", block: "start"});
 }
-function hide(){ current = null; stopEditing(); const b = $("#adm"); if (b) b.hidden = true; }
+function hide(){ current = null; stopEditing(); const b = $("#adm"); if (b) b.hidden = true; tell(); }
 
 /* ---------- Edit position and Play (from v3.22) ---------- */
 // Keep what's typed in the form, so it survives a trip to the editor
@@ -234,32 +267,31 @@ function draw(){
         <label class="wide">Notes <textarea name="notes" maxlength="1000" placeholder="Only admins see these">${esc(p.notes)}</textarea></label>
       </div>
       <div class="adm-row">
-        <button class="btn go" type="submit" id="adm-save">Save</button>
-        <button class="btn" type="button" id="adm-edit"${used ? " disabled" : ""}>Edit position</button>
-        <button class="btn" type="button" id="adm-play">Play</button>
-        <button class="btn" type="button" id="adm-sol">Solution</button>
-        <p class="adm-msg" id="adm-msg" aria-live="polite"></p>
+        <p class="adm-msg" id="adm-msg"></p>   <!-- Save, Edit, Play… are at the top of admin.html (v4.7) -->
       </div>
       ${used ? `<p class="adm-fix">Its date and pieces are fixed: it has already been the daily position.</p>` : ""}
     </form>
     <dl>
-      ${isNew ? "" : `<dt>ID</dt><dd>${esc(p.id)}</dd>`}
+      ${isNew ? "" : `<dt>ID</dt><dd>${esc(p.id)}</dd>
+      <dt>Status</dt><dd>${p.status === "confirmed" ? "Confirmed" : p.status === "provisional" ? `<span class="adm-new">Provisional</span> (not confirmed yet)` : esc(p.status || "–")}</dd>
+      <dt>Num</dt><dd>${esc(p.num || "–")}</dd>`}
       <dt>FEN</dt><dd>${esc(p.fen)}${p.fenChanged ? ` <span class="adm-new">(new pieces, not saved yet)</span>` : ""} <button class="btn" type="button" id="adm-copy" style="padding:3px 8px;font-size:.75rem">Copy</button></dd>
       ${isNew ? "" : `
+      <dt>FEN key</dt><dd>${esc(p.fen_key || "–")}</dd>
       <dt>Material</dt><dd>${esc(p.material || "–")}</dd>
       <dt>Category</dt><dd>${esc(p.endgame_category || "–")}</dd>
       <dt>Date</dt><dd>${p.daily_date ? esc(nice(p.daily_date)) + (p.daily_date === today ? " (today)" : "") : "No date yet"}</dd>
+      <dt>Is daily</dt><dd>${p.is_daily === true ? "Yes" : p.is_daily === false ? "No" : "–"}</dd>
       <dt>Based on</dt><dd>${esc(p.based_on || "–")}${p.based_on ? " (a player’s position)" : ""}</dd>
       <dt>Created by</dt><dd>${esc(by)}</dd>
       <dt>Created</dt><dd>${esc(when(p.created_at))}</dd>`}
-    </dl>`;
+    </dl>
+    ${isNew ? "" : `<div id="adm-rating">${ratingHtml(p)}</div>`}`;
   b.hidden = false;
+  tell();
 
   $("#adm-form").addEventListener("submit", e => { e.preventDefault(); save(); });
   dateText();
-  $("#adm-edit").addEventListener("click", editPieces);
-  $("#adm-play").addEventListener("click", playIt);
-  $("#adm-sol").addEventListener("click", solution);
   $("#adm-date").addEventListener("click", e => { e.preventDefault(); $("#adm-cal").hidden ? openCal() : closeCal(); });
   $("#adm-ev").addEventListener("click", () => {
     const t = ($("#evn").textContent || "").replace("−", "-").trim();
@@ -343,7 +375,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && c && !c.hidden) { e.preventDefault(); e.stopPropagation(); closeCal(); }
 }, true);
 
-function say(t, bad){ const m = $("#adm-msg"); if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } }
+function say(t, bad){ const m = $("#adm-msg"); if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } post({type: "pe-test-say", text: t, bad: !!bad}); }
 
 /* ---------- save ---------- */
 let saving = false;
@@ -361,17 +393,112 @@ async function save(){
     p_start_eval: ev === "" ? null : +ev,
     p_source: f.source.value, p_notes: f.notes.value, p_set_by_name: f.set_by_name.value
   };
-  saving = true; $("#adm-save").disabled = true; say("Saving…");
+  saving = true; say("Saving…");
   try {
     const r = await rest("rpc/admin_save_position", {method: "POST", body});
     const row = Array.isArray(r) ? r[0] : r;
     current = Object.assign({}, row);
-    draw();
+    draw(); loadRating(row.id);
     say(isNew ? "Saved as " + row.id + "." : "Saved.");
     onSaved(row.id);
   } catch (e) {
     say(e.details || e.message || "Couldn’t save. Check you’re online and try again.", true);
   } finally {
-    saving = false; const s = $("#adm-save"); if (s) s.disabled = false;
+    saving = false;
   }
+}
+
+
+/* ---------- the buttons at the top of admin.html (from v4.7) ---------- */
+export function act(a){
+  if (a === "save") { if (current) save(); return; }
+  if (a === "edit") { if (current && !$("#adm-form").daily_date.disabled) editPieces(); return; }
+  if (a === "play") { playIt(); return; }
+  if (a === "solution") { solution(); return; }
+  if (a === "confirm") { confirmIt(); return; }
+  if (a === "delete") { deleteIt(); }
+}
+let busy = false;
+async function confirmIt(){
+  if (busy || !current || current.new) return;
+  if (current.status === "confirmed") { say("Already confirmed."); return; }
+  busy = true; say("Confirming…");
+  try {
+    readForm();   // keep anything typed but not saved
+    const typed = current;
+    const r = await rest("rpc/admin_confirm_position", {method: "POST", body: {p_id: current.id}});
+    const row = Array.isArray(r) ? r[0] : r;
+    current = Object.assign({}, typed, {status: row.status});
+    draw();
+    say("Confirmed " + row.id + "." + (unsaved(typed, row) ? " Other changes aren’t saved yet: tap Save." : ""));
+    onSaved(row.id);
+  } catch (e) {
+    say(e.details || e.message || "Couldn’t confirm. Check you’re online and try again.", true);
+  } finally { busy = false; }
+}
+// Anything typed into the form that isn't in the database yet
+function unsaved(a, row){
+  if (a.fenChanged) return true;
+  const n = v => v == null ? "" : String(v);
+  return ["title", "difficulty", "source", "notes", "set_by_name", "daily_date"].some(k => n(a[k]) !== n(row[k]))
+    || (n(a.start_eval) === "" ? "" : +a.start_eval) !== (n(row.start_eval) === "" ? "" : +row.start_eval);
+}
+async function deleteIt(){
+  if (busy || !current || current.new) return;
+  const id = current.id;
+  busy = true; say("Deleting…");
+  try {
+    await rest("rpc/admin_delete_position", {method: "POST", body: {p_id: id}});
+    ratings.delete(id);
+    hide();
+    post({type: "pe-test-deleted", id});
+    post({type: "pe-test-say", text: "Deleted " + id + "."});
+  } catch (e) {
+    say(e.details || e.message || "Couldn’t delete. Check you’re online and try again.", true);
+  } finally { busy = false; }
+}
+
+/* ---------- the engine rating (position_ratings, from v4.7) ---------- */
+const LEVEL = n => n <= 2 ? "Beginner" : n <= 4 ? "Intermediate" : n <= 6 ? "Master" : "Grandmaster";
+const MEASURES = [["length", "Length"], ["margin", "Margin"], ["narrow", "Narrow path"], ["material", "Material"], ["forgiveness", "Forgiveness"]];
+const nm = k => k.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const val = v => v == null ? "–" : typeof v === "object" ? JSON.stringify(v) : typeof v === "boolean" ? (v ? "yes" : "no") : String(v);
+async function loadRating(id){
+  if (!id || ratings.has(id)) { redrawRating(); return; }
+  try {
+    const r = await rest("position_ratings?select=*&position_id=eq." + encodeURIComponent(id));
+    ratings.set(id, (r && r[0]) || null);
+  } catch (e) { ratings.set(id, {error: true}); }
+  redrawRating();
+}
+function redrawRating(){ const b = $("#adm-rating"); if (b && current && !current.new) b.innerHTML = ratingHtml(current); }
+function ratingHtml(p){
+  if (!ratings.has(p.id)) return `<h4>Engine rating</h4><p class="adm-sub">Loading…</p>`;
+  const r = ratings.get(p.id);
+  if (!r) return `<h4>Engine rating</h4><p class="adm-sub">Not rated yet (no row in position_ratings).</p>`;
+  if (r.error) return `<h4>Engine rating</h4><p class="adm-sub">Couldn’t load the rating.</p>`;
+  const key = f => String(f || "").split(" ").slice(0, 4).join(" ");
+  const stale = key(r.fen) !== key(p.fen);
+  const m = r.measures || {}, c = r.checks || {}, d = r.details || {};
+  const rest_ = o => Object.entries(o).filter(([k]) => k !== "rating" && k !== "level" && k !== "reason").map(([k, v]) => nm(k) + ": " + val(v)).join(" · ");
+  const extraM = Object.keys(m).filter(k => !MEASURES.some(([x]) => x === k)).map(k => [k, nm(k)]);
+  return `<h4>Engine rating</h4>
+    ${stale ? `<p class="adm-fix bad">Rated on different pieces from the ones above (re-rate it with the tools).</p>` : ""}
+    <dl>
+      <dt>Overall difficulty</dt><dd><b>${esc(r.overall_difficulty)}</b> of 7 · ${LEVEL(+r.overall_difficulty)}</dd>
+      <dt>White moves</dt><dd>${esc(val(r.white_moves))}</dd>
+      <dt>Weighted</dt><dd>${esc(val(r.weighted))}</dd>
+      <dt>Method</dt><dd>${esc(r.method)}</dd>
+      <dt>Rated</dt><dd>${esc(when(r.rated_at))}</dd>
+      <dt>Rated FEN</dt><dd>${esc(r.fen)}</dd>
+      <dt>Position ID</dt><dd>${esc(r.position_id)}</dd>
+    </dl>
+    <h5>Measures</h5>
+    <table class="adm-t"><tbody>${MEASURES.concat(extraM).filter(([k]) => m[k]).map(([k, t]) =>
+      `<tr><th>${t}</th><td class="n">${esc(val(m[k].rating))}</td><td>${esc(rest_(m[k]))}</td></tr>`).join("") || `<tr><td>None</td></tr>`}</tbody></table>
+    <h5>Checks</h5>
+    <table class="adm-t"><tbody>${Object.entries(c).map(([k, o]) =>
+      `<tr><th>${esc(nm(k))}</th><td class="l"><span class="lvl lvl-${esc((o && o.level) || "none")}">${esc((o && o.level) || "–")}</span></td><td>${esc((o && o.reason) || "")}${o && rest_(o) ? " " + esc(rest_(o)) : ""}</td></tr>`).join("") || `<tr><td>None</td></tr>`}</tbody></table>
+    <h5>Details</h5>
+    <dl class="adm-d">${Object.entries(d).map(([k, v]) => `<dt>${esc(nm(k))}</dt><dd>${esc(val(v))}</dd>`).join("") || "<dt>None</dt><dd></dd>"}</dl>`;
 }

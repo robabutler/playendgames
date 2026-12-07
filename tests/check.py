@@ -502,9 +502,18 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
     d = lambda n: (t + datetime.timedelta(days=n)).isoformat()
     row = {"id": "D1000001", "fen": "8/5k2/8/3K4/8/8/4P3/8 w - - 0 1", "title": "Today's one", "difficulty": "master",
            "daily_date": d(0), "start_eval": None, "source": None, "notes": "", "set_by_name": "Rob", "material": "",
-           "endgame_category": "", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z"}
-    pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1)), dict(row, id="D1000003", title="Lucena", daily_date=d(4))]
-    saved = []
+           "endgame_category": "", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z",
+           "status": "confirmed", "num": None, "fen_key": None, "is_daily": True}
+    pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1), status="provisional"),
+           dict(row, id="D1000003", title="Lucena", daily_date=d(4), status="provisional")]
+    rating = {"position_id": "D1000002", "fen": row["fen"], "method": "v1", "overall_difficulty": 5, "white_moves": 12,
+              "weighted": 4.6, "measures": {"length": {"rating": 5, "moves": 12, "source": "engine"}, "margin": {"eval": 5.08, "mate": False, "rating": 4},
+              "narrow": {"count": 0, "turns": 31, "rating": 1, "only_moves": 0}, "material": {"pieces": 17, "rating": 7}, "forgiveness": {"rating": 2, "lose_share": 0.057}},
+              "checks": {"sound": {"level": "pass", "reason": "the line ends in mate"}, "point": {"level": "info", "reason": "forgiving: nearly every move wins at every turn (fine for technique positions)"},
+                         "fussy": {"level": "warn", "reason": "many quiet moves in a row before anything happens on the board at all"}, "trivial": {"level": "pass"}, "fights": {"level": "pass"}},
+              "details": {"deep": False, "line": " ".join(["Rb6 Rab8 Rxb8 Rxb8 Rd2 a5 Kg1 Rf8 Re2 g5 fxg5 hxg5 h3 Rd8 Ne4 g4"] * 3), "first_move": "Kd6",
+                          "tablebase": {"fen": "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", "fromMove": 1}}, "rated_at": "2026-12-06T17:00:00Z"}
+    saved = []; calls = []
     def supabase(route):
         u = route.request.url
         if "/rest/v1/rpc/admin_save_position" in u:
@@ -512,6 +521,15 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
             sent = json.loads(saved[-1])
             out = dict(pos[1], fen=sent.get("p_fen") or pos[1]["fen"], daily_date=sent.get("p_daily_date"))
             route.fulfill(status=200, content_type="application/json", body=json.dumps(out)); return
+        for f in ("admin_confirm_position", "admin_delete_position"):   # v4.7
+            if "/rest/v1/rpc/" + f in u:
+                calls.append(f)
+                if f == "admin_confirm_position": pos[1]["status"] = "confirmed"
+                else: pos[:] = [x for x in pos if x["id"] != json.loads(route.request.post_data or "{}").get("p_id")]
+                route.fulfill(status=200, content_type="application/json",
+                              body=json.dumps(pos[1]) if f == "admin_confirm_position" else ""); return
+        if "/rest/v1/position_ratings" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([rating] if "D1000002" in u else [])); return
         body = ('[{"account_type":"admin"}]' if "/rest/v1/profiles" in u and "account_type" in u
                 else json.dumps(pos) if "/rest/v1/positions" in u and "or=" in u else "[]")
         route.fulfill(status=200, content_type="application/json", body=body)
@@ -547,24 +565,46 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         record(ok, name + " marks days already taken", f"marked {marked}, message {said[:60]!r}, chosen {chosen}")
         # Edit position and Play (from v3.22): new pieces come back to the form, Save sends them
         new_fen = "8/8/4k3/8/8/3K4/3PP3/8 w - - 0 1"
-        g.locator("#adm-edit").click(); page.wait_for_timeout(400)
+        badge = page.locator("#t-count").inner_text()
+        rated = "of 7" in g.locator("#adm-rating").inner_text() and "Provisional" in g.locator("#adm").inner_text()
+        page.screenshot(path=str(OUT / "admin-buttons-phone.png"))
+        g.locator("#adm-rating").screenshot(path=str(OUT / "admin-rating-phone.png"))
+        # v4.8: the rating never makes the page wider than the phone, and the check badges keep their own size
+        wide = g.locator("body").evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        badge_w = g.locator("#adm-rating .lvl-info").evaluate("e => e.getBoundingClientRect().width")
+        record(wide[0] <= wide[1] + 1 and badge_w < 80, "admin: engine rating fits the phone (v4.8)", f"page {wide[0]} wide in {wide[1]}, info badge {badge_w:.0f}px")
+        record(badge == "2" and rated and not page.locator("#t-conf").evaluate("b => b.classList.contains('on')"),
+               "admin: buttons row, unconfirmed count and engine rating", f"badge {badge!r}, rating shown {rated}")
+        page.locator("#t-edit").click(); page.wait_for_timeout(400)
         use_shown = g.locator("#ed-use").is_visible() and g.locator("#ed-use").inner_text() == "Use for D1000002"
         g.locator("#ed-fen").fill(new_fen); g.locator("#ed-load").click(); page.wait_for_timeout(200)
         g.locator("#ed-use").click(); page.wait_for_timeout(800)
-        flagged = "new pieces" in g.locator("#adm").inner_text() and g.locator("#adm-save").inner_text() == "Save"
-        g.locator("#adm-save").click(); page.wait_for_timeout(800)
+        flagged = "new pieces" in g.locator("#adm").inner_text()
+        page.locator("#t-save").click(); page.wait_for_timeout(800)
         body = json.loads(saved[-1]) if saved else {}
         record(use_shown and flagged and body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen
                and body.get("p_daily_date") == d(3),
                "admin: Edit position sends the new pieces with Save", f"button {use_shown}, flagged {flagged}, sent {str(body)[:120]}")
-        g.locator("#adm-play").click(); page.wait_for_timeout(600)
+        page.locator("#t-play").click(); page.wait_for_timeout(600)
         fen_now = g.locator("body").evaluate("() => PE.G.chess.fen()")
         record(fen_now == new_fen, "admin: Play starts the position", fen_now)
         # Solution: the engine plays both sides (watched for a few moves; the whole game takes a while)
-        g.locator("#adm-sol").click(); page.wait_for_timeout(4500)
+        page.locator("#t-sol").click(); page.wait_for_timeout(4500)
         watching = g.locator("body").evaluate("() => PE.G.watch === true")
         plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
         record(watching and plies >= 2, "admin: Solution plays both sides", f"{plies} moves played in 4.5 s")
+        # Confirm, Next day and Delete (v4.7)
+        page.locator("#t-conf").click(); page.wait_for_timeout(1200)
+        filled = page.locator("#t-conf").evaluate("b => b.classList.contains('on')")
+        record("admin_confirm_position" in calls and filled and page.locator("#t-count").inner_text() == "1",
+               "admin: Confirm fills the circle and lowers the count", f"filled {filled}, count {page.locator('#t-count').inner_text()!r}")
+        page.locator("#t-next").click(); page.wait_for_timeout(800)
+        nxt = g.locator("#adm h3").inner_text()
+        page.locator("#t-del").click(); page.wait_for_timeout(200)
+        asked = page.locator("#ask").is_visible() and "admin_delete_position" not in calls
+        page.locator("#ask-yes").click(); page.wait_for_timeout(1500)
+        record("D1000003" in nxt and asked and "admin_delete_position" in calls and "Deleted D1000003" in page.locator("#info").inner_text(),
+               "admin: Next day, then Delete asks first and deletes", f"next {nxt!r}, asked {asked}, info {page.locator('#info').inner_text()[:60]!r}")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = [e for e in errors if not any(x in e for x in IGNORED_ERRORS)]
