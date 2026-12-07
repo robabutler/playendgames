@@ -1,13 +1,26 @@
 /* playendgames+ – js/account.js
-   Accounts: sign in with a link sent by email (a "magic link"), and sign out.
+   Accounts: sign in with a 6-digit code sent by email (from v4.15; a link until then), and
+   sign out.
    One of the app's script files (modules): what it uses from the others is listed below.
 
    How it works
    - Sign-in is run by Supabase Auth. This file talks to it directly with fetch (no library),
      so nothing is loaded from any other site.
-   - "Email me a sign-in link" asks Supabase to email a link. Tapping the link opens the page
-     again with the sign-in details after a "#" in the address (#access_token=…). The page
-     reads them, saves them in this browser as "pe-auth", and takes them out of the address.
+   - "Email me a sign-in code" asks Supabase to email a code (POST /otp, Supabase's
+     "email OTP"). The Account box then shows six boxes; the code typed there is checked with
+     POST /verify (type "email"), which answers with the sign-in, saved in this browser as
+     "pe-auth". The same code works for a new account and an existing one.
+   - The email's wording is Supabase's email templates (Authentication → Emails: "Magic link"
+     for existing accounts, "Confirm signup" for new ones), which show {{ .Token }}. Codes
+     last an hour (Email OTP Expiration) and must be 6 digits (Email OTP Length), to match
+     CODE_LEN below. Supabase lets one email go to an address every 60 seconds.
+   - While waiting for a code, the email address is kept in this browser as "pe-code-for"
+     (for an hour), so the boxes are still there after going to Mail and back, even if the
+     page reloads.
+   - Older emails held a link instead (before v4.15). fromLink() still signs in from one:
+     tapping it opens the page with the sign-in details after a "#" in the address
+     (#access_token=…). The page reads them, saves them, and takes them out of the address.
+     To remove once those emails have run out (an hour).
    - Supabase only sends people back to addresses on its list of Redirect URLs
      (Authentication → URL Configuration): playendgames.com, www.playendgames.com and
      uat.playendgames.com. Any other address goes to the Site URL (playendgames.com).
@@ -71,11 +84,15 @@ async function call(path, {method = "GET", body, token} = {}){
   }
   return data;
 }
-// Where the emailed link brings the player back to: this page, on this address (live or UAT)
+// Where an emailed link brings the player back to: this page, on this address (live or UAT).
+// Still sent with each code request, so a link works if a template still holds one.
 const backTo = () => location.origin + location.pathname;
+const CODE_LEN = 6;   // digits in a sign-in code (Supabase: Email OTP Length)
 
 // A message a player can act on, from Supabase's error
 function plain(e){
+  const wait = /after (\d+) seconds?/i.exec(e.message);   // one email a minute per address
+  if (wait) return "Please wait " + wait[1] + " seconds before asking for another code.";
   if (e.status === 429 || /rate limit/i.test(e.message)) return "Too many sign-in emails just now. Please wait a few minutes and try again.";
   if (/not authorized/i.test(e.message)) return "Sign-in emails can’t be sent to this address yet. Please try again later.";
   if (e instanceof TypeError) return "Couldn’t reach the sign-in service. Check you’re online and try again.";
@@ -188,12 +205,14 @@ let editing = false;   // "Change name" was tapped
 /* ---------- the Account box in Settings ---------- */
 function show(state){
   const s = load();
-  const view = s ? "in" : (state || "out");
+  const p = pending();
+  const view = s ? "in" : (state || (p ? "sent" : "out"));
   $("#acct-form").hidden = view !== "out";
   $("#acct-out").hidden = view !== "out";
   $("#acct-sent").hidden = view !== "sent";
   $("#acct-in").hidden = view !== "in";
   if (view !== "in") $("#acct-del-box").hidden = true;
+  if (view === "sent" && p) $("#acct-sent-to").textContent = p.email;
   // Admin page link at the bottom of Settings (from v3.12): admins only, and not inside
   // admin.html itself. Only a link: the database decides what admin.html can see.
   $("#set-admin").hidden = !(s && getLocal(ADMIN) === "1" && !PE_TEST);
@@ -219,21 +238,82 @@ function message(text, bad){
   m.classList.toggle("bad", !!bad);
 }
 
-async function sendLink(){
-  const box = $("#acct-email"), email = box.value.trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { message("Please enter your email address.", true); box.focus(); return; }
-  const btn = $("#acct-send");
-  btn.disabled = true; message("Sending…");
+/* ---------- sign in with a code (from v4.15) ---------- */
+const PENDING = "pe-code-for";   // {email, at}: the address a code was sent to, and when
+function pending(){
+  try { const p = JSON.parse(localStorage.getItem(PENDING) || "null"); if (p && p.email && Date.now() - p.at < 3600e3) return p; } catch (e) {}
+  return null;
+}
+const setPending = email => { try { if (email) localStorage.setItem(PENDING, JSON.stringify({email, at: Date.now()})); else localStorage.removeItem(PENDING); } catch (e) {} };
+
+// Ask for a code: from the email box, or again (again = true: "send a new code")
+async function sendCode(again){
+  let email;
+  if (again) email = (pending() || {}).email;
+  else {
+    const box = $("#acct-email"); email = box.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { message("Please enter your email address.", true); box.focus(); return; }
+  }
+  if (!email) { show("out"); message("Please enter your email address again.", true); return; }
+  const btn = again ? $("#acct-resend") : $("#acct-send");
+  btn.disabled = true; message(again ? "Sending a new code…" : "Sending…");
   try {
     await call("otp?redirect_to=" + encodeURIComponent(backTo()), {method: "POST", body: {email, create_user: true}});
-    message("");
-    $("#acct-sent-to").textContent = email;
+    setPending(email);
+    $("#acct-code").value = ""; paint();
     show("sent");
+    message(again ? "We’ve sent a new code. Use the newest email." : "");
+    $("#acct-code").focus({preventScroll: true});
   } catch (e) {
     message(plain(e), true);
   } finally {
     btn.disabled = false;
   }
+}
+
+// The six boxes show what's in the field (digits only; a pasted "482 913" is fine)
+function paint(){
+  const box = $("#acct-code"), digits = box.value.replace(/\D/g, "").slice(0, CODE_LEN);
+  if (box.value !== digits) box.value = digits;
+  $("#acct-box").querySelectorAll(".acct-boxes i").forEach((b, i) => {
+    b.textContent = digits[i] || "";
+    b.classList.toggle("on", i === Math.min(digits.length, CODE_LEN - 1));
+  });
+  return digits;
+}
+
+let checking = false;
+async function checkCode(){
+  if (checking) return;
+  const p = pending(), box = $("#acct-code"), token = paint();
+  if (!p) { show("out"); message("That code has run out. Please ask for a new one.", true); return; }
+  if (token.length !== CODE_LEN) { message("Please type the " + CODE_LEN + "-digit code from the email.", true); box.focus(); return; }
+  const btn = $("#acct-verify");
+  checking = true; btn.disabled = true; message("Signing in…");
+  try {
+    const d = await call("verify", {method: "POST", body: {type: "email", email: p.email, token}});
+    setPending("");
+    box.value = ""; paint();
+    signedInWith({access_token: d.access_token, refresh_token: d.refresh_token,
+                  expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
+                  email: (d.user && d.user.email) || p.email, id: d.user && d.user.id});
+  } catch (e) {
+    box.value = ""; paint();
+    message(e.status === 403 || e.code === "otp_expired" || /expired|invalid/i.test(e.message)
+            ? "That code isn’t right, or it has run out. Check the newest email, or send a new code."
+            : plain(e), true);
+    box.focus();
+  } finally {
+    checking = false; btn.disabled = false;
+  }
+}
+
+// Signed in (by code, or by an older emailed link)
+function signedInWith(s){
+  save(s);
+  show(); message("");
+  fetchName();      // then "Hey Rob", or "What should we call you?" if there's no name yet
+  document.dispatchEvent(new Event("pe-signed-in"));   // the account's streak, and a new account takes over this browser's (js/cloud.js, v4.10)
 }
 
 async function signOut(){
@@ -277,7 +357,7 @@ function fromDeleteLink(){
   else { show("out"); message("Sign in first, then tap Delete account under Sign out."); }
 }
 
-// Back from the emailed link: the sign-in details (or an error) are after "#" in the address
+// Back from an older emailed link (before v4.15): the sign-in details (or an error) are after "#" in the address
 async function fromLink(){
   const h = location.hash.slice(1);
   if (!/(^|&)(access_token|error|error_code)=/.test(h)) return;
@@ -296,16 +376,18 @@ async function fromLink(){
     const u = await call("user", {token: s.access_token});
     s.email = u.email; s.id = u.id;
   } catch (e) {}
-  save(s);
-  show(); message("");
+  setPending("");
+  signedInWith(s);
   openSettings();   // shows "Signed in as …"
-  fetchName();      // then "Hey Rob", or "What should we call you?" if there's no name yet
-  document.dispatchEvent(new Event("pe-signed-in"));   // the account's streak, and a new account takes over this browser's (js/cloud.js, v4.10)
 }
 
 /* ---------- set-up ---------- */
-$("#acct-form").addEventListener("submit", e => { e.preventDefault(); sendLink(); });
-$("#acct-again").addEventListener("click", () => { show("out"); message(""); $("#acct-email").focus(); });
+$("#acct-form").addEventListener("submit", e => { e.preventDefault(); sendCode(false); });
+$("#acct-sent").addEventListener("submit", e => { e.preventDefault(); checkCode(); });
+$("#acct-code").addEventListener("input", () => { if (paint().length === CODE_LEN) checkCode(); });   // all six typed (or filled in from Mail): sign in
+$("#acct-code").addEventListener("focus", paint);
+$("#acct-resend").addEventListener("click", () => sendCode(true));
+$("#acct-again").addEventListener("click", () => { setPending(""); $("#acct-code").value = ""; paint(); show("out"); message(""); $("#acct-email").focus(); });
 $("#acct-signout").addEventListener("click", () => { cancelDelete(); signOut(); });
 $("#acct-del").addEventListener("click", askDelete);
 $("#acct-del-no").addEventListener("click", cancelDelete);
