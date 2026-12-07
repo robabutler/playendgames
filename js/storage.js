@@ -10,7 +10,10 @@ import { G } from "./state.js";
    ===================================================================== */
 export function dayKey(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
-export function readStreak(){
+// The streak to show (from v4.10): signed in, the account's (profiles.streak, fetched by
+// js/cloud.js into G.acct); signed out, or before it has arrived, the one kept in this browser
+export function readStreak(){ return G.acct || readLocalStreak(); }
+export function readLocalStreak(){
   try { const r = JSON.parse(localStorage.getItem("pe-streak") || "null"); if (r && typeof r.n === "number" && r.last) return r; } catch (e) {}
   return {n: 0, last: null};
 }
@@ -77,11 +80,12 @@ export function writeDayBest(score){
 export const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : ({1: "st", 2: "nd", 3: "rd"}[n % 10] || "th"));
 
 // Called when a game finishes: +1 if you also played yesterday, otherwise start again at 1
+// Signed in, the account's copy goes up the same way (the database does it too when the try is saved)
 export function recordPlay(){
   if (PE_TEST) return;
-  const r = readStreak(), now = new Date(), t = dayKey(now);
-  if (r.last === t) return;   // already counted today
-  const y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const n = r.last === y ? r.n + 1 : 1;
-  try { localStorage.setItem("pe-streak", JSON.stringify({n: n, last: t})); } catch (e) {}
+  const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const next = r => r.last === t ? r : {n: r.last === y ? r.n + 1 : 1, last: t};   // already counted today: as it was
+  const r = readLocalStreak();
+  if (r.last !== t) { try { localStorage.setItem("pe-streak", JSON.stringify(next(r))); } catch (e) {} }
+  if (G.acct) G.acct = next(G.acct);
 }

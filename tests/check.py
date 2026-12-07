@@ -527,6 +527,18 @@ def streak_screen(browser, url):
                f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
     run("streak screen (nothing new)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, neither)
 
+    # v4.10: signed in, the account's streak is shown (9 on the account, 2 in this browser); a win
+    # takes it to 10; and a sign-in hands this browser's streak to adopt_streak
+    def account(page):
+        page.wait_for_timeout(2000)
+        n = page.inner_text("#stk-n").strip() if page.is_visible("#streak") else "hidden"
+        record(n == "10", "streak: signed in, the account's streak is shown and goes up (v4.10)", f"streak screen says {n!r}")
+        sent = page.evaluate("""async () => { const sent = []; const f = window.fetch; window.fetch = (u, o) => { if (String(u).includes("adopt_streak")) sent.push(o && o.body); return f(u, o); };
+            document.dispatchEvent(new Event("pe-signed-in")); await new Promise(r => setTimeout(r, 800)); window.fetch = f; return sent; }""")
+        body = json.loads(sent[0]) if sent else {}
+        record(body.get("p_n") == 3 and body.get("p_last") == t.isoformat(), "streak: signing in offers this browser's streak to the account (v4.10)", str(body))
+    run("streak screen (account streak)", {"n": 2, "last": y}, {"streak": 9, "streak_last_day": y, "daily_wins": 9, "daily_wins_last_day": t.isoformat()}, account)
+
 
 # Clock warnings (v4.4): the figure turns red from 1:00; the phone buzzes twice at 1:00, once at
 # 0:50 … 0:10, then every 2 seconds. navigator.vibrate is stood in for to count the buzzes.
