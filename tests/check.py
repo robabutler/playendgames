@@ -548,6 +548,42 @@ def streak_screen(browser, url):
     run("streak screen (account streak)", {"n": 2, "last": y}, {"streak": 9, "streak_last_day": y, "daily_wins": 9, "daily_wins_last_day": t.isoformat()}, account)
 
 
+# No jump at the end of a card flip (v4.12): on iPhone Safari 100vh is the height with the toolbars
+# hidden, taller than what you see. Made to happen here, then the streak screen's content must be
+# in the same place on the last frame of the turn as once it has settled.
+def flip_no_jump(browser, url):
+    import datetime, json
+    name = "flip: no jump at the end"
+    t = datetime.date.today(); y = (t - datetime.timedelta(days=1)).isoformat()
+    row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
+           "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+    ctx = browser.new_context(viewport={"width": 390, "height": 760})
+    page = ctx.new_page(); page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
+              body=json.dumps([row]) if "daily_date=not.is.null" in route.request.url else "[]"))
+    ctx.add_init_script('localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps({"n": 3, "last": y})) + '); }')
+    ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'html.flipping body{min-height:900px}'; document.head.appendChild(s); });")
+    sample = """sel => new Promise(res => { const out = [], t0 = performance.now();
+      (function f(){ const e = document.querySelector(sel), box = e && e.closest('#end, #streak');
+        if (box && getComputedStyle(box).display !== 'none') out.push([PE.G.flipping ? 1 : 0, e.getBoundingClientRect().top]);
+        if (performance.now() - t0 < 1600) requestAnimationFrame(f); else res(out); })(); })"""
+    try:
+        page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        page.click("#st-play"); page.wait_for_timeout(600)
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]')
+        s = page.evaluate(sample, "#streak .card")
+        turning, settled = [x[1] for x in s if x[0]], [x[1] for x in s if not x[0]]
+        ok = bool(turning and settled) and abs(turning[-1] - settled[-1]) < 2
+        record(ok, name + " (v4.12)", f"last frame turning {turning[-1] if turning else None:.1f}, settled {settled[-1] if settled else None:.1f}" if turning and settled else str(s[-3:]))
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
 # Clock warnings (v4.4): the figure turns red from 1:00; the phone buzzes twice at 1:00, once at
 # 0:50 … 0:10, then every 2 seconds. navigator.vibrate is stood in for to count the buzzes.
 def clock_warnings(browser, url):
@@ -822,6 +858,7 @@ def main():
         position_card(browser, new_url)
         level_badges(browser, new_url)
         streak_screen(browser, new_url)
+        flip_no_jump(browser, new_url)
         clock_warnings(browser, new_url)
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
