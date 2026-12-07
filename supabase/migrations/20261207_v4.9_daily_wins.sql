@@ -97,9 +97,12 @@ begin
   where id = v_user
     and (streak_last_day is null or streak_last_day < p_day);
 
-  -- Daily wins (v4.9): a win at the day's own daily position counts once that day
-  if p_result = 'win' and exists (select 1 from public.positions p
-                                   where p.id = p_position_id and p.daily_date = p_day) then
+  -- Daily wins (v4.9): a win at today's daily position (UK day) counts once that day. Only
+  -- today's: a try saved for yesterday (allowed above, for games finished just after midnight)
+  -- doesn't count, so an archive position can never be counted by sending yesterday's date
+  if p_result = 'win' and p_day = public.puzzle_today()
+     and exists (select 1 from public.positions p
+                 where p.id = p_position_id and p.daily_date = p_day) then
     update public.profiles set
       daily_wins          = daily_wins + 1,
       daily_wins_last_day = p_day
