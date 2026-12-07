@@ -317,6 +317,9 @@ def position_card(browser, url):
         {"position_id": "U1234569", "created_at": "2026-12-05T10:00:00Z", "positions":
          {"id": "U1234569", "fen": "8/8/8/4k3/8/8/3PP3/4K3 w - - 0 1", "title": "Two pawns", "is_mine": True, "difficulty": None,
           "created_at": (now - datetime.timedelta(days=4)).isoformat()}}])
+    # Progress (v4.6): Rook mate mastered, Pawn ending started, Two pawns never played (new)
+    prog = json.dumps([{"position_id": "U1234567", "tries": 6, "wins": 4, "wins_in_row": 3},
+                       {"position_id": "U1234568", "tries": 1, "wins": 0, "wins_in_row": 0}])
     res = ('[{"day":"2026-12-01","tries":3,"wins":2,"best_score":92.2,"fastest_win_secs":64},'
            '{"day":"' + today + '","tries":2,"wins":1,"best_score":81.4,"fastest_win_secs":95}]')
     def supabase(route):
@@ -325,6 +328,8 @@ def position_card(browser, url):
             route.fulfill(status=200, content_type="application/json", body=fav)
         elif "/rest/v1/results" in u and "fastest_win_secs" in u:
             route.fulfill(status=200, content_type="application/json", body=res)
+        elif "/rest/v1/rpc/my_progress" in u:
+            route.fulfill(status=200, content_type="application/json", body=prog)
         elif "/rest/v1/rpc/" in u:
             sent.append((u.rsplit("/", 1)[1], route.request.post_data or ""))
             route.fulfill(status=200, content_type="application/json", body="{}")
@@ -343,6 +348,14 @@ def position_card(browser, url):
         badges = [page.inner_text(f'#pick-grid .pk[data-id="{i}"] .lvl').strip().lower() for i in ("U1234567", "U1234568", "U1234569")]
         record(badges == ["master", "rating tonight", "not rated"],
                "my endgames: level badges on the tiles (v4.5)", str(badges))
+        rings = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
+        record([r[0] for r in rings] == ["U1234569", "U1234568", "U1234567"]
+               and [r[1] for r in rings] == ["prog st0", "prog st1", "prog st4"],
+               "my endgames: progress rings, sorted New first and Mastered last (v4.6)", str(rings))
+        stages = page.evaluate("""async () => { const m = await import('./js/favourites.js');
+            return [null, {tries: 1, wins: 0, wins_in_row: 0}, {tries: 3, wins: 0, wins_in_row: 0},
+                    {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3}].map(m.stageOf); }""")
+        record(stages == [0, 1, 2, 3, 3, 4], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6)", str(stages))
         page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
         page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(120)
         page.screenshot(path=str(OUT / "position-card-opening-phone.png"))

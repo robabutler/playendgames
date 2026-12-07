@@ -31,8 +31,9 @@ import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 
 const STORE = "pe-favs";
-let favs = readLocal();   // [{id, fen, title, mine, level, made}], newest first (mine: you set it up;
-                          // level: positions.difficulty, null until rated; made: positions.created_at)
+let favs = readLocal();   // [{id, fen, title, mine, level, made, stage}], newest first (mine: you set it up;
+                          // level: positions.difficulty, null until rated; made: positions.created_at;
+                          // stage: 0 New … 4 Mastered, see stageOf, undefined if not known)
 let busy = false;
 
 function readLocal(){
@@ -79,6 +80,19 @@ export function updateHeart(){
   b.title = on ? "Remove from favourites" : "Add to favourites";
 }
 
+/* Progress at a position (v4.6), from your tries:
+   0 New – not played · 1 Started – played once, not won · 2 Learning – played more than once, never won
+   3 Winning – won at least once · 4 Mastered – won MASTERED_RUN tries in a row (a loss, draw, resign or a
+   game left part-way starts the run again, so Mastered slips back to Winning) */
+export const MASTERED_RUN = 3;
+export const STAGES = ["New", "Started", "Learning", "Winning", "Mastered"];
+export function stageOf(p){
+  if (!p || !p.tries) return 0;
+  if (p.wins_in_row >= MASTERED_RUN) return 4;
+  if (p.wins > 0) return 3;
+  return p.tries > 1 ? 2 : 1;
+}
+
 // Get the list from the database (and keep a copy in this browser)
 export async function refreshFavourites(){
   if (!signedIn()) { favs = []; writeLocal(); updateHeart(); return; }
@@ -91,9 +105,15 @@ export async function refreshFavourites(){
       try { rows = await ask("id,fen,title,is_mine"); }
       catch (e2) { if (e2.status !== 400) throw e2; rows = await ask("id,fen,title"); }   // database without is_mine yet
     }
+    // Your progress at each position (v4.6): tries, wins and wins in a row, from my_progress().
+    // If the database doesn't have it yet, the tiles just show no ring.
+    let prog = null;
+    try { prog = {}; ((await rest("rpc/my_progress", {method: "POST", body: {}})) || []).forEach(x => prog[x.position_id] = x); }
+    catch (e) { prog = null; }
     favs = (rows || []).filter(r => r.positions).map(r => ({id: r.positions.id, fen: r.positions.fen,
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine,
-      level: r.positions.difficulty || null, made: r.positions.created_at || null}));
+      level: r.positions.difficulty || null, made: r.positions.created_at || null,
+      stage: prog ? stageOf(prog[r.positions.id]) : undefined}));
     writeLocal();
   } catch (e) {}   // offline: keep the copy in this browser
   updateHeart();
