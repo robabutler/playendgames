@@ -507,8 +507,12 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
     pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1), status="provisional"),
            dict(row, id="D1000003", title="Lucena", daily_date=d(4), status="provisional")]
     rating = {"position_id": "D1000002", "fen": row["fen"], "method": "v1", "overall_difficulty": 5, "white_moves": 12,
-              "weighted": 4.6, "measures": {"length": {"rating": 5, "moves": 12}}, "checks": {"sound": {"level": "pass", "reason": "the line ends in mate"}},
-              "details": {"first_move": "Kd6"}, "rated_at": "2026-12-06T17:00:00Z"}
+              "weighted": 4.6, "measures": {"length": {"rating": 5, "moves": 12, "source": "engine"}, "margin": {"eval": 5.08, "mate": False, "rating": 4},
+              "narrow": {"count": 0, "turns": 31, "rating": 1, "only_moves": 0}, "material": {"pieces": 17, "rating": 7}, "forgiveness": {"rating": 2, "lose_share": 0.057}},
+              "checks": {"sound": {"level": "pass", "reason": "the line ends in mate"}, "point": {"level": "info", "reason": "forgiving: nearly every move wins at every turn (fine for technique positions)"},
+                         "fussy": {"level": "warn", "reason": "many quiet moves in a row before anything happens on the board at all"}, "trivial": {"level": "pass"}, "fights": {"level": "pass"}},
+              "details": {"deep": False, "line": " ".join(["Rb6 Rab8 Rxb8 Rxb8 Rd2 a5 Kg1 Rf8 Re2 g5 fxg5 hxg5 h3 Rd8 Ne4 g4"] * 3), "first_move": "Kd6",
+                          "tablebase": {"fen": "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", "fromMove": 1}}, "rated_at": "2026-12-06T17:00:00Z"}
     saved = []; calls = []
     def supabase(route):
         u = route.request.url
@@ -565,6 +569,10 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         rated = "of 7" in g.locator("#adm-rating").inner_text() and "Provisional" in g.locator("#adm").inner_text()
         page.screenshot(path=str(OUT / "admin-buttons-phone.png"))
         g.locator("#adm-rating").screenshot(path=str(OUT / "admin-rating-phone.png"))
+        # v4.8: the rating never makes the page wider than the phone, and the check badges keep their own size
+        wide = g.locator("body").evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        badge_w = g.locator("#adm-rating .lvl-info").evaluate("e => e.getBoundingClientRect().width")
+        record(wide[0] <= wide[1] + 1 and badge_w < 80, "admin: engine rating fits the phone (v4.8)", f"page {wide[0]} wide in {wide[1]}, info badge {badge_w:.0f}px")
         record(badge == "2" and rated and not page.locator("#t-conf").evaluate("b => b.classList.contains('on')"),
                "admin: buttons row, unconfirmed count and engine rating", f"badge {badge!r}, rating shown {rated}")
         page.locator("#t-edit").click(); page.wait_for_timeout(400)
