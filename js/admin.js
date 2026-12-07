@@ -103,14 +103,16 @@ export function init(o){
 #adm #adm-rating dl{margin-top:8px;padding-top:0;border-top:0}
 #adm #adm-rating dl.adm-d{margin-top:0}
 #adm .adm-fix.bad{color:var(--err,#c62828);font-weight:600}
-#adm .adm-t{width:100%;border-collapse:collapse;font-size:.8rem}
+#adm .adm-t{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.8rem}   /* fixed: long reasons wrap, the box never gets wider than the page (v4.8) */
+#adm #adm-rating{max-width:100%;overflow-wrap:anywhere}
 #adm .adm-t th,#adm .adm-t td{padding:5px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
-#adm .adm-t th{width:30%;color:var(--muted);font-weight:600}
+#adm .adm-t th{width:28%;color:var(--muted);font-weight:600}
 #adm .adm-t td.n{width:2.5em;font-weight:700;color:var(--accent)}
-#adm .lvl{display:inline-block;padding:2px 6px;border-radius:6px;font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;background:color-mix(in srgb,var(--muted) 18%,transparent)}
-#adm .lvl.pass{background:color-mix(in srgb,#2e7d32 18%,transparent);color:#2e7d32}
-#adm .lvl.fail{background:color-mix(in srgb,var(--err,#c62828) 18%,transparent);color:var(--err,#c62828)}
-#adm .lvl.warn{background:color-mix(in srgb,#b26a00 20%,transparent);color:#b26a00}
+#adm .adm-t td.l{width:4.8em;font-weight:700;color:var(--accent)}
+#adm .lvl{display:inline-block;white-space:nowrap;overflow-wrap:normal;padding:2px 6px;border-radius:6px;font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;background:color-mix(in srgb,var(--muted) 18%,transparent)}
+#adm .lvl.lvl-pass{background:color-mix(in srgb,#2e7d32 18%,transparent);color:#2e7d32}
+#adm .lvl.lvl-fail{background:color-mix(in srgb,var(--err,#c62828) 18%,transparent);color:var(--err,#c62828)}
+#adm .lvl.lvl-warn{background:color-mix(in srgb,#b26a00 20%,transparent);color:#b26a00}
 #adm .adm-date{position:relative;display:block}
 #adm .adm-dbtn{width:100%;height:auto;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .9rem/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
 #adm .adm-dbtn:disabled{opacity:.6;cursor:default}
@@ -496,7 +498,7 @@ function ratingHtml(p){
       `<tr><th>${t}</th><td class="n">${esc(val(m[k].rating))}</td><td>${esc(rest_(m[k]))}</td></tr>`).join("") || `<tr><td>None</td></tr>`}</tbody></table>
     <h5>Checks</h5>
     <table class="adm-t"><tbody>${Object.entries(c).map(([k, o]) =>
-      `<tr><th>${esc(nm(k))}</th><td><span class="lvl ${esc((o && o.level) || "")}">${esc((o && o.level) || "–")}</span></td><td>${esc((o && o.reason) || "")}${o && rest_(o) ? " " + esc(rest_(o)) : ""}</td></tr>`).join("") || `<tr><td>None</td></tr>`}</tbody></table>
+      `<tr><th>${esc(nm(k))}</th><td class="l"><span class="lvl lvl-${esc((o && o.level) || "none")}">${esc((o && o.level) || "–")}</span></td><td>${esc((o && o.reason) || "")}${o && rest_(o) ? " " + esc(rest_(o)) : ""}</td></tr>`).join("") || `<tr><td>None</td></tr>`}</tbody></table>
     <h5>Details</h5>
     <dl class="adm-d">${Object.entries(d).map(([k, v]) => `<dt>${esc(nm(k))}</dt><dd>${esc(val(v))}</dd>`).join("") || "<dt>None</dt><dd></dd>"}</dl>`;
 }
