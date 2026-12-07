@@ -73,7 +73,7 @@ export function weekStrip(el, day){
   const today = isoDay(day);
   el.innerHTML = "<div class=\"wk\" aria-hidden=\"true\">"
     + WEEK.map((lv, i) => "<div class=\"wk-" + lv + (i + 1 === today ? " now" : "") + "\"><i></i>" + LETTERS[i] + "</div>").join("")
-    + "</div><div class=\"wk-cap\">Beginner on Monday · Grandmaster on Sunday</div>";
+    + "</div><div class=\"wk-cap\">Beginner Monday · Grandmaster Sunday</div>";
   el.setAttribute("aria-label", "Levels get harder through the week: Beginner on Monday, Grandmaster on Sunday. Today is " + weekdayName(day) + ".");
   el.hidden = false;
 }

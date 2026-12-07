@@ -406,7 +406,7 @@ def level_badges(browser, url):
     t = datetime.date.today()
     day_name = t.strftime("%A")
     row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
-           "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+           "set_by_name": "Rob", "source": None, "difficulty": "grandmaster"}
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page(); page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -425,6 +425,8 @@ def level_badges(browser, url):
         record(page.is_visible("#st-week") and len(bars) == 7 and "now" in bars[t.isoweekday() - 1]
                and "wk-beginner" in bars[0] and "wk-grandmaster" in bars[6],
                "level: the week strip shows Monday to Sunday with today ringed", str(bars))
+        record("Beginner Monday · Grandmaster Sunday" in page.inner_text("#st-week"), "level: week strip caption (v4.11)", page.inner_text("#st-week")[-60:])
+        record(page.inner_text("#st-by").strip() == "Today’s endgame set up by Rob", "start: set-up line wording (v4.11)", page.inner_text("#st-by"))
         record(page.inner_text("#st-no").startswith(day_name + " "), "level: the start screen says the day",
                page.inner_text("#st-no"))
         page.screenshot(path=str(OUT / "level-start-phone.png"))
@@ -504,6 +506,12 @@ def streak_screen(browser, url):
         page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
         record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "4 days" in page.inner_text("#ende"),
                "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
+        # v4.11: "4 days" on the result screen opens the streak screen again; a tap goes back
+        page.click("#ende-n"); page.wait_for_timeout(1200)
+        again = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.query_selector("#stk-svg .seg-new")
+        page.mouse.click(60, 780); page.wait_for_timeout(1200)
+        record(again and page.is_visible("#end") and not page.is_visible("#streak"),
+               "streak: tapping the streak on the result screen shows the streak screen again (v4.11)", f"shown {again}, back {page.is_visible('#end')}")
         page.click("#endagain"); page.wait_for_timeout(1200)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2600)
         record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: a second win the same day goes straight to the result",
