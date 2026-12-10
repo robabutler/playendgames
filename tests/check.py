@@ -28,6 +28,8 @@ What it checks
      From v3.21, admin.html's date calendar marks days that already have a daily position;
      from v3.22, Edit position sends new pieces with Save, Play starts the position, and
      Solution plays it to the end. From v3.24, Delete account asks first, deletes and signs out.
+     From v4.16, the game record keeps taken-back moves, its PGN has them and the outcome, a try
+     sends it, and the result screen's Show more has Key moments.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -390,6 +392,10 @@ def position_card(browser, url):
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
                "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))
+        # From v4.16 every try sends the whole game as PGN, with its outcome
+        record(any('"p_game"' in b and 'Ra8#' in b and '[Result \\"1-0\\"]' in b
+                   and '"termination":"Checkmate"' in b for b in tries),
+               "play: a try sends the game as PGN (v4.16)", (tries[-1][-260:] if tries else "nothing sent"))
         # v4.14: tapping one of White's pieces on the card's board starts the game with it picked up
         if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
         page.click("#end-home"); page.wait_for_timeout(1200)
@@ -833,6 +839,47 @@ def sign_in_renews(browser, url):
         record(False, "sign-in: an expired sign-in is renewed", str(e)[:200])
     page.close()
 
+# Game record and key moments (from v4.16): miss the mate in one, take it back from the Oops box,
+# then mate. The game record keeps the taken-back moves; the PGN has them as a side line marked
+# "Taken back" and the outcome in its headers; the result screen's Show more has Key moments,
+# the taken-back move first, then the mate.
+def key_moments(browser, url):
+    page = open_page(browser, url, 390, 844)
+    def mv(a, b):
+        page.click(f'[data-sq="{a}"]'); page.click(f'[data-sq="{b}"]')
+    try:
+        page.click("#howto-close")
+        page.click("#st-alt"); page.wait_for_timeout(200)
+        mate_in_one(page)
+        mv("a1", "a2"); page.wait_for_timeout(4000)
+        if page.is_visible("#slip"):
+            page.click("#slip-b"); page.wait_for_timeout(1500)
+        mv("a1", "a8"); page.wait_for_timeout(3000)
+        log = app(page, "G.log.map(e => e.san + (e.taken ? '*' : ''))")
+        record(len(log) == 3 and log[0] == "Ra2*" and log[1].endswith("*") and log[2] == "Ra8#",
+               "play: the game record keeps taken-back moves (v4.16)", str(log))
+        pgn = page.evaluate("PE.gamePgn(false, {})")
+        record('[Result "1-0"]' in pgn and '[Termination "Checkmate"]' in pgn and "(1. Ra2" in pgn
+               and "Taken back" in pgn and pgn.rstrip().endswith("1-0") and '[FEN "' + MATE_IN_ONE + '"]' in pgn,
+               "play: the PGN has the side line and the outcome (v4.16)", " ".join(pgn.split())[-200:])
+        if not page.evaluate("document.querySelector('#endbox .info').classList.contains('more')"):
+            page.click("#more-tog")
+        page.wait_for_timeout(1500)
+        items = page.eval_on_selector_all("#km .km-i", "els => els.map(e => e.querySelector('.km-mv').textContent + '|' + (e.querySelector('.km-p') || {}).textContent)")
+        record(page.is_visible("#km") and len(items) == 2 and items[0].startswith("1. Ra2") and "Taken back" in items[0]
+               and items[1].startswith("1. Ra8#") and page.inner_text("#km .km-i:last-child .km-ti") == "Checkmate",
+               "play: Key moments in Show more, the takeback first (v4.16)", str(items))
+        page.click("#more-tog"); page.wait_for_timeout(300)
+        record(not page.is_visible("#km"), "play: Key moments hidden while Show more is folded (v4.16)")
+        page.click("#endagain"); page.wait_for_timeout(1200)
+        record(not page.is_visible("#km") and app(page, "G.log.length") == 0, "play: no key moments on the game screen (v4.16)")
+    except Exception as e:
+        record(False, "play: key moments stopped with an error", " ".join(str(e).split())[:300])
+    errs = real_errors(page)
+    record(not errs, "play: key moments: no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
 def stockfish_loads(browser, url):
     page = open_page(browser, url, 1366, 900, stockfish=True)
     engine = ""
@@ -886,6 +933,7 @@ def main():
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
         sign_in_renews(browser, new_url)
+        key_moments(browser, new_url)
         stockfish_loads(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()

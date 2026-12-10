@@ -7,6 +7,7 @@ import { G, legal, over } from "./state.js";
 import { render } from "./screen.js";
 import { Engine } from "./engine.js";
 import { analyse } from "./analysis.js";
+import { logMove, logUndo } from "./gamelog.js";
 
 /* =====================================================================
    5. PLAYING MOVES
@@ -62,6 +63,7 @@ export function play(m){
   const before = G.chess.fen(), ply = G.fens.length;
   const mv = G.chess.move({from:m.from, to:m.to, promotion:"q"});
   G.fens.push(G.chess.fen());
+  logMove(mv, before, G.chess.fen());   // the game record (v4.16)
   G.last = [m.from, m.to]; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
   // "Show White's best move": look up the best move in the position before this White move
   const wait = mv && mv.color === "w" && showBest() ? findBest(before, mv, ply) : null;
@@ -98,8 +100,10 @@ export function findBest(fen, played, ply){
 export function undo(){
   if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // No takeback once time is up
   G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
+  const plies = G.chess.history().length;
   G.chess.undo();
   if (G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
+  logUndo(plies - G.chess.history().length);   // the game record keeps the taken-back moves (v4.16)
   G.fens.length = G.chess.history().length + 1;
   const h = G.chess.history({verbose:true}), l = h[h.length - 1];
   G.last = l ? [l.from, l.to] : null; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
@@ -116,8 +120,9 @@ export function engineMove(wait){
     if (G.ver !== v || G.chess.fen() !== fen) return;   // game was reset or undone meanwhile
     const m = uci ? uciMove(G.chess, uci) : null;
     if (m) {
-      G.chess.move({from:m.from, to:m.to, promotion:m.promotion});
+      const mv = G.chess.move({from:m.from, to:m.to, promotion:m.promotion});
       G.fens.push(G.chess.fen());
+      logMove(mv, fen, G.chess.fen());   // the game record (v4.16)
       G.last = [m.from, m.to];
     }
     G.busy = false; G.sel = null;   // White's best move stays shown until White moves again

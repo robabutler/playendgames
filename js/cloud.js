@@ -26,6 +26,8 @@
    - Every try also sends how many moves White made (p_moves, from v4.2), for the first-try,
      fewest and average (winning tries) move counts the database keeps (moves against par, and the monthly
      check of the difficulty scale).
+   - Every try also sends the whole game as PGN (p_game, from v4.16: js/gamelog.js), taken-back
+     moves, evaluations, clock times and move ratings included, kept in results.games.
    - Signed out: nothing is sent. The streak and tries in this browser work as before. */
 
 import { $ } from "./dom.js";
@@ -35,6 +37,7 @@ import { gameResult, plusRating, whiteAccuracy, updateUndo } from "./screen.js";
 import { rest, signedIn } from "./account.js";
 import { dayKey, readAttempts, readLocalStreak, triesAtLeast } from "./storage.js";
 import { startMeta } from "./controls.js";
+import { gameRecord } from "./gamelog.js";
 
 // The code of the position being played (null if none), and the day its tries count for
 const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
@@ -63,7 +66,7 @@ export function saveTry(resigned){
     p_blunders: (G.rated || []).filter(r => r.cls === "blun").length,
     p_moves: whiteMoves()
   };
-  if (resigned) { send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true}); return; }
+  if (resigned) { send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)}); return; }
 
   const result = gameResult() || "loss";
   // Time on the game clock (your own thinking time), for a win: the position card's
@@ -72,6 +75,7 @@ export function saveTry(resigned){
   const secs = result !== "win" ? null : G.t0 === null ? 0
              : Math.max(0, Math.round(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));
   const started = Date.now();
+  const early = gameRecord(false);   // in case another game starts before the analysis is done
   (function wait(){
     const same = G.ver === ver;
     const a = same ? whiteAccuracy() : null;
@@ -85,7 +89,8 @@ export function saveTry(resigned){
           p_score: p === null ? 0 : round1(p),
           p_accuracy: a === null ? null : round1(Math.min(100, Math.max(0, a))),
           p_resigned: false,
-          ...(secs === null ? {} : {p_seconds: secs})});
+          ...(secs === null ? {} : {p_seconds: secs}),
+          p_game: same ? gameRecord(false, {plus: p, accuracy: a}) : early});
   })();
 }
 
@@ -102,17 +107,17 @@ async function send(t){
     try {
       if (item.fn) await rest("rpc/" + item.fn, {method: "POST", body: item.body});
       else {
-        // A database from before v4.2 has no p_moves, and from before v3.19 no p_seconds:
-        // if the try is refused, send it again without them, newest first
+        // A database from before v4.16 has no p_game, from before v4.2 no p_moves, and from
+        // before v3.19 no p_seconds: if the try is refused, send it again without them, newest first
         let body = item;
-        for (const drop of [null, "p_moves", "p_seconds"]) {
+        for (const drop of [null, "p_game", "p_moves", "p_seconds"]) {
           if (drop) {
             if (!(drop in body)) continue;
             const {[drop]: _, ...rest0} = body; body = rest0;
           }
           try { await rest("rpc/record_try", {method: "POST", body}); break; }
           catch (e) {
-            const older = (e.status === 404 || e.status === 400) && ("p_moves" in body || "p_seconds" in body);
+            const older = (e.status === 404 || e.status === 400) && ("p_game" in body || "p_moves" in body || "p_seconds" in body);
             if (!older) throw e;
           }
         }

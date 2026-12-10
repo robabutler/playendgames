@@ -7,6 +7,7 @@ import { G, over } from "./state.js";
 import { updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./screen.js";
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
+import { updateMoments } from "./keymoments.js";
 
 /* =====================================================================
    7. ANALYSIS AND MOVE RATING
@@ -40,7 +41,7 @@ export function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); }
+export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); updateMoments(); }   // key moments: v4.16
 
 /* =====================================================================
    7a. OOPS BOX  
@@ -138,6 +139,29 @@ export function rateAt(k){
   if (!a || !b) return null;
   const only = new Chess(G.fens[k - 1]).moves().length === 1;
   return rateLoss(isTop(k) ? 0 : Math.max(0, clampCp(a.s) - clampCp(-b.s)), only);
+}
+
+/* The same rating for any move given by the positions before and after it, taken-back moves
+   included (v4.16, for the game record and the key moments). Returns null while either position
+   is still being analysed, else {cls, text, loss (centipawns), a, b} with a and b the analyses
+   before and after (from the side to move in each). A finished position needs no analysis. */
+export function anOf(fen){
+  const c = new Chess(fen);
+  if (c.in_checkmate()) return {s: -100000, mate: 0, best: null};
+  if (c.game_over()) return {s: 0, best: null};
+  return G.an[fenKey(fen)] || null;
+}
+export function rateMove(before, after){
+  const a = anOf(before), b = anOf(after);
+  if (!a || !b) return null;
+  const c = new Chess(before), only = c.moves().length === 1;
+  let top = false;
+  if (a.best) {
+    const m = uciMove(c, a.best);
+    if (m) { c.move({from: m.from, to: m.to, promotion: m.promotion}); top = fenKey(c.fen()) === fenKey(after); }
+  }
+  const loss = top ? 0 : Math.max(0, clampCp(a.s) - clampCp(-b.s));
+  return {...rateLoss(loss, only), loss, a, b};
 }
 
 export function rateLoss(loss, only){
