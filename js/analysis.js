@@ -8,6 +8,7 @@ import { updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./s
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { updateMoments } from "./keymoments.js";
+import { tbSize, tbProbe, withTablebase } from "./tablebase.js";
 
 /* =====================================================================
    7. ANALYSIS AND MOVE RATING
@@ -20,10 +21,14 @@ import { updateMoments } from "./keymoments.js";
 export const fenKey = f => f.split(" ").slice(0, 4).join(" ");   // ignore the move counters
 export const clampCp = x => Math.max(-1500, Math.min(1500, x));   // cap mate scores so they compare sensibly
 
-// Analysis of a position (a Promise, started once per position)
+// Analysis of a position (a Promise, started once per position). From v4.20, with 7 or fewer
+// pieces the tablebase's exact answer is added to Stockfish's (js/tablebase.js)
 export function analyse(fen){
   const k = fenKey(fen);
-  if (!G.anP[k]) G.anP[k] = Engine.analyse(fen).then(a => { G.an[k] = a; onAnalysis(); return a; });
+  if (!G.anP[k]) {
+    const run = tbSize(fen) ? Promise.all([Engine.analyse(fen), tbProbe(fen)]).then(([sf, j]) => withTablebase(sf, j)) : Engine.analyse(fen);
+    G.anP[k] = run.then(a => { G.an[k] = a; onAnalysis(); return a; });
+  }
   return G.anP[k];
 }
 

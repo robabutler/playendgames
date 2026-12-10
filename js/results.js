@@ -15,6 +15,7 @@ import { saveTry } from "./cloud.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
 import { updateMoments } from "./keymoments.js";
+import { enginePlay } from "./tablebase.js";
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
 const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
@@ -215,7 +216,7 @@ export function watchStep(v){
   if (over()) { G.busy = false; render(); return; }
   G.busy = true; updateStatus();
   const fen = G.chess.fen();
-  Promise.all([Engine.play(fen, Infinity), new Promise(r => setTimeout(r, WATCH_MS))]).then(([uci]) => {
+  Promise.all([enginePlay(fen, Infinity), new Promise(r => setTimeout(r, WATCH_MS))]).then(([uci]) => {   // the tablebase from 7 pieces (v4.20)
     if (G.ver !== v || !G.watch || G.chess.fen() !== fen) return;   // stopped or reloaded meanwhile
     const m = uci ? uciMove(G.chess, uci) : null;
     G.busy = false;
