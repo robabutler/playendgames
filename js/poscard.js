@@ -7,7 +7,7 @@
    - Close (✕) in the top-right corner, where every screen's corner button sits. It shrinks
      the card back into its tile. Escape does the same.
    - From v3.20 Close, the stats and the board sit exactly where the game screen's Home
-     button, info panel and board are (lineUp), so Play doesn't move the board. The title
+     button, info panel and board are (lineUp), so starting the game doesn't move the board. The title
      was taken off to make room (screen readers still hear it as the card's name).
    - Your stats at this position: Total, from every try saved to your account (any day, any
      opponent strength; tries at favourites are saved from v3.14), and Today (from v3.20),
@@ -21,9 +21,14 @@
      Each shows "–" until there is something to show (or while offline).
    - The board, the same size as the game board.
    - Tapping one of White's pieces on the board (v4.14) starts the game with that piece
-     picked up, the same as Play then the piece.
-   - Play: starts the position. The board stays where it is and the rest of the game screen
-     fades in (no card flip). If the card couldn't be lined up, the board slides into place.
+     picked up. From v4.19 "Tap a white piece to play" under the board says so.
+   - Share (from v4.18, in place of Play): the phone's share sheet, or copied, with a short
+     invitation and the position's link, e.g.
+         Can you win this endgame? Give it a go 💪
+         playendgames.com/?p=U1234567
+     The same Share button and icon as the result screen (shareOut in js/controls.js).
+     To play, tap one of White's pieces on the board (v4.14): the game starts with it picked
+     up, the board stays where it is and the rest of the game screen fades in (no card flip).
 
    The animations
    - Opening: the card grows from the tile's outline to the whole screen while the tile's
@@ -36,7 +41,9 @@ import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
 import { favourites } from "./favourites.js";
 import { rest, signedIn } from "./account.js";
-import { miniBoard } from "./controls.js";
+import { miniBoard, shareOut } from "./controls.js";
+import { positionLink } from "./shared.js";
+import { NL } from "./results.js";
 import { TODAY } from "./positions.js";
 import { dayKey } from "./storage.js";
 
@@ -100,7 +107,7 @@ function lineUp(){
   set("--pd-bx", b.left + x); set("--pd-by", b.top + y); set("--pd-bw", b.width);
   set("--pd-iy", ir.top + y); set("--pd-ih", ir.height);
   set("--pd-hx", hr.left + x); set("--pd-hy", hr.top + y);
-  set("--pd-h", b.top + y + b.width + 18 + 48 + 24);   // down to below Play
+  set("--pd-h", b.top + y + b.width + 46 + 48 + 24);   // down to below Share (under the tip from v4.19)
   pd.classList.add("aligned");
 }
 addEventListener("resize", () => { if (cardOpen() && !busy) lineUp(); });
@@ -174,7 +181,8 @@ export function closeCard(){
   });
 }
 
-// Play: start the position, and slide the board from the card to the game screen
+// Start the position (a tap on one of White's pieces), and slide the board from the card to the
+// game screen if it isn't already lined up (Play before v4.18)
 function play(){
   if (busy || !cur) return;
   const from = $("#pd-board").getBoundingClientRect();
@@ -223,4 +231,6 @@ $("#pd-board").addEventListener("click", e => {
   if (b && !G.err) b.click();
 });
 $("#pd-x").addEventListener("click", closeCard);
-$("#pd-play").addEventListener("click", play);
+// Share (v4.18): a short invitation and the position's link
+export const cardShareText = () => cur ? "Can you win this endgame? Give it a go 💪" + NL + positionLink(cur.id, cur.fen) : "";
+$("#pd-share").addEventListener("click", () => { if (cur) shareOut(cardShareText(), $("#pd-share")); });

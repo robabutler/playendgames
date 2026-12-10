@@ -173,13 +173,21 @@ export function toBoard(){ flip(() => { $("#settings").classList.remove("show");
    pencil after the title for positions you set up: the pencil opens a box on the tile to
    change the title (up to TITLE_MAX characters, so it fits in two lines).
    From v3.19 tapping a favourite opens its position card (js/poscard.js): the tile grows to
-   the whole screen with your stats, the board and Play, instead of going straight to the game. */
-export function miniBoard(fen){
+   the whole screen with your stats, the board and (from v4.18) Share, instead of going straight to the game. */
+/* A small board drawn from a FEN, White at the bottom: My endgames tiles, the position card and
+   (from v4.18) the Key moments on the result screen. marks (optional, v4.18) adds a class to
+   some squares, e.g. {g1: "mv", h7: "chk"}: "mv" the move played, "bad" a slip or taken-back
+   move, "chk" a king in check (styled where the board is used). */
+export function miniBoard(fen, marks){
   let html = "", sq = 0;
+  const cell = img => {
+    const name = "abcdefgh"[sq % 8] + (8 - Math.floor(sq / 8)), m = marks && marks[name];
+    html += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}${m ? " " + m : ""}">${img}</i>`;
+    sq++;
+  };
   for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
-    if (/\d/.test(ch)) { for (let i = 0; i < +ch; i++, sq++) html += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}"></i>`; }
-    else { const key = (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase();
-           html += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}"><img src="${PIMG[key]}" alt=""></i>`; sq++; }
+    if (/\d/.test(ch)) { for (let i = 0; i < +ch; i++) cell(""); }
+    else cell(`<img src="${PIMG[(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase()]}" alt="">`);
   }
   return `<span class="mb" aria-hidden="true">${html}</span>`;
 }
@@ -457,13 +465,15 @@ $("#nudge-yes").addEventListener("click", () => {
   openSettings();   // the Account box is at the top of Settings
   setTimeout(() => { const e = $("#acct-email"); if (e && !e.closest("[hidden]")) e.focus(); }, 50);
 });
-$("#endshare").addEventListener("click", async () => {
-  const text = shareText(), btn = $("#endshare");
+/* Share some text: the phone's share sheet if there is one, otherwise copy it (as plain text and
+   as HTML with <br> line breaks, so mail apps keep the lines). btn shows "Copied to clipboard"
+   for 2 s, then its own label again. after() runs once shared or copied (e.g. the account nudge).
+   Used by the result screen's Share and, from v4.18, the position card's Share. */
+export async function shareOut(text, btn, after){
   const label = btn.innerHTML;   // "Share" and its icon, put back after a message
-  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); if (msg !== "Couldn’t share") nudge(); };
-  try { if (navigator.share) { await navigator.share({text: text}); nudge(); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-  // Copy as both plain text and HTML (each line ending in <br>), so mail apps that paste
-  // the formatted version keep the line breaks too
+  const ok = () => { if (after) after(); };
+  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.innerHTML = label; }, 2000); if (msg !== "Couldn’t share") ok(); };
+  try { if (navigator.share) { await navigator.share({text: text}); ok(); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   try {
     if (window.ClipboardItem && navigator.clipboard.write) {
       const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -480,4 +490,5 @@ $("#endshare").addEventListener("click", async () => {
     const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done("Copied to clipboard");
   } catch (e) { done("Couldn’t share"); }
-});
+}
+$("#endshare").addEventListener("click", () => shareOut(shareText(), $("#endshare"), nudge));

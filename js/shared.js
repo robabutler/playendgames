@@ -34,12 +34,14 @@ export const sharedId = fen => shared && fen && key(fen) === key(shared.fen) ? s
 
 // The link for the share text: this site (live or UAT) with the position's code, or its FEN
 // when it has no code (from v3.18)
-export function shareLink(){
+export function shareLink(){ return positionLink(G.idOf ? G.idOf(G.fen0) : null, G.fen0); }
+// The link to any position: its code if it has one, else its FEN (from v4.18, also for the
+// position card's Share)
+export function positionLink(id, fen){
   const host = /(^|\.)playendgames\.com$/.test(location.hostname) ? location.host : "playendgames.com";
-  const id = G.idOf ? G.idOf(G.fen0) : null;
   if (id) return host + "/?p=" + id;
-  if (!G.fen0 || key(G.fen0) === key(TODAY.fen)) return host;   // the built-in fallback position
-  const [board, side, castle, ep] = key(G.fen0).split(" ");
+  if (!fen || key(fen) === key(TODAY.fen)) return host;   // the built-in fallback position
+  const [board, side, castle, ep] = key(fen).split(" ");
   const tail = castle !== "-" || ep !== "-" ? "_" + castle + "_" + ep : "";
   return host + "/?fen=" + board + "_" + side + tail;
 }

@@ -319,6 +319,35 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 .more-row svg{transition:transform .2s}
 .info.more .more-row svg{transform:rotate(180deg)}
 .more-tog:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+/* Key moments (v4.16): result screen only, in Show more under the move ratings (js/keymoments.js).
+   From v4.17 the board is bigger and the words go under it. Each one: a board of the position after the move (the move in yellow; coral for a move
+   taken back or rated Inaccuracy or worse; red behind a king in check), then the move and its
+   rating, a title, the reason, and the evaluation and clock. */
+#km{display:none}
+#endbox .info > #km{order:1}
+#endbox .info.more > #km:not([hidden]){display:block;margin-top:10px;text-align:left}
+.km-hd{margin:4px 0 8px;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.km-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.km-i{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.km-i.km-bad{border-color:#D66040;background:rgba(214,96,64,.08)}
+.km-b{display:block;width:min(100%,280px);margin:0 auto}   /* bigger board, centred, words underneath (v4.17; 104 px at the side before) */
+.km-b .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:6px;overflow:hidden}
+.km-b .mb i{position:relative;display:block}
+.km-b .mb i.l{background:var(--light)} .km-b .mb i.d{background:var(--dark)}
+.km-b .mb i.mv{box-shadow:inset 0 0 0 99px var(--last)}
+.km-b .mb i.bad{box-shadow:inset 0 0 0 99px var(--pre)}
+.km-b .mb i.chk{box-shadow:inset 0 0 0 99px var(--check)}
+.km-b .mb img{position:absolute;inset:0;width:100%;height:100%}
+.km-t{min-width:0;display:flex;flex-direction:column;gap:4px}
+.km-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.km-mv{font:800 15px Inter,system-ui,sans-serif;color:var(--ink)}
+.km-x{text-decoration:line-through;text-decoration-color:#D66040;text-decoration-thickness:2px}
+.km-p{font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;color:#fff;background:var(--accent);white-space:nowrap}
+.km-p.km-best{background:#178A6A}.km-p.km-exc{background:#2E7D2E}.km-p.km-good{background:#4F6F8C}
+.km-p.km-inacc{background:#8A6700}.km-p.km-mist{background:#B0520F}.km-p.km-blun{background:#B3302C}.km-p.km-taken{background:#A8452B}
+.km-ti{font:600 14px/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
+.km-w{font:400 13px/1.4 Inter,system-ui,sans-serif;color:var(--ink)}
+.km-m{font:400 12px/1.3 Inter,system-ui,sans-serif;color:var(--muted)}
 /* Week strip (v4.3): seven bars Monday to Sunday, shaded by the level of the day, today ringed */
 #st-week .wk{display:flex;gap:6px;justify-content:center;margin:16px auto 4px;max-width:300px}
 #st-week .wk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font:600 11px Inter,system-ui,sans-serif;color:var(--muted)}
@@ -367,7 +396,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
-#endshare{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon */
+#endshare,#pd-share{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon (the position card too, v4.18) */
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
 /* Account nudge after sharing, signed out (v3.18) */
@@ -520,7 +549,9 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pd-board .mb i{position:relative;display:block}
 .pd-board .mb i.l{background:var(--light)} .pd-board .mb i.d{background:var(--dark)}
 .pd-board .mb img{position:absolute;inset:0;width:100%;height:100%}
-#pd .st-btn{margin-top:18px}
+#pd .st-btn{margin-top:14px}
+/* "Tap a white piece to play" under the board (v4.19): there is no Play button since v4.18 */
+.pd-tip{margin:12px 0 0;font:600 15px/20px Inter,system-ui,sans-serif;color:var(--muted)}
 /* Lined up with the game screen (v3.20) */
 #pd.aligned{padding:0}
 #pd.aligned.show{display:block}
@@ -528,7 +559,8 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pd.aligned .ab-x{position:absolute;left:var(--pd-hx);top:var(--pd-hy);right:auto}
 #pd.aligned .pd-stats{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:var(--pd-iy);height:var(--pd-ih);margin:0;display:flex;align-items:center}
 #pd.aligned .pd-board{position:absolute;left:var(--pd-bx);top:var(--pd-by);width:var(--pd-bw);max-width:none}
-#pd.aligned .st-btn{position:absolute;left:calc(var(--pd-bx) + var(--pd-bw) / 2 - min(115px,50%));top:calc(var(--pd-by) + var(--pd-bw) + 18px);margin:0}
+#pd.aligned .pd-tip{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:calc(var(--pd-by) + var(--pd-bw) + 12px);margin:0}
+#pd.aligned .st-btn{position:absolute;left:calc(var(--pd-bx) + var(--pd-bw) / 2 - min(115px,50%));top:calc(var(--pd-by) + var(--pd-bw) + 46px);margin:0}   /* under the tip (v4.19; 18px under the board before) */
 
 /* --- Board editor: tap a piece in the tray, then tap squares --- */
 #edit{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 64px),9vh) 14px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}

@@ -111,6 +111,7 @@ export function loadFen(raw){
   G.bestUsed = false;   // set once "Show White's best move" is on for one of your moves (−10 on +rating)
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try today at this position this game is (+rating uses it)
+  G.log = []; G.tbN = 0;   // the game record, taken-back moves included (js/gamelog.js, v4.16)
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
   G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;
 
