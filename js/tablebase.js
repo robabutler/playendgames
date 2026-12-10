@@ -5,9 +5,9 @@
    One of the app's script files (modules): what it uses from the others is listed below.
 
    What uses it
-   - The opponent at Grandmaster (full strength), and Watch a solution: the tablebase's best move,
-     so Black always puts up the longest defence. Beginner, Intermediate and Master stay Stockfish
-     at their Elo (a weaker Black is meant).
+   - The opponent at Master and Grandmaster (TB_FROM_ELO and up), and Watch a solution: the
+     tablebase's best move, so Black always puts up the best defence. Beginner and Intermediate stay
+     Stockfish at their Elo (a weaker Black is meant).
    - The analysis behind the evaluation, the move ratings, accuracy, White's best move and the key
      moments (js/analysis.js): the exact result, the best move, and the moves to mate where the
      tablebase knows it. "Cursed" wins and "blessed" losses (won or lost on the board but drawn
@@ -24,6 +24,7 @@ import { Engine } from "./engine.js";
 export const TB_URL = "https://tablebase.lichess.ovh/standard?fen=";
 export const TB_MAX_PIECES = 7;   // kings included
 export const TB_WAIT_MS = 2500;   // the longest wait for an answer before Stockfish is used instead
+export const TB_FROM_ELO = 2200;  // the opponent uses the tablebase from Master (2200) up: Master and Grandmaster (Rob, 10 December 2026)
 
 const TB_CACHE = {};
 const key = fen => fen.split(" ").slice(0, 4).join(" ");
@@ -91,10 +92,10 @@ export function withTablebase(sf, j){
   return {s: Math.min(-1000, s0), mate: sf && sf.mate < 0 ? sf.mate : null, best, tb: r};
 }
 
-/* The opponent's move (a Promise of a UCI move, or null): at full strength (Grandmaster, and Watch
-   a solution) with 7 or fewer pieces, the tablebase's best move; otherwise, or if the tablebase
+/* The opponent's move (a Promise of a UCI move, or null): at Master and Grandmaster (and Watch a
+   solution) with 7 or fewer pieces, the tablebase's best move; otherwise, or if the tablebase
    doesn't answer, Stockfish's (Engine.play). */
 export function enginePlay(fen, elo){
-  if (elo !== Infinity || !tbSize(fen)) return Engine.play(fen, elo);
+  if (!(elo >= TB_FROM_ELO) || !tbSize(fen)) return Engine.play(fen, elo);
   return tbProbe(fen).then(j => tbBest(j) || Engine.play(fen, elo));
 }
