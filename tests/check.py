@@ -29,7 +29,8 @@ What it checks
      from v3.22, Edit position sends new pieces with Save, Play starts the position, and
      Solution plays it to the end. From v3.24, Delete account asks first, deletes and signs out.
      From v4.16, the game record keeps taken-back moves, its PGN has them and the outcome, a try
-     sends it, and the result screen's Show more has Key moments.
+     sends it, and the result screen's Show more has Key moments. From v4.18: Show insights (always
+     folded at first), no Watch a solution for today's endgame, the position card's Share.
   3. Engine: Stockfish starts (About shows "Stockfish").
   Any error in the page fails the check.
 
@@ -367,15 +368,21 @@ def position_card(browser, url):
         today_ = [page.inner_text(s + "-t") for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
         ok = (page.is_visible("#pd") and page.get_attribute("#pd", "aria-label") == "Rook mate"
               and stats == ["5", "3", "92", "1:04"] and today_ == ["2", "1", "81", "1:35"]
-              and page.is_visible("#pd-play") and page.is_visible("#pd-x"))
-        record(ok, "play: " + name + " opens with stats (Total and Today), board and Play", f"total {stats}, today {today_}")
+              and page.is_visible("#pd-share") and not page.is_visible("#pd-play") and page.is_visible("#pd-x"))
+        record(ok, "play: " + name + " opens with stats (Total and Today), board and Share (v4.18)", f"total {stats}, today {today_}")
+        # v4.18: Share sends a short invitation and the position's link (the share sheet stood in for)
+        page.evaluate("() => { window.__shared = null; navigator.share = async d => { window.__shared = d.text; }; }")
+        page.click("#pd-share"); page.wait_for_timeout(300)
+        shared = page.evaluate("window.__shared") or ""
+        record(shared.startswith("Can you win this endgame?") and shared.rstrip().endswith("/?p=U1234567") and page.is_visible("#pd"),
+               "play: " + name + " Share sends an invitation and the position's link (v4.18)", repr(shared))
         # From v3.20 the card's board and Close are where the game screen's board and Home are
         rect = "s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); }"
         card_board, card_x = page.evaluate(f"[({rect})('#pd-board'), ({rect})('#pd-x')]")
         page.click("#pd-x"); page.wait_for_timeout(700)
         record(not page.is_visible("#pd") and page.is_visible("#pick"), "play: " + name + " closes back to My endgames")
         page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
-        page.click("#pd-play"); page.wait_for_timeout(150)
+        page.click("#pd-board .mb > i:nth-child(57)"); page.wait_for_timeout(150)   # a1: White's rook starts the game (no Play from v4.18)
         page.screenshot(path=str(OUT / "position-card-play-phone.png"))
         page.wait_for_timeout(600)
         game_board, game_home = page.evaluate(f"[({rect})('#board'), ({rect})('#home')]")
@@ -383,8 +390,8 @@ def position_card(browser, url):
                "play: " + name + " board and Close sit where the game's board and Home are",
                f"card {card_board} {card_x}, game {game_board} {game_home}")
         started = app(page, "G.chess.fen()") == MATE_IN_ONE and not page.is_visible("#pd") and not page.is_visible("#pick")
-        record(started, "play: " + name + " Play starts the position")
-        page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
+        record(started, "play: " + name + " tapping a piece starts the position")
+        page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)   # the rook is already picked up
         page.wait_for_timeout(1500)
         tries = [b for f, b in sent if f == "record_try"]
         record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
@@ -448,23 +455,26 @@ def level_badges(browser, url):
         page.screenshot(path=str(OUT / "level-start-phone.png"))
         page.click("#st-play"); page.wait_for_timeout(500)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
-        # v4.13: the badge is in the Show more part (hidden while folded), below the figures
+        # v4.18: no Watch a solution for today's endgame
+        record(not page.is_visible("#endwatch"), "result: no Watch a solution for today's endgame (v4.18)")
+        # v4.13: the badge is in the Show insights part (Show more before v4.18; hidden while folded), below the figures
         folded_hidden = not page.is_visible("#endbox #end-lvl")
-        if page.inner_text("#more-lb").strip() == "Show more": page.click("#more-tog"); page.wait_for_timeout(200)
+        if page.inner_text("#more-lb").strip() == "Show insights": page.click("#more-tog"); page.wait_for_timeout(200)
         record(folded_hidden and page.is_visible("#endbox #end-lvl") and page.inner_text("#end-lvl").strip().lower() == "grandmaster",
-               "level: the level badge is in Show more on the result screen (v4.13)", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
+               "level: the level badge is in Show insights on the result screen (v4.13)", page.inner_text("#end-lvl") if page.is_visible("#end-lvl") else "hidden")
         record(page.evaluate("document.querySelector('#end-lvl').getBoundingClientRect().top >= document.querySelector('#endbox .irow').getBoundingClientRect().bottom"),
                "level: the badge sits below the figures, above the move ratings (v4.13)")
         page.click("#more-tog"); page.wait_for_timeout(200)   # folded again, as the next checks expect
-        # "Show more" (v4.4): pills folded away, colour bar showing; tap to open, remembered
+        # "Show insights" (v4.4 as "Show more"): pills folded away, colour bar showing; tap to open.
+        # From v4.18 the choice isn't remembered: every result screen opens folded
         segs = page.eval_on_selector_all("#more-bar i", "els => els.length")
         record(not page.is_visible("#tally") and page.is_visible("#more-tog") and segs >= 1
-               and page.inner_text("#more-lb").strip() == "Show more",
-               "result: move ratings folded behind Show more, with the colour bar", f"{segs} segments")
+               and page.inner_text("#more-lb").strip() == "Show insights",
+               "result: move ratings folded behind Show insights, with the colour bar", f"{segs} segments")
         page.click("#more-tog"); page.wait_for_timeout(200)
-        record(page.is_visible("#tally") and not page.is_visible("#more-bar") and page.inner_text("#more-lb").strip() == "Show less"
-               and page.evaluate("localStorage.getItem('pe-more')") == "1",
-               "result: Show more opens the move ratings and remembers it",
+        record(page.is_visible("#tally") and not page.is_visible("#more-bar") and page.inner_text("#more-lb").strip() == "Hide insights"
+               and page.evaluate("localStorage.getItem('pe-more')") is None,
+               "result: Show insights opens the move ratings, not remembered (v4.18)",
                f"tally {page.is_visible('#tally')}, bar {page.is_visible('#more-bar')}, label {page.inner_text('#more-lb')!r}, saved {page.evaluate('localStorage.getItem(`pe-more`)')}")
         page.screenshot(path=str(OUT / "level-result-phone.png"))
         share = app(page, "shareText()")
@@ -868,14 +878,14 @@ def key_moments(browser, url):
         items = page.eval_on_selector_all("#km .km-i", "els => els.map(e => e.querySelector('.km-mv').textContent + '|' + (e.querySelector('.km-p') || {}).textContent)")
         record(page.is_visible("#km") and len(items) == 2 and items[0].startswith("1. Ra2") and "Taken back" in items[0]
                and items[1].startswith("1. Ra8#") and page.inner_text("#km .km-i:last-child .km-ti") == "Checkmate",
-               "play: Key moments in Show more, the takeback first (v4.16)", str(items))
+               "play: Key moments in Show insights, the takeback first (v4.16)", str(items))
         # From v4.17 the boards are bigger (up to 280 px) with the words under them, not beside
         lay = page.evaluate("""() => { const b = document.querySelector('#km .km-b').getBoundingClientRect(),
                                          t = document.querySelector('#km .km-t').getBoundingClientRect();
                                        return [Math.round(b.width), Math.round(t.top - b.bottom)]; }""")
         record(lay[0] >= 240 and lay[1] >= 0, "play: Key moments boards bigger, words underneath (v4.17)", f"board {lay[0]} px, gap {lay[1]} px")
         page.click("#more-tog"); page.wait_for_timeout(300)
-        record(not page.is_visible("#km"), "play: Key moments hidden while Show more is folded (v4.16)")
+        record(not page.is_visible("#km"), "play: Key moments hidden while Show insights is folded (v4.16)")
         page.click("#endagain"); page.wait_for_timeout(1200)
         record(not page.is_visible("#km") and app(page, "G.log.length") == 0, "play: no key moments on the game screen (v4.16)")
     except Exception as e:

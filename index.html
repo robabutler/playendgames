@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=4.17" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=4.18" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=4.17">
+<link rel="stylesheet" href="style.css?v=4.18">
 </head>
 
 <body>
@@ -140,14 +140,14 @@
         <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span></div>
       </div>
       <div id="tally" aria-label="Move ratings this game"></div>
-      <!-- Key moments (v4.16, result screen only, in Show more): up to 5 of your moves with a small
+      <!-- Key moments (v4.16, result screen only, in Show insights): up to 5 of your moves with a small
            board, the rating, a title and why it mattered (js/keymoments.js) -->
       <section id="km" aria-label="Key moments" hidden></section>
-      <!-- Result screen only (v4.4): the pills fold away behind "Show more", with a colour bar
-           summing up the game. "Show more" so more can go in there later. Open or folded is remembered. -->
+      <!-- Result screen only (v4.4): the pills fold away behind "Show insights" ("Show more" before v4.18), with a colour bar
+           summing up the game. From v4.18 every result screen opens folded. -->
       <button class="more-tog" id="more-tog" type="button" aria-expanded="false" aria-controls="tally km">
         <span class="more-bar" id="more-bar" aria-hidden="true"></span>
-        <span class="more-row"><span id="more-lb">Show more</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+        <span class="more-row"><span id="more-lb">Show insights</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
       </button>
       <!-- "Oh no…" box: your move turned a winning position into a draw or a loss.
            Covers this whole info panel, same size. The button takes the move back,
@@ -229,7 +229,8 @@
       </table>
     </div>
     <div class="pd-board" id="pd-board"></div>   <!-- the board, drawn by js/poscard.js -->
-    <button class="st-btn st-play pd-fade" id="pd-play" type="button">Play</button>
+    <!-- Share (v4.18, Play before): a short invitation and the position's link. To play, tap one of White's pieces. -->
+    <button class="st-btn st-play pd-fade" id="pd-share" type="button" aria-label="Share this position">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>
   </div>
 </div>
 
@@ -564,7 +565,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=4.17"></script>
+<script src="chess.js?v=4.18"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -573,7 +574,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "4.17" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "4.18" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -591,35 +592,35 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=4.17",
-    "./js/app.js": "./js/app.js?v=4.17",
-    "./js/dom.js": "./js/dom.js?v=4.17",
-    "./js/pieces.js": "./js/pieces.js?v=4.17",
-    "./js/positions.js": "./js/positions.js?v=4.17",
-    "./js/state.js": "./js/state.js?v=4.17",
-    "./js/screen.js": "./js/screen.js?v=4.17",
-    "./js/clock.js": "./js/clock.js?v=4.17",
-    "./js/moves.js": "./js/moves.js?v=4.17",
-    "./js/engine.js": "./js/engine.js?v=4.17",
-    "./js/analysis.js": "./js/analysis.js?v=4.17",
-    "./js/results.js": "./js/results.js?v=4.17",
-    "./js/storage.js": "./js/storage.js?v=4.17",
-    "./js/controls.js": "./js/controls.js?v=4.17",
-    "./js/startup.js": "./js/startup.js?v=4.17",
-    "./js/account.js": "./js/account.js?v=4.17",
-    "./js/cloud.js": "./js/cloud.js?v=4.17",
-    "./js/favourites.js": "./js/favourites.js?v=4.17",
-    "./js/testmode.js": "./js/testmode.js?v=4.17",
-    "./js/haptics.js": "./js/haptics.js?v=4.17",
-    "./js/admin.js": "./js/admin.js?v=4.17",
-    "./js/shared.js": "./js/shared.js?v=4.17",
-    "./js/poscard.js": "./js/poscard.js?v=4.17",
-    "./js/level.js": "./js/level.js?v=4.17",
-    "./js/gamelog.js": "./js/gamelog.js?v=4.17",
-    "./js/keymoments.js": "./js/keymoments.js?v=4.17"
+    "./js/today.js": "./js/today.js?v=4.18",
+    "./js/app.js": "./js/app.js?v=4.18",
+    "./js/dom.js": "./js/dom.js?v=4.18",
+    "./js/pieces.js": "./js/pieces.js?v=4.18",
+    "./js/positions.js": "./js/positions.js?v=4.18",
+    "./js/state.js": "./js/state.js?v=4.18",
+    "./js/screen.js": "./js/screen.js?v=4.18",
+    "./js/clock.js": "./js/clock.js?v=4.18",
+    "./js/moves.js": "./js/moves.js?v=4.18",
+    "./js/engine.js": "./js/engine.js?v=4.18",
+    "./js/analysis.js": "./js/analysis.js?v=4.18",
+    "./js/results.js": "./js/results.js?v=4.18",
+    "./js/storage.js": "./js/storage.js?v=4.18",
+    "./js/controls.js": "./js/controls.js?v=4.18",
+    "./js/startup.js": "./js/startup.js?v=4.18",
+    "./js/account.js": "./js/account.js?v=4.18",
+    "./js/cloud.js": "./js/cloud.js?v=4.18",
+    "./js/favourites.js": "./js/favourites.js?v=4.18",
+    "./js/testmode.js": "./js/testmode.js?v=4.18",
+    "./js/haptics.js": "./js/haptics.js?v=4.18",
+    "./js/admin.js": "./js/admin.js?v=4.18",
+    "./js/shared.js": "./js/shared.js?v=4.18",
+    "./js/poscard.js": "./js/poscard.js?v=4.18",
+    "./js/level.js": "./js/level.js?v=4.18",
+    "./js/gamelog.js": "./js/gamelog.js?v=4.18",
+    "./js/keymoments.js": "./js/keymoments.js?v=4.18"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=4.17"></script>
+<script type="module" src="./js/main.js?v=4.18"></script>
 </body>
 </html>
