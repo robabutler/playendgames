@@ -38,6 +38,7 @@ import { rest, signedIn } from "./account.js";
 import { dayKey, readAttempts, readLocalStreak, triesAtLeast } from "./storage.js";
 import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
+import { moveScore } from "./par.js";
 
 // The code of the position being played (null if none), and the day its tries count for
 const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
@@ -90,7 +91,7 @@ export function saveTry(resigned){
           p_accuracy: a === null ? null : round1(Math.min(100, Math.max(0, a))),
           p_resigned: false,
           ...(secs === null ? {} : {p_seconds: secs}),
-          p_game: same ? gameRecord(false, {plus: p, accuracy: a}) : early});
+          p_game: same ? gameRecord(false, {plus: p, accuracy: a, moveScore: moveScore()}) : early});
   })();
 }
 

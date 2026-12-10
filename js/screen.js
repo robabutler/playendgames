@@ -11,6 +11,7 @@ import { anAt, lossText, rateAt, recompute, requestAnalysis, updateSlip } from "
 import { moveRow, showEnd } from "./results.js";
 import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
+import { moveScore } from "./par.js";
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -112,9 +113,16 @@ export function updateStatus(){
   $("#status").textContent = s;
 }
 
-// "Moves" stat: number of moves White has made (0 before the first move)
+// "Moves" stat: number of moves White has made (0 before the first move). From v4.21, on the result
+// screen after a win with a known par, the move score instead ("94%"), with "17 · par 14" under it
+// (js/par.js)
 export function moveList(){
-  $("#wcn").textContent = G.chess.history({verbose:true}).filter(x => x.color === "w").length;
+  const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = moveScore();
+  $("#wcn").textContent = sc === null ? n : sc + "%";
+  const p = $("#wcp");
+  if (p) { p.hidden = sc === null; p.textContent = sc === null ? "" : n + " · par " + G.par; }
+  const w = $("#wcn").closest(".wc");
+  if (w) w.setAttribute("aria-label", sc === null ? "Moves by White" : "Move score " + sc + " percent: " + n + " moves, par " + G.par);
 }
 
 /* Accuracy stat (White's moves only). Turns each move's score loss into a
