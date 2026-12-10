@@ -21,7 +21,7 @@
      Each shows "–" until there is something to show (or while offline).
    - The board, the same size as the game board.
    - Tapping one of White's pieces on the board (v4.14) starts the game with that piece
-     picked up, the same as Play then the piece.
+     picked up. From v4.19 "Tap a white piece to play" under the board says so.
    - Share (from v4.18, in place of Play): the phone's share sheet, or copied, with a short
      invitation and the position's link, e.g.
          Can you win this endgame? Give it a go 💪
@@ -107,7 +107,7 @@ function lineUp(){
   set("--pd-bx", b.left + x); set("--pd-by", b.top + y); set("--pd-bw", b.width);
   set("--pd-iy", ir.top + y); set("--pd-ih", ir.height);
   set("--pd-hx", hr.left + x); set("--pd-hy", hr.top + y);
-  set("--pd-h", b.top + y + b.width + 18 + 48 + 24);   // down to below Share
+  set("--pd-h", b.top + y + b.width + 46 + 48 + 24);   // down to below Share (under the tip from v4.19)
   pd.classList.add("aligned");
 }
 addEventListener("resize", () => { if (cardOpen() && !busy) lineUp(); });

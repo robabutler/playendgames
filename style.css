@@ -549,7 +549,9 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pd-board .mb i{position:relative;display:block}
 .pd-board .mb i.l{background:var(--light)} .pd-board .mb i.d{background:var(--dark)}
 .pd-board .mb img{position:absolute;inset:0;width:100%;height:100%}
-#pd .st-btn{margin-top:18px}
+#pd .st-btn{margin-top:14px}
+/* "Tap a white piece to play" under the board (v4.19): there is no Play button since v4.18 */
+.pd-tip{margin:12px 0 0;font:600 15px/20px Inter,system-ui,sans-serif;color:var(--muted)}
 /* Lined up with the game screen (v3.20) */
 #pd.aligned{padding:0}
 #pd.aligned.show{display:block}
@@ -557,7 +559,8 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pd.aligned .ab-x{position:absolute;left:var(--pd-hx);top:var(--pd-hy);right:auto}
 #pd.aligned .pd-stats{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:var(--pd-iy);height:var(--pd-ih);margin:0;display:flex;align-items:center}
 #pd.aligned .pd-board{position:absolute;left:var(--pd-bx);top:var(--pd-by);width:var(--pd-bw);max-width:none}
-#pd.aligned .st-btn{position:absolute;left:calc(var(--pd-bx) + var(--pd-bw) / 2 - min(115px,50%));top:calc(var(--pd-by) + var(--pd-bw) + 18px);margin:0}
+#pd.aligned .pd-tip{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:calc(var(--pd-by) + var(--pd-bw) + 12px);margin:0}
+#pd.aligned .st-btn{position:absolute;left:calc(var(--pd-bx) + var(--pd-bw) / 2 - min(115px,50%));top:calc(var(--pd-by) + var(--pd-bw) + 46px);margin:0}   /* under the tip (v4.19; 18px under the board before) */
 
 /* --- Board editor: tap a piece in the tray, then tap squares --- */
 #edit{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 64px),9vh) 14px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
