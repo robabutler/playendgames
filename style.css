@@ -320,7 +320,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 .info.more .more-row svg{transform:rotate(180deg)}
 .more-tog:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 /* Key moments (v4.16): result screen only, in Show more under the move ratings (js/keymoments.js).
-   Each one: a small board of the position after the move (the move in yellow; coral for a move
+   From v4.17 the board is bigger and the words go under it. Each one: a board of the position after the move (the move in yellow; coral for a move
    taken back or rated Inaccuracy or worse; red behind a king in check), then the move and its
    rating, a title, the reason, and the evaluation and clock. */
 #km{display:none}
@@ -328,17 +328,17 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #endbox .info.more > #km:not([hidden]){display:block;margin-top:10px;text-align:left}
 .km-hd{margin:4px 0 8px;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .km-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.km-i{display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.km-i{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .km-i.km-bad{border-color:#D66040;background:rgba(214,96,64,.08)}
-.km-b{flex:0 0 104px}
-.km-b .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:104px;border-radius:4px;overflow:hidden}
+.km-b{display:block;width:min(100%,280px);margin:0 auto}   /* bigger board, centred, words underneath (v4.17; 104 px at the side before) */
+.km-b .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:6px;overflow:hidden}
 .km-b .mb i{position:relative;display:block}
 .km-b .mb i.l{background:var(--light)} .km-b .mb i.d{background:var(--dark)}
 .km-b .mb i.mv{box-shadow:inset 0 0 0 99px var(--last)}
 .km-b .mb i.bad{box-shadow:inset 0 0 0 99px var(--pre)}
 .km-b .mb i.chk{box-shadow:inset 0 0 0 99px var(--check)}
 .km-b .mb img{position:absolute;inset:0;width:100%;height:100%}
-.km-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.km-t{min-width:0;display:flex;flex-direction:column;gap:4px}
 .km-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .km-mv{font:800 15px Inter,system-ui,sans-serif;color:var(--ink)}
 .km-x{text-decoration:line-through;text-decoration-color:#D66040;text-decoration-thickness:2px}

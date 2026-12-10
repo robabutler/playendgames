@@ -1,7 +1,9 @@
 -- playendgames+ v4.16 – changes since 20261207_v4.10_adopt_streak.sql
 --
--- NOT YET APPLIED to playendgames-live: needs Rob's go-ahead. Until it is, the v4.16 site
--- keeps working: record_try refuses p_game, and js/cloud.js sends the try again without it.
+-- Applied to the live project (playendgames-live) on 10 Dec 2026 through the Supabase connector
+-- (header corrected in v4.17). This file is the record, for setting up a new project the same way.
+-- A page from before v4.16 sends no p_game and keeps working; a v4.16 page on a database without
+-- this change has p_game refused and sends the try again without it.
 --
 -- Full game record for every try (Rob, 10 December 2026):
 -- - results.games: a JSON list with one entry per try in that row (player, day, position,

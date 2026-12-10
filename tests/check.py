@@ -869,6 +869,11 @@ def key_moments(browser, url):
         record(page.is_visible("#km") and len(items) == 2 and items[0].startswith("1. Ra2") and "Taken back" in items[0]
                and items[1].startswith("1. Ra8#") and page.inner_text("#km .km-i:last-child .km-ti") == "Checkmate",
                "play: Key moments in Show more, the takeback first (v4.16)", str(items))
+        # From v4.17 the boards are bigger (up to 280 px) with the words under them, not beside
+        lay = page.evaluate("""() => { const b = document.querySelector('#km .km-b').getBoundingClientRect(),
+                                         t = document.querySelector('#km .km-t').getBoundingClientRect();
+                                       return [Math.round(b.width), Math.round(t.top - b.bottom)]; }""")
+        record(lay[0] >= 240 and lay[1] >= 0, "play: Key moments boards bigger, words underneath (v4.17)", f"board {lay[0]} px, gap {lay[1]} px")
         page.click("#more-tog"); page.wait_for_timeout(300)
         record(not page.is_visible("#km"), "play: Key moments hidden while Show more is folded (v4.16)")
         page.click("#endagain"); page.wait_for_timeout(1200)
