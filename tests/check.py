@@ -954,11 +954,12 @@ def stockfish_loads(browser, url):
 
 def own_files_only(browser, url):
     """From v2.9: Inter comes from the site's own fonts/ folder, and nothing is fetched from other sites
-    (except the site's own database, Supabase, which from v3.5 gives today's position)."""
+    (except the site's own database, Supabase, which from v3.5 gives today's position, and from v4.20
+    the Lichess endgame tablebase, asked with 7 or fewer pieces on the board)."""
     page = browser.new_page(viewport={"width": 1366, "height": 900})
     host = url.split("/")[2]
     others = []
-    page.on("request", lambda r: others.append(r.url) if r.url.split("/")[2:3] != [host] and not r.url.startswith(("data:", "blob:")) and "://" + SUPABASE_HOST + "/" not in r.url else None)
+    page.on("request", lambda r: others.append(r.url) if r.url.split("/")[2:3] != [host] and not r.url.startswith(("data:", "blob:")) and "://" + SUPABASE_HOST + "/" not in r.url and "://tablebase.lichess.ovh/" not in r.url else None)
     page.route("**/stockfish-*", lambda route: route.abort())
     page.goto(url)
     page.wait_for_timeout(1500)
