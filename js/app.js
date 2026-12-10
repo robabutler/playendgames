@@ -23,11 +23,13 @@ import { initCloud } from "./cloud.js";   // saving tries to the account
 import { initFavourites } from "./favourites.js";   // the heart and the favourites in My endgames
 import "./testmode.js";   // admin.html's test mode (from v3.10)
 import { initShared } from "./shared.js";   // shared links: playendgames.com/?p=D1234567 (from v3.17)
+import { gamePgn } from "./gamelog.js";   // the game record (from v4.16)
+import "./keymoments.js";   // key moments on the result screen (from v4.16)
 
 /* A few parts of the app, reachable from the browser's developer console and used by the
    automatic checks (tests/check.py): PE.G is the game in progress, PE.TODAY today's position,
-   PE.Engine the engine, PE.shareText() the share text. */
-window.PE = { G, TODAY, Engine, shareText };
+   PE.Engine the engine, PE.shareText() the share text, PE.gamePgn() the game record as PGN (v4.16). */
+window.PE = { G, TODAY, Engine, shareText, gamePgn };
 
 initFavourites();
 initCloud();   // tries today from the database, per position (js/cloud.js, from v3.14)

@@ -14,6 +14,7 @@ import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
+import { updateMoments } from "./keymoments.js";
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
 const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
@@ -67,6 +68,7 @@ export function showEnd(c){
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +rating, for today's position (v4.3; moved in v4.4)
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
+  updateMoments();   // Key moments in Show more (v4.16); filled in further as the analysis comes in
 
   // Time taken (a hidden line, used by the share text)
   tick();
