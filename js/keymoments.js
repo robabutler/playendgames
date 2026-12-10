@@ -2,8 +2,8 @@
    Key moments on the result screen (from v4.16), in the Show more part under the move ratings.
    One of the app's script files (modules): what it uses from the others is listed below.
 
-   Up to MAX_MOMENTS of your moves from the game record (G.log, js/gamelog.js), each with a small
-   board of the position after the move, the move and its rating, a short title and a reason.
+   Up to MAX_MOMENTS of your moves from the game record (G.log, js/gamelog.js), each with a board of
+   the position after the move and, under it (from v4.17), the move and its rating, a short title and a reason.
    Picked in this order, then shown in the order they were played:
      1. every move you took back (marked "Taken back"; shown just before the move that replaced it)
      2. every move rated Inaccuracy, Mistake or Blunder
