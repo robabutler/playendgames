@@ -368,8 +368,11 @@ def position_card(browser, url):
         today_ = [page.inner_text(s + "-t") for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
         ok = (page.is_visible("#pd") and page.get_attribute("#pd", "aria-label") == "Rook mate"
               and stats == ["5", "3", "92", "1:04"] and today_ == ["2", "1", "81", "1:35"]
-              and page.is_visible("#pd-share") and not page.is_visible("#pd-play") and page.is_visible("#pd-x"))
-        record(ok, "play: " + name + " opens with stats (Total and Today), board and Share (v4.18)", f"total {stats}, today {today_}")
+              and page.is_visible("#pd-share") and not page.is_visible("#pd-play") and page.is_visible("#pd-x")
+              and page.inner_text("#pd-tip").strip() == "Tap a white piece to play"
+              and page.evaluate("document.querySelector('#pd-tip').getBoundingClientRect().top >= document.querySelector('#pd-board').getBoundingClientRect().bottom"
+                                " && document.querySelector('#pd-share').getBoundingClientRect().top >= document.querySelector('#pd-tip').getBoundingClientRect().bottom"))
+        record(ok, "play: " + name + " opens with stats (Total and Today), board, tip (v4.19) and Share (v4.18)", f"total {stats}, today {today_}")
         # v4.18: Share sends a short invitation and the position's link (the share sheet stood in for)
         page.evaluate("() => { window.__shared = null; navigator.share = async d => { window.__shared = d.text; }; }")
         page.click("#pd-share"); page.wait_for_timeout(300)
