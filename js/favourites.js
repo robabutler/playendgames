@@ -31,9 +31,10 @@ import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 
 const STORE = "pe-favs";
-let favs = readLocal();   // [{id, fen, title, mine, level, made, stage}], newest first (mine: you set it up;
+let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}], newest first (mine: you set it up;
                           // level: positions.difficulty, null until rated; made: positions.created_at;
-                          // stage: 0 New … 4 Mastered, see stageOf, undefined if not known)
+                          // stage: 0 New … 4 Mastered, see stageOf, undefined if not known;
+                          // best: your best +rating there on any day or strength, null if never played (v4.21))
 let busy = false;
 
 function readLocal(){
@@ -110,10 +111,18 @@ export async function refreshFavourites(){
     let prog = null;
     try { prog = {}; ((await rest("rpc/my_progress", {method: "POST", body: {}})) || []).forEach(x => prog[x.position_id] = x); }
     catch (e) { prog = null; }
+    // Your best +rating at each position (v4.21), for the Recommended tile in My endgames
+    const best = {};
+    try {
+      ((await rest("results?select=position_id,best_score")) || []).forEach(x => {
+        if (typeof x.best_score === "number" && !(best[x.position_id] >= x.best_score)) best[x.position_id] = x.best_score;
+      });
+    } catch (e) {}
     favs = (rows || []).filter(r => r.positions).map(r => ({id: r.positions.id, fen: r.positions.fen,
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine,
       level: r.positions.difficulty || null, made: r.positions.created_at || null,
-      stage: prog ? stageOf(prog[r.positions.id]) : undefined}));
+      stage: prog ? stageOf(prog[r.positions.id]) : undefined,
+      best: r.positions.id in best ? best[r.positions.id] : null}));
     writeLocal();
   } catch (e) {}   // offline: keep the copy in this browser
   updateHeart();

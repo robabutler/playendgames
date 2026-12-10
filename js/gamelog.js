@@ -147,6 +147,8 @@ export function gamePgn(resigned, extra){
     ["Accuracy", x.accuracy == null ? "" : String(Math.round(x.accuracy))],
     ["Takebacks", String(Math.max(0, 3 - (G.undos == null ? 3 : G.undos)))],
     ["Moves", String(main.filter(e => e.color === G.human).length)],
+    ["Par", G.par ? String(G.par) : ""],   // v4.21
+    ["MoveScore", x.moveScore == null ? "" : String(x.moveScore)],
     ["TimeUsed", String(sec)],
     ["BestMoveShown", G.bestUsed ? "Yes" : "No"]
   ].filter(([, v]) => v !== "");   // a figure that isn't known (e.g. no position code) is left out

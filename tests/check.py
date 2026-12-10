@@ -229,9 +229,12 @@ def play_throughs(browser, url):
         page.click("#home"); page.wait_for_timeout(300)
         page.click("#st-alt"); page.wait_for_timeout(200)
         first = page.eval_on_selector("#pick-grid .pk", "el => el.id")
-        n = page.eval_on_selector_all("#pick-grid .pk[data-fen]", "els => els.length")
+        n = page.eval_on_selector_all("#pick-grid .pk[data-fen]:not(.rec)", "els => els.length")
         check("My endgames: Set up a position first, no built-in boards", first == "pick-edit" and n == 0,
               f"first card {first}, {n} boards")
+        # v4.21: the Recommended tile comes next, outlined in green; signed out it's the Ladder mate
+        rec = page.eval_on_selector_all("#pick-grid .pk", "els => els.slice(0, 2).map(e => e.id || (e.classList.contains('rec') ? 'rec:' + e.dataset.title : ''))")
+        check("My endgames: Recommended tile second, the Ladder mate when there are no favourites (v4.21)", rec == ["pick-edit", "rec:Ladder mate"], str(rec))
         page.click("#pick-x"); page.wait_for_timeout(300)
         page.click("#st-play"); page.wait_for_timeout(500)   # back to the game screen for the next check
 
@@ -336,6 +339,8 @@ def position_card(browser, url):
             route.fulfill(status=200, content_type="application/json", body=res)
         elif "/rest/v1/rpc/my_progress" in u:
             route.fulfill(status=200, content_type="application/json", body=prog)
+        elif "/rest/v1/rpc/position_par" in u:   # v4.21: par 1 (mate in one)
+            route.fulfill(status=200, content_type="application/json", body="1")
         elif "/rest/v1/rpc/" in u:
             sent.append((u.rsplit("/", 1)[1], route.request.post_data or ""))
             route.fulfill(status=200, content_type="application/json", body="{}")
@@ -402,6 +407,9 @@ def position_card(browser, url):
         tries = [b for f, b in sent if f == "record_try"]
         record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
                "play: a win at a favourite sends its time", (tries[-1][:160] if tries else "nothing sent"))
+        # v4.21: after a win with a par, the move score in place of the move count
+        record(page.inner_text("#wcn") == "100%" and page.inner_text("#wcp") == "1 · par 1",
+               "play: the result screen shows the move score against par (v4.21)", f"{page.inner_text('#wcn')} / {page.inner_text('#wcp')}")
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
                "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))

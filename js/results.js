@@ -5,7 +5,7 @@
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
-import { plusRating, render, updateStatus, whiteAccuracy } from "./screen.js";
+import { moveList, plusRating, render, updateStatus, whiteAccuracy } from "./screen.js";
 import { tick } from "./clock.js";
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
@@ -71,6 +71,7 @@ export function showEnd(c){
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
   updateMoments();   // Key moments in Show insights (v4.16); filled in further as the analysis comes in
   setMore(false);    // the result screen always opens with the insights folded (v4.18)
+  moveList();        // the move score in place of the move count, after a win with a par (v4.21)
 
   // Time taken (a hidden line, used by the share text)
   tick();
