@@ -93,6 +93,9 @@ def open_page(browser, url, w, h, stockfish=False):
     # Always play the built-in position (from v3.5 today's comes from the database, and changes
     # every day): the play-throughs below use its moves
     page.route("**/rest/v1/positions*", lambda route: route.abort())
+    # The Lichess tablebase (v4.20): not reached from the checks (Stockfish's answer is used, as
+    # offline); tablebase() below stands it in
+    page.route("**/tablebase.lichess.ovh/**", lambda route: route.abort())
     # Fresh browser storage each time, so How to play opens as on a first visit
     page.add_init_script("try { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } } catch (e) {}")
     page.goto(url)
@@ -898,6 +901,40 @@ def key_moments(browser, url):
     page.close()
 
 
+# Endgame tablebase (from v4.20), stood in for: at Grandmaster with 7 or fewer pieces, Black plays
+# the tablebase's best move (not the engine's), and the evaluation shows its mate count.
+def tablebase(browser, url):
+    import json, urllib.parse
+    page = open_page(browser, url, 390, 844)
+    asked = []
+    def tb(route):
+        fen = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query).get("fen", [""])[0]
+        asked.append(fen)
+        if fen.split(" ")[1] == "b":   # Black to move: losing, the tablebase's defence is Kf5
+            body = {"category": "loss", "dtm": -18, "moves": [{"uci": "e5f5", "san": "Kf5", "category": "win", "dtm": 17}]}
+        else:
+            body = {"category": "win", "dtm": 19, "moves": [{"uci": "a4a5", "san": "Ra5+", "category": "loss", "dtm": -18}]}
+        route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(body))
+    page.unroute("**/tablebase.lichess.ovh/**")
+    page.route("**/tablebase.lichess.ovh/**", tb)
+    try:
+        page.click("#howto-close")
+        page.evaluate("() => { document.querySelector('#lvl').value = 'full'; }")   # Grandmaster
+        page.click("#st-alt"); page.wait_for_timeout(200)
+        page.click("#pick-edit"); page.wait_for_timeout(200)
+        page.fill("#ed-fen", "8/8/8/4k3/8/8/8/R3K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
+        page.click("#ed-play"); page.wait_for_timeout(600)
+        page.click('[data-sq="a1"]'); page.click('[data-sq="a4"]'); page.wait_for_timeout(3000)
+        hist = app(page, "G.chess.history()")
+        record(hist[:2] == ["Ra4", "Kf5"] and len(asked) > 0, "tablebase: Grandmaster plays the tablebase's move (v4.20)", f"{hist}, {len(asked)} asked")
+        record(page.inner_text("#evn") == "+M10", "tablebase: the evaluation shows its mate count (v4.20)", page.inner_text("#evn"))
+    except Exception as e:
+        record(False, "tablebase: stopped with an error", " ".join(str(e).split())[:300])
+    errs = real_errors(page)
+    record(not errs, "tablebase: no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
 def stockfish_loads(browser, url):
     page = open_page(browser, url, 1366, 900, stockfish=True)
     engine = ""
@@ -952,6 +989,7 @@ def main():
         delete_account(browser, new_url)
         sign_in_renews(browser, new_url)
         key_moments(browser, new_url)
+        tablebase(browser, new_url)
         stockfish_loads(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()

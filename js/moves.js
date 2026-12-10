@@ -8,6 +8,7 @@ import { render } from "./screen.js";
 import { Engine } from "./engine.js";
 import { analyse } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
+import { enginePlay } from "./tablebase.js";
 
 /* =====================================================================
    5. PLAYING MOVES
@@ -116,7 +117,8 @@ export function undo(){
 export function engineMove(wait){
   G.busy = true; render();
   const v = G.ver, fen = G.chess.fen();
-  Promise.all([Engine.play(fen, opponentElo()), new Promise(r => setTimeout(r, 350)), wait]).then(([uci]) => {
+  // Grandmaster with 7 or fewer pieces: the tablebase's best move (v4.20, js/tablebase.js)
+  Promise.all([enginePlay(fen, opponentElo()), new Promise(r => setTimeout(r, 350)), wait]).then(([uci]) => {
     if (G.ver !== v || G.chess.fen() !== fen) return;   // game was reset or undone meanwhile
     const m = uci ? uciMove(G.chess, uci) : null;
     if (m) {
