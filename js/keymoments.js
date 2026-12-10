@@ -19,7 +19,8 @@
 
 import { $ } from "./dom.js";
 import { G } from "./state.js";
-import { PIMG, NAMES } from "./pieces.js";
+import { NAMES } from "./pieces.js";
+import { miniBoard } from "./controls.js";
 import { analyse, anOf, fenKey, rateMove } from "./analysis.js";
 import { uciMove } from "./moves.js";
 
@@ -265,22 +266,14 @@ function describe(e, kind, main, isLast){
 }
 const lastOf = main => main[main.length - 1];
 
-/* ---------- drawing ---------- */
-function boardHtml(fen, marks, bad){
-  let html = "", sq = 0;
-  for (const ch of fen.split(" ")[0].replace(/\//g, "")) {
-    const draw = key => {
-      const name = "abcdefgh"[sq % 8] + (8 - Math.floor(sq / 8));
-      const m = marks[name];
-      const cls = ((Math.floor(sq / 8) + sq) % 2 ? "d" : "l") + (m === "mv" ? (bad ? " bad" : " mv") : m === "chk" ? " chk" : "");
-      html += `<i class="${cls}">${key ? `<img src="${PIMG[key]}" alt="">` : ""}</i>`;
-      sq++;
-    };
-    if (/\d/.test(ch)) for (let i = 0; i < +ch; i++) draw(null);
-    else draw((ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase());
-  }
-  return `<span class="mb" aria-hidden="true">${html}</span>`;
-}
+/* ---------- drawing ----------
+   The boards are drawn by miniBoard() (js/controls.js), as on the My endgames tiles (v4.18; its own
+   copy before). The move's squares are marked "mv", or "bad" for a slip or a takeback. */
+const boardHtml = (fen, marks, bad) => {
+  const m = {};
+  for (const k in marks) m[k] = marks[k] === "mv" && bad ? "bad" : marks[k];
+  return miniBoard(fen, m);
+};
 
 // Fill in the Key moments list (result screen only). Called when the result screen opens and
 // whenever more analysis comes in; empty during a game.

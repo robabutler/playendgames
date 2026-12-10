@@ -68,7 +68,8 @@ export function showEnd(c){
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +rating, for today's position (v4.3; moved in v4.4)
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
-  updateMoments();   // Key moments in Show more (v4.16); filled in further as the analysis comes in
+  updateMoments();   // Key moments in Show insights (v4.16); filled in further as the analysis comes in
+  setMore(false);    // the result screen always opens with the insights folded (v4.18)
 
   // Time taken (a hidden line, used by the share text)
   tick();
@@ -192,11 +193,11 @@ function showStreak(o, toRes){
    until mate or a draw. You can't move meanwhile; it doesn't count as a
    try and doesn't touch the streak. Restart, Home or Today's endgame
    stop it.
-   watchAvailable() decides whether the link is shown. Always true for now:
-   the rules for when it is and isn't offered will go in here.
+   watchAvailable() decides whether the link is shown. From v4.18 it is hidden for today's
+   endgame (so the day's solution isn't one tap away), and shown for every other position.
    ===================================================================== */
 export const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
-export function watchAvailable(){ return true; }
+export function watchAvailable(){ return G.fen0 !== TODAY.fen; }
 
 export function watchSolution(){
   flip(() => {
@@ -287,22 +288,17 @@ export function moveRow(perRow){
   return rows.join(NL);
 }
 
-/* "Show more" / "Show less" on the result screen (v4.4). Folded, the move-rating pills are hidden
-   and a colour bar sums up the game; open, the pills show. The choice is saved in this browser
-   as "pe-more" ("1" = open) and used for every result screen. The game screen always shows the pills. */
+/* "Show insights" / "Hide insights" on the result screen (v4.4 as "Show more" / "Show less";
+   renamed in v4.18). Folded, the move-rating pills, the level badge, Today's best and the Key
+   moments are hidden and a colour bar sums up the game; open, they show. From v4.18 every
+   result screen opens folded (before, the choice was remembered as "pe-more").
+   The game screen always shows the pills. */
 const moreInfo = $("#tally").closest(".info");   // the info panel (moves into the result screen and back)
-function setMore(open){
+export function setMore(open){
   moreInfo.classList.toggle("more", open);
   $("#more-tog").setAttribute("aria-expanded", open ? "true" : "false");
-  $("#more-lb").textContent = open ? "Show less" : "Show more";
+  $("#more-lb").textContent = open ? "Hide insights" : "Show insights";
 }
-(function(){
-  let open = false;
-  try { open = localStorage.getItem("pe-more") === "1"; } catch (e) {}
-  setMore(open);
-  $("#more-tog").addEventListener("click", () => {
-    const now = !moreInfo.classList.contains("more");
-    setMore(now);
-    try { localStorage.setItem("pe-more", now ? "1" : "0"); } catch (e) {}
-  });
-})();
+setMore(false);
+try { localStorage.removeItem("pe-more"); } catch (e) {}   // no longer used (v4.18)
+$("#more-tog").addEventListener("click", () => setMore(!moreInfo.classList.contains("more")));

@@ -396,7 +396,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
-#endshare{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon */
+#endshare,#pd-share{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon (the position card too, v4.18) */
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
 /* Account nudge after sharing, signed out (v3.18) */
