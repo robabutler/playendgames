@@ -816,6 +816,8 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         g.locator("#ed-fen").fill("4k3/8/8/8/8/8/8/KQ6 b - - 0 1"); g.locator("#ed-load").click()
         page.wait_for_function("() => document.querySelector('#game').contentDocument.querySelector('#ed-msg').textContent.includes('isn’t winning')", timeout=15000)
         kept = g.locator("#ed-fen").input_value()
+        bw = g.locator("body").evaluate("() => [document.querySelector('#ed-board').getBoundingClientRect().width, innerWidth]")
+        record(bw[0] >= min(420, bw[1] - 28) - 1, "admin: the editor's board uses the full width (v4.28)", f"board {bw[0]:.0f} in {bw[1]}")
         g.locator("#edit #ed-x").click()
         record(flipped == "k7/3Q4/8/8/8/8/8/4K3 w - - 0 1" and kept == "4k3/8/8/8/8/8/8/KQ6 w - - 0 1",
                "admin: a Black-to-move FEN with Black winning is flipped to White (v4.23)", f"flipped {flipped!r}, kept {kept!r}")
