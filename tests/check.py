@@ -845,6 +845,62 @@ def delete_account(browser, url):
     page.close()
 
 
+# Your profile (from v4.24): Settings, signed in, shows first name, public name and avatar from
+# the profile; changing them sends one PATCH with only what changed; a public name that's taken
+# says so. Signed in, with Supabase stood in for.
+def profile_form(browser, url):
+    import json
+    page = open_page(browser, url, 390, 844)
+    sent, taken = [], {"on": False}
+    def supabase(route):
+        u, m = route.request.url, route.request.method
+        if "/rest/v1/profiles" in u and m == "PATCH":
+            if taken["on"]:
+                route.fulfill(status=409, content_type="application/json",
+                              body='{"code":"23505","message":"duplicate key value violates unique constraint"}'); return
+            sent.append(json.loads(route.request.post_data or "{}"))
+            route.fulfill(status=204, body=""); return
+        if "/rest/v1/profiles" in u and "player_name" in u:
+            route.fulfill(status=200, content_type="application/json",
+                          body='[{"first_name":"Rob","account_type":"free","player_name":"Rob_F","avatar":"knight-blue"}]'); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    name = "account: profile"
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name", "Rob"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(300)
+        page.click("#acct"); page.wait_for_timeout(800)
+        filled = (page.input_value("#prof-first"), page.input_value("#prof-public"),
+                  page.locator('#av-pieces button[aria-checked="true"]').get_attribute("data-piece"),
+                  page.locator('#av-cols button[aria-checked="true"]').get_attribute("data-colour"))
+        hi_av = page.locator("#acct-hi .av").count() == 1
+        page.locator("#acct-prof").scroll_into_view_if_needed()
+        page.screenshot(path=str(OUT / "profile-phone.png"))
+        page.click('#av-pieces button[data-piece="rook"]'); page.click('#av-cols button[data-colour="green"]')
+        page.fill("#prof-public", "bad name")
+        page.click("#prof-save"); page.wait_for_timeout(300)
+        bad = "3–20" in page.inner_text("#acct-msg") and not sent
+        page.fill("#prof-public", "Rob_Farsley")
+        page.click("#prof-save"); page.wait_for_timeout(600)
+        saved = page.inner_text("#acct-msg")
+        stored = page.evaluate("() => [localStorage.getItem('pe-pname'), localStorage.getItem('pe-avatar')]")
+        taken["on"] = True
+        page.fill("#prof-public", "Someone_Else"); page.click("#prof-save"); page.wait_for_timeout(600)
+        clash = "taken" in page.inner_text("#acct-msg")
+        ok = (filled == ("Rob", "Rob_F", "knight", "blue") and hi_av and bad
+              and sent == [{"player_name": "Rob_Farsley", "avatar": "rook-green"}] and "saved" in saved
+              and stored == ["Rob_Farsley", "rook-green"] and clash)
+        record(ok, name + ": shows, checks and saves first name, public name and avatar (v4.24)",
+               f"filled {filled}, greeting avatar {hi_av}, bad name caught {bad}, sent {sent}, message {saved!r}, stored {stored}, taken {clash}")
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = [e for e in real_errors(page) if "409" not in e]
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
 # Sign-in (from v3.11): an expired sign-in is renewed with Supabase, and the database is then
 # asked with the new one. Supabase is stood in for here, so no real account is needed.
 def sign_in_renews(browser, url):
@@ -1018,6 +1074,7 @@ def main():
         clock_warnings(browser, new_url)
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
+        profile_form(browser, new_url)
         sign_in_renews(browser, new_url)
         key_moments(browser, new_url)
         tablebase(browser, new_url)

@@ -487,6 +487,22 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .acct-hi{font-weight:700;font-size:1rem}
 .acct-lb{background:none;border:0;padding:0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 #st-hello{font-weight:700;color:var(--accent)}
+/* Your profile (v4.24): first name, public name and avatar (a white piece on a coloured circle) */
+#settings .acct-box .acct-prof{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.acct-sub{margin:0;font:700 .95rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
+.acct-hint{font-size:.78rem;line-height:1.35;color:var(--muted)}
+.prof-av{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.prof-lb{font-size:.9rem;color:var(--muted)}
+.av-now{justify-self:end}
+.av-row{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;padding:3px}
+.av{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;flex:none}
+.av img{width:78%;height:78%;display:block}
+.av-now .av{width:48px;height:48px}
+.av-row button{padding:0;border:0;border-radius:50%;background:none;cursor:pointer;line-height:0;opacity:.55}
+.av-row button[aria-checked="true"]{opacity:1;outline:2.5px solid var(--accent);outline-offset:2px}
+.av-cols button .av{width:30px;height:30px}
+.acct-hi{display:flex;align-items:center;gap:10px}
+.acct-hi .av{width:34px;height:34px}
 #settings .panel{width:100%;text-align:left}
 /* Settings: one setting per line */
 #settings .opts{grid-template-columns:1fr;gap:12px}

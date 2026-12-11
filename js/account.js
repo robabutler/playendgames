@@ -33,6 +33,8 @@
    (about an hour). rest() sends a request to the database (tables profiles and results,
    see supabase/migrations) as the signed-in player; js/cloud.js uses it to save each try.
 
+   Your profile (from v4.24): first name, public name and avatar, above Sign out (see below).
+
    First name (from v3.4)
    - Straight after the first sign-in on a device, the Account box asks "What should we call
      you?" (Save or Skip). It is kept in the player's profile (profiles.first_name) and in
@@ -53,6 +55,7 @@
 
 import { $ } from "./dom.js";
 import { openSettings } from "./controls.js";
+import { PIMG } from "./pieces.js";
 
 // The Supabase project. The publishable key is meant to be public: what each player can
 // read or change in the database is controlled by the database's own rules (row-level
@@ -67,7 +70,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-admin"); } catch (e) {} }
+function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); } catch (e) {} profDirty = false; profFetched = false; }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -179,9 +182,12 @@ async function fetchName(){
   fetching = true; show();
   try {
     const s = load();
-    const rows = await rest("profiles?select=first_name,account_type&id=eq." + encodeURIComponent(s.id));
-    setLocal(NAME, (rows && rows[0] && rows[0].first_name) || "");
-    setLocal(ADMIN, rows && rows[0] && rows[0].account_type === "admin" ? "1" : "");
+    const rows = await rest("profiles?select=first_name,account_type,player_name,avatar&id=eq." + encodeURIComponent(s.id));
+    const r = (rows && rows[0]) || {};
+    setLocal(NAME, r.first_name || "");
+    setLocal(ADMIN, r.account_type === "admin" ? "1" : "");
+    setLocal(PNAME, r.player_name || ""); setLocal(AVATAR, r.avatar || "");   // v4.24
+    profFetched = true;
   } catch (e) {}
   fetching = false; show();
 }
@@ -200,7 +206,79 @@ async function saveName(){
     btn.disabled = false;
   }
 }
-let editing = false;   // "Change name" was tapped
+let editing = false;   // (before v4.24: "Change name" was tapped; now the profile form below)
+
+/* ---------- your profile (v4.24) ----------
+   Under "Signed in as", above Sign out: first name, public name and avatar, saved together to
+   the player's row in profiles (players may change these columns; see
+   supabase/migrations/20261204_v3.3_profiles_results.sql).
+   - First name: private, up to 30 characters ("Hey Rob"). Empty is fine.
+   - Public name (profiles.player_name): what other players will see (leaderboards, friends:
+     not built yet). 3–20 letters, numbers or _, unique ignoring capitals. The database allows
+     one change every 30 days (the first name chosen doesn't count) and says so if it's too soon.
+   - Avatar (profiles.avatar): a white piece on a coloured circle, saved as "knight-blue". None
+     chosen shows a pawn on grey. Shown beside "Hey Rob" too.
+   The three are fetched with the first name after signing in, and again the first time
+   Settings is opened on each visit (so a change on another device shows). Kept in this browser
+   as "pe-pname" and "pe-avatar"; signing out forgets them. */
+const PNAME = "pe-pname", AVATAR = "pe-avatar";
+export const AV_PIECES = [["king", "k", "King"], ["queen", "q", "Queen"], ["rook", "r", "Rook"], ["bishop", "b", "Bishop"], ["knight", "n", "Knight"], ["pawn", "p", "Pawn"]];
+export const AV_COLOURS = [["blue", "#24507A", "Blue"], ["green", "#2E7D4F", "Green"], ["red", "#B3403A", "Red"], ["purple", "#6B4E9B", "Purple"], ["gold", "#9A6B12", "Gold"]];
+const AV_NONE = "#5A6B7B";   // no avatar chosen: a pawn on grey
+const PUBLIC_RE = /^[A-Za-z0-9_]{3,20}$/;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+// The avatar as markup: "knight-blue", or "" for none
+export function avatarHtml(v){
+  const [pc, col] = String(v || "").split("-");
+  const p = AV_PIECES.find(x => x[0] === pc), c = AV_COLOURS.find(x => x[0] === col);
+  return `<span class="av" style="background:${c ? c[1] : AV_NONE}"><img src="${PIMG["w" + (p ? p[1] : "p")]}" alt=""></span>`;
+}
+let profFetched = false, profDirty = false;   // fetched this visit; the form has unsaved changes
+const draft = {piece: "", colour: ""};
+function drawAvatars(){
+  const pc = draft.piece, col = draft.colour;
+  $("#av-now").innerHTML = avatarHtml(pc && col ? pc + "-" + col : "");
+  $("#av-pieces").innerHTML = AV_PIECES.map(([k, , label]) => `<button type="button" role="radio" data-piece="${k}" aria-checked="${pc === k}" aria-label="${label}">${avatarHtml(k + "-" + (col || "blue"))}</button>`).join("");
+  $("#av-cols").innerHTML = AV_COLOURS.map(([k, hex, label]) => `<button type="button" role="radio" data-colour="${k}" aria-checked="${col === k}" aria-label="${label}"><span class="av" style="background:${hex}"></span></button>`).join("");
+}
+function fillProfile(){
+  if (profDirty) return;
+  $("#prof-first").value = firstName();
+  $("#prof-public").value = getLocal(PNAME);
+  const [pc, col] = getLocal(AVATAR).split("-");
+  draft.piece = AV_PIECES.some(x => x[0] === pc) ? pc : "";
+  draft.colour = AV_COLOURS.some(x => x[0] === col) ? col : "";
+  drawAvatars();
+}
+async function saveProfile(){
+  const first = $("#prof-first").value.trim().replace(/\s+/g, " ").slice(0, 30);
+  const pub = $("#prof-public").value.trim();
+  if (pub && !PUBLIC_RE.test(pub)) { message("Public names are 3–20 letters, numbers or _ (no spaces).", true); $("#prof-public").focus(); return; }
+  if (!!draft.piece !== !!draft.colour) { message(draft.piece ? "Choose a colour for your avatar too." : "Choose a piece for your avatar too.", true); return; }
+  const av = draft.piece ? draft.piece + "-" + draft.colour : "";
+  const body = {};
+  if (first !== firstName()) body.first_name = first || null;
+  if (pub !== getLocal(PNAME)) body.player_name = pub || null;
+  if (av !== getLocal(AVATAR)) body.avatar = av || null;
+  if (!Object.keys(body).length) { profDirty = false; message("Nothing to save: your profile is up to date."); return; }
+  const btn = $("#prof-save");
+  btn.disabled = true; message("Saving…");
+  try {
+    await rest("profiles?id=eq." + encodeURIComponent(load().id), {method: "PATCH", body});
+    if ("first_name" in body) { setLocal(NAME, first); setLocal(ASKED, "1"); }
+    if ("player_name" in body) setLocal(PNAME, pub);
+    if ("avatar" in body) setLocal(AVATAR, av);
+    profDirty = false; show(); message("Profile saved.");
+  } catch (e) {
+    const t = String(e.message || "");
+    message(e instanceof TypeError ? "Couldn’t save your profile. Check you’re online and try again."
+      : /30 days/.test(t) ? "You can only change your public name once every 30 days."
+      : e.status === 409 || /duplicate|unique/i.test(t) ? "That public name is taken. Please try another."
+      : "Couldn’t save your profile (" + t + "). Please try again.", true);
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 /* ---------- the Account box in Settings ---------- */
 function show(state){
@@ -221,10 +299,11 @@ function show(state){
   const name = s ? firstName() : "";
   const ask = !!s && (editing || (!name && !getLocal(ASKED) && !fetching));
   $("#acct-hi").hidden = !name || ask;
-  $("#acct-hi").textContent = "Hey " + name;
+  const av = s ? getLocal(AVATAR) : "";
+  $("#acct-hi").innerHTML = (av ? avatarHtml(av) : "") + "<span>Hey " + esc(name) + "</span>";   // avatar from v4.24
   $("#acct-name-form").hidden = !ask;
-  $("#acct-name-edit").hidden = ask;
-  $("#acct-name-edit").textContent = name ? "Change name" : "Add your name";
+  $("#acct-prof").hidden = ask;   // your profile (v4.24), once the first-name question is answered or skipped
+  if (s && !ask) fillProfile();
   $("#acct-name-skip").textContent = editing ? "Cancel" : "Skip";
   if (ask && !$("#acct-name").value) $("#acct-name").value = name;
   // Start screen: "Hey Rob, you’re on a 4 day streak" (the line is written by greeting() in js/controls.js)
@@ -394,7 +473,21 @@ $("#acct-del-no").addEventListener("click", cancelDelete);
 $("#acct-del-yes").addEventListener("click", deleteAccount);
 $("#acct-name-form").addEventListener("submit", e => { e.preventDefault(); saveName(); });
 $("#acct-name-skip").addEventListener("click", () => { if (!editing) setLocal(ASKED, "1"); editing = false; $("#acct-name").value = ""; message(""); show(); });
-$("#acct-name-edit").addEventListener("click", () => { editing = true; $("#acct-name").value = firstName(); message(""); show(); $("#acct-name").focus(); });
+// Your profile (v4.24)
+$("#acct-prof").addEventListener("submit", e => { e.preventDefault(); saveProfile(); });
+$("#acct-prof").addEventListener("input", () => { profDirty = true; });
+$("#av-pieces").addEventListener("click", e => {
+  const b = e.target.closest("button[data-piece]"); if (!b) return;
+  draft.piece = b.dataset.piece; if (!draft.colour) draft.colour = "blue";
+  profDirty = true; drawAvatars(); $(`#av-pieces button[data-piece="${draft.piece}"]`).focus();
+});
+$("#av-cols").addEventListener("click", e => {
+  const b = e.target.closest("button[data-colour]"); if (!b) return;
+  draft.colour = b.dataset.colour; if (!draft.piece) draft.piece = "pawn";
+  profDirty = true; drawAvatars(); $(`#av-cols button[data-colour="${draft.colour}"]`).focus();
+});
+// The first time Settings opens on a visit, fetch the profile again (a change on another device)
+$("#acct").addEventListener("click", () => { if (load() && !profFetched && !fetching) fetchName(); });
 show();
 fromLink();
 window.addEventListener("hashchange", () => { fromLink(); fromDeleteLink(); });
