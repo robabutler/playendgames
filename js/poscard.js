@@ -39,9 +39,9 @@
 
 import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
-import { favourites } from "./favourites.js";
+import { favourites, setFavourite, isFavourite } from "./favourites.js";
 import { rest, signedIn } from "./account.js";
-import { miniBoard, shareOut } from "./controls.js";
+import { miniBoard, shareOut, fillPick } from "./controls.js";
 import { positionLink } from "./shared.js";
 import { NL } from "./results.js";
 import { TODAY } from "./positions.js";
@@ -131,7 +131,10 @@ export function openCard(tile){
   const o = favourites().find(x => x.id === tile.dataset.id)
     || (tile.dataset.rec && tile.dataset.fen ? {id: tile.dataset.id, fen: tile.dataset.fen, title: tile.dataset.title || "Recommended"} : null);
   if (!o) return;
-  cur = {id: o.id, fen: o.fen, tile};
+  cur = {id: o.id, fen: o.fen, tile, fav: {id: o.id, fen: o.fen, title: o.title, level: o.level, mine: o.mine}, changed: false};
+  $("#pd-fav").hidden = !isFavourite(o.id);   // the Ladder mate (Recommended, v4.21) isn't a favourite
+  showHeart(true);
+  clearTimeout(tipTimer); $("#pd-tip").textContent = TIP;
   $("#pd").setAttribute("aria-label", o.title);
   $("#pd-board").innerHTML = miniBoard(o.fen);
   showStats(null);
@@ -163,7 +166,9 @@ export function closeCard(){
   if (busy || !cardOpen()) return;
   const pd = $("#pd"), tile = cur && cur.tile;
   const done = () => {
+    const changed = cur && cur.changed;
     pd.classList.remove("show"); busy = false; cur = null;
+    if (changed) { fillPick(); return; }   // a favourite removed (or put back) with the heart: redraw My endgames
     if (tile && tile.isConnected) tile.focus({preventScroll: true});
   };
   if (still() || !tile || !tile.isConnected || !shown(tile)) { done(); return; }
@@ -233,6 +238,43 @@ $("#pd-board").addEventListener("click", e => {
   if (b && !G.err) b.click();
 });
 $("#pd-x").addEventListener("click", closeCard);
+
+/* ---------- the heart (v4.27) ----------
+   Top right beside Close, as on the game screen: filled for a favourite. Tapping it removes the
+   position from your favourites (the tile goes when the card closes); tapping again puts it back.
+   A short note shows in place of "Tap a white piece to play" for a few seconds. */
+const TIP = "Tap a white piece to play";
+let tipTimer = null;
+function showHeart(on){
+  const b = $("#pd-fav"), label = on ? "Remove from favourites" : "Add to favourites";
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.setAttribute("aria-label", label); b.title = label;
+}
+function tipNote(text){
+  const t = $("#pd-tip");
+  t.textContent = text;
+  clearTimeout(tipTimer); tipTimer = setTimeout(() => { t.textContent = TIP; }, 3000);
+}
+let hearting = false;
+$("#pd-fav").addEventListener("click", async () => {
+  if (!cur || hearting) return;
+  const c = cur, on = !isFavourite(c.id);
+  hearting = true; showHeart(on);
+  try {
+    await setFavourite(c.fav, on);
+    c.changed = true;
+    if (cur === c) tipNote(on ? "Back in your favourites" : "Removed from favourites");
+  } catch (e) {
+    if (cur === c) {
+      showHeart(!on);
+      tipNote(/favourites_limit/.test(e.message) ? (e.details || "You’ve reached the most favourites for a Free account.")
+        : e.status === 401 ? "Sign in to keep favourites" : "Couldn’t update favourites. Check you’re online.");
+    }
+  } finally {
+    hearting = false;
+  }
+});
 // Share (v4.18): a short invitation and the position's link
 export const cardShareText = () => cur ? "Can you win this endgame? Give it a go 💪" + NL + positionLink(cur.id, cur.fen) : "";
 $("#pd-share").addEventListener("click", () => { if (cur) shareOut(cardShareText(), $("#pd-share")); });

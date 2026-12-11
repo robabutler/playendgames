@@ -221,7 +221,7 @@ function recTile(o){
     + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
     + `<span class="tm">${typeof o.best === "number" ? "Your best +rating " + Math.round(o.best) : fav ? "Not played yet" : "A good place to start"}</span></button>`;
 }
-function fillPick(){
+export function fillPick(){
   const favs = favourites(), rec = recommended(favs);
   $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`

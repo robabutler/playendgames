@@ -188,6 +188,25 @@ async function toggle(){
   }
 }
 
+// Make a known position a favourite or not (v4.27, the heart on a favourite's card in My
+// endgames). Shown straight away; put back if the database says no (the error is passed on).
+export async function setFavourite(o, on){
+  if (!signedIn()) { const e = new Error("signed_out"); e.status = 401; throw e; }
+  if (on === isFav(o.id)) return;
+  const before = favs.slice();
+  favs = on ? [Object.assign({title: "Favourite", mine: false}, o)].concat(favs) : favs.filter(x => x.id !== o.id);
+  writeLocal(); updateHeart();
+  try {
+    if (on) { await rest("favourites", {method: "POST", body: {position_id: o.id}}); refreshFavourites(); }
+    else await rest("favourites?position_id=eq." + encodeURIComponent(o.id), {method: "DELETE"});
+  } catch (e) {
+    if (on && e.status === 409) return;   // already a favourite on another device
+    favs = before; writeLocal(); updateHeart();
+    throw e;
+  }
+}
+export const isFavourite = id => isFav(id);
+
 // Set-up: called by js/app.js once every file has loaded (the files load each other in a
 // circle, so nothing here may use G while they are still loading)
 export function initFavourites(){

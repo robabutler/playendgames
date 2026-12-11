@@ -334,6 +334,7 @@ def position_card(browser, url):
     def supabase(route):
         u = route.request.url
         if "/rest/v1/favourites" in u:
+            if route.request.method == "DELETE": sent.append(("favourites DELETE", u.rsplit("=", 1)[1]))
             route.fulfill(status=200, content_type="application/json", body=fav)
         elif "/rest/v1/results" in u and "fastest_win_secs" in u:
             route.fulfill(status=200, content_type="application/json", body=res)
@@ -427,6 +428,20 @@ def position_card(browser, url):
         page.click('[data-sq="a8"]'); page.wait_for_timeout(1500)
         record(picked and app(page, "G.chess.in_checkmate()"),
                "play: tapping a piece on the card's board starts the game, no Play needed (v4.14)", f"picked {picked}, sel {app(page, 'G.sel')}")
+        # v4.27: the heart beside Close removes the favourite; the tile goes when the card closes
+        if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
+        page.click("#end-home"); page.wait_for_timeout(1200)
+        page.click("#st-alt"); page.wait_for_timeout(500)
+        page.click('#pick-grid .pk[data-id="U1234568"]'); page.wait_for_timeout(700)
+        hx, xx = page.evaluate(f"[({rect})('#pd-fav'), ({rect})('#pd-x')]")
+        beside = hx[1] == xx[1] and xx[0] - hx[0] == 52 and page.get_attribute("#pd-fav", "aria-pressed") == "true"
+        page.click("#pd-fav"); page.wait_for_timeout(400)
+        off = page.get_attribute("#pd-fav", "aria-pressed") == "false" and "Removed" in page.inner_text("#pd-tip")
+        deleted = ("favourites DELETE", "eq.U1234568") in sent
+        page.click("#pd-x"); page.wait_for_timeout(800)
+        gone = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 0
+        record(beside and off and deleted and gone,
+               "play: " + name + " heart beside Close removes the favourite (v4.27)", f"heart {hx} close {xx}, off {off}, deleted {deleted}, tile gone {gone}")
     except Exception as e:
         record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -559,6 +574,11 @@ def streak_screen(browser, url):
         # v4.11: "4 days" on the result screen opens the streak screen again; a tap goes back
         page.click("#ende-n"); page.wait_for_timeout(1200)
         again = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.query_selector("#stk-svg .seg-new")
+        xr = page.evaluate("(() => { const a = document.querySelector('#stk-x').getBoundingClientRect(), b = document.querySelector('#end-home').getBoundingClientRect(); return [Math.round(a.left), Math.round(a.top), Math.round(b.left), Math.round(b.top)]; })()")
+        page.click("#stk-x"); page.wait_for_timeout(1200)   # v4.27: Close, top right, goes on too
+        record(xr[:2] == xr[2:] and page.is_visible("#end") and not page.is_visible("#streak"),
+               "streak: Close top right, where the result screen's Home is, goes on to the result (v4.27)", str(xr))
+        page.click("#ende-n"); page.wait_for_timeout(1200)
         page.mouse.click(60, 780); page.wait_for_timeout(1200)
         record(again and page.is_visible("#end") and not page.is_visible("#streak"),
                "streak: tapping the streak on the result screen shows the streak screen again (v4.11)", f"shown {again}, back {page.is_visible('#end')}")
