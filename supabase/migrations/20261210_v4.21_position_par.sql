@@ -1,7 +1,8 @@
 -- playendgames+ v4.21 – changes since 20261210_v4.16_game_pgn.sql
 --
--- NOT YET APPLIED to playendgames-live: needs Rob's go-ahead. Until it is, the v4.21 site keeps
--- working: the result screen shows the plain move count, as before.
+-- Applied to the live project (playendgames-live) on 10 Dec 2026 through the Supabase connector,
+-- on Rob's go-ahead. This file is the record, for setting up a new project the same way. Without
+-- it, the v4.21 site still works: the result screen shows the plain move count.
 --
 -- Par for the result screen's move score (Rob, 10 December 2026): position_par returns just a
 -- position's par (position_ratings.white_moves: White's moves to win along the rating script's

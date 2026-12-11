@@ -914,9 +914,10 @@ def key_moments(browser, url):
 def tablebase(browser, url):
     for level, name in (("full", "Grandmaster"), ("2200", "Master")):
         tablebase_at(browser, url, level, name)
+    tablebase_at(browser, url, "2200", "Master, long mate", dtm=55)   # v4.22: mate in 28 shows Stockfish's figure
 
 
-def tablebase_at(browser, url, level, name):
+def tablebase_at(browser, url, level, name, dtm=19):
     import json, urllib.parse
     page = open_page(browser, url, 390, 844)
     asked = []
@@ -926,7 +927,7 @@ def tablebase_at(browser, url, level, name):
         if fen.split(" ")[1] == "b":   # Black to move: losing, the tablebase's defence is Kf5
             body = {"category": "loss", "dtm": -18, "moves": [{"uci": "e5f5", "san": "Kf5", "category": "win", "dtm": 17}]}
         else:
-            body = {"category": "win", "dtm": 19, "moves": [{"uci": "a4a5", "san": "Ra5+", "category": "loss", "dtm": -18}]}
+            body = {"category": "win", "dtm": dtm, "moves": [{"uci": "a4a5", "san": "Ra5+", "category": "loss", "dtm": -(dtm - 1)}]}
         route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(body))
     page.unroute("**/tablebase.lichess.ovh/**")
     page.route("**/tablebase.lichess.ovh/**", tb)
@@ -940,7 +941,12 @@ def tablebase_at(browser, url, level, name):
         page.click('[data-sq="a1"]'); page.click('[data-sq="a4"]'); page.wait_for_timeout(3000)
         hist = app(page, "G.chess.history()")
         record(hist[:2] == ["Ra4", "Kf5"] and len(asked) > 0, f"tablebase: {name} plays the tablebase's move (v4.20)", f"{hist}, {len(asked)} asked")
-        record(page.inner_text("#evn") == "+M10", f"tablebase: the evaluation shows its mate count ({name}, v4.20)", page.inner_text("#evn"))
+        ev = page.inner_text("#evn")
+        if dtm <= 21:
+            record(ev == "+M10", f"tablebase: the evaluation shows its mate count ({name}, v4.20)", ev)
+        else:
+            record(ev.startswith("+") and "M" not in ev and ev != "+M28",
+                   f"tablebase: a mate longer than 10 shows the engine's evaluation ({name}, v4.22)", ev)
     except Exception as e:
         record(False, f"tablebase ({name}): stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page)

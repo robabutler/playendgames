@@ -23,6 +23,7 @@ import { NAMES } from "./pieces.js";
 import { miniBoard } from "./controls.js";
 import { analyse, anOf, fenKey, rateMove } from "./analysis.js";
 import { uciMove } from "./moves.js";
+import { shownEval } from "./tablebase.js";
 
 export const MAX_MOMENTS = 5;
 export const WON_CP = 150;   // a gain of 1.5 pawns or more counts as a key moment
@@ -75,6 +76,11 @@ const evalWords = fen => {
   const c = new Chess(fen);
   if (c.in_checkmate()) return "Checkmate";
   if (c.game_over()) return "Draw";
+  const shown = shownEval(anOf(fen));   // long tablebase mates show Stockfish's figure, as on the board (v4.22)
+  if (shown && !shown.mate && anOf(fen) && anOf(fen).mate) {
+    const s = sideOf(fen) === "w" ? shown.s : -shown.s;
+    return (s >= 0 ? "+" : "−") + (Math.abs(s) / 100).toFixed(1);
+  }
   const wm = whiteMate(fen), bm = blackMate(fen);
   if (wm) return "Mate in " + wm;
   if (bm) return "Black mates in " + bm;

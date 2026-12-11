@@ -24,6 +24,7 @@ import { Engine } from "./engine.js";
 export const TB_URL = "https://tablebase.lichess.ovh/standard?fen=";
 export const TB_MAX_PIECES = 7;   // kings included
 export const TB_WAIT_MS = 2500;   // the longest wait for an answer before Stockfish is used instead
+export const TB_SHOW_MATE = 10;   // longer tablebase mates show Stockfish's evaluation instead (Rob, 11 December 2026)
 export const TB_FROM_ELO = 2200;  // the opponent uses the tablebase from Master (2200) up: Master and Grandmaster (Rob, 10 December 2026)
 
 const TB_CACHE = {};
@@ -79,17 +80,29 @@ export const tbBest = j => j && j.moves && j.moves.length ? j.moves[0].uci : nul
    - win or loss with a known distance to mate: a forced mate, e.g. mate in 9
    - win or loss without one (7 pieces): Stockfish's score, but never short of a clear win
      (±10 pawns) or past a mate it hasn't found
-   The best move is always the tablebase's. */
+   The best move is always the tablebase's. Stockfish's own figures are kept as sf ({s, mate}), for
+   showing a long mate as Stockfish's evaluation (see shownEval). */
 export function withTablebase(sf, j){
   const r = tbResult(j);
   if (!r) return sf;
-  const best = tbBest(j) || (sf && sf.best) || null;
-  if (r === "draw") return {s: 0, mate: null, best, tb: "draw"};
+  const best = tbBest(j) || (sf && sf.best) || null, own = sf ? {s: sf.s, mate: sf.mate} : null;
+  if (r === "draw") return {s: 0, mate: null, best, tb: "draw", sf: own};
   const m = tbMate(j);
-  if (m) return {s: m > 0 ? 100000 - m : -100000 - m, mate: m, best, tb: r};
+  if (m) return {s: m > 0 ? 100000 - m : -100000 - m, mate: m, best, tb: r, sf: own};
   const s0 = sf ? sf.s : 0;
-  if (r === "win") return {s: Math.max(1000, s0), mate: sf && sf.mate > 0 ? sf.mate : null, best, tb: r};
-  return {s: Math.min(-1000, s0), mate: sf && sf.mate < 0 ? sf.mate : null, best, tb: r};
+  if (r === "win") return {s: Math.max(1000, s0), mate: sf && sf.mate > 0 ? sf.mate : null, best, tb: r, sf: own};
+  return {s: Math.min(-1000, s0), mate: sf && sf.mate < 0 ? sf.mate : null, best, tb: r, sf: own};
+}
+
+/* What the evaluation shows for an analysis (v4.22): the same {s, mate} figures, except that a
+   tablebase mate longer than TB_SHOW_MATE moves (e.g. mate in 27 from the start of a rook ending)
+   shows Stockfish's own evaluation instead (e.g. +5.4), as most chess programs do. If Stockfish
+   itself sees a mate there, the tablebase's exact count is shown. Everything else (the move
+   ratings, Black's moves, par, the game record) still uses the exact tablebase figures. */
+export function shownEval(a){
+  if (!a || !a.tb || !a.mate || Math.abs(a.mate) <= TB_SHOW_MATE || !a.sf) return a;
+  if (typeof a.sf.mate === "number" && a.sf.mate !== 0) return a;
+  return {...a, s: a.sf.s, mate: null};
 }
 
 /* The opponent's move (a Promise of a UCI move, or null): at Master and Grandmaster (and Watch a
