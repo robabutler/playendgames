@@ -236,11 +236,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .topbar .tb-r{display:flex;gap:8px}   /* favourite heart and Home together on the right (v3.6) */
 .gear.fav[hidden]{display:none}   /* no heart for positions without a code */
 .gear.fav.on svg{fill:currentColor}   /* filled heart: a favourite */
-.topbar{position:relative}
+/* The game screen's Restart, heart and Home stay pinned at the top when the page scrolls (v4.26),
+   at the same place as the corner buttons on every other screen */
+.topbar{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);z-index:5}
 .favmsg{position:absolute;right:0;top:calc(100% + 6px);z-index:20;max-width:90%;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:.85rem;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .favmsg[hidden]{display:none}
 .pk .nm .fh{color:var(--accent);margin-right:4px}   /* heart before a favourite's name in Choose endgame */
-.gear{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 .gear:disabled{opacity:.4;cursor:default}
 #rs{position:relative}
 /* small blue badge: tries so far, on the Restart button */
@@ -625,7 +627,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
 #start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x{right:calc(50% - var(--sq) * 4)}
 #start .help{left:calc(50% - var(--sq) * 4)}
-#end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 48px)}   /* heart: Home's width (40px) and an 8px gap to the left of Home */
+#end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: Home's width (44px) and an 8px gap to the left of Home */
 
 /* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */
 #streak{position:fixed;inset:0;min-height:100vh;min-height:100dvh;box-sizing:border-box;z-index:55;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center;cursor:pointer;outline:none}
@@ -650,3 +652,10 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 @keyframes stk-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){#streak.bump .stk-n,#streak .stk-badge.pop #stk-svg{animation:none}#streak .seg-new{animation:none;stroke-dashoffset:0}}
 .pd-board .mb img{cursor:pointer}   /* tap a White piece to start playing (v4.14) */
+
+/* v4.26 (kept last so it wins): every box you type in, and every drop-down, uses 16px text.
+   Below 16px, Safari on an iPhone zooms the page in when the box is tapped, which makes the
+   corner buttons jump and leaves the page slightly zoomed. */
+textarea,select,input,#ed-fen,.pk.editing input{font-size:16px}
+/* Corner buttons are 44px from v4.26 (Apple's smallest comfortable tap size), with 24px icons */
+.gear svg{width:24px;height:24px}
