@@ -148,6 +148,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 @media (prefers-reduced-motion:reduce){#clk.pulse{animation-name:clk-flash}}   /* Last minute of the countdown (last 30 seconds before v4.4) */
 #clock[data-paused] #clk{opacity:.4}      /* Clock paused (Black thinking, Oops box, Restart question): figure dimmed, red too */
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+#wcp{font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted)}   /* "17 · par 14" under the move score (v4.21) */
+#wcp[hidden]{display:none}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
 .rt{display:inline-block;padding:3px 10px;border-radius:999px;color:#fff;font:700 .8rem/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -499,6 +501,10 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pick h2{margin:0 0 6px;font:800 2.2rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
 #pick .pk-sub{margin:0 0 18px;color:var(--muted);font-size:.9rem}
 #pick-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+/* Recommended tile (v4.21): after Set up a position, outlined in green with a "Recommended" pill,
+   as a taken-back move is outlined in coral in the key moments */
+.pk.rec{border:1.5px solid #2E7D4F;background:rgba(46,125,79,.09)}
+.pk .rec-l{align-self:flex-start;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:#2E7D4F;color:#fff}
 .pk{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
 .pk:hover{border-color:var(--accent)}
 .pk .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:4px;overflow:hidden}

@@ -127,7 +127,9 @@ const shown = el => { const r = el.getBoundingClientRect(); return r.width > 0 &
 
 export function openCard(tile){
   if (busy || cardOpen()) return;
-  const o = favourites().find(x => x.id === tile.dataset.id);
+  // A favourite, or (v4.21) the Recommended tile's Ladder mate, which isn't one
+  const o = favourites().find(x => x.id === tile.dataset.id)
+    || (tile.dataset.rec && tile.dataset.fen ? {id: tile.dataset.id, fen: tile.dataset.fen, title: tile.dataset.title || "Recommended"} : null);
   if (!o) return;
   cur = {id: o.id, fen: o.fen, tile};
   $("#pd").setAttribute("aria-label", o.title);

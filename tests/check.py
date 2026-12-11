@@ -229,9 +229,12 @@ def play_throughs(browser, url):
         page.click("#home"); page.wait_for_timeout(300)
         page.click("#st-alt"); page.wait_for_timeout(200)
         first = page.eval_on_selector("#pick-grid .pk", "el => el.id")
-        n = page.eval_on_selector_all("#pick-grid .pk[data-fen]", "els => els.length")
+        n = page.eval_on_selector_all("#pick-grid .pk[data-fen]:not(.rec)", "els => els.length")
         check("My endgames: Set up a position first, no built-in boards", first == "pick-edit" and n == 0,
               f"first card {first}, {n} boards")
+        # v4.21: the Recommended tile comes next, outlined in green; signed out it's the Ladder mate
+        rec = page.eval_on_selector_all("#pick-grid .pk", "els => els.slice(0, 2).map(e => e.id || (e.classList.contains('rec') ? 'rec:' + e.dataset.title : ''))")
+        check("My endgames: Recommended tile second, the Ladder mate when there are no favourites (v4.21)", rec == ["pick-edit", "rec:Ladder mate"], str(rec))
         page.click("#pick-x"); page.wait_for_timeout(300)
         page.click("#st-play"); page.wait_for_timeout(500)   # back to the game screen for the next check
 
@@ -336,6 +339,8 @@ def position_card(browser, url):
             route.fulfill(status=200, content_type="application/json", body=res)
         elif "/rest/v1/rpc/my_progress" in u:
             route.fulfill(status=200, content_type="application/json", body=prog)
+        elif "/rest/v1/rpc/position_par" in u:   # v4.21: par 1 (mate in one)
+            route.fulfill(status=200, content_type="application/json", body="1")
         elif "/rest/v1/rpc/" in u:
             sent.append((u.rsplit("/", 1)[1], route.request.post_data or ""))
             route.fulfill(status=200, content_type="application/json", body="{}")
@@ -402,6 +407,9 @@ def position_card(browser, url):
         tries = [b for f, b in sent if f == "record_try"]
         record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
                "play: a win at a favourite sends its time", (tries[-1][:160] if tries else "nothing sent"))
+        # v4.21: after a win with a par, the move score in place of the move count
+        record(page.inner_text("#wcn") == "100%" and page.inner_text("#wcp") == "1 · par 1",
+               "play: the result screen shows the move score against par (v4.21)", f"{page.inner_text('#wcn')} / {page.inner_text('#wcp')}")
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
                "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))
@@ -906,9 +914,10 @@ def key_moments(browser, url):
 def tablebase(browser, url):
     for level, name in (("full", "Grandmaster"), ("2200", "Master")):
         tablebase_at(browser, url, level, name)
+    tablebase_at(browser, url, "2200", "Master, long mate", dtm=55)   # v4.22: mate in 28 shows Stockfish's figure
 
 
-def tablebase_at(browser, url, level, name):
+def tablebase_at(browser, url, level, name, dtm=19):
     import json, urllib.parse
     page = open_page(browser, url, 390, 844)
     asked = []
@@ -918,7 +927,7 @@ def tablebase_at(browser, url, level, name):
         if fen.split(" ")[1] == "b":   # Black to move: losing, the tablebase's defence is Kf5
             body = {"category": "loss", "dtm": -18, "moves": [{"uci": "e5f5", "san": "Kf5", "category": "win", "dtm": 17}]}
         else:
-            body = {"category": "win", "dtm": 19, "moves": [{"uci": "a4a5", "san": "Ra5+", "category": "loss", "dtm": -18}]}
+            body = {"category": "win", "dtm": dtm, "moves": [{"uci": "a4a5", "san": "Ra5+", "category": "loss", "dtm": -(dtm - 1)}]}
         route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(body))
     page.unroute("**/tablebase.lichess.ovh/**")
     page.route("**/tablebase.lichess.ovh/**", tb)
@@ -932,7 +941,12 @@ def tablebase_at(browser, url, level, name):
         page.click('[data-sq="a1"]'); page.click('[data-sq="a4"]'); page.wait_for_timeout(3000)
         hist = app(page, "G.chess.history()")
         record(hist[:2] == ["Ra4", "Kf5"] and len(asked) > 0, f"tablebase: {name} plays the tablebase's move (v4.20)", f"{hist}, {len(asked)} asked")
-        record(page.inner_text("#evn") == "+M10", f"tablebase: the evaluation shows its mate count ({name}, v4.20)", page.inner_text("#evn"))
+        ev = page.inner_text("#evn")
+        if dtm <= 21:
+            record(ev == "+M10", f"tablebase: the evaluation shows its mate count ({name}, v4.20)", ev)
+        else:
+            record(ev.startswith("+") and "M" not in ev and ev != "+M28",
+                   f"tablebase: a mate longer than 10 shows the engine's evaluation ({name}, v4.22)", ev)
     except Exception as e:
         record(False, f"tablebase ({name}): stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page)

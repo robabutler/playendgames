@@ -203,11 +203,29 @@ function favTile(o){
     + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title" title="Edit title">${PENCIL}</span>` : "")
     + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;
 }
+/* Recommended (v4.21): the tile after Set up a position (top right on a phone), outlined in green.
+   For now: the favourite with your lowest best +rating; if you haven't played any of them yet, your
+   newest favourite; with no favourites (or signed out), the Ladder mate. It is shown once, in this
+   place. To become spaced repetition later (positions coming back when they're due). */
+export const LADDER = {id: "D1234567", fen: "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", title: "Ladder mate", level: "beginner", made: null, stage: undefined};
+export function recommended(favs){
+  if (!favs.length) return LADDER;
+  const played = favs.filter(o => typeof o.best === "number");
+  if (!played.length) return favs[0];   // newest first
+  return played.reduce((a, o) => o.best < a.best ? o : a);
+}
+function recTile(o){
+  const fav = favourites().some(x => x.id === o.id);
+  return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
+    + `<span class="rec-l">Recommended</span>${tileBadge(o.level, o.made)}${progressRing(o.stage)}${miniBoard(o.fen)}`
+    + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
+    + `<span class="tm">${typeof o.best === "number" ? "Your best +rating " + Math.round(o.best) : fav ? "Not played yet" : "A good place to start"}</span></button>`;
+}
 function fillPick(){
-  const favs = favourites();
+  const favs = favourites(), rec = recommended(favs);
   $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
-    + byLevel(favs).map(favTile).join("");
+    + recTile(rec) + byLevel(favs.filter(o => o !== rec)).map(favTile).join("");
 }
 // Order of the tiles (v4.14): by difficulty, Beginner, Intermediate, Master, Grandmaster, then
 // positions not rated yet; newest favourite first within each. (v4.6–v4.13: by progress.)
