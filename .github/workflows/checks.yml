@@ -7,6 +7,10 @@
 # the pull request; the full table is on the run's Summary page, and screenshots of any
 # changed screens are attached to the run ("check-screenshots").
 #
+# Making it live (a pull request from "uat" into "main") is skipped from December 2026: it is
+# exactly the code already checked on its way into uat, so running the checks again only adds
+# about 6 minutes. Any other pull request into main (e.g. a direct fix) is still checked.
+#
 # A version that is meant to change what players see: add the label "expected-visual-change"
 # to the pull request. Changed screens are then reported but don't fail the check.
 name: Checks
@@ -21,6 +25,7 @@ permissions:
 
 jobs:
   checks:
+    if: ${{ !(github.base_ref == 'main' && github.head_ref == 'uat') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
