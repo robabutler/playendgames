@@ -39,13 +39,20 @@
    - The box under the board (from v4.7) shows every field of the position (positions table)
      and its engine rating (position_ratings table: overall difficulty 1–7, the five measures,
      the checks and the details), fetched when the position is shown.
+   - Pasting a Black-to-move FEN into Set up a position (from v4.23): if Black is winning
+     (over +1.5 for Black, from Stockfish and, with 7 or fewer pieces, the tablebase), the board
+     is turned round and the colours swapped, so it becomes the same position with White to
+     move and winning. Otherwise it is only switched to White to move, as for everyone else.
    - Everything here builds its own markup and styles, so index.html only has the one line
      that loads js/testmode.js. */
 
 import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
-import { toBoard, edFen, edProblem, edMsg, openEditor, edLoadFen } from "./controls.js";
+import { toBoard, edFen, edProblem, edMsg, openEditor, edLoadFen, edHooks, edRender, mirrorBoard, E } from "./controls.js";
 import { rest } from "./account.js";
+import { Engine } from "./engine.js";
+import { STILL_WIN_CP } from "./analysis.js";
+import { tbSize, tbProbe, withTablebase } from "./tablebase.js";
 import { watchSolution } from "./results.js";
 
 const DIFFS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["master", "Master"], ["grandmaster", "Grandmaster"]];
@@ -166,11 +173,35 @@ export function init(o){
     showNew(G.chess.fen());
   });
 
+  edHooks.blackToMove = blackToMove;   // v4.23
+
   // Playing something else (Today's endgame, a board in My endgames, Play in the editor):
   // the form no longer matches the board, so hide it
   document.addEventListener("click", e => {
     if (e.target.closest("#st-play, #pick-grid .pk, #ed-play")) hide();
   }, true);
+}
+
+/* ---------- a pasted Black-to-move FEN (v4.23) ---------- */
+let bCheck = 0;   // the latest check; an older one finishing late is ignored
+function blackToMove(fen){
+  const n = ++bCheck, before = edFen();
+  edMsg("Black to move: checking whether Black is winning…");
+  const run = tbSize(fen) ? Promise.all([Engine.analyse(fen), tbProbe(fen)]).then(([sf, j]) => withTablebase(sf, j)) : Engine.analyse(fen);
+  run.then(a => {
+    if (n !== bCheck || edFen() !== before || !$("#edit").classList.contains("show")) return;   // pasted again, changed or closed meanwhile
+    const s = a ? a.s : 0;
+    if (s > STILL_WIN_CP) {
+      E.b = mirrorBoard(E.b);
+      const pr = edRender();
+      const msg = "Black was winning, so the board has been turned round and the colours swapped: now White to move and winning.";
+      edMsg(pr ? msg + " " + pr : msg + " Tap New daily position, or change the pieces first.", !!pr);
+    } else {
+      const pr = edProblem(edFen());
+      const msg = "Black isn’t winning (" + (s > 0 ? "+" : "") + (s / 100).toFixed(1) + " for Black), so it’s only been changed to White to move.";
+      edMsg(pr ? msg + " " + pr : msg, !!pr);
+    }
+  }, () => { if (n === bCheck) edMsg("Couldn’t check who’s winning. Changed to White to move.", true); });
 }
 
 /* ---------- show a position ---------- */
