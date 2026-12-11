@@ -291,6 +291,8 @@ export function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom
    ("wq", or "x" for the eraser). Cleared every time the editor opens.
    ===================================================================== */
 export const E = {b: {}, sel: null, flip: false};
+// Set by js/admin.js (v4.23): called with a pasted Black-to-move FEN once its pieces are on the editor board
+export const edHooks = {blackToMove: null};
 export const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
 export const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
 export function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
@@ -396,9 +398,17 @@ export function edLoadFen(raw){
   });
   E.b = b; E.sel = null;
   const pr = edRender();
-  const note = f.split(" ")[1] === "b" ? " Changed to White to move." : "";
+  const black = f.split(" ")[1] === "b", note = black ? " Changed to White to move." : "";
   if (pr) edMsg(pr + note, true);
   else edMsg("Position loaded." + note + " Tap Play, or change the pieces first.");
+  if (black && edHooks.blackToMove) edHooks.blackToMove(f);
+}
+// The same position with the board turned round and the colours swapped (v4.23): Black's
+// pieces become White's on the mirrored squares (a7 → a2), so Black to move becomes White to move
+export function mirrorBoard(b){
+  const m = {};
+  for (const [sq, k] of Object.entries(b)) m[sq[0] + (9 - sq[1])] = (k[0] === "w" ? "b" : "w") + k[1];
+  return m;
 }
 $("#ed-load").addEventListener("click", () => edLoadFen($("#ed-fen").value));
 $("#ed-fen").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); edLoadFen($("#ed-fen").value); } });

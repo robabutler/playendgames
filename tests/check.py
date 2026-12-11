@@ -788,6 +788,17 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         page.locator("#ask-yes").click(); page.wait_for_timeout(1500)
         record("D1000003" in nxt and asked and "admin_delete_position" in calls and "Deleted D1000003" in page.locator("#info").inner_text(),
                "admin: Next day, then Delete asks first and deletes", f"next {nxt!r}, asked {asked}, info {page.locator('#info').inner_text()[:60]!r}")
+        # v4.23: a pasted Black-to-move FEN where Black is winning is turned round, colours swapped
+        g.locator("body").evaluate("() => document.querySelector('#edit').classList.add('show')")
+        g.locator("#ed-fen").fill("4k3/8/8/8/8/8/3q4/K7 b - - 0 1"); g.locator("#ed-load").click()
+        page.wait_for_function("() => document.querySelector('#game').contentDocument.querySelector('#ed-msg').textContent.includes('Black was winning')", timeout=15000)
+        flipped = g.locator("#ed-fen").input_value()
+        g.locator("#ed-fen").fill("4k3/8/8/8/8/8/8/KQ6 b - - 0 1"); g.locator("#ed-load").click()
+        page.wait_for_function("() => document.querySelector('#game').contentDocument.querySelector('#ed-msg').textContent.includes('isn’t winning')", timeout=15000)
+        kept = g.locator("#ed-fen").input_value()
+        g.locator("#edit #ed-x").click()
+        record(flipped == "k7/3Q4/8/8/8/8/8/4K3 w - - 0 1" and kept == "4k3/8/8/8/8/8/8/KQ6 w - - 0 1",
+               "admin: a Black-to-move FEN with Black winning is flipped to White (v4.23)", f"flipped {flipped!r}, kept {kept!r}")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = [e for e in errors if not any(x in e for x in IGNORED_ERRORS)]
