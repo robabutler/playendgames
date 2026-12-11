@@ -25,10 +25,10 @@
 <title>Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
-@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=4.27) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=4.27) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=4.27) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=4.27) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=4.28) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=4.28) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=4.28) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=4.28) format("woff")}
 /* The same colours as the game (style.css) */
 :root{--bg:#E6EAEE;--panel:#F5F7F9;--ink:#1B2733;--muted:#5A6B7B;--line:#C3CCD5;--accent:#24507A;--onaccent:#fff}
 /* Dark: as the device, unless Appearance in Settings says Light or Dark (data-theme, from v3.16) */
@@ -43,7 +43,8 @@ body{display:flex;flex-direction:column}
 .logo i{font-style:normal;font-weight:800;color:var(--accent)}
 .tag{font:600 .7rem/1 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--onaccent);background:var(--accent);padding:4px 7px;border-radius:6px}
 .pick{flex:1 1 320px;display:flex;gap:8px;min-width:0}
-select{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 .9rem Inter,system-ui,sans-serif}
+select{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 16px Inter,system-ui,sans-serif}   /* 16px: no iPhone zoom when tapped (v4.28) */
+input,textarea{font-size:16px}
 select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 1.1rem Inter,system-ui,sans-serif;cursor:pointer}
 /* Home, top-right: on wide screens after the list, on phones on the logo's row (the list wraps below) */
