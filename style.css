@@ -562,6 +562,8 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pd{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 70px),10vh) 18px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 #pd.show{display:flex}
 #pd .ab-x{position:fixed;z-index:1}   /* placed with the other corner buttons below */
+#pd #pd-fav{position:fixed;z-index:1;border-color:var(--accent);color:var(--accent)}
+#pd #pd-fav[hidden]{display:none}   /* the Recommended tile's Ladder mate isn't a favourite */
 #pd .card{width:calc(var(--sq)*8);max-width:100%;display:flex;flex-direction:column;align-items:center}
 #pd .pd-stats{box-sizing:border-box;width:100%;margin:0 0 10px;padding:8px 10px}
 .pd-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
@@ -584,6 +586,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pd.aligned.show{display:block}
 #pd.aligned .card{position:relative;display:block;width:100%;max-width:none;height:var(--pd-h)}
 #pd.aligned .ab-x{position:absolute;left:var(--pd-hx);top:var(--pd-hy);right:auto}
+#pd.aligned #pd-fav{position:absolute;left:calc(var(--pd-hx) - 52px);top:var(--pd-hy);right:auto}   /* heart: 8px left of Close, as on the game screen (v4.27) */
 #pd.aligned .pd-stats{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:var(--pd-iy);height:var(--pd-ih);margin:0;display:flex;align-items:center}
 #pd.aligned .pd-board{position:absolute;left:var(--pd-bx);top:var(--pd-by);width:var(--pd-bw);max-width:none}
 #pd.aligned .pd-tip{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:calc(var(--pd-by) + var(--pd-bw) + 12px);margin:0}
@@ -624,14 +627,16 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
    the same distance from the top, and at the edges of a board-wide strip in the middle of the
    screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
    they were before. */
-#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
-#start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x{right:calc(50% - var(--sq) * 4)}
+#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#pd #pd-fav,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{right:calc(50% - var(--sq) * 4)}
+#pd #pd-fav{right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: 8px left of Close (v4.27) */
 #start .help{left:calc(50% - var(--sq) * 4)}
 #end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: Home's width (44px) and an 8px gap to the left of Home */
 
 /* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */
 #streak{position:fixed;inset:0;min-height:100vh;min-height:100dvh;box-sizing:border-box;z-index:55;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center;cursor:pointer;outline:none}
 #streak.show{display:flex}
+#streak .ab-x{position:fixed;z-index:1}   /* Close (v4.27), placed with the other corner buttons */
 #streak .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}   /* the logo at the same place as on the result screen (v4.13) */
 #streak .lg-tag{margin-bottom:26px}   /* the logo and its line as on the result screen (v4.14) */
 #streak .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

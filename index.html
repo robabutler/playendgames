@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=4.26" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=4.27" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=4.26">
+<link rel="stylesheet" href="style.css?v=4.27">
 </head>
 
 <body>
@@ -214,6 +214,10 @@
      board and Home are, so Play doesn't move the board.
      ===================================================================== -->
 <div id="pd" role="dialog" aria-modal="true" aria-label="Favourite">   <!-- aria-label: the position's title (js/poscard.js) -->
+  <!-- Favourite heart beside Close (v4.27): filled for a favourite; tap to remove it, tap again to put it back -->
+  <button class="gear fav on pd-fade" id="pd-fav" type="button" aria-label="Remove from favourites" aria-pressed="true" title="Remove from favourites">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg>
+  </button>
   <button class="gear ab-x pd-fade" id="pd-x" type="button" aria-label="Close" title="Close">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
@@ -443,6 +447,10 @@
      streak up, then spins round to the result (js/results.js, showStreak). Tap to go on.
      ===================================================================== -->
 <div id="streak" role="dialog" aria-modal="true" aria-labelledby="stk-t" tabindex="-1">
+  <!-- Close, top right (v4.27): a cue only; a tap anywhere (this included) goes on to the result -->
+  <button class="gear ab-x" id="stk-x" type="button" aria-label="Close and see your result" title="Close">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
     <div class="lg-tag" aria-hidden="true">MASTER THE FINISH · DAILY</div>   <!-- the full logo, as on the result screen (v4.14) -->
@@ -586,7 +594,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=4.26"></script>
+<script src="chess.js?v=4.27"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -595,7 +603,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "4.26" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "4.27" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -613,37 +621,37 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=4.26",
-    "./js/app.js": "./js/app.js?v=4.26",
-    "./js/dom.js": "./js/dom.js?v=4.26",
-    "./js/pieces.js": "./js/pieces.js?v=4.26",
-    "./js/positions.js": "./js/positions.js?v=4.26",
-    "./js/state.js": "./js/state.js?v=4.26",
-    "./js/screen.js": "./js/screen.js?v=4.26",
-    "./js/clock.js": "./js/clock.js?v=4.26",
-    "./js/moves.js": "./js/moves.js?v=4.26",
-    "./js/engine.js": "./js/engine.js?v=4.26",
-    "./js/analysis.js": "./js/analysis.js?v=4.26",
-    "./js/results.js": "./js/results.js?v=4.26",
-    "./js/storage.js": "./js/storage.js?v=4.26",
-    "./js/controls.js": "./js/controls.js?v=4.26",
-    "./js/startup.js": "./js/startup.js?v=4.26",
-    "./js/account.js": "./js/account.js?v=4.26",
-    "./js/cloud.js": "./js/cloud.js?v=4.26",
-    "./js/favourites.js": "./js/favourites.js?v=4.26",
-    "./js/testmode.js": "./js/testmode.js?v=4.26",
-    "./js/haptics.js": "./js/haptics.js?v=4.26",
-    "./js/admin.js": "./js/admin.js?v=4.26",
-    "./js/shared.js": "./js/shared.js?v=4.26",
-    "./js/poscard.js": "./js/poscard.js?v=4.26",
-    "./js/level.js": "./js/level.js?v=4.26",
-    "./js/gamelog.js": "./js/gamelog.js?v=4.26",
-    "./js/keymoments.js": "./js/keymoments.js?v=4.26",
-    "./js/tablebase.js": "./js/tablebase.js?v=4.26",
-    "./js/par.js": "./js/par.js?v=4.26"
+    "./js/today.js": "./js/today.js?v=4.27",
+    "./js/app.js": "./js/app.js?v=4.27",
+    "./js/dom.js": "./js/dom.js?v=4.27",
+    "./js/pieces.js": "./js/pieces.js?v=4.27",
+    "./js/positions.js": "./js/positions.js?v=4.27",
+    "./js/state.js": "./js/state.js?v=4.27",
+    "./js/screen.js": "./js/screen.js?v=4.27",
+    "./js/clock.js": "./js/clock.js?v=4.27",
+    "./js/moves.js": "./js/moves.js?v=4.27",
+    "./js/engine.js": "./js/engine.js?v=4.27",
+    "./js/analysis.js": "./js/analysis.js?v=4.27",
+    "./js/results.js": "./js/results.js?v=4.27",
+    "./js/storage.js": "./js/storage.js?v=4.27",
+    "./js/controls.js": "./js/controls.js?v=4.27",
+    "./js/startup.js": "./js/startup.js?v=4.27",
+    "./js/account.js": "./js/account.js?v=4.27",
+    "./js/cloud.js": "./js/cloud.js?v=4.27",
+    "./js/favourites.js": "./js/favourites.js?v=4.27",
+    "./js/testmode.js": "./js/testmode.js?v=4.27",
+    "./js/haptics.js": "./js/haptics.js?v=4.27",
+    "./js/admin.js": "./js/admin.js?v=4.27",
+    "./js/shared.js": "./js/shared.js?v=4.27",
+    "./js/poscard.js": "./js/poscard.js?v=4.27",
+    "./js/level.js": "./js/level.js?v=4.27",
+    "./js/gamelog.js": "./js/gamelog.js?v=4.27",
+    "./js/keymoments.js": "./js/keymoments.js?v=4.27",
+    "./js/tablebase.js": "./js/tablebase.js?v=4.27",
+    "./js/par.js": "./js/par.js?v=4.27"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=4.26"></script>
+<script type="module" src="./js/main.js?v=4.27"></script>
 </body>
 </html>
