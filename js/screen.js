@@ -12,6 +12,7 @@ import { moveRow, showEnd } from "./results.js";
 import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
+import { shownEval } from "./tablebase.js";
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -250,7 +251,7 @@ export function updateTally(){
 /* Evaluation stat: the engine's score for the current position from White's point of view,
    shown as +1.2 / −0.5 / +M3 (mate in 3) / 1–0 / ½, or "…" while it is still being worked out. */
 export function updateEval(){
-  const c = G.chess, a = anAt(G.fens.length - 1); let txt = "…";
+  const c = G.chess, a = shownEval(anAt(G.fens.length - 1)); let txt = "…";   // long tablebase mates: Stockfish's figure (v4.22)
   if (c.in_checkmate()) txt = c.turn() === "b" ? "1–0" : "0–1";
   else if (G.timeUp) txt = "0–1";   // Lost on time (you play White)
   else if (c.game_over()) txt = "½";
