@@ -34,6 +34,7 @@
    see supabase/migrations) as the signed-in player; js/cloud.js uses it to save each try.
 
    Your profile (from v4.24): first name, public name and avatar, above Sign out (see below).
+   From v4.25 the account button on the start screen shows the avatar when signed in.
 
    First name (from v3.4)
    - Straight after the first sign-in on a device, the Account box asks "What should we call
@@ -233,6 +234,7 @@ export function avatarHtml(v){
   const p = AV_PIECES.find(x => x[0] === pc), c = AV_COLOURS.find(x => x[0] === col);
   return `<span class="av" style="background:${c ? c[1] : AV_NONE}"><img src="${PIMG["w" + (p ? p[1] : "p")]}" alt=""></span>`;
 }
+let ACCT_ICON = "";   // the account button's person icon, for when signed out (v4.25)
 let profFetched = false, profDirty = false;   // fetched this visit; the form has unsaved changes
 const draft = {piece: "", colour: ""};
 function drawAvatars(){
@@ -310,6 +312,16 @@ function show(state){
   if (($("#st-hello").dataset.name || "") !== name) { $("#st-hello").dataset.name = name; document.dispatchEvent(new Event("pe-name")); }
   // The account button's label says whether someone is signed in
   $("#acct").setAttribute("aria-label", s ? "Account and settings (signed in)" : "Account and settings");
+  // Signed in, the account button shows the player's avatar instead of the person icon (v4.25);
+  // a pawn on grey until one is chosen. Signed out: the person icon again.
+  const btn = $("#acct");
+  if (!ACCT_ICON) ACCT_ICON = btn.innerHTML;
+  const want = s ? "av:" + getLocal(AVATAR) : "icon";
+  if (btn.dataset.shows !== want) {
+    btn.dataset.shows = want;
+    btn.innerHTML = s ? avatarHtml(getLocal(AVATAR)) : ACCT_ICON;
+    btn.classList.toggle("has-av", !!s);
+  }
 }
 function message(text, bad){
   const m = $("#acct-msg");
