@@ -280,7 +280,7 @@ function draw(){
     <form id="adm-form" novalidate>
       <div class="adm-grid">
         <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="Blank: made from the pieces">
-          <span class="adm-hint">Once it has a date, the title is set from it: “Daily endgame Friday 11 Dec 2026” (v4.29).</span></label>
+          <span class="adm-hint">Once it has a date, the title is set from it: “Daily endgame Fri 11 Dec 2026” (v4.29).</span></label>
         <div class="adm-lab"><span id="adm-dlab">Date${used ? " (already used, can’t change)" : ""}</span>
           <span class="adm-date">
             <button type="button" class="adm-dbtn" id="adm-date" aria-labelledby="adm-dlab adm-date" aria-haspopup="dialog" aria-expanded="false" ${used ? "disabled" : ""}></button>
