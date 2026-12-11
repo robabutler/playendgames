@@ -502,6 +502,9 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .av-row button[aria-checked="true"]{opacity:1;outline:2.5px solid var(--accent);outline-offset:2px}
 .av-cols button .av{width:30px;height:30px}
 .acct-hi{display:flex;align-items:center;gap:10px}
+/* The start screen's account button shows the avatar when signed in (v4.25) */
+#start .acct.has-av{padding:0;border-radius:50%;border:2px solid var(--accent);background:var(--panel);overflow:hidden}
+#start .acct.has-av .av{width:100%;height:100%}
 .acct-hi .av{width:34px;height:34px}
 #settings .panel{width:100%;text-align:left}
 /* Settings: one setting per line */

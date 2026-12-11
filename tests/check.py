@@ -886,14 +886,15 @@ def profile_form(browser, url):
         page.click("#prof-save"); page.wait_for_timeout(600)
         saved = page.inner_text("#acct-msg")
         stored = page.evaluate("() => [localStorage.getItem('pe-pname'), localStorage.getItem('pe-avatar')]")
+        button_av = page.evaluate("() => document.querySelector('#acct').dataset.shows")   # v4.25: the account button shows it
         taken["on"] = True
         page.fill("#prof-public", "Someone_Else"); page.click("#prof-save"); page.wait_for_timeout(600)
         clash = "taken" in page.inner_text("#acct-msg")
         ok = (filled == ("Rob", "Rob_F", "knight", "blue") and hi_av and bad
               and sent == [{"player_name": "Rob_Farsley", "avatar": "rook-green"}] and "saved" in saved
-              and stored == ["Rob_Farsley", "rook-green"] and clash)
+              and stored == ["Rob_Farsley", "rook-green"] and clash and button_av == "av:rook-green")
         record(ok, name + ": shows, checks and saves first name, public name and avatar (v4.24)",
-               f"filled {filled}, greeting avatar {hi_av}, bad name caught {bad}, sent {sent}, message {saved!r}, stored {stored}, taken {clash}")
+               f"filled {filled}, greeting avatar {hi_av}, bad name caught {bad}, sent {sent}, message {saved!r}, stored {stored}, taken {clash}, account button {button_av!r}")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = [e for e in real_errors(page) if "409" not in e]
