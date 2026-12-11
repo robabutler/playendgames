@@ -83,6 +83,7 @@ export function init(o){
 #adm[hidden]{display:none}
 #adm h3{margin:0 0 2px;font-size:1rem}
 #adm .adm-sub{margin:0 0 12px;color:var(--muted);font-size:.8rem}
+#adm .adm-hint{display:block;margin-top:4px;font-size:.75rem;font-weight:400;color:var(--muted)}
 #adm .adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 12px}
 #adm label,#adm .adm-lab{display:grid;gap:4px;font-weight:600;font-size:.8rem;color:var(--muted)}
 #adm label.wide{grid-column:1/-1}
@@ -278,7 +279,8 @@ function draw(){
     <p class="adm-sub">${isNew ? "Fill in the details and save to give it a D code. The date can be picked later." : "Admin: change the details and save. Nothing you play here is saved."}</p>
     <form id="adm-form" novalidate>
       <div class="adm-grid">
-        <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="Blank: made from the pieces"></label>
+        <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="Blank: made from the pieces">
+          <span class="adm-hint">Once it has a date, the title is set from it: “Daily endgame Fri 11 Dec 2026” (v4.29).</span></label>
         <div class="adm-lab"><span id="adm-dlab">Date${used ? " (already used, can’t change)" : ""}</span>
           <span class="adm-date">
             <button type="button" class="adm-dbtn" id="adm-date" aria-labelledby="adm-dlab adm-date" aria-haspopup="dialog" aria-expanded="false" ${used ? "disabled" : ""}></button>
