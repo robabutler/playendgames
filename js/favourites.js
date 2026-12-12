@@ -133,9 +133,11 @@ const won = () => !!(G.chess && G.chess.in_checkmate() && G.chess.turn() === "b"
 
 // Change the title of a position you set up (My endgames' pencil). A blank title is made
 // from the pieces by the database. Resolves with the saved title.
-export async function renameFavourite(id, title){
+export async function renameFavourite(id, title, tip){
+  const body = {title: title.trim() || null};
+  if (tip !== undefined) body.tip = String(tip).trim().slice(0, 280) || null;   // v5.5: a tip for your own position
   const rows = await rest("positions?id=eq." + encodeURIComponent(id) + "&select=id,title",
-                          {method: "PATCH", body: {title: title.trim() || null}, prefer: "return=representation"});
+                          {method: "PATCH", body, prefer: "return=representation"});
   const p = Array.isArray(rows) ? rows[0] : rows;
   if (!p) { const e = new Error("not_yours"); e.status = 403; throw e; }   // no row changed: not your position
   favs = favs.map(x => x.id === id ? Object.assign({}, x, {title: p.title || "Favourite"}) : x);

@@ -20,7 +20,7 @@
    This page doesn't load the game's code (js/main.js), only the pieces (js/pieces.js) and
    chess.js, so its sign-in handling is a small copy of js/account.js's session() and rest().
    ===================================================================== */
-import { PIMG } from "./pieces.js?v=5.4";
+import { PIMG } from "./pieces.js?v=5.5";
 
 const $ = s => document.querySelector(s);
 const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
@@ -327,9 +327,9 @@ function openGame(key){
     mv += `<button type="button" data-ply="${i + 1}">${esc(m.san)}</button>`;
   });
   $("#g-moves").innerHTML = mv || `<span style="color:var(--muted)">No moves</span>`;
-  $("#g-again").href = /^[DU]\d{7}$/.test(g.id) ? "./?p=" + g.id : "./?fen=" + start.split(" ").slice(0, 2).join("_");
+  $("#g-again").href = /^[DUT]\d{7}$/.test(g.id) ? "./?p=" + g.id : "./?fen=" + start.split(" ").slice(0, 2).join("_");
   // Every game at this position, newest first (v5.3): by its code, or its starting position
-  const same = games.filter(x => /^[DU]\d{7}$/.test(g.id) ? x.id === g.id : (x.fen || "").split(" ").slice(0, 2).join(" ") === start.split(" ").slice(0, 2).join(" "));
+  const same = games.filter(x => /^[DUT]\d{7}$/.test(g.id) ? x.id === g.id : (x.fen || "").split(" ").slice(0, 2).join(" ") === start.split(" ").slice(0, 2).join(" "));
   $("#g-hh").textContent = same.length === 1 ? "Your only game at this position" : "Your " + same.length + " games at this position";
   $("#g-hist").innerHTML = same.map(x => rowHtml(x, true, x.key === g.key)).join("");
   drawHeart();
@@ -340,7 +340,7 @@ function openGame(key){
 
 /* ---------- the heart (v5.3) ---------- */
 let favIds = null;   // codes of your favourites (null until known)
-const favCode = () => cur.g && /^[DU]\d{7}$/.test(cur.g.id) ? cur.g.id : null;
+const favCode = () => cur.g && /^[DUT]\d{7}$/.test(cur.g.id) ? cur.g.id : null;
 async function loadFavs(){
   try { favIds = new Set(((await rest("favourites?select=position_id")) || []).map(r => r.position_id)); }
   catch (e) { favIds = null; }

@@ -37,6 +37,7 @@
    - Uses the browser's built-in animations (Web Animations); a browser without them just
      shows and hides the card. */
 
+import { playingFromTile } from "./train-core.js";
 import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
 import { favourites, setFavourite, isFavourite } from "./favourites.js";
@@ -193,6 +194,8 @@ export function closeCard(){
 function play(){
   if (busy || !cur) return;
   const from = $("#pd-board").getBoundingClientRect();
+  G.fromRec = null;
+  if (cur.tile && cur.tile.dataset.rec) playingFromTile(cur.fen);   // v5.5: its try is saved as played from the tile
   loadFen(cur.fen);
   if (G.err) return;
   ["#pd", "#pick", "#edit", "#settings"].forEach(s => $(s).classList.remove("show"));

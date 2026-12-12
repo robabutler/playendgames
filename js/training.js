@@ -1,0 +1,90 @@
+/* playendgames+ – js/training.js (from v5.5)
+   Training positions (T codes), the Recommended tile from spaced repetition, and tips.
+   One of the app's script files (modules): what it uses from the others is listed below.
+
+   - Training positions are classic endgame positions to learn in order (Rob's plan, 11 December
+     2026). They aren't listed anywhere to find: a player meets them on the Recommended tile, or
+     after adding one to their favourites, or from a shared link.
+   - The Recommended tile in My endgames (signed in): my_recommended() in the database says which
+     training position is due today (the practice schedule and its rules are private). Playing it
+     moves its due day on, so when you come back to My endgames the next one is on the tile. When
+     nothing is due, there is no tile. Signed out, the tile is always the Ladder mate (LADDER), the
+     first training position.
+   - Training positions are always played at master strength (2200), whatever Settings says:
+     strength() is used everywhere the opponent's strength is read.
+   - A try played straight from the tile is saved with p_from_rec (to see whether the tile is used).
+   - Tips (any position, D, U or T): fetched when a game starts with position_tip(), signed in or
+     not. When there is one, a "Tip" button sits under the board until the first move; the tip stays
+     hidden until it's tapped. */
+
+import { $ } from "./dom.js";
+import { G } from "./state.js";
+import { SB_URL, SB_KEY } from "./today.js";
+import { rest, session, signedIn } from "./account.js";
+import { dayKey } from "./storage.js";
+import { LADDER, key, known, updateTip } from "./train-core.js";
+
+export { LADDER, isTrainingId, isTraining, strength, playingFromTile, fromTile, updateTip } from "./train-core.js";
+
+/* ---------- the Recommended tile ---------- */
+let rec = null, recLoaded = false, asking = null;
+// What the tile shows: {id, fen, title, level, stage, line}, or null for no tile
+export function recommendedTile(stageOf){
+  if (!signedIn()) return Object.assign({line: "A good place to start"}, LADDER);
+  if (!rec) return recLoaded ? null : Object.assign({line: "A good place to start"}, LADDER);   // until the first answer
+  const r = rec, days = Math.round((new Date(dayKey(new Date()) + "T12:00:00") - new Date(r.due_on + "T12:00:00")) / 864e5);
+  return {id: r.id, fen: r.fen, title: r.title, level: r.difficulty, made: null, theme: r.theme,
+          stage: stageOf ? stageOf({tries: r.tries, wins: r.wins, wins_in_row: r.wins_in_row}) : undefined,
+          line: r.is_new ? "New: " + (r.theme || "training") : days > 0 ? "Due " + days + (days === 1 ? " day" : " days") + " ago"
+                : typeof r.best === "number" ? "Due today · best +rating " + Math.round(r.best) : "Due today"};
+}
+// Ask the database which training position is due (after each game and when My endgames opens)
+export function refreshRecommended(then){
+  if (!signedIn() || PE_TEST) { rec = null; recLoaded = true; if (then) then(); return Promise.resolve(); }
+  if (asking) return asking.then(() => { if (then) then(); });
+  asking = rest("rpc/my_recommended", {method: "POST", body: {p_day: dayKey(new Date())}})
+    .then(rows => {
+      rec = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (rec) known.set(key(rec.fen), rec.id);
+      recLoaded = true;
+    })
+    .catch(() => {})   // offline or an older database: keep what we had
+    .then(() => { asking = null; if (then) then(); });
+  return asking;
+}
+/* ---------- tips ---------- */
+const BULB = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>';
+export async function fetchTip(){
+  G.tip = null; updateTip();
+  if (PE_TEST || !G.fen0 || typeof fetch === "undefined") return;
+  const fen = G.fen0, ver = G.ver, id = G.idOf ? G.idOf(fen) : null;
+  try {
+    const headers = {apikey: SB_KEY, "Content-Type": "application/json"};
+    if (signedIn()) { const s = await session(); if (s) headers.Authorization = "Bearer " + s.access_token; }
+    const r = await fetch(SB_URL + "/rest/v1/rpc/position_tip", {method: "POST", headers,
+      body: JSON.stringify(id ? {p_id: id} : {p_fen: fen})});
+    if (!r.ok) return;
+    const t = await r.json();
+    if (G.fen0 !== fen || G.ver < ver) return;   // another game started meanwhile
+    G.tip = typeof t === "string" && t.trim() ? t.trim() : null;
+    updateTip();
+  } catch (e) {}
+}
+// Set-up (called by js/app.js once every file has loaded)
+export function initTraining(){
+  // Training positions met here have codes too (tries are saved against them)
+  const before = G.idOf;
+  G.idOf = fen => (before && before(fen)) || known.get(key(fen === undefined ? G.fen0 : fen)) || null;
+  const b = $("#tip-b");
+  if (b) {
+    b.innerHTML = BULB + "<span>Tip</span>";
+    b.addEventListener("click", () => {
+      const t = $("#tip-t"), open = t.hidden;
+      t.hidden = !open; b.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  const onLoad = G.onLoad;
+  G.onLoad = () => { if (onLoad) onLoad(); fetchTip(); };
+  fetchTip();
+  refreshRecommended();
+}

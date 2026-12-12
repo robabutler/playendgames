@@ -2,6 +2,7 @@
    End of game, Watch a solution and the share text.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
+import { strength } from "./train-core.js";
 import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -274,7 +275,7 @@ export function shareText(){
 }
 
 // Opponent level 1–4 for the share text, from Opponent strength in Settings
-export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[$("#lvl").value] || 3; }
+export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[strength()] || 3; }   // master for training positions (v5.5)
 
 /* One square per move you made, first move first:
    ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·

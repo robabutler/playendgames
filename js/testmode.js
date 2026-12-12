@@ -44,8 +44,8 @@ if (PE_TEST) {
       if (!me || !me[0] || me[0].account_type !== "admin") { post({type: "pe-test-list", error: "not-admin"}); return; }
       const from = TODAY.day || localDay();
       const rows = await rest("positions?select=id,fen,title,difficulty,daily_date,start_eval,source,notes,set_by_name,"
-        + "material,endgame_category,based_on,created_by,created_at,num,fen_key,is_daily,status"
-        + "&or=(daily_date.gte." + from + ",and(daily_date.is.null,is_daily.is.true))"
+        + "material,endgame_category,based_on,created_by,created_at,num,fen_key,is_daily,status,theme,tip"
+        + "&or=(daily_date.gte." + from + ",and(daily_date.is.null,is_daily.is.true),id.like.T*)"   // T: training positions (v5.5)
         + "&order=daily_date.asc.nullslast,created_at.asc");
       post({type: "pe-test-list", positions: rows || [], today: from});
       admin().then(a => a.init({today: from, positions: rows || [], saved: id => post({type: "pe-test-saved", id})}));   // positions: for the date calendar (v3.21)

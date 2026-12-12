@@ -14,8 +14,9 @@ import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
-import { favourites, refreshFavourites, renameFavourite } from "./favourites.js";
-import { signedIn } from "./account.js";
+import { favourites, refreshFavourites, renameFavourite, stageOf } from "./favourites.js";
+import { recommendedTile, refreshRecommended } from "./training.js";   // v5.5
+import { rest, signedIn } from "./account.js";
 import { cardOpen, closeCard, openCard } from "./poscard.js";
 
 /* =====================================================================
@@ -200,26 +201,18 @@ function favTile(o){
   // and your progress ring top right (v4.6)
   return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${tileBadge(o.level, o.made)}${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}`
-    + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title" title="Edit title">${PENCIL}</span>` : "")
+    + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title and tip" title="Edit title and tip">${PENCIL}</span>` : "")
     + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;
 }
-/* Recommended (v4.21): the tile after Set up a position (top right on a phone), outlined in green.
-   For now: the favourite with your lowest best +rating; if you haven't played any of them yet, your
-   newest favourite; with no favourites (or signed out), the Ladder mate. It is shown once, in this
-   place. To become spaced repetition later (positions coming back when they're due). */
-export const LADDER = {id: "D1234567", fen: "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", title: "Ladder mate", level: "beginner", made: null, stage: undefined};
-export function recommended(favs){
-  if (!favs.length) return LADDER;
-  const played = favs.filter(o => typeof o.best === "number");
-  if (!played.length) return favs[0];   // newest first
-  return played.reduce((a, o) => o.best < a.best ? o : a);
-}
+/* Recommended (v4.21; from v5.5 spaced repetition, js/training.js): the tile after Set up a position
+   (top right on a phone), outlined in green. The training position the database says is due today,
+   most overdue first, then new ones easiest first; none due, no tile. Signed out: the Ladder mate. */
 function recTile(o){
   const fav = favourites().some(x => x.id === o.id);
   return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
     + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
-    + `<span class="tm">${typeof o.best === "number" ? "Your best +rating " + Math.round(o.best) : fav ? "Not played yet" : "A good place to start"}</span></button>`;
+    + `<span class="tm">${esc(o.line || "")}</span></button>`;
 }
 /* Set up a position tile (v4.31, from the 12 December mock-ups): first in My endgames, the same
    shape as the other tiles. A "Create" pill, a faded board with a few faint pieces and a green +
@@ -232,10 +225,10 @@ function ownTile(){
     + `<span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`;
 }
 export function fillPick(){
-  const favs = favourites(), rec = recommended(favs);
+  const favs = favourites(), rec = recommendedTile(stageOf);
   $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
-    + recTile(rec) + byLevel(favs.filter(o => o !== rec)).map(favTile).join("");
+    + (rec ? recTile(rec) : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
 }
 // Order of the tiles (v4.14): by difficulty, Beginner, Intermediate, Master, Grandmaster, then
 // positions not rated yet; newest favourite first within each. (v4.6–v4.13: by progress.)
@@ -250,15 +243,22 @@ function editTitle(id){
   box.className = "pk editing";
   box.innerHTML = miniBoard(o.fen)
     + `<input type="text" maxlength="${TITLE_MAX}" aria-label="Title" value="${esc(o.title.slice(0, TITLE_MAX))}">`
+    + `<textarea class="pe-tip" maxlength="280" rows="3" aria-label="Tip for players" placeholder="Tip for players (optional): shown before the first move"></textarea>`
     + `<span class="pe-row"><button type="button" class="pe-save">Save</button><button type="button" class="pe-cancel">Cancel</button></span>`
     + `<p class="pe-err" aria-live="polite">Up to ${TITLE_MAX} characters. Leave blank to name it from the pieces.</p>`;
   old.replaceWith(box);
-  const input = box.querySelector("input"), err = box.querySelector(".pe-err");
+  const input = box.querySelector("input"), tip = box.querySelector(".pe-tip"), err = box.querySelector(".pe-err");
   input.focus(); input.select();
+  // Its tip (v5.5), fetched as the box opens
+  let tipLoaded = false;
+  rest("positions?id=eq." + encodeURIComponent(id) + "&select=tip").then(r => {
+    if (!tipLoaded && Array.isArray(r) && r[0] && r[0].tip && !tip.value) tip.value = r[0].tip;
+    tipLoaded = true;
+  }).catch(() => { tipLoaded = true; });
   let saving = false;
   const save = async () => {
     if (saving) return; saving = true; err.textContent = "Saving…";
-    try { await renameFavourite(id, input.value.slice(0, TITLE_MAX)); fillPick(); }
+    try { await renameFavourite(id, input.value.slice(0, TITLE_MAX), tip.value); fillPick(); }
     catch (e) { saving = false; err.textContent = e.status === 403 ? "Only the player who set it up can change its title." : "Couldn’t save. Check you’re online and try again."; }
   };
   box.querySelector(".pe-save").addEventListener("click", save);
@@ -272,6 +272,8 @@ let pickReady = false;
 export function openPick(){
   const g = $("#pick-grid");
   fillPick();
+  // The tile's training position may have changed since the last game (v5.5): ask, then redraw
+  refreshRecommended(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); });
   if (!pickReady) {
     pickReady = true;
     g.addEventListener("click", e => {
