@@ -327,7 +327,8 @@ function openGame(key){
     mv += `<button type="button" data-ply="${i + 1}">${esc(m.san)}</button>`;
   });
   $("#g-moves").innerHTML = mv || `<span style="color:var(--muted)">No moves</span>`;
-  $("#g-again").href = /^[DUT]\d{7}$/.test(g.id) ? "./?p=" + g.id : "./?fen=" + start.split(" ").slice(0, 2).join("_");
+  $("#g-again").href = (/^[DUT]\d{7}$/.test(g.id) ? "./?p=" + g.id : "./?fen=" + start.split(" ").slice(0, 2).join("_"))
+    + "&from=games&g=" + encodeURIComponent(g.key);   // v5.8: the game's corner button comes back here
   // Every game at this position, newest first (v5.3): by its code, or its starting position
   const same = games.filter(x => /^[DUT]\d{7}$/.test(g.id) ? x.id === g.id : (x.fen || "").split(" ").slice(0, 2).join(" ") === start.split(" ").slice(0, 2).join(" "));
   $("#g-hh").textContent = same.length === 1 ? "Your only game at this position" : "Your " + same.length + " games at this position";
@@ -444,6 +445,25 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("hashchange", route);
 
+/* Back from a game started with "Play again" (v5.8): reports.html?g=<key> opens the card for the
+   latest game at the same position (usually the one just played), as if it had been tapped in
+   the list, so the card's back arrow goes to the list rather than back to the game. */
+function backFromGame(){
+  const params = new URLSearchParams(location.search), k = params.get("g");
+  if (k === null) return;
+  params.delete("g");
+  const g = games.find(x => x.key === k);
+  let to = g;
+  if (g) {
+    const pos = x => x.id && /^[DUT]\d{7}$/.test(x.id) ? x.id : (x.fen || "").split(" ").slice(0, 2).join(" ");
+    for (const x of games) if (pos(x) === pos(g) && +new Date(x.at) > +new Date(to.at)) to = x;
+  }
+  try {
+    history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : ""));
+    if (to) history.pushState(null, "", "#g=" + encodeURIComponent(to.key));
+  } catch (e) {}
+}
+
 (async function start(){
   if (!load()) { $("#rp-out").hidden = false; return; }
   $("#rp-in").hidden = false;
@@ -456,6 +476,7 @@ window.addEventListener("hashchange", route);
     return;
   }
   drawList();
+  backFromGame();
   route();
   loadFavs();
   if (document.fonts) document.fonts.ready.then(fitPicker);   // again once Inter has loaded

@@ -23,6 +23,7 @@
 import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
 import { toBoard } from "./controls.js";
+import { setOrigin } from "./origin.js";   // v5.8
 import { TODAY } from "./positions.js";
 import { SB_URL, SB_KEY } from "./today.js";
 
@@ -85,7 +86,9 @@ async function open(){
   const params = new URLSearchParams(location.search), id = (params.get("p") || "").trim().toUpperCase();
   if (!params.has("p") && !params.has("fen")) return;
   const rawFen = params.get("fen");
-  params.delete("p"); params.delete("fen");
+  // v5.8: "Play again" in My games adds from=games and the game's key, to go back there
+  if (params.get("from") === "games") setOrigin("games", "reports.html" + (params.get("g") ? "?g=" + encodeURIComponent(params.get("g")) : ""));
+  params.delete("p"); params.delete("fen"); params.delete("from"); params.delete("g");
   try { history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash); } catch (e) {}
   if (rawFen !== null && !id) {   // a position shared by its FEN (from v3.18)
     const fen = linkFen(rawFen);
