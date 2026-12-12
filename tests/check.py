@@ -980,8 +980,14 @@ def reports_page(browser, url):
         page.screenshot(path=str(OUT / "my-games-phone.png"), full_page=True)
         record(out and counts == ["1", "1", "1"] and pluses == ["+0", "+99", "+23"] and "MASTER" in hows[0].upper() and "Resigned" in hows[0],
                name + ": lists today's games, newest first, with counts, levels and +rating (resignation +0)", f"signed out {out}, counts {counts}, +rating {pluses}, {hows}")
-        page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(400)
+        info = page.locator("#rp-list .row .inf").count()
+        page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(1000)   # the card turns on a phone (v5.3)
         start = page.inner_text("#g-cnt"); pieces = page.locator("#g-board img").count()
+        # v5.3: under the game, every game at the position (newest first, this one marked); the heart
+        hist = page.eval_on_selector_all("#g-hist .row", "els => els.map(e => e.querySelector('.pr').textContent + (e.getAttribute('aria-current') === 'true' ? '*' : ''))")
+        heart = page.is_visible("#g-fav") and page.get_attribute("#g-fav", "aria-pressed") == "true"
+        record(info == 3 and hist == ["+0", "+99*", "+23"] and heart,
+               name + ": ⓘ on each game; a game lists your games at the position and shows the heart (v5.3)", f"ⓘ {info}, history {hist}, heart {heart}")
         page.click("#s-end"); page.wait_for_timeout(200)
         end = page.inner_text("#g-cnt")
         page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)
@@ -991,16 +997,16 @@ def reports_page(browser, url):
         page.click("#s-start"); page.click("#s-play"); page.wait_for_timeout(2000)
         played = page.inner_text("#g-cnt")
         page.click("#s-play")
-        page.click("#g-back"); page.wait_for_timeout(400)
+        page.click("#g-back"); page.wait_for_timeout(1000)
         back = page.is_visible("#list-v") and not page.is_visible("#game-v")
         record(start.startswith("Start") and pieces == 5 and end.startswith("Move 29") and at17[0].startswith("Move 17") and at17[1] == "Mate in 14"
                and again == "./?p=D5412935" and played.startswith("Move 1") and back,
                name + ": a game opens at the start, steps, plays through, plays again and goes back", f"{start!r}, pieces {pieces}, {end!r}, {at17}, again {again}, played {played!r}, back {back}")
-        page.click('#rp-list .row:nth-child(1)'); page.wait_for_timeout(300)
+        page.click('#rp-list .row:nth-child(1)'); page.wait_for_timeout(1000)
         side = page.eval_on_selector_all("#g-moves button", "els => els.map(e => e.textContent)")
         record(side == ["Kc5", "Rc7+"], name + ": a taken-back move isn't in the replay", str(side))
         # My level (v4.35): the heading's drop-down switches to a table by level, same period
-        page.click("#g-back"); page.wait_for_timeout(300)
+        page.click("#g-back"); page.wait_for_timeout(1000)
         page.select_option("#rp-rep", "level"); page.wait_for_timeout(200)
         table = page.eval_on_selector_all("#level-r tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).join('|'))")
         hidden_list = not page.is_visible("#rp-list")

@@ -74,8 +74,9 @@ const myMoves = () => G.chess ? G.chess.history({verbose: true}).filter(m => m.c
 export const newFewest = () => !!(G.endShown && !G.watch && G.rec && G.rec.fewest !== null
   && gameResult() === "win" && myMoves() < G.rec.fewest);
 const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-// This game's time in whole seconds, as js/cloud.js saves it for a win
-const mySecs = () => G.t0 === null ? 0 : Math.max(0, Math.round(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));
+// This game's time in whole seconds, as the Time figure shows it and js/cloud.js saves it for a win
+// (v5.3: whole seconds gone, not rounded, so a 39.6 s win is 0:39 in both places)
+const mySecs = () => G.t0 === null ? 0 : Math.max(0, Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));
 
 /* The two lines, on the result screen only. a: this game's accuracy (or null while analysing).
    Called by updateAcc (js/screen.js) whenever the accuracy changes, and when the records arrive. */
