@@ -160,7 +160,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* Your records at the position under Accuracy and Time, result screen only (v5.1): "Best 92%", "Fastest 0:42",
    or "New best!!" / "New fastest!!" in the accent */
 #acc-r,#clk-r{display:block;font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted);margin-top:4px;white-space:nowrap}
-#acc-r.new,#clk-r.new{color:var(--accent);font-weight:800}
+#acc-r.new,#clk-r.new,#wcp.new{color:var(--accent);font-weight:800}   /* #wcp.new: a new fewest moves (v5.2) */
 #acc-r[hidden],#clk-r[hidden]{display:none}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
@@ -393,7 +393,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end #endbox{width:100%;margin-bottom:14px}
 #endbox .info{width:100%}
 #endbox .ev{display:none}                              /* evaluation repeats the result, so hidden here */
-#endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr))}
+#endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}   /* Moves, Accuracy and Time lined up at the top, whatever is under each (v5.2) */
 /* +rating: overall game score, first row of the result box. Result screen only. */
 /* Label and number on one line, in the same styles as the Accuracy label and figure */
 .plus{display:none;justify-content:center;align-items:baseline;gap:8px;width:100%;padding:6px 0;white-space:nowrap}
