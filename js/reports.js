@@ -11,11 +11,13 @@
      moves; ▶ plays it through (a move every 0.9 s). The verdict after each move comes from the
      saved game ([%eval], White's view). "Play again from the start" opens the position in the
      game by its code (./?p=D1234567), or by its FEN if it has none.
+   - From v4.35 the heading is a drop-down: My games (the list) or My level (played, won and % won
+     for each level in the same period). The choice is remembered on this device ("pe-report").
    - #g=<key> in the address is the game being looked at, so the phone's Back returns to the list.
    This page doesn't load the game's code (js/main.js), only the pieces (js/pieces.js) and
    chess.js, so its sign-in handling is a small copy of js/account.js's session() and rest().
    ===================================================================== */
-import { PIMG } from "./pieces.js?v=4.34";
+import { PIMG } from "./pieces.js?v=4.35";
 
 const $ = s => document.querySelector(s);
 const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
@@ -146,7 +148,8 @@ function period(span, back){
 
 /* ---------- the games ---------- */
 let games = [];   // newest first: {key, at, id, fen, title, level, plus, kind, how, pgn}
-const view = {span: "day", back: 0};
+const view = {span: "day", back: 0, rep: "games"};
+try { if (localStorage.getItem("pe-report") === "level") view.rep = "level"; } catch (e) {}
 // A daily position the player can no longer read (e.g. a past one on a Free account) is named
 // as the database names it: "Daily endgame Fri 11 Dec 2026"
 function title(r, g){
@@ -197,6 +200,11 @@ function drawList(){
   document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === view.span ? "true" : "false"));
   const ends = new Set(shown.map(g => g.id));
   $("#rp-sub").textContent = shown.length === 1 ? "1 game · 1 endgame" : shown.length + " games · " + ends.size + (ends.size === 1 ? " endgame" : " endgames");
+  $("#rp-rep").value = view.rep;
+  fitPicker();
+  $("#games-r").hidden = view.rep !== "games";
+  $("#level-r").hidden = view.rep !== "level";
+  if (view.rep === "level") drawLevels(shown);
   ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = shown.filter(g => g.kind === k).length; });
   $("#rp-list").innerHTML = shown.length ? shown.map(g =>
     `<button type="button" class="row" data-key="${esc(g.key)}" aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + hhmm(g.at) + ", +rating " + (g.plus === null ? "none" : g.plus))}">`
@@ -205,6 +213,31 @@ function drawList(){
     + `<span class="meta">${lvlPill(g.level)}${view.span === "day" ? "" : esc(DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()]) + " · "}${hhmm(g.at)} · ${esc(g.how)}</span></span>`
     + `<span class="pr">${plusText(g.plus)}</span></button>`).join("")
     : `<p class="empty">${games.length ? "No games in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
+}
+
+// The drop-down is as wide as the report's name (plus room for the arrow), not its longest option
+function fitPicker(){
+  const sel = $("#rp-rep"), m = document.createElement("span");
+  m.textContent = sel.options[sel.selectedIndex].text;
+  m.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:" + getComputedStyle(sel).font + ";letter-spacing:" + getComputedStyle(sel).letterSpacing;
+  document.body.appendChild(m);
+  sel.style.width = Math.ceil(m.getBoundingClientRect().width) + 34 + "px";
+  m.remove();
+}
+
+/* ---------- My level (v4.35) ---------- */
+// One row per level (always all four), then "Not rated" if any game has no level, then Total
+const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
+function drawLevels(shown){
+  const row = (label, list) => {
+    const n = list.length, won = list.filter(g => g.kind === "win").length;
+    return `<tr><td>${label}</td><td${n ? "" : ' class="none"'}>${n}</td><td${n ? "" : ' class="none"'}>${won}</td><td class="${n ? "pc" : "none"}">${pct(won, n)}</td></tr>`;
+  };
+  const rows = Object.keys(LEVELS).map(lv => row(lvlPill(lv), shown.filter(g => g.level === lv)));
+  const unrated = shown.filter(g => !g.level);
+  if (unrated.length) rows.push(row("Not rated", unrated));
+  $("#lt-body").innerHTML = rows.join("");
+  $("#lt-foot").innerHTML = row("Total", shown);
 }
 
 /* ---------- one game ---------- */
@@ -299,6 +332,11 @@ function route(){
 
 /* ---------- set-up ---------- */
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; drawList(); }));
+$("#rp-rep").addEventListener("change", e => {
+  view.rep = e.target.value === "level" ? "level" : "games";
+  try { localStorage.setItem("pe-report", view.rep); } catch (e2) {}
+  drawList();
+});
 $("#d-prev").addEventListener("click", () => { view.back++; drawList(); });
 $("#d-next").addEventListener("click", () => { view.back = Math.max(0, view.back - 1); drawList(); });
 $("#rp-list").addEventListener("click", e => {
@@ -332,4 +370,5 @@ window.addEventListener("hashchange", route);
   }
   drawList();
   route();
+  if (document.fonts) document.fonts.ready.then(fitPicker);   // again once Inter has loaded
 })();

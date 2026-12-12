@@ -986,6 +986,18 @@ def reports_page(browser, url):
         page.click('#rp-list .row:nth-child(1)'); page.wait_for_timeout(300)
         side = page.eval_on_selector_all("#g-moves button", "els => els.map(e => e.textContent)")
         record(side == ["Kc5", "Rc7+"], name + ": a taken-back move isn't in the replay", str(side))
+        # My level (v4.35): the heading's drop-down switches to a table by level, same period
+        page.click("#g-back"); page.wait_for_timeout(300)
+        page.select_option("#rp-rep", "level"); page.wait_for_timeout(200)
+        table = page.eval_on_selector_all("#level-r tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).join('|'))")
+        hidden_list = not page.is_visible("#rp-list")
+        page.screenshot(path=str(OUT / "my-level-phone.png"), full_page=True)
+        page.reload(); page.wait_for_timeout(900)
+        kept = page.input_value("#rp-rep") == "level" and page.is_visible("#level-r")
+        record(hidden_list and kept and "MASTER|3|1|33%" in [t.upper() for t in table] and "BEGINNER|0|0|–" in [t.upper() for t in table]
+               and table[-1] == "Total|3|1|33%",
+               name + ": My level shows played, won and % won by level, and is remembered (v4.35)", f"{table}, list hidden {hidden_list}, kept {kept}")
+        page.select_option("#rp-rep", "games")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
