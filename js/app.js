@@ -25,6 +25,7 @@ import "./testmode.js";   // admin.html's test mode (from v3.10)
 import { initShared } from "./shared.js";   // shared links: playendgames.com/?p=D1234567 (from v3.17)
 import { gamePgn } from "./gamelog.js";   // the game record (from v4.16)
 import { initPar } from "./par.js";   // par and the move score on the result screen (from v4.21)
+import { initRecords } from "./records.js";   // Best / Fastest on the result screen (from v5.1)
 import "./keymoments.js";   // key moments on the result screen (from v4.16)
 
 /* A few parts of the app, reachable from the browser's developer console and used by the
@@ -35,4 +36,5 @@ window.PE = { G, TODAY, Engine, shareText, gamePgn };
 initFavourites();
 initCloud();   // tries today from the database, per position (js/cloud.js, from v3.14)
 initPar();     // par for the move score (js/par.js, from v4.21)
+initRecords(); // your records at the position (js/records.js, from v5.1)
 initShared();  // opens a position from a shared link, if the address has one

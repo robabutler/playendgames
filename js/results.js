@@ -2,6 +2,7 @@
    End of game, Watch a solution and the share text.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
+import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
@@ -36,6 +37,7 @@ export function showEnd(c){
   // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
+  showRecords();   // Best / Fastest under Accuracy and Time (v5.1)
   const nd = $("#end-nudge"); if (nd) nd.hidden = true;   // the account nudge only shows after sharing (v3.18)
 
   // Streak (no full stop at the end)
