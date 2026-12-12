@@ -482,8 +482,15 @@ export function closeHowto(){
   $("#howto").classList.remove("show");
   if (G.howFrom && G.howFrom !== document.body) G.howFrom.focus(); else $("#st-play").focus();
 }
-$("#help").addEventListener("click", openHowto);
-$("#about-how").addEventListener("click", openHowto);
+// How to play inside About (v5.4; the ? button on the start screen and About's "New here? How to play"
+// link were removed): a copy of the How to play screen's lead line and cards
+(function(){
+  const box = $("#about-howto"), src = $("#howto .card");
+  if (!box || !src) return;
+  const lead = src.querySelector(".ab-lead"), cards = src.querySelector("dl");
+  if (lead) box.appendChild(lead.cloneNode(true));
+  if (cards) box.appendChild(cards.cloneNode(true));
+})();
 $("#howto-x").addEventListener("click", closeHowto);
 $("#howto-close").addEventListener("click", closeHowto);
 $("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });
