@@ -976,6 +976,9 @@ def training(browser, url):
                 "tries": 2, "wins": 1, "wins_in_row": 1, "best": 71}])); return
         if "/rest/v1/rpc/position_tip" in u:
             route.fulfill(status=200, content_type="application/json", body='"Mate on the back rank"'); return
+        if "/rest/v1/favourites" in u and route.request.method == "GET":   # v5.7: the same pieces as a daily favourite
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{"position_id": "D7777777", "created_at": today + "T09:00:00Z",
+                "positions": {"id": "D7777777", "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", "title": "Daily endgame", "created_by": None, "difficulty": "beginner", "created_at": today + "T09:00:00Z"}}])); return
         if "/rest/v1/rpc/record_try" in u:
             sent.append(json.loads(route.request.post_data or "{}"))
             route.fulfill(status=200, content_type="application/json", body="{}"); return
@@ -1003,7 +1006,7 @@ def training(browser, url):
         got = [(x.get("p_position_id"), x.get("p_strength"), x.get("p_result"), x.get("p_from_rec")) for x in sent]
         record(tile == ("Training: Queen test", "Due today · best +rating 71") and tipbar and tip == "Mate on the back rank" and not after
                and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
-               name + ": the tile shows the position due; tip before the first move; saved at master strength, from the tile (v5.5)",
+               name + ": the tile shows the position due; tip before the first move; saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
                f"tile {tile}, tip shown {tipbar} {tip!r}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
     except Exception as e:
         record(False, name + ": the tile, tip and saving (v5.5)", str(e))

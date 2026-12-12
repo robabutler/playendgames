@@ -73,8 +73,15 @@ export async function fetchTip(){
 // Set-up (called by js/app.js once every file has loaded)
 export function initTraining(){
   // Training positions met here have codes too (tries are saved against them)
+  // v5.7: a game started from the Recommended tile is saved against the tile's training position,
+  // even when the same pieces are also a daily or your own position in your favourites (the Ladder
+  // mate is D1234567 too): before, those tries went to that code, so the schedule never moved on
   const before = G.idOf;
-  G.idOf = fen => (before && before(fen)) || known.get(key(fen === undefined ? G.fen0 : fen)) || null;
+  G.idOf = fen => {
+    const k = key(fen === undefined ? G.fen0 : fen);
+    if (G.fromRec && G.fromRec === k && known.has(k)) return known.get(k);
+    return (before && before(fen)) || known.get(k) || null;
+  };
   const b = $("#tip-b");
   if (b) {
     b.innerHTML = BULB + "<span>Tip</span>";
