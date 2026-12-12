@@ -217,7 +217,7 @@ export function recommended(favs){
 function recTile(o){
   const fav = favourites().some(x => x.id === o.id);
   return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
-    + `<span class="rec-l">Recommended</span>${tileBadge(o.level, o.made)}${progressRing(o.stage)}${miniBoard(o.fen)}`
+    + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
     + `<span class="tm">${typeof o.best === "number" ? "Your best +rating " + Math.round(o.best) : fav ? "Not played yet" : "A good place to start"}</span></button>`;
 }
