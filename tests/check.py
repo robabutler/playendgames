@@ -413,6 +413,12 @@ def position_card(browser, url):
         # v4.21: after a win with a par, the move score in place of the move count
         record(page.inner_text("#wcn") == "100%" and page.inner_text("#wcp") == "1 · par 1",
                "play: the result screen shows the move score against par (v4.21)", f"{page.inner_text('#wcn')} / {page.inner_text('#wcp')}")
+        # v5.1: your records at the position under Accuracy and Time: no earlier accuracy, so
+        # "Best 100%"; a win in a second or two beats the fastest earlier win (1:04), "New fastest!!"
+        recs = (page.inner_text("#acc-r") if page.is_visible("#acc-r") else "", page.inner_text("#clk-r") if page.is_visible("#clk-r") else "")
+        record(recs == ("Best 100%", "New fastest!!"),
+               "play: the result screen shows Best accuracy and New fastest!! (v5.1)", str(recs))
+        page.screenshot(path=str(OUT / "result-records-phone.png"))
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
                "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))

@@ -13,6 +13,7 @@ import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
+import { showRecords } from "./records.js";   // Best / Fastest under Accuracy and Time (v5.1)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -171,7 +172,9 @@ export function updateAcc(){
   const a = whiteAccuracy();
   // 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
   const none = !G.chess.history({verbose:true}).some(x => x.color === "w");
-  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span>";
+  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span><span id=\"acc-r\" hidden></span>";
+  G.lastAcc = a === null && none ? 100 : a;
+  showRecords(G.lastAcc);   // "Best 92%" / "New best!!" on the result screen (v5.1)
   updatePlus(a);
 }
 

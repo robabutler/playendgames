@@ -157,6 +157,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 #wcp{font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted)}   /* "17 · par 14" under the move score (v4.21) */
 #wcp[hidden]{display:none}
+/* Your records at the position under Accuracy and Time, result screen only (v5.1): "Best 92%", "Fastest 0:42",
+   or "New best!!" / "New fastest!!" in the accent */
+#acc-r,#clk-r{display:block;font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted);margin-top:4px;white-space:nowrap}
+#acc-r.new,#clk-r.new{color:var(--accent);font-weight:800}
+#acc-r[hidden],#clk-r[hidden]{display:none}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
 .rt{display:inline-block;padding:3px 10px;border-radius:999px;color:#fff;font:700 .8rem/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
