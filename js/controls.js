@@ -217,14 +217,24 @@ export function recommended(favs){
 function recTile(o){
   const fav = favourites().some(x => x.id === o.id);
   return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
-    + `<span class="rec-l">Recommended</span>${tileBadge(o.level, o.made)}${progressRing(o.stage)}${miniBoard(o.fen)}`
+    + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
     + `<span class="tm">${typeof o.best === "number" ? "Your best +rating " + Math.round(o.best) : fav ? "Not played yet" : "A good place to start"}</span></button>`;
+}
+/* Set up a position tile (v4.31, from the 12 December mock-ups): first in My endgames, the same
+   shape as the other tiles. A "Create" pill, a faded board with a few faint pieces and a green +
+   on top, then the title and how. The + and the pill use the Recommended tile's green (--green). */
+const OWN_GHOST = "5k2/8/8/8/8/8/4R3/2K5 w - - 0 1";
+function ownTile(){
+  return `<button class="pk own" type="button" id="pick-edit"><span class="own-l">Create</span>`
+    + `<span class="own-b">${miniBoard(OWN_GHOST)}<span class="own-plus" aria-hidden="true">`
+    + `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></span>`
+    + `<span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`;
 }
 export function fillPick(){
   const favs = favourites(), rec = recommended(favs);
   $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
-  $("#pick-grid").innerHTML = `<button class="pk own" type="button" id="pick-edit"><span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`
+  $("#pick-grid").innerHTML = ownTile()
     + recTile(rec) + byLevel(favs.filter(o => o !== rec)).map(favTile).join("");
 }
 // Order of the tiles (v4.14): by difficulty, Beginner, Intermediate, Master, Grandmaster, then

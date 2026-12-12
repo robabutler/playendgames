@@ -42,6 +42,8 @@
   --lv2:#B4CBE3;--lv2ink:#1C4266;                   /* Intermediate: pale blue */
   --lv3:#5F86AE;--lv3ink:#fff;                      /* Master: mid blue */
   --lv4:#24507A;--lv4ink:#fff;                      /* Grandmaster: the accent */
+  /* Green (v4.31): the Recommended tile and the + on Set up a position */
+  --green:#2E7D4F;--ongreen:#fff;--greentint:rgba(46,125,79,.09);
   --dot:rgba(27,39,51,.38);     /* legal-move dots and capture rings */
   --sq:min(11.5vw,64px);        /* size of one board square */
   color-scheme:light;
@@ -58,6 +60,7 @@
     --light:#8CA3B9;--dark:#3D5870;--accent:#7FA8D6;--onaccent:#0B1419;--err:#FF8A80;
     --last:rgba(232,196,60,.45);--lastb:rgba(240,222,120,.24);--dot:rgba(10,16,22,.45);color-scheme:dark;
     --lv1:transparent;--lv1ink:#A9C4E2;--lv1line:#4F6E8E;--lv2:#2E4A66;--lv2ink:#D6E4F2;--lv3:#4D79A8;--lv3ink:#fff;--lv4:#7FA8D6;--lv4ink:#0B1419;
+    --green:#6CC593;--ongreen:#0B1419;--greentint:rgba(108,197,147,.10);
   }
 }
 /* Dark mode can also be forced with <html data-theme="dark"> */
@@ -66,6 +69,7 @@
   --light:#8CA3B9;--dark:#3D5870;--accent:#7FA8D6;--onaccent:#0B1419;--err:#FF8A80;
   --last:rgba(232,196,60,.45);--lastb:rgba(240,222,120,.24);--dot:rgba(10,16,22,.45);color-scheme:dark;
   --lv1:transparent;--lv1ink:#A9C4E2;--lv1line:#4F6E8E;--lv2:#2E4A66;--lv2ink:#D6E4F2;--lv3:#4D79A8;--lv3ink:#fff;--lv4:#7FA8D6;--lv4ink:#0B1419;
+    --green:#6CC593;--ongreen:#0B1419;--greentint:rgba(108,197,147,.10);
 }
 
 /* Board colour choices (Options > Board colours), set as <html data-board="…">.
@@ -101,6 +105,9 @@
    2. PAGE BASICS AND LAYOUT
    ===================================================================== */
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
+/* No double-tap zoom on iPhone (v4.33, v4.34): two quick taps anywhere (a button, the board, the page) zoomed the page in.
+   On html alone (v4.33) Safari still zoomed, so it is on every element; pinch zoom still works. */
+*,*::before,*::after{touch-action:manipulation}
 /* While screens flip: a shade darker than the page behind the turning page (so its edge shows),
    page fills the screen and turns about its centre */
 html.flipping{background:color-mix(in srgb,var(--bg) 85%,#000);overflow:hidden}
@@ -444,7 +451,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #howto .st-btn{height:44px}
 /* "?" button: top-left of the start screen, opposite the account button */
-#start .help{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#start .help,#start .rep{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#start .help{left:calc(env(safe-area-inset-left,0px) + 66px)}   /* next to My games (v4.32): its width (44px) and an 8px gap */
 #about .ab-how{margin:2px 0 0;font-size:.9rem}   /* "New here? How to play" link on About */
 /* Privacy on About (from v3.23): the short version in a box like the credits, then the link to privacy.html */
 .ab-psum{align-self:stretch;margin:0;padding:10px 12px 10px 30px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;color:var(--muted);font-size:.9rem}
@@ -524,8 +532,8 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pick-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 /* Recommended tile (v4.21): after Set up a position, outlined in green with a "Recommended" pill,
    as a taken-back move is outlined in coral in the key moments */
-.pk.rec{border:1.5px solid #2E7D4F;background:rgba(46,125,79,.09)}
-.pk .rec-l{align-self:flex-start;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:#2E7D4F;color:#fff}
+.pk.rec{border:1.5px solid var(--green);background:var(--greentint)}
+.pk .rec-l,.pk .own-l{align-self:flex-start;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:var(--green);color:var(--ongreen)}
 .pk{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
 .pk:hover{border-color:var(--accent)}
 .pk .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:4px;overflow:hidden}
@@ -544,7 +552,11 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk.editing .pe-row .pe-save{background:var(--accent);border-color:var(--accent);color:#fff}
 .pk.editing .pe-err{margin:0;font-size:.75rem;color:var(--muted)}
 .pk .tm{font-size:.78rem;color:var(--muted)}
-.pk.own{align-items:center;justify-content:center;min-height:120px;border-style:dashed;text-align:center}
+/* Set up a position (v4.31): a faded board with a green + on it, under a "Create" pill */
+.pk .own-b{position:relative;display:block}
+.pk .own-b::after{content:"";position:absolute;inset:0;border-radius:4px;background:color-mix(in srgb,var(--panel) 62%,transparent)}
+.pk .own-plus{position:absolute;left:50%;top:50%;z-index:1;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.pk.own:hover .own-plus{transform:scale(1.06)}
 .pk[data-id]{-webkit-tap-highlight-color:transparent}
 /* Level badge on each tile (v4.5), smaller than the result screen's; "Rating tonight" / "Not rated" dashed and grey */
 .pk .lvl{align-self:flex-start;font-size:10px;padding:5px 8px 4px;margin:0}
@@ -598,6 +610,9 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #edit .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
 /* On short screens the board and tray shrink so the Play button stays on screen */
 #edit .card{width:min(420px,100%,calc((100vh - 260px) / 1.3));width:min(420px,100%,calc((100svh - 260px) / 1.3));display:flex;flex-direction:column;align-items:center;gap:12px}
+/* Inside admin.html (v4.28) the game area is only the space under the admin bar, which shrank the
+   board to about half the screen; there the editor scrolls instead, with the board full width */
+html.pe-test #edit .card{width:min(420px,100%)}
 #edit h2{margin:0;font:800 2rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
 #ed-board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:3px;overflow:hidden;touch-action:manipulation}
 #ed-board button{position:relative;border:0;margin:0;padding:0;cursor:pointer}
@@ -627,10 +642,11 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
    the same distance from the top, and at the edges of a board-wide strip in the middle of the
    screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
    they were before. */
-#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#pd #pd-fav,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .acct,#start .help,#start .rep,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#pd #pd-fav,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
 #start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{right:calc(50% - var(--sq) * 4)}
 #pd #pd-fav{right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: 8px left of Close (v4.27) */
-#start .help{left:calc(50% - var(--sq) * 4)}
+#start .rep{left:calc(50% - var(--sq) * 4)}
+#start .help{left:calc(50% - var(--sq) * 4 + 52px)}   /* How to play: 8px right of My games (v4.32) */
 #end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: Home's width (44px) and an 8px gap to the left of Home */
 
 /* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */

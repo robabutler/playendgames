@@ -357,9 +357,11 @@ def position_card(browser, url):
         if page.is_visible("#howto"):
             page.click("#howto-close"); page.wait_for_timeout(200)
         page.click("#st-alt"); page.wait_for_timeout(500)
-        badges = [page.inner_text(f'#pick-grid .pk[data-id="{i}"] .lvl').strip().lower() for i in ("U1234567", "U1234568", "U1234569")]
-        record(badges == ["master", "rating tonight", "not rated"],
-               "my endgames: level badges on the tiles (v4.5)", str(badges))
+        # From v4.32 the Recommended tile has no level badge: the others keep theirs
+        badges = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, e.classList.contains('rec'), e.querySelector('.lvl') ? e.querySelector('.lvl').innerText.trim().toLowerCase() : ''])")
+        want = {"U1234567": "master", "U1234568": "rating tonight", "U1234569": "not rated"}
+        record(len(badges) == 3 and all(b[2] == ("" if b[1] else want[b[0]]) for b in badges) and sum(b[1] for b in badges) == 1,
+               "my endgames: level badges on the tiles, none on Recommended (v4.5, v4.32)", str(badges))
         rings = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
         record([r[0] for r in rings] == ["U1234567", "U1234568", "U1234569"]
                and [r[1] for r in rings] == ["prog st4", "prog st1", "prog st0"],
@@ -816,6 +818,8 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         g.locator("#ed-fen").fill("4k3/8/8/8/8/8/8/KQ6 b - - 0 1"); g.locator("#ed-load").click()
         page.wait_for_function("() => document.querySelector('#game').contentDocument.querySelector('#ed-msg').textContent.includes('isn’t winning')", timeout=15000)
         kept = g.locator("#ed-fen").input_value()
+        bw = g.locator("body").evaluate("() => [document.querySelector('#ed-board').getBoundingClientRect().width, innerWidth]")
+        record(bw[0] >= min(420, bw[1] - 28) - 1, "admin: the editor's board uses the full width (v4.28)", f"board {bw[0]:.0f} in {bw[1]}")
         g.locator("#edit #ed-x").click()
         record(flipped == "k7/3Q4/8/8/8/8/8/4K3 w - - 0 1" and kept == "4k3/8/8/8/8/8/8/KQ6 w - - 0 1",
                "admin: a Black-to-move FEN with Black winning is flipped to White (v4.23)", f"flipped {flipped!r}, kept {kept!r}")
@@ -921,6 +925,84 @@ def profile_form(browser, url):
     record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
     page.close()
 
+
+
+# My games (from v4.30): reports.html lists the signed-in player's saved games, counts them, and
+# opens one to step through and play again. Signed out it asks to sign in. Supabase stood in for.
+REPORT_WIN = """[Event "playendgames+ daily"]
+[Result "1-0"]
+[Termination "Checkmate"]
+[FEN "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"]
+[Difficulty "Master"]
+[PlusRating "99"]
+
+1. Kc5 {[%eval #29]} 1... Rc7+ {[%eval #29]} 2. Kd6 {[%eval #28]} 2... Rf7 3. d5 3... Rf6+ 4. Kc5 4... Rf5 5. Kc6 5... Rf2 6. Rc1 6... Kf7 7. d6 7... Ke8 8. Kc7 8... Rd2 9. Re1+ 9... Kf7 10. d7 10... Rc2+ 11. Kd8 11... Rc3 12. Rf1+ 12... Kg7 13. Rf5 13... Kg6 14. Rf4 14... Rc1 15. Ke7 15... Re1+ 16. Kd6 16... Ra1 17. d8=Q {[%eval #14]} 17... Rd1+ 18. Kc7 18... Rxd8 19. Kxd8 19... Kg5 20. Rf1 20... Kg4 21. Ke7 21... Kg5 22. Ke6 22... Kg4 23. Ke5 23... Kg3 24. Ke4 24... Kg2 25. Rf8 25... Kh1 26. Rg8 26... Kh2 27. Kf3 27... Kh1 28. Kf2 28... Kh2 29. Rh8# 1-0"""
+def reports_page(browser, url):
+    import json, datetime
+    page_url = url.rsplit("/", 1)[0] + "/reports.html"
+    name = "my games"
+    day = datetime.datetime.utcnow().strftime("%Y-%m-%d")
+    games = [
+        {"try": 1, "played_at": day + "T00:01:00Z", "result": "1/2-1/2", "termination": "Insufficient material",
+         "pgn": '[Result "1/2-1/2"]\n[FEN "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"]\n[Difficulty "Master"]\n[PlusRating "23"]\n\n1. Kc5 Rc7+ 1/2-1/2'},
+        {"try": 2, "played_at": day + "T00:02:00Z", "result": "1-0", "termination": "Checkmate", "pgn": REPORT_WIN},
+        {"try": 3, "played_at": day + "T00:03:00Z", "result": "0-1", "termination": "Resigned",
+         "pgn": '[Result "0-1"]\n[FEN "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"]\n[Difficulty "Master"]\n\n1. Kc5 (1. Kb6 {Taken back}) 1... Rc7+ 0-1'}]
+    rows = json.dumps([{"day": day, "position_id": "D5412935", "strength": "2200", "games": games,
+                        "positions": {"title": "Daily endgame Fri 11 Dec 2026", "difficulty": "master", "fen": "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"}}])
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
+    page.route("**/*.supabase.co/**", lambda r: r.fulfill(status=200, content_type="application/json", body=rows))
+    try:
+        page.goto(page_url); page.wait_for_timeout(600)
+        out = page.is_visible("#rp-out") and not page.is_visible("#rp-in")
+        page.evaluate("""() => localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}))""")
+        page.reload(); page.wait_for_timeout(900)
+        counts = [page.inner_text(s) for s in ("#n-win", "#n-draw", "#n-loss")]
+        pluses = page.eval_on_selector_all("#rp-list .row .pr", "els => els.map(e => e.textContent)")
+        hows = page.eval_on_selector_all("#rp-list .row .meta", "els => els.map(e => e.textContent)")
+        page.screenshot(path=str(OUT / "my-games-phone.png"), full_page=True)
+        record(out and counts == ["1", "1", "1"] and pluses == ["+0", "+99", "+23"] and "MASTER" in hows[0].upper() and "Resigned" in hows[0],
+               name + ": lists today's games, newest first, with counts, levels and +rating (resignation +0)", f"signed out {out}, counts {counts}, +rating {pluses}, {hows}")
+        page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(400)
+        start = page.inner_text("#g-cnt"); pieces = page.locator("#g-board img").count()
+        page.click("#s-end"); page.wait_for_timeout(200)
+        end = page.inner_text("#g-cnt")
+        page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)
+        at17 = (page.inner_text("#g-cnt"), page.inner_text("#g-ev"))
+        page.screenshot(path=str(OUT / "my-games-game-phone.png"))
+        again = page.get_attribute("#g-again", "href")
+        page.click("#s-start"); page.click("#s-play"); page.wait_for_timeout(2000)
+        played = page.inner_text("#g-cnt")
+        page.click("#s-play")
+        page.click("#g-back"); page.wait_for_timeout(400)
+        back = page.is_visible("#list-v") and not page.is_visible("#game-v")
+        record(start.startswith("Start") and pieces == 5 and end.startswith("Move 29") and at17[0].startswith("Move 17") and at17[1] == "Mate in 14"
+               and again == "./?p=D5412935" and played.startswith("Move 1") and back,
+               name + ": a game opens at the start, steps, plays through, plays again and goes back", f"{start!r}, pieces {pieces}, {end!r}, {at17}, again {again}, played {played!r}, back {back}")
+        page.click('#rp-list .row:nth-child(1)'); page.wait_for_timeout(300)
+        side = page.eval_on_selector_all("#g-moves button", "els => els.map(e => e.textContent)")
+        record(side == ["Kc5", "Rc7+"], name + ": a taken-back move isn't in the replay", str(side))
+        # My level (v4.35): the heading's drop-down switches to a table by level, same period
+        page.click("#g-back"); page.wait_for_timeout(300)
+        page.select_option("#rp-rep", "level"); page.wait_for_timeout(200)
+        table = page.eval_on_selector_all("#level-r tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).join('|'))")
+        hidden_list = not page.is_visible("#rp-list")
+        page.screenshot(path=str(OUT / "my-level-phone.png"), full_page=True)
+        page.reload(); page.wait_for_timeout(900)
+        kept = page.input_value("#rp-rep") == "level" and page.is_visible("#level-r")
+        record(hidden_list and kept and "MASTER|3|1|33%" in [t.upper() for t in table] and "BEGINNER|0|0|–" in [t.upper() for t in table]
+               and table[-1] == "Total|3|1|33%",
+               name + ": My level shows played, won and % won by level, and is remembered (v4.35)", f"{table}, list hidden {hidden_list}, kept {kept}")
+        page.select_option("#rp-rep", "games")
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
 
 # Sign-in (from v3.11): an expired sign-in is renewed with Supabase, and the database is then
 # asked with the new one. Supabase is stood in for here, so no real account is needed.
@@ -1096,6 +1178,7 @@ def main():
         admin_calendar(browser, new_url)
         delete_account(browser, new_url)
         profile_form(browser, new_url)
+        reports_page(browser, new_url)
         sign_in_renews(browser, new_url)
         key_moments(browser, new_url)
         tablebase(browser, new_url)
