@@ -62,7 +62,7 @@ export function saveTry(resigned){
   if (PE_TEST || !signedIn() || !G.chess || G.watch) return;
   const id = gameId();
   if (!id) {   // no code: just keep the streak going (from v3.14)
-    send({fn: "record_play", body: {p_day: dayKey(new Date())}});
+    track(send({fn: "record_play", body: {p_day: dayKey(new Date())}}));
     return;
   }
   const ver = G.ver;
@@ -79,8 +79,8 @@ export function saveTry(resigned){
   if (resigned) {
     // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
     // (0.00 or above, the latest one known): a draw, with no +rating. Behind, or not known yet: a loss.
-    if (levelOrAhead()) { send({...base, p_result: "draw", p_score: 0, p_accuracy: null, p_resigned: false, p_game: gameRecord("draw")}); return; }
-    send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)}); return;
+    if (levelOrAhead()) { track(send({...base, p_result: "draw", p_score: 0, p_accuracy: null, p_resigned: false, p_game: gameRecord("draw")})); return; }
+    track(send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)})); return;
   }
 
   const result = gameResult() || "loss";
@@ -91,6 +91,7 @@ export function saveTry(resigned){
              : Math.max(0, Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));   // whole seconds, as the Time figure shows them (v5.3; rounded before)
   const started = Date.now();
   const early = gameRecord(false);   // in case another game starts before the analysis is done
+  let done; track(new Promise(r => done = r));   // still to be sent while the +rating is worked out (v5.8)
   (function wait(){
     const same = G.ver === ver;
     const a = same ? whiteAccuracy() : null;
@@ -105,8 +106,17 @@ export function saveTry(resigned){
           p_accuracy: a === null ? null : round1(Math.min(100, Math.max(0, a))),
           p_resigned: false,
           ...(secs === null ? {} : {p_seconds: secs}),
-          p_game: same ? gameRecord(false, {plus: p, accuracy: a, moveScore: moveScore()}) : early});
+          p_game: same ? gameRecord(false, {plus: p, accuracy: a, moveScore: moveScore()}) : early}).finally(done);
   })();
+}
+
+/* Tries still being sent (v5.8). Going back to My games leaves this page, which would stop a
+   save part-way, so js/controls.js waits for them first (at most ms). */
+const pending = new Set();
+function track(p){ pending.add(p); p.finally(() => pending.delete(p)); return p; }
+export function settled(ms = 8000){
+  if (!pending.size) return Promise.resolve();
+  return Promise.race([Promise.allSettled([...pending]), new Promise(r => setTimeout(r, ms))]);
 }
 
 const round1 = x => Math.round(x * 10) / 10;

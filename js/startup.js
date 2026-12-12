@@ -2,6 +2,7 @@
    Start-up: the start screen and the first position.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
+import { setOrigin } from "./origin.js";   // v5.8
 import { $ } from "./dom.js";
 import { POSITION_LEVEL, POSITION_NAME, POSITION_SET_BY, POSITION_SOURCE, TODAY } from "./positions.js";
 import { weekStrip } from "./level.js";
@@ -35,6 +36,7 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
     const daily = TODAY.fen;   // today's position, from js/positions.js
     if (G.chess && G.chess.history().length && !G.endShown && !over()) { saveTry(true); recordAttempt(); }
     $("#end").classList.remove("show");
+    setOrigin("home");   // v5.8
     loadFen(daily);
     close();
   });

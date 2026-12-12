@@ -241,6 +241,7 @@ def play_throughs(browser, url):
         # Today's endgame after another position
         page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
         check("Today's endgame starts today's position", app(page, "G.chess.fen() === TODAY.fen"))
+        check("v5.8: Today's endgame keeps the Home button", page.get_attribute("#home", "aria-label") == "Home", page.get_attribute("#home", "aria-label"))
 
         # Premove while the engine thinks (made reliable in v3.25). It used to fail now and then
         # because (1) a slow run took longer than a fixed 3.5 s wait, or (2) the engine's reply
@@ -283,8 +284,13 @@ def play_throughs(browser, url):
         page.click("#endwatch"); page.wait_for_timeout(3500)
         check("Watch a solution plays to the end", page.inner_text("#status").startswith("Solution:"), page.inner_text("#status")[:60])
 
+        # v5.8: the game was set up from My endgames, so the corner button goes back there
+        label = page.get_attribute("#home", "aria-label")
+        page.click("#home"); page.wait_for_timeout(400)
+        check("v5.8: a game started from My endgames goes back to My endgames", label == "Back to My endgames"
+              and page.is_visible("#pick") and not page.is_visible("#pd"), f"label {label}, My endgames shown {page.is_visible('#pick')}")
+
         # Oops box and takeback: miss the mate in one
-        page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
         mate_in_one(page)
         mv("a1", "a2"); page.wait_for_timeout(4000)
         shown = page.is_visible("#slip") and "blunder" in page.inner_text("#slip-h")
@@ -294,7 +300,7 @@ def play_throughs(browser, url):
               and page.get_attribute('[data-sq="a1"]', "aria-label") == "a1 white rook")
 
         # Set up a position: a pasted Black-to-move FEN is switched to White, then played
-        page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
+        page.click("#home"); page.wait_for_timeout(400)   # back to My endgames (v5.8)
         page.click("#pick-edit"); page.wait_for_timeout(200)
         page.fill("#ed-fen", "8/8/8/4k3/8/8/4P3/4K3 b - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
         msg = page.inner_text("#ed-msg")
@@ -443,8 +449,11 @@ def position_card(browser, url):
                "play: a try sends the game as PGN (v4.16)", (tries[-1][-260:] if tries else "nothing sent"))
         # v4.14: tapping one of White's pieces on the card's board starts the game with it picked up
         if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
+        label = page.get_attribute("#end-home", "aria-label")
         page.click("#end-home"); page.wait_for_timeout(1200)
-        page.click("#st-alt"); page.wait_for_timeout(500)
+        record(label == "Back to My endgames" and page.is_visible("#pick"),
+               "play: " + name + " the result screen goes back to My endgames (v5.8)", f"label {label}, My endgames shown {page.is_visible('#pick')}")
+        if not page.is_visible("#pick"): page.click("#st-alt"); page.wait_for_timeout(500)
         page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
         page.click("#pd-board .mb > i:nth-child(57)"); page.wait_for_timeout(700)   # a1: White's rook
         picked = not page.is_visible("#pd") and app(page, "G.sel") == "a1"
@@ -454,7 +463,7 @@ def position_card(browser, url):
         # v4.27: the heart beside Close removes the favourite; the tile goes when the card closes
         if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
         page.click("#end-home"); page.wait_for_timeout(1200)
-        page.click("#st-alt"); page.wait_for_timeout(500)
+        if not page.is_visible("#pick"): page.click("#st-alt"); page.wait_for_timeout(500)
         page.click('#pick-grid .pk[data-id="U1234568"]'); page.wait_for_timeout(700)
         hx, xx = page.evaluate(f"[({rect})('#pd-fav'), ({rect})('#pd-x')]")
         beside = hx[1] == xx[1] and xx[0] - hx[0] == 52 and page.get_attribute("#pd-fav", "aria-pressed") == "true"
@@ -475,6 +484,23 @@ def position_card(browser, url):
 # Level badge and week strip (from v4.3): today's position from the database with a difficulty
 # shows its level badge (not its title) and the week strip with today ringed; the result screen
 # shows the badge, and the share text says "📅 Sunday · Grandmaster".
+# v5.8: "Play again" in My games opens the game with from=games; its corner button shows the
+# My games icon and goes back to reports.html with the game's key (the report opens its card)
+def back_to_games(browser, url):
+    page = open_page(browser, url + "?fen=8/8/8/4k3/8/8/4P3/4K3_w&from=games&g=U1234567.2026-12-12.1600.1", 390, 844)
+    try:
+        page.wait_for_timeout(800)
+        if page.is_visible("#howto"): page.click("#howto-close"); page.wait_for_timeout(300)
+        label = page.get_attribute("#home", "aria-label")
+        clean = "from=" not in page.url and "fen=" not in page.url
+        page.click("#home"); page.wait_for_timeout(1500)
+        record(label == "Back to My games" and clean and "reports.html?g=U1234567.2026-12-12.1600.1" in page.url,
+               "back: a game from My games goes back to My games (v5.8)", f"label {label}, address cleaned {clean}, went to {page.url}")
+    except Exception as e:
+        record(False, "back: stopped with an error", str(e).splitlines()[0][:200])
+    page.close()
+
+
 def level_badges(browser, url):
     import datetime, json
     name = "level badge"
@@ -1063,7 +1089,7 @@ def reports_page(browser, url):
         page.click("#g-back"); page.wait_for_timeout(1000)
         back = page.is_visible("#list-v") and not page.is_visible("#game-v")
         record(start.startswith("Start") and pieces == 5 and end.startswith("Move 29") and at17[0].startswith("Move 17") and at17[1] == "Mate in 14"
-               and again == "./?p=D5412935" and played.startswith("Move 1") and back,
+               and again == "./?p=D5412935&from=games&g=" + "D5412935." + day + ".2200.2" and played.startswith("Move 1") and back,
                name + ": a game opens at the start, steps, plays through, plays again and goes back", f"{start!r}, pieces {pieces}, {end!r}, {at17}, again {again}, played {played!r}, back {back}")
         page.click('#rp-list .row:nth-child(1)'); page.wait_for_timeout(1000)
         side = page.eval_on_selector_all("#g-moves button", "els => els.map(e => e.textContent)")
@@ -1080,6 +1106,14 @@ def reports_page(browser, url):
                and table[-1] == "Total|3|1|33%",
                name + ": My level shows played, won and % won by level, and is remembered (v4.35)", f"{table}, list hidden {hidden_list}, kept {kept}")
         page.select_option("#rp-rep", "games")
+        # v5.8: back from a game played with "Play again": ?g= opens the card of the latest game at
+        # that position (try 3 here), and its back arrow goes to the list, staying on the page
+        page.goto(page_url + "?g=D5412935." + day + ".2200.1"); page.wait_for_timeout(1200)
+        card = page.is_visible("#game-v") and page.url.endswith("reports.html#g=D5412935." + day + ".2200.3")
+        page.click("#g-back"); page.wait_for_timeout(1000)
+        listed = page.is_visible("#list-v") and "reports.html" in page.url and "?g=" not in page.url
+        record(card and listed, name + ": back from Play again opens the latest game's card, and its back arrow goes to the list (v5.8)",
+               f"card {card} at {page.url}, list {listed}")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -1253,6 +1287,7 @@ def main():
             shoot_only(browser, new_url)
         play_throughs(browser, new_url)
         position_card(browser, new_url)
+        back_to_games(browser, new_url)
         level_badges(browser, new_url)
         streak_screen(browser, new_url)
         flip_no_jump(browser, new_url)

@@ -13,7 +13,8 @@ import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
-import { saveTry } from "./cloud.js";
+import { saveTry, settled } from "./cloud.js";
+import { origin, setOrigin } from "./origin.js";   // v5.8
 import { favourites, refreshFavourites, renameFavourite, stageOf } from "./favourites.js";
 import { recommendedTile, refreshRecommended } from "./training.js";   // v5.5
 import { rest, signedIn } from "./account.js";
@@ -24,19 +25,41 @@ import { cardOpen, closeCard, openCard } from "./poscard.js";
    ===================================================================== */
 // Board and toolbar
 $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
-// Home: back to the start screen. A game left with at least one move played (and no
-// result yet) counts as a try, and the board goes back to the position's starting point.
-// Leaving "Watch solution" stops it and resets the board (not a try).
+// Home: back to where the game was started from (v5.8, js/origin.js): the start screen, My
+// endgames or My games. A game left with at least one move played (and no result yet) counts
+// as a try, and the board goes back to the position's starting point. Leaving "Watch
+// solution" stops it and resets the board (not a try).
 $("#home").addEventListener("click", () => {
   if (G.watch) loadFen(G.fen0 || TODAY.fen);
   else if (G.chess && G.chess.history().length && !G.endShown) {
     saveTry(true); recordAttempt();
     loadFen(G.fen0 || TODAY.fen);
   }
-  flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
+  goBack();
 });
-// Home on the result screen: close it and go back to the start screen
-$("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
+// The same button on the result screen: close it and go back
+$("#end-home").addEventListener("click", goBack);
+let leaving = false;
+function goBack(){
+  const to = origin();
+  if (to === "games") {   // another page: wait for the try to be saved first (at most 8 seconds)
+    if (leaving) return;
+    leaving = true;
+    ["#home", "#end-home"].forEach(s => $(s).disabled = true);
+    const url = G.backUrl || "reports.html";
+    settled().then(() => location.assign(url));
+    return;
+  }
+  flip(() => {
+    $("#end").classList.remove("show");
+    startMeta(); $("#start").classList.remove("gone");
+    if (to === "pick") { $("#st-alt").focus({preventScroll: true}); openPick(); }   // closing it comes back to its button
+    else $("#st-play").focus();
+  });
+}
+// Back on this page from another one (the browser's back button after going to My games):
+// the page may come back as it was left, so let the buttons work again
+addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].forEach(s => $(s).disabled = false); });
 
 // Start screen: "Monday 7 December · Tried 3 times" (today's day and tries at today's position;
 // "Position D1 · …" before v4.3)
@@ -434,6 +457,7 @@ $("#ed-copy").addEventListener("click", async () => {
 $("#ed-play").addEventListener("click", () => {
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edMsg(pr, true); return; }
+  setOrigin("pick");   // Set up a position is opened from My endgames (v5.8)
   loadFen(fen);
   if (!G.err) toBoard(); else edMsg(G.err, true);
 });

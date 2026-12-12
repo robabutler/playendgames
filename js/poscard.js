@@ -37,6 +37,7 @@
    - Uses the browser's built-in animations (Web Animations); a browser without them just
      shows and hides the card. */
 
+import { setOrigin } from "./origin.js";   // v5.8
 import { playingFromTile } from "./train-core.js";
 import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
@@ -195,6 +196,7 @@ function play(){
   if (busy || !cur) return;
   const from = $("#pd-board").getBoundingClientRect();
   G.fromRec = null;
+  setOrigin("pick");   // v5.8: the corner button goes back to My endgames
   if (cur.tile && cur.tile.dataset.rec) playingFromTile(cur.fen);   // v5.5: its try is saved as played from the tile
   loadFen(cur.fen);
   if (G.err) return;
