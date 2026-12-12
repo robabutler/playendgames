@@ -448,7 +448,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #howto .st-btn{height:44px}
 /* "?" button: top-left of the start screen, opposite the account button */
-#start .help{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#start .help,#start .rep{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#start .help{left:calc(env(safe-area-inset-left,0px) + 66px)}   /* next to My games (v4.32): its width (44px) and an 8px gap */
 #about .ab-how{margin:2px 0 0;font-size:.9rem}   /* "New here? How to play" link on About */
 /* Privacy on About (from v3.23): the short version in a box like the credits, then the link to privacy.html */
 .ab-psum{align-self:stretch;margin:0;padding:10px 12px 10px 30px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;color:var(--muted);font-size:.9rem}
@@ -638,10 +639,11 @@ html.pe-test #edit .card{width:min(420px,100%)}
    the same distance from the top, and at the edges of a board-wide strip in the middle of the
    screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
    they were before. */
-#start .acct,#start .help,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#pd #pd-fav,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .acct,#start .help,#start .rep,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#pd #pd-fav,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
 #start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{right:calc(50% - var(--sq) * 4)}
 #pd #pd-fav{right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: 8px left of Close (v4.27) */
-#start .help{left:calc(50% - var(--sq) * 4)}
+#start .rep{left:calc(50% - var(--sq) * 4)}
+#start .help{left:calc(50% - var(--sq) * 4 + 52px)}   /* How to play: 8px right of My games (v4.32) */
 #end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: Home's width (44px) and an 8px gap to the left of Home */
 
 /* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */

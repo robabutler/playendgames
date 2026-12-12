@@ -357,9 +357,11 @@ def position_card(browser, url):
         if page.is_visible("#howto"):
             page.click("#howto-close"); page.wait_for_timeout(200)
         page.click("#st-alt"); page.wait_for_timeout(500)
-        badges = [page.inner_text(f'#pick-grid .pk[data-id="{i}"] .lvl').strip().lower() for i in ("U1234567", "U1234568", "U1234569")]
-        record(badges == ["master", "rating tonight", "not rated"],
-               "my endgames: level badges on the tiles (v4.5)", str(badges))
+        # From v4.32 the Recommended tile has no level badge: the others keep theirs
+        badges = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, e.classList.contains('rec'), e.querySelector('.lvl') ? e.querySelector('.lvl').innerText.trim().toLowerCase() : ''])")
+        want = {"U1234567": "master", "U1234568": "rating tonight", "U1234569": "not rated"}
+        record(len(badges) == 3 and all(b[2] == ("" if b[1] else want[b[0]]) for b in badges) and sum(b[1] for b in badges) == 1,
+               "my endgames: level badges on the tiles, none on Recommended (v4.5, v4.32)", str(badges))
         rings = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
         record([r[0] for r in rings] == ["U1234567", "U1234568", "U1234569"]
                and [r[1] for r in rings] == ["prog st4", "prog st1", "prog st0"],
