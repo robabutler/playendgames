@@ -46,6 +46,13 @@ const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
 const whiteMoves = () => G.chess.history({verbose: true}).filter(m => m.color === "w").length;
 const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Date());
 
+// The latest evaluation known (White's view, in hundredths of a pawn; a mate is ±1000) is 0 or above
+function levelOrAhead(){
+  const evs = G.evs || [], L = G.chess.history().length;
+  for (let i = Math.min(L, evs.length - 1); i >= 0; i--) if (typeof evs[i] === "number") return evs[i] >= 0;
+  return false;
+}
+
 const UNSENT = "pe-unsent";
 const WAIT_MS = 20000;   // longest wait for a finished game's +rating
 
@@ -67,7 +74,12 @@ export function saveTry(resigned){
     p_blunders: (G.rated || []).filter(r => r.cls === "blun").length,
     p_moves: whiteMoves()
   };
-  if (resigned) { send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)}); return; }
+  if (resigned) {
+    // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
+    // (0.00 or above, the latest one known): a draw, with no +rating. Behind, or not known yet: a loss.
+    if (levelOrAhead()) { send({...base, p_result: "draw", p_score: 0, p_accuracy: null, p_resigned: false, p_game: gameRecord("draw")}); return; }
+    send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)}); return;
+  }
 
   const result = gameResult() || "loss";
   // Time on the game clock (your own thinking time), for a win: the position card's

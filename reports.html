@@ -112,6 +112,12 @@
 .lt td.none{color:var(--muted);font-weight:500}
 .lt tfoot td{font-weight:800;background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .lt-note{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 0}
+/* v5.3: the "more" mark at the end of each game, the history under a game, the heart */
+.inf{flex:none;width:20px;height:20px;color:var(--muted);margin-left:-4px}
+.row[aria-current="true"]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.hh{font:700 1rem Inter,system-ui,sans-serif;margin:26px 0 10px}
+.rp-top .tr{position:relative;display:flex;gap:8px}
+.rp-top .favmsg{width:max-content;max-width:min(300px,80vw)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -169,7 +175,12 @@
   <section id="game-v" aria-labelledby="g-t" hidden>
     <div class="rp-top">
       <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+      <span class="tr">
+      <!-- Favourite (v5.3): adds this position to My endgames, as the heart on the result screen -->
+      <button class="gear fav" type="button" id="g-fav" aria-label="Add to favourites" aria-pressed="false" title="Add to favourites"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
+      <p class="favmsg" id="g-favmsg" role="status" aria-live="polite" hidden></p>
       <button class="gear" type="button" id="g-back" aria-label="Back to My games" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      </span>
     </div>
     <h2 class="gh" id="g-t"></h2>
     <div class="gi" id="g-info"></div>
@@ -184,6 +195,9 @@
       <button type="button" id="s-end" aria-label="End"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>
     </div>
     <a class="go" id="g-again" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>Play again from the start</a>
+    <!-- Every time you've played this position, newest first (v5.3); the one showing is marked -->
+    <h3 class="hh" id="g-hh">Your games at this position</h3>
+    <div class="list" id="g-hist"></div>
   </section>
 </main>
 

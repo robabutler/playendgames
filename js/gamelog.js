@@ -45,9 +45,11 @@ export function logUndo(n){
 }
 
 /* How the game ended, from White's side: {result: "1-0" | "0-1" | "1/2-1/2" | "*", termination}
-   resigned: the game was left part-way (Restart, Home …), which counts as a loss */
+   resigned: the game was left part-way (Restart, Home …), which counts as a loss; "draw" from v5.3
+   when it was left while the evaluation was level or better for White */
 export function gameEnd(resigned){
   const c = G.chess;
+  if (resigned === "draw") return {result: "1/2-1/2", termination: "Restarted"};   // left while level or ahead (v5.3)
   if (resigned) return {result: "0-1", termination: "Resigned"};
   if (G.timeUp) return {result: "0-1", termination: "Time"};
   if (c.in_checkmate()) return {result: c.turn() === "w" ? "0-1" : "1-0", termination: "Checkmate"};

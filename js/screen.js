@@ -190,6 +190,7 @@ export function updateAcc(){
      result           0 win · −20 draw · −40 loss (a loss on time is a loss)
      takebacks        −5 each
      best move shown  −10 if "Show White's best move" was on for any of your moves
+     moves over par   −1 for each of your moves over par, in a win with a known par (v5.3)
      time             −10 if the game took more than 5 minutes (only with No clock;
                       a 5-minute clock game has no time penalty)
      earlier tries    −1 for each earlier try at today's position (none on the 1st try)
@@ -212,8 +213,10 @@ export function plusRating(a){
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
   const level = PLUS_LEVEL[$("#lvl").value] || 0;
   const res = gameResult();
+  // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
+  const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
   const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - (G.bestUsed ? 10 : 0)
-          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries;
+          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar;
   return Math.min(100, Math.max(0, p));
 }
 export function updatePlus(a){

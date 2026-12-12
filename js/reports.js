@@ -13,6 +13,9 @@
      game by its code (./?p=D1234567), or by its FEN if it has none.
    - From v4.35 the heading is a drop-down: My games (the list) or My level (played, won and % won
      for each level in the same period). The choice is remembered on this device ("pe-report").
+   - From v5.3 each game in the list ends with an ⓘ mark; a game opens with a card flip on a phone (as
+     the game's screens turn); under "Play again" it lists every game at that position, newest first;
+     and the heart top right adds the position to your favourites (My endgames).
    - #g=<key> in the address is the game being looked at, so the phone's Back returns to the list.
    This page doesn't load the game's code (js/main.js), only the pieces (js/pieces.js) and
    chess.js, so its sign-in handling is a small copy of js/account.js's session() and rest().
@@ -60,14 +63,17 @@ async function session(force){
     return n;
   } catch (e) { return s; }   // offline: try with what we have
 }
-async function rest(path){
+async function rest(path, {method = "GET", body} = {}){
   let s = await session();
   if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
-  const ask = t => fetch(SB_URL + "/rest/v1/" + path, {headers: {apikey: SB_KEY, Authorization: "Bearer " + t}});
+  const ask = t => fetch(SB_URL + "/rest/v1/" + path, {method, body: body ? JSON.stringify(body) : undefined,
+    headers: Object.assign({apikey: SB_KEY, Authorization: "Bearer " + t}, body ? {"Content-Type": "application/json"} : {})});
   let r = await ask(s.access_token);
   if (r.status === 401) { const n = await session(true); if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; } r = await ask(n.access_token); }
-  if (!r.ok) { const e = new Error("Error " + r.status); e.status = r.status; throw e; }
-  return r.json();
+  let data = null;
+  try { data = await r.json(); } catch (e) {}   // DELETE answers with no body
+  if (!r.ok) { const e = new Error((data && (data.message || data.msg)) || ("Error " + r.status)); e.status = r.status; e.details = data && data.details; throw e; }
+  return data;
 }
 
 /* ---------- reading a saved game ---------- */
@@ -189,6 +195,16 @@ const WORD = {win: "Won", draw: "Drawn", loss: "Lost"};
 const lvlPill = lv => lv ? `<span class="lvl lvl-${lv}">${LEVELS[lv]}</span>` : "";
 const plusText = p => p === null ? "–" : "+" + p;
 
+const INFO = '<svg class="inf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6h.01" stroke-width="2.6"/></svg>';
+// One game in a list: icon, name, level, (day,) time, how it ended, +rating and the ⓘ mark (v5.3)
+function rowHtml(g, withDay, current){
+  return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +rating " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
+    + `<span class="ic ${g.kind}">${ICON[g.kind]}</span>`
+    + `<span class="mid"><span class="nm" style="display:block">${esc(g.title)}</span>`
+    + `<span class="meta">${lvlPill(g.level)}${withDay ? esc(DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()]) + " · " : ""}${hhmm(g.at)} · ${esc(g.how)}</span></span>`
+    + `<span class="pr">${plusText(g.plus)}</span>${INFO}</button>`;
+}
+
 function drawList(){
   const p = period(view.span, view.back);
   const shown = p.f ? games.filter(g => g.at >= p.f && g.at < p.to) : games;
@@ -206,12 +222,7 @@ function drawList(){
   $("#level-r").hidden = view.rep !== "level";
   if (view.rep === "level") drawLevels(shown);
   ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = shown.filter(g => g.kind === k).length; });
-  $("#rp-list").innerHTML = shown.length ? shown.map(g =>
-    `<button type="button" class="row" data-key="${esc(g.key)}" aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + hhmm(g.at) + ", +rating " + (g.plus === null ? "none" : g.plus))}">`
-    + `<span class="ic ${g.kind}">${ICON[g.kind]}</span>`
-    + `<span class="mid"><span class="nm" style="display:block">${esc(g.title)}</span>`
-    + `<span class="meta">${lvlPill(g.level)}${view.span === "day" ? "" : esc(DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()]) + " · "}${hhmm(g.at)} · ${esc(g.how)}</span></span>`
-    + `<span class="pr">${plusText(g.plus)}</span></button>`).join("")
+  $("#rp-list").innerHTML = shown.length ? shown.map(g => rowHtml(g, view.span !== "day", false)).join("")
     : `<p class="empty">${games.length ? "No games in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
 }
 
@@ -317,9 +328,75 @@ function openGame(key){
   });
   $("#g-moves").innerHTML = mv || `<span style="color:var(--muted)">No moves</span>`;
   $("#g-again").href = /^[DU]\d{7}$/.test(g.id) ? "./?p=" + g.id : "./?fen=" + start.split(" ").slice(0, 2).join("_");
+  // Every game at this position, newest first (v5.3): by its code, or its starting position
+  const same = games.filter(x => /^[DU]\d{7}$/.test(g.id) ? x.id === g.id : (x.fen || "").split(" ").slice(0, 2).join(" ") === start.split(" ").slice(0, 2).join(" "));
+  $("#g-hh").textContent = same.length === 1 ? "Your only game at this position" : "Your " + same.length + " games at this position";
+  $("#g-hist").innerHTML = same.map(x => rowHtml(x, true, x.key === g.key)).join("");
+  drawHeart();
   $("#list-v").hidden = true; $("#game-v").hidden = false;
   window.scrollTo(0, 0);
   show(0);
+}
+
+/* ---------- the heart (v5.3) ---------- */
+let favIds = null;   // codes of your favourites (null until known)
+const favCode = () => cur.g && /^[DU]\d{7}$/.test(cur.g.id) ? cur.g.id : null;
+async function loadFavs(){
+  try { favIds = new Set(((await rest("favourites?select=position_id")) || []).map(r => r.position_id)); }
+  catch (e) { favIds = null; }
+  drawHeart();
+}
+function drawHeart(){
+  const b = $("#g-fav"), id = favCode();
+  b.hidden = !id || favIds === null;
+  const on = !!id && !!favIds && favIds.has(id);
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.setAttribute("aria-label", on ? "Remove from favourites" : "Add to favourites");
+  b.title = on ? "Remove from favourites" : "Add to favourites";
+}
+let favBusy = false, favT = null;
+function favNote(t){
+  const m = $("#g-favmsg"); m.textContent = t; m.hidden = false;
+  clearTimeout(favT); favT = setTimeout(() => { m.hidden = true; }, 2600);
+}
+async function toggleFav(){
+  const id = favCode();
+  if (!id || !favIds || favBusy) return;
+  favBusy = true;
+  const was = favIds.has(id);
+  if (was) favIds.delete(id); else favIds.add(id);
+  drawHeart();
+  try {
+    if (was) await rest("favourites?position_id=eq." + encodeURIComponent(id), {method: "DELETE"});
+    else await rest("favourites", {method: "POST", body: {position_id: id}});
+    favNote(was ? "Removed from favourites" : "Added to My endgames");
+  } catch (e) {
+    if (was) favIds.add(id); else if (e.status !== 409) favIds.delete(id);   // 409: already a favourite
+    drawHeart();
+    if (/favourites_limit/.test(e.message)) favNote(e.details || "You’ve reached the most favourites for a Free account.");
+    else if (e.status !== 409) favNote("Couldn’t update favourites. Check you’re online and try again.");
+  } finally { favBusy = false; }
+}
+
+/* ---------- the card flip (v5.3), as the game's screens turn (js/state.js flip) ---------- */
+const FLIP_MS = 320, FLIP_MAX_W = 600;
+let flipping = false;
+function flip(swap){
+  const m = $("main.rp");
+  const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const phone = window.matchMedia && matchMedia("(max-width: " + FLIP_MAX_W + "px)").matches;
+  if (still || !phone || flipping || !m.animate) { swap(); return; }
+  flipping = true;
+  m.style.transformOrigin = "50% " + (window.scrollY + window.innerHeight / 2) + "px";
+  const turn = (a, z, ease) => m.animate([{transform: "perspective(1400px) rotateY(" + a + "deg)"},
+                                          {transform: "perspective(1400px) rotateY(" + z + "deg)"}],
+                                         {duration: FLIP_MS, easing: ease, fill: "forwards"}).finished;
+  turn(0, -90, "ease-in")
+    .then(() => { swap(); m.style.transformOrigin = "50% " + (window.scrollY + window.innerHeight / 2) + "px"; return new Promise(r => requestAnimationFrame(() => r())); })
+    .then(() => turn(90, 0, "ease-out"))
+    .catch(() => {})
+    .then(() => { m.getAnimations().forEach(a => a.cancel()); m.style.transformOrigin = ""; flipping = false; });
 }
 function closeGame(){
   stop();
@@ -327,8 +404,12 @@ function closeGame(){
 }
 function route(){
   const m = /^#g=(.+)$/.exec(location.hash);
-  if (m) openGame(decodeURIComponent(m[1])); else closeGame();
+  const toGame = !!m, inGame = !$("#game-v").hidden;
+  const go = () => { if (m) openGame(decodeURIComponent(m[1])); else closeGame(); };
+  if (toGame !== inGame && routed) flip(go); else go();   // list ↔ game: the card turns (v5.3)
+  routed = true;
 }
+let routed = false;   // the first route (opening the page at a game) doesn't turn
 
 /* ---------- set-up ---------- */
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; drawList(); }));
@@ -343,6 +424,12 @@ $("#rp-list").addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b) return;
   location.hash = "g=" + encodeURIComponent(b.dataset.key);
 });
+// Another game at the same position, from the list under a game (v5.3): replaces the one showing
+$("#g-hist").addEventListener("click", e => {
+  const b = e.target.closest(".row"); if (!b || b.getAttribute("aria-current") === "true") return;
+  location.replace("#g=" + encodeURIComponent(b.dataset.key));
+});
+$("#g-fav").addEventListener("click", toggleFav);
 $("#g-back").addEventListener("click", () => { if (/^#g=/.test(location.hash)) history.back(); else closeGame(); });
 $("#g-moves").addEventListener("click", e => { const b = e.target.closest("button[data-ply]"); if (b) { stop(); show(+b.dataset.ply); } });
 $("#s-start").addEventListener("click", () => { stop(); show(0); });
@@ -370,5 +457,6 @@ window.addEventListener("hashchange", route);
   }
   drawList();
   route();
+  loadFavs();
   if (document.fonts) document.fonts.ready.then(fitPicker);   // again once Inter has loaded
 })();
