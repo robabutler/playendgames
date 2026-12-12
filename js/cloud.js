@@ -74,7 +74,7 @@ export function saveTry(resigned){
   // "Fastest win" (from v3.19)
   // (the clock starts on the first tick after your first move, so a win straight away is 0)
   const secs = result !== "win" ? null : G.t0 === null ? 0
-             : Math.max(0, Math.round(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));
+             : Math.max(0, Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));   // whole seconds, as the Time figure shows them (v5.3; rounded before)
   const started = Date.now();
   const early = gameRecord(false);   // in case another game starts before the analysis is done
   (function wait(){
