@@ -1018,22 +1018,23 @@ def training(browser, url):
         page.evaluate("() => { const l = document.querySelector('#lvl'); l.value = '1200'; l.dispatchEvent(new Event('change')); }")   # Settings: Beginner; training is still master
         page.click("#st-alt"); page.wait_for_timeout(800)
         tile = (page.inner_text("#pick-grid .pk.rec .nm"), page.inner_text("#pick-grid .pk.rec .tm"))
-        page.click("#pick-grid .pk.rec"); page.wait_for_timeout(900)
-        page.click("#pd-board .mb > i:nth-child(14)"); page.wait_for_timeout(1200)   # f7: the queen starts the game
-        tipbar = page.is_visible("#tipbar")
+        page.click("#pick-grid .pk.rec"); page.wait_for_timeout(1200)   # v5.9: straight to the game, no card
+        straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
+        tipbar = page.is_visible("#tipbar") and page.inner_text("#tip-b").strip() == "Show tip"
         page.click("#tip-b"); page.wait_for_timeout(200)
-        tip = page.inner_text("#tip-t")
+        tip = page.inner_text("#tip-t") if not page.is_visible("#tip-b") else "(Show tip still there)"
         page.screenshot(path=str(OUT / "training-tip-phone.png"))
+        page.click('[data-sq="f7"]'); page.wait_for_timeout(200)
         page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)   # Qf8 mate
         after = page.is_visible("#tipbar")
         for _ in range(60):
             if sent: break
             page.wait_for_timeout(500)
         got = [(x.get("p_position_id"), x.get("p_strength"), x.get("p_result"), x.get("p_from_rec")) for x in sent]
-        record(tile == ("Training: Queen test", "Due today · best +rating 71") and tipbar and tip == "Mate on the back rank" and not after
+        record(tile == ("Training: Queen test", "Due today · best +rating 71") and straight and tipbar and tip == "Mate on the back rank" and not after
                and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
-               name + ": the tile shows the position due; tip before the first move; saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
-               f"tile {tile}, tip shown {tipbar} {tip!r}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
+               name + ": the tile shows the position due and goes straight to the game (v5.9); Show tip before the first move, replaced by the tip; saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
+               f"tile {tile}, straight {straight}, tip shown {tipbar} {tip!r}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
     except Exception as e:
         record(False, name + ": the tile, tip and saving (v5.5)", str(e))
     page.close()

@@ -16,7 +16,7 @@ import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { favourites, refreshFavourites, renameFavourite, stageOf } from "./favourites.js";
-import { recommendedTile, refreshRecommended } from "./training.js";   // v5.5
+import { recommendedTile, refreshRecommended, isTrainingId, playingFromTile } from "./training.js";   // v5.5
 import { rest, signedIn } from "./account.js";
 import { cardOpen, closeCard, openCard } from "./poscard.js";
 
@@ -304,6 +304,7 @@ export function openPick(){
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
       const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
+      if (isTrainingId(b.dataset.id)) { playTraining(b); return; }   // v5.9: straight to the game, no card
       openCard(b);   // the position card: stats, board and Play (js/poscard.js, from v3.19)
     });
     g.addEventListener("keydown", e => {   // the pencil from the keyboard
@@ -317,6 +318,17 @@ export function openPick(){
   G.pickFrom = document.activeElement;
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
+}
+// A training position (v5.9): its tile starts the game straight away, with no position card in
+// between, so the Show tip button is the first thing under the board
+function playTraining(b){
+  G.fromRec = null;
+  setOrigin("pick");
+  if (b.dataset.rec) playingFromTile(b.dataset.fen);   // saved as played from the Recommended tile
+  loadFen(b.dataset.fen);
+  if (G.err) return;
+  toBoard();
+  window.scrollTo(0, 0);
 }
 export function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); }
 
