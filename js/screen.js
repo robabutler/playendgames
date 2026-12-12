@@ -13,7 +13,7 @@ import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
-import { showRecords } from "./records.js";   // Best / Fastest under Accuracy and Time (v5.1)
+import { newFewest, showRecords } from "./records.js";   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -122,7 +122,13 @@ export function moveList(){
   const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = moveScore();
   $("#wcn").textContent = sc === null ? n : sc + "%";
   const p = $("#wcp");
-  if (p) { p.hidden = sc === null; p.textContent = sc === null ? "" : n + " · par " + G.par; }
+  // v5.2: a new fewest moves today marks the line in the accent: "4 · par 2!!", or "New fewest!!" with no par
+  const nf = newFewest();
+  if (p) {
+    p.hidden = sc === null && !nf;
+    p.textContent = sc !== null ? n + " · par " + G.par + (nf ? "!!" : "") : nf ? "New fewest!!" : "";
+    p.classList.toggle("new", nf);
+  }
   const w = $("#wcn").closest(".wc");
   if (w) w.setAttribute("aria-label", sc === null ? "Moves by White" : "Move score " + sc + " percent: " + n + " moves, par " + G.par);
 }

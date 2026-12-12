@@ -38,6 +38,7 @@ export function showEnd(c){
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
   showRecords();   // Best / Fastest under Accuracy and Time (v5.1)
+  moveList();      // and a new fewest under Moves (v5.2)
   const nd = $("#end-nudge"); if (nd) nd.hidden = true;   // the account nudge only shows after sharing (v3.18)
 
   // Streak (no full stop at the end)

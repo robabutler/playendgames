@@ -329,15 +329,19 @@ def position_card(browser, url):
     # Progress (v4.6): Rook mate mastered, Pawn ending started, Two pawns never played (new)
     prog = json.dumps([{"position_id": "U1234567", "tries": 6, "wins": 4, "wins_in_row": 3},
                        {"position_id": "U1234568", "tries": 1, "wins": 0, "wins_in_row": 0}])
-    res = ('[{"day":"2026-12-01","tries":3,"wins":2,"best_score":92.2,"fastest_win_secs":64},'
-           '{"day":"' + today + '","tries":2,"wins":1,"best_score":81.4,"fastest_win_secs":95}]')
+    res = ('[{"day":"2026-12-01","tries":3,"wins":2,"best_score":92.2,"fastest_win_secs":64,"fewest_moves":1,"best_accuracy":100},'
+           '{"day":"' + today + '","tries":2,"wins":1,"best_score":81.4,"fastest_win_secs":95,"fewest_moves":3,"best_accuracy":71.6}]')
     def supabase(route):
         u = route.request.url
         if "/rest/v1/favourites" in u:
             if route.request.method == "DELETE": sent.append(("favourites DELETE", u.rsplit("=", 1)[1]))
             route.fulfill(status=200, content_type="application/json", body=fav)
         elif "/rest/v1/results" in u and "fastest_win_secs" in u:
-            route.fulfill(status=200, content_type="application/json", body=res)
+            rows = json.loads(res)
+            if "day=eq." in u:   # v5.2: the result screen's records ask for today's tries only
+                d = u.split("day=eq.", 1)[1].split("&", 1)[0]
+                rows = [r for r in rows if r["day"] == d]
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(rows))
         elif "/rest/v1/rpc/my_progress" in u:
             route.fulfill(status=200, content_type="application/json", body=prog)
         elif "/rest/v1/rpc/position_par" in u:   # v4.21: par 1 (mate in one)
@@ -411,13 +415,16 @@ def position_card(browser, url):
         record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
                "play: a win at a favourite sends its time", (tries[-1][:160] if tries else "nothing sent"))
         # v4.21: after a win with a par, the move score in place of the move count
-        record(page.inner_text("#wcn") == "100%" and page.inner_text("#wcp") == "1 · par 1",
+        record(page.inner_text("#wcn") == "100%" and page.inner_text("#wcp").rstrip("!") == "1 · par 1",   # "!!" from v5.2 when it is a new fewest
                "play: the result screen shows the move score against par (v4.21)", f"{page.inner_text('#wcn')} / {page.inner_text('#wcp')}")
-        # v5.1: your records at the position under Accuracy and Time: no earlier accuracy, so
-        # "Best 100%"; a win in a second or two beats the fastest earlier win (1:04), "New fastest!!"
-        recs = (page.inner_text("#acc-r") if page.is_visible("#acc-r") else "", page.inner_text("#clk-r") if page.is_visible("#clk-r") else "")
-        record(recs == ("Best 100%", "New fastest!!"),
-               "play: the result screen shows Best accuracy and New fastest!! (v5.1)", str(recs))
+        # v5.1, v5.2: your records at the position against today's earlier tries only (best accuracy
+        # 72%, fastest win 1:35, fewest moves 3; an earlier day had 100%, 1:04 and 1, which don't count):
+        # 100% is a new best, a win in a second or two a new fastest, mate in one a new fewest
+        recs = (page.inner_text("#acc-r") if page.is_visible("#acc-r") else "", page.inner_text("#clk-r") if page.is_visible("#clk-r") else "",
+                page.inner_text("#wcp"), page.get_attribute("#wcp", "class") or "")
+        tops = page.evaluate("['#endbox .wc .lb', '#endbox #acc .lb', '#endbox #clk-lb'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().top))")
+        record(recs == ("New best!!", "New fastest!!", "1 · par 1!!", "new") and len(set(tops)) == 1,
+               "play: result screen records against today's tries: New best!!, New fastest!!, 1 · par 1!!, labels lined up (v5.1, v5.2)", f"{recs}, label tops {tops}")
         page.screenshot(path=str(OUT / "result-records-phone.png"))
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
