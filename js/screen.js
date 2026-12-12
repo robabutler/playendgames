@@ -13,7 +13,8 @@ import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
-import { newFewest, showRecords } from "./records.js";   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
+import { newFewest, showRecords } from "./records.js";
+import { strength, updateTip } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -119,6 +120,7 @@ export function updateStatus(){
 // screen after a win with a known par, the move score instead ("94%"), with "17 · par 14" under it
 // (js/par.js)
 export function moveList(){
+  updateTip();   // the Tip button only before the first move (v5.5)
   const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = moveScore();
   $("#wcn").textContent = sc === null ? n : sc + "%";
   const p = $("#wcp");
@@ -211,7 +213,7 @@ export function plusRating(a){
   const takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  const level = PLUS_LEVEL[$("#lvl").value] || 0;
+  const level = PLUS_LEVEL[strength()] || 0;   // master for training positions (v5.5)
   const res = gameResult();
   // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;

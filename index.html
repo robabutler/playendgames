@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=5.4" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=5.5" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -59,7 +59,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=5.4">
+<link rel="stylesheet" href="style.css?v=5.5">
 </head>
 
 <body>
@@ -72,7 +72,7 @@
   <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
   </button>
-  <!-- My games (v5.4): top-left, opposite the account button; opens reports.html -->
+  <!-- My games (v5.5): top-left, opposite the account button; opens reports.html -->
   <a class="gear rep" id="st-rep" href="reports.html" aria-label="My games" title="My games">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg>
   </a>
@@ -137,7 +137,7 @@
         <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span><span id="wcp" hidden></span></div>   <!-- wcp: "17 · par 14" under the move score, result screen after a win (v4.21) -->
         <div id="acc"></div>  <!-- Accuracy, filled in by script -->
         <div class="ev"><span class="lb">Evaluation</span><span id="evn"></span></div>
-        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span><span id="clk-r" hidden></span></div>   <!-- clk-r: "Fastest 0:42" / "New fastest!!" (result screen, v5.4) -->
+        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span><span id="clk-r" hidden></span></div>   <!-- clk-r: "Fastest 0:42" / "New fastest!!" (result screen, v5.5) -->
       </div>
       <div id="tally" aria-label="Move ratings this game"></div>
       <!-- Key moments (v4.16, result screen only, in Show insights): up to 5 of your moves with a small
@@ -182,6 +182,8 @@
 
     <!-- Status line: "Your move", "Thinking…", results (under the board) -->
     <div id="status" aria-live="polite"></div>
+    <!-- Tip (v5.5): only before the first move, for a position with a tip (js/training.js); hidden until tapped -->
+    <div id="tipbar" hidden><button type="button" id="tip-b" aria-expanded="false" aria-controls="tip-t">Tip</button><p id="tip-t" hidden></p></div>
     <!-- Move-rating squares, one per move you make (same row as the share text) -->
     <div id="mrow" role="img" aria-label="Move ratings"></div>
 
@@ -486,7 +488,7 @@
     <p class="ab-lead">Load any position, play it out against the engine, and see how accurately you finished it.</p>
     <p class="ab-ver">Version <span id="ab-ver"></span></p>
     <p class="ab-ver">Engine <span id="ab-eng">starting…</span></p>  <!-- filled in from APP_VERSION in the script -->
-    <!-- How to play (v5.4): the same lead line and cards as the How to play screen (which still opens by
+    <!-- How to play (v5.5): the same lead line and cards as the How to play screen (which still opens by
          itself on a first visit), copied in here by js/controls.js so there's one copy to keep up to date -->
     <section class="ab-howto" aria-labelledby="about-how-t">
       <h3 id="about-how-t">How to play</h3>
@@ -599,7 +601,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=5.4"></script>
+<script src="chess.js?v=5.5"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -608,7 +610,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "5.4" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "5.5" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). Admins pick any
 // daily position there, future ones included; nothing is saved (tries, streak, day's best).
@@ -627,38 +629,40 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=5.4",
-    "./js/app.js": "./js/app.js?v=5.4",
-    "./js/dom.js": "./js/dom.js?v=5.4",
-    "./js/pieces.js": "./js/pieces.js?v=5.4",
-    "./js/positions.js": "./js/positions.js?v=5.4",
-    "./js/state.js": "./js/state.js?v=5.4",
-    "./js/screen.js": "./js/screen.js?v=5.4",
-    "./js/clock.js": "./js/clock.js?v=5.4",
-    "./js/moves.js": "./js/moves.js?v=5.4",
-    "./js/engine.js": "./js/engine.js?v=5.4",
-    "./js/analysis.js": "./js/analysis.js?v=5.4",
-    "./js/results.js": "./js/results.js?v=5.4",
-    "./js/storage.js": "./js/storage.js?v=5.4",
-    "./js/controls.js": "./js/controls.js?v=5.4",
-    "./js/startup.js": "./js/startup.js?v=5.4",
-    "./js/account.js": "./js/account.js?v=5.4",
-    "./js/cloud.js": "./js/cloud.js?v=5.4",
-    "./js/favourites.js": "./js/favourites.js?v=5.4",
-    "./js/testmode.js": "./js/testmode.js?v=5.4",
-    "./js/haptics.js": "./js/haptics.js?v=5.4",
-    "./js/admin.js": "./js/admin.js?v=5.4",
-    "./js/shared.js": "./js/shared.js?v=5.4",
-    "./js/poscard.js": "./js/poscard.js?v=5.4",
-    "./js/level.js": "./js/level.js?v=5.4",
-    "./js/gamelog.js": "./js/gamelog.js?v=5.4",
-    "./js/keymoments.js": "./js/keymoments.js?v=5.4",
-    "./js/tablebase.js": "./js/tablebase.js?v=5.4",
-    "./js/par.js": "./js/par.js?v=5.4",
-    "./js/records.js": "./js/records.js?v=5.4"
+    "./js/today.js": "./js/today.js?v=5.5",
+    "./js/app.js": "./js/app.js?v=5.5",
+    "./js/dom.js": "./js/dom.js?v=5.5",
+    "./js/pieces.js": "./js/pieces.js?v=5.5",
+    "./js/positions.js": "./js/positions.js?v=5.5",
+    "./js/state.js": "./js/state.js?v=5.5",
+    "./js/screen.js": "./js/screen.js?v=5.5",
+    "./js/clock.js": "./js/clock.js?v=5.5",
+    "./js/moves.js": "./js/moves.js?v=5.5",
+    "./js/engine.js": "./js/engine.js?v=5.5",
+    "./js/analysis.js": "./js/analysis.js?v=5.5",
+    "./js/results.js": "./js/results.js?v=5.5",
+    "./js/storage.js": "./js/storage.js?v=5.5",
+    "./js/controls.js": "./js/controls.js?v=5.5",
+    "./js/startup.js": "./js/startup.js?v=5.5",
+    "./js/account.js": "./js/account.js?v=5.5",
+    "./js/cloud.js": "./js/cloud.js?v=5.5",
+    "./js/favourites.js": "./js/favourites.js?v=5.5",
+    "./js/testmode.js": "./js/testmode.js?v=5.5",
+    "./js/haptics.js": "./js/haptics.js?v=5.5",
+    "./js/admin.js": "./js/admin.js?v=5.5",
+    "./js/shared.js": "./js/shared.js?v=5.5",
+    "./js/poscard.js": "./js/poscard.js?v=5.5",
+    "./js/level.js": "./js/level.js?v=5.5",
+    "./js/gamelog.js": "./js/gamelog.js?v=5.5",
+    "./js/keymoments.js": "./js/keymoments.js?v=5.5",
+    "./js/tablebase.js": "./js/tablebase.js?v=5.5",
+    "./js/par.js": "./js/par.js?v=5.5",
+    "./js/records.js": "./js/records.js?v=5.5",
+    "./js/training.js": "./js/training.js?v=5.5",
+    "./js/train-core.js": "./js/train-core.js?v=5.5"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=5.4"></script>
+<script type="module" src="./js/main.js?v=5.5"></script>
 </body>
 </html>

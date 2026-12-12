@@ -234,7 +234,7 @@ def play_throughs(browser, url):
               f"first card {first}, {n} boards")
         # v4.21: the Recommended tile comes next, outlined in green; signed out it's the Ladder mate
         rec = page.eval_on_selector_all("#pick-grid .pk", "els => els.slice(0, 2).map(e => e.id || (e.classList.contains('rec') ? 'rec:' + e.dataset.title : ''))")
-        check("My endgames: Recommended tile second, the Ladder mate when there are no favourites (v4.21)", rec == ["pick-edit", "rec:Ladder mate"], str(rec))
+        check("My endgames: Recommended tile second, the Ladder mate (a training position from v5.5) when signed out (v4.21)", rec == ["pick-edit", "rec:Training: Ladder mate"], str(rec))
         page.click("#pick-x"); page.wait_for_timeout(300)
         page.click("#st-play"); page.wait_for_timeout(500)   # back to the game screen for the next check
 
@@ -344,6 +344,10 @@ def position_card(browser, url):
             route.fulfill(status=200, content_type="application/json", body=json.dumps(rows))
         elif "/rest/v1/rpc/my_progress" in u:
             route.fulfill(status=200, content_type="application/json", body=prog)
+        elif "/rest/v1/rpc/my_recommended" in u:   # v5.5: the training position due today
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{
+                "id": "T1234567", "fen": "8/8/8/3k4/8/8/8/4K2Q w - - 0 1", "title": "Training: Queen mate", "theme": "Basic mates",
+                "tip": None, "difficulty": "beginner", "due_on": today, "is_new": True, "tries": 0, "wins": 0, "wins_in_row": 0, "best": None}]))
         elif "/rest/v1/rpc/position_par" in u:   # v4.21: par 1 (mate in one)
             route.fulfill(status=200, content_type="application/json", body="1")
         elif "/rest/v1/rpc/" in u:
@@ -361,12 +365,16 @@ def position_card(browser, url):
         if page.is_visible("#howto"):
             page.click("#howto-close"); page.wait_for_timeout(200)
         page.click("#st-alt"); page.wait_for_timeout(500)
-        # From v4.32 the Recommended tile has no level badge: the others keep theirs
+        # From v4.32 the Recommended tile has no level badge: the favourites keep theirs. From v5.5 the
+        # tile is the training position the database says is due (here new, "New: Basic mates")
+        page.wait_for_timeout(300)
         badges = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, e.classList.contains('rec'), e.querySelector('.lvl') ? e.querySelector('.lvl').innerText.trim().toLowerCase() : ''])")
-        want = {"U1234567": "master", "U1234568": "rating tonight", "U1234569": "not rated"}
-        record(len(badges) == 3 and all(b[2] == ("" if b[1] else want[b[0]]) for b in badges) and sum(b[1] for b in badges) == 1,
-               "my endgames: level badges on the tiles, none on Recommended (v4.5, v4.32)", str(badges))
-        rings = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
+        want = {"U1234567": "master", "U1234568": "rating tonight", "U1234569": "not rated", "T1234567": ""}
+        line = page.inner_text("#pick-grid .pk.rec .tm") if page.locator("#pick-grid .pk.rec").count() else ""
+        record(len(badges) == 4 and all(b[2] == want[b[0]] for b in badges) and [b[0] for b in badges if b[1]] == ["T1234567"]
+               and line == "New: Basic mates",
+               "my endgames: level badges on the favourites; the Recommended tile is the training position due, no badge (v4.5, v4.32, v5.5)", f"{badges}, line {line!r}")
+        rings = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
         record([r[0] for r in rings] == ["U1234567", "U1234568", "U1234569"]
                and [r[1] for r in rings] == ["prog st4", "prog st1", "prog st0"],
                "my endgames: progress rings; sorted by difficulty, not rated yet last (v4.14)", str(rings))
@@ -950,6 +958,58 @@ REPORT_WIN = """[Event "playendgames+ daily"]
 [PlusRating "99"]
 
 1. Kc5 {[%eval #29]} 1... Rc7+ {[%eval #29]} 2. Kd6 {[%eval #28]} 2... Rf7 3. d5 3... Rf6+ 4. Kc5 4... Rf5 5. Kc6 5... Rf2 6. Rc1 6... Kf7 7. d6 7... Ke8 8. Kc7 8... Rd2 9. Re1+ 9... Kf7 10. d7 10... Rc2+ 11. Kd8 11... Rc3 12. Rf1+ 12... Kg7 13. Rf5 13... Kg6 14. Rf4 14... Rc1 15. Ke7 15... Re1+ 16. Kd6 16... Ra1 17. d8=Q {[%eval #14]} 17... Rd1+ 18. Kc7 18... Rxd8 19. Kxd8 19... Kg5 20. Rf1 20... Kg4 21. Ke7 21... Kg5 22. Ke6 22... Kg4 23. Ke5 23... Kg3 24. Ke4 24... Kg2 25. Rf8 25... Kh1 26. Rg8 26... Kh2 27. Kf3 27... Kh1 28. Kf2 28... Kh2 29. Rh8# 1-0"""
+def training(browser, url):
+    """v5.5: the Recommended tile shows the training position the database says is due; playing it
+    from the tile is at master strength (whatever Settings says) and saved as played from the tile;
+    the Tip button shows before the first move and goes after it."""
+    name = "training"
+    import datetime as _dt, json
+    today = _dt.date.today().isoformat()
+    sent = []
+    page = open_page(browser, url, 390, 844)
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/my_recommended" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{
+                "id": "T7777777", "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", "title": "Training: Queen test", "theme": "Basic mates",
+                "tip": "Mate on the back rank", "difficulty": "beginner", "due_on": today, "is_new": False,
+                "tries": 2, "wins": 1, "wins_in_row": 1, "best": 71}])); return
+        if "/rest/v1/rpc/position_tip" in u:
+            route.fulfill(status=200, content_type="application/json", body='"Mate on the back rank"'); return
+        if "/rest/v1/rpc/record_try" in u:
+            sent.append(json.loads(route.request.post_data or "{}"))
+            route.fulfill(status=200, content_type="application/json", body="{}"); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
+        page.evaluate("() => { const l = document.querySelector('#lvl'); l.value = '1200'; l.dispatchEvent(new Event('change')); }")   # Settings: Beginner; training is still master
+        page.click("#st-alt"); page.wait_for_timeout(800)
+        tile = (page.inner_text("#pick-grid .pk.rec .nm"), page.inner_text("#pick-grid .pk.rec .tm"))
+        page.click("#pick-grid .pk.rec"); page.wait_for_timeout(900)
+        page.click("#pd-board .mb > i:nth-child(14)"); page.wait_for_timeout(1200)   # f7: the queen starts the game
+        tipbar = page.is_visible("#tipbar")
+        page.click("#tip-b"); page.wait_for_timeout(200)
+        tip = page.inner_text("#tip-t")
+        page.screenshot(path=str(OUT / "training-tip-phone.png"))
+        page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)   # Qf8 mate
+        after = page.is_visible("#tipbar")
+        for _ in range(60):
+            if sent: break
+            page.wait_for_timeout(500)
+        got = [(x.get("p_position_id"), x.get("p_strength"), x.get("p_result"), x.get("p_from_rec")) for x in sent]
+        record(tile == ("Training: Queen test", "Due today · best +rating 71") and tipbar and tip == "Mate on the back rank" and not after
+               and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
+               name + ": the tile shows the position due; tip before the first move; saved at master strength, from the tile (v5.5)",
+               f"tile {tile}, tip shown {tipbar} {tip!r}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
+    except Exception as e:
+        record(False, name + ": the tile, tip and saving (v5.5)", str(e))
+    page.close()
+
+
 def reports_page(browser, url):
     import json, datetime
     page_url = url.rsplit("/", 1)[0] + "/reports.html"
@@ -1198,6 +1258,7 @@ def main():
         delete_account(browser, new_url)
         profile_form(browser, new_url)
         reports_page(browser, new_url)
+        training(browser, new_url)
         sign_in_renews(browser, new_url)
         key_moments(browser, new_url)
         tablebase(browser, new_url)

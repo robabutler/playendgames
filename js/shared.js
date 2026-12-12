@@ -94,7 +94,7 @@ async function open(){
     if (!G.err) toBoard();
     return;
   }
-  if (!/^[DU]\d{7}$/.test(id)) { note("That shared link isn’t complete. Here’s today’s endgame instead."); return; }
+  if (!/^[DUT]\d{7}$/.test(id)) { note("That shared link isn’t complete. Here’s today’s endgame instead."); return; }
 
   if (TODAY.saved && id === TODAY.id) {   // today's position: play it as today's
     loadFen(TODAY.fen);

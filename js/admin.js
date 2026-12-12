@@ -43,6 +43,11 @@
      (over +1.5 for Black, from Stockfish and, with 7 or fewer pieces, the tablebase), the board
      is turned round and the colours swapped, so it becomes the same position with White to
      move and winning. Otherwise it is only switched to White to move, as for everyone else.
+   - Training positions (from v5.5): Set up a position also gets "New training position". A training
+     position (T code) has no date and is never a daily position; its title always starts
+     "Training: "; it has a theme (its group, e.g. "Rook endings: Lucena") and a tip. Its difficulty
+     comes from the nightly rating, so none is asked for. Any position can have a tip (shown to
+     players behind a tip button under the board before the first move).
    - Everything here builds its own markup and styles, so index.html only has the one line
      that loads js/testmode.js. */
 
@@ -56,6 +61,7 @@ import { tbSize, tbProbe, withTablebase } from "./tablebase.js";
 import { watchSolution } from "./results.js";
 
 const DIFFS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["master", "Master"], ["grandmaster", "Grandmaster"]];
+const isTraining = p => !!p && (!!p.training || /^T/.test(p.id || ""));   // v5.5
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 let ready = false, today = "", onSaved = () => {};
@@ -99,7 +105,7 @@ export function init(o){
 #adm .adm-msg{margin:0;font-size:.8rem;color:var(--muted)}
 #adm .adm-msg.bad{color:var(--err,#c62828);font-weight:600}
 #adm .req{color:var(--accent)}
-#ed-daily{margin-top:-4px}
+#ed-daily,#ed-train{margin-top:-4px}
 #ed-use{margin-bottom:4px}
 #ed-use[hidden]{display:none}
 #adm .adm-row .btn{flex:1 1 auto;height:38px;padding:0 10px;font-size:.85rem;white-space:nowrap}
@@ -156,6 +162,10 @@ export function init(o){
   const nb = document.createElement("button");
   nb.className = "st-btn st-alt"; nb.id = "ed-daily"; nb.type = "button"; nb.textContent = "New daily position";
   $("#ed-play").after(nb);
+  // …and "New training position" (v5.5): a T code, no date
+  const tb = document.createElement("button");
+  tb.className = "st-btn st-alt"; tb.id = "ed-train"; tb.type = "button"; tb.textContent = "New training position";
+  nb.after(tb);
   // Edit position (v3.22): "Use for D…" brings the edited pieces back to the form
   const ub = document.createElement("button");
   ub.className = "st-btn st-play"; ub.id = "ed-use"; ub.type = "button"; ub.hidden = true;
@@ -163,7 +173,7 @@ export function init(o){
   ub.addEventListener("click", usePieces);
   // Leaving the editor any other way ends editing this position's pieces
   document.addEventListener("click", e => {
-    if (e.target.closest("#ed-x, #ed-play, #ed-daily, #pick-edit")) setTimeout(stopEditing, 0);
+    if (e.target.closest("#ed-x, #ed-play, #ed-daily, #ed-train, #pick-edit")) setTimeout(stopEditing, 0);
   }, true);
   nb.addEventListener("click", () => {
     const fen = edFen(), pr = edProblem(fen);
@@ -172,6 +182,14 @@ export function init(o){
     if (G.err) { edMsg(G.err, true); return; }
     toBoard();
     showNew(G.chess.fen());
+  });
+  tb.addEventListener("click", () => {
+    const fen = edFen(), pr = edProblem(fen);
+    if (pr) { edMsg(pr, true); return; }
+    loadFen(fen);
+    if (G.err) { edMsg(G.err, true); return; }
+    toBoard();
+    showNew(G.chess.fen(), true);
   });
 
   edHooks.blackToMove = blackToMove;   // v4.23
@@ -207,9 +225,10 @@ function blackToMove(fen){
 
 /* ---------- show a position ---------- */
 export function showPosition(p){ current = Object.assign({}, p); draw(); loadRating(current.id); }
-function showNew(fen){
+function showNew(fen, training){
   const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
-  current = {new: true, fen, title: "", daily_date: null, difficulty: "", start_eval: null, source: "", notes: "", set_by_name: me};
+  current = {new: true, training: !!training, fen, title: "", daily_date: null, difficulty: "", start_eval: null, source: "",
+             notes: "", set_by_name: training ? "" : me, theme: "", tip: ""};
   draw();
   $("#adm").scrollIntoView({behavior: "smooth", block: "start"});
 }
@@ -219,8 +238,8 @@ function hide(){ current = null; stopEditing(); const b = $("#adm"); if (b) b.hi
 // Keep what's typed in the form, so it survives a trip to the editor
 function readForm(){
   const f = $("#adm-form"); if (!f || !current) return;
-  for (const k of ["title", "difficulty", "start_eval", "source", "notes", "set_by_name"]) current[k] = f[k].value;
-  if (!f.daily_date.disabled) current.daily_date = f.daily_date.value || null;
+  for (const k of ["title", "difficulty", "start_eval", "source", "notes", "set_by_name", "theme", "tip"]) if (f[k]) current[k] = f[k].value;
+  if (f.daily_date && !f.daily_date.disabled) current.daily_date = f.daily_date.value || null;
 }
 export function stopEditing(){ const u = $("#ed-use"); if (u) u.hidden = true; }
 function editPieces(){
@@ -271,17 +290,20 @@ function draw(){
   const b = $("#adm"), p = current;
   if (!b || !p) return;
   const isNew = !!p.new;
+  const tr = isTraining(p);   // a training position (v5.5)
   const used = !isNew && p.daily_date && p.daily_date <= today;   // already been a daily position: date fixed
   const myId = (() => { try { return JSON.parse(localStorage.getItem("pe-auth")).id; } catch (e) { return ""; } })();
   const by = !p.created_by ? "–" : p.created_by === myId ? "You" : "Another account (" + p.created_by.slice(0, 8) + "…)";
   b.innerHTML = `
-    <h3>${isNew ? "New daily position" : esc(p.id) + " · " + esc(p.title || "")}</h3>
-    <p class="adm-sub">${isNew ? "Fill in the details and save to give it a D code. The date can be picked later." : "Admin: change the details and save. Nothing you play here is saved."}</p>
+    <h3>${isNew ? (tr ? "New training position" : "New daily position") : esc(p.id) + " · " + esc(p.title || "")}</h3>
+    <p class="adm-sub">${isNew ? (tr ? "Fill in the details and save to give it a T code. It’s rated tonight, then recommended to players in order of difficulty." : "Fill in the details and save to give it a D code. The date can be picked later.") : "Admin: change the details and save. Nothing you play here is saved."}</p>
     <form id="adm-form" novalidate>
       <div class="adm-grid">
-        <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="Blank: made from the pieces">
-          <span class="adm-hint">Once it has a date, the title is set from it: “Daily endgame Fri 11 Dec 2026” (v4.29).</span></label>
-        <div class="adm-lab"><span id="adm-dlab">Date${used ? " (already used, can’t change)" : ""}</span>
+        <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="${tr ? "e.g. Lucena position (“Training: ” is added)" : "Blank: made from the pieces"}">
+          <span class="adm-hint">${tr ? "Every training position’s title starts “Training: ”." : "Once it has a date, the title is set from it: “Daily endgame Fri 11 Dec 2026” (v4.29)."}</span></label>
+        ${tr ? `<label class="wide">Theme <input name="theme" maxlength="60" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"></label>` : ""}
+        <label class="wide">Tip <textarea name="tip" maxlength="280" placeholder="Shown to players behind a tip button under the board, before the first move. Blank: no tip.">${esc(p.tip)}</textarea></label>
+        ${tr ? "" : `<div class="adm-lab"><span id="adm-dlab">Date${used ? " (already used, can’t change)" : ""}</span>
           <span class="adm-date">
             <button type="button" class="adm-dbtn" id="adm-date" aria-labelledby="adm-dlab adm-date" aria-haspopup="dialog" aria-expanded="false" ${used ? "disabled" : ""}></button>
             <input type="hidden" name="daily_date" value="${esc(p.daily_date || "")}" ${used ? "disabled" : ""}>
@@ -295,7 +317,7 @@ function draw(){
         <label>Start evaluation
           <span class="adm-ev"><input name="start_eval" type="number" step="0.01" inputmode="decimal" value="${p.start_eval == null ? "" : esc(p.start_eval)}" placeholder="e.g. 2.1">
           <button class="btn" type="button" id="adm-ev">From board</button></span></label>
-        <label>Set up by <input name="set_by_name" maxlength="40" value="${esc(p.set_by_name)}" placeholder="First name"></label>
+        <label>Set up by <input name="set_by_name" maxlength="40" value="${esc(p.set_by_name)}" placeholder="First name"></label>`}
         <label class="wide">Source <input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. From a game Kasparov won (shown instead of Set up by)"></label>
         <label class="wide">Notes <textarea name="notes" maxlength="1000" placeholder="Only admins see these">${esc(p.notes)}</textarea></label>
       </div>
@@ -311,6 +333,7 @@ function draw(){
       <dt>FEN</dt><dd>${esc(p.fen)}${p.fenChanged ? ` <span class="adm-new">(new pieces, not saved yet)</span>` : ""} <button class="btn" type="button" id="adm-copy" style="padding:3px 8px;font-size:.75rem">Copy</button></dd>
       ${isNew ? "" : `
       <dt>FEN key</dt><dd>${esc(p.fen_key || "–")}</dd>
+      ${tr ? `<dt>Theme</dt><dd>${esc(p.theme || "–")}</dd>` : ""}
       <dt>Material</dt><dd>${esc(p.material || "–")}</dd>
       <dt>Category</dt><dd>${esc(p.endgame_category || "–")}</dd>
       <dt>Date</dt><dd>${p.daily_date ? esc(nice(p.daily_date)) + (p.daily_date === today ? " (today)" : "") : "No date yet"}</dd>
@@ -324,6 +347,7 @@ function draw(){
   tell();
 
   $("#adm-form").addEventListener("submit", e => { e.preventDefault(); save(); });
+  if (!tr) {
   dateText();
   $("#adm-date").addEventListener("click", e => { e.preventDefault(); $("#adm-cal").hidden ? openCal() : closeCal(); });
   $("#adm-ev").addEventListener("click", () => {
@@ -332,6 +356,7 @@ function draw(){
     if (/^[+-]?\d/.test(t) && !isNaN(n)) $("#adm-form").start_eval.value = n;
     else say("No evaluation on the board yet (or it’s a mate).", true);
   });
+  }
   $("#adm-copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(p.fen); $("#adm-copy").textContent = "Copied"; }
     catch (e) { $("#adm-copy").textContent = "Couldn’t copy"; }
@@ -414,17 +439,18 @@ function say(t, bad){ const m = $("#adm-msg"); if (m) { m.textContent = t; m.cla
 let saving = false;
 async function save(){
   if (saving || !current) return;
-  const f = $("#adm-form"), isNew = !!current.new;
-  if (!f.difficulty.value) { say("Choose a difficulty.", true); f.difficulty.focus(); return; }
-  const ev = f.start_eval.value.trim();
+  const f = $("#adm-form"), isNew = !!current.new, tr = isTraining(current);
+  if (!tr && !f.difficulty.value) { say("Choose a difficulty.", true); f.difficulty.focus(); return; }
+  const ev = tr ? "" : f.start_eval.value.trim();
   if (ev !== "" && isNaN(+ev)) { say("Start evaluation should be a number, e.g. 2.1", true); f.start_eval.focus(); return; }
-  const date = f.daily_date.disabled ? (current.daily_date || null) : (f.daily_date.value || null);
+  const date = tr ? null : f.daily_date.disabled ? (current.daily_date || null) : (f.daily_date.value || null);
   const body = {
     p_id: isNew ? null : current.id,
     p_fen: isNew || current.fenChanged ? current.fen : null,   // new pieces from Edit position (v3.22)
-    p_title: f.title.value, p_daily_date: date, p_difficulty: f.difficulty.value,
+    p_title: f.title.value, p_daily_date: date, p_difficulty: tr ? null : f.difficulty.value,
     p_start_eval: ev === "" ? null : +ev,
-    p_source: f.source.value, p_notes: f.notes.value, p_set_by_name: f.set_by_name.value
+    p_source: f.source.value, p_notes: f.notes.value, p_set_by_name: tr ? null : f.set_by_name.value,
+    p_kind: tr ? "training" : "daily", p_theme: tr ? f.theme.value : null, p_tip: f.tip.value   // v5.5
   };
   saving = true; say("Saving…");
   try {
@@ -445,7 +471,7 @@ async function save(){
 /* ---------- the buttons at the top of admin.html (from v4.7) ---------- */
 export function act(a){
   if (a === "save") { if (current) save(); return; }
-  if (a === "edit") { if (current && !$("#adm-form").daily_date.disabled) editPieces(); return; }
+  if (a === "edit") { const dd = $("#adm-form") && $("#adm-form").daily_date; if (current && !(dd && dd.disabled)) editPieces(); return; }
   if (a === "play") { playIt(); return; }
   if (a === "solution") { solution(); return; }
   if (a === "confirm") { confirmIt(); return; }
@@ -473,7 +499,7 @@ async function confirmIt(){
 function unsaved(a, row){
   if (a.fenChanged) return true;
   const n = v => v == null ? "" : String(v);
-  return ["title", "difficulty", "source", "notes", "set_by_name", "daily_date"].some(k => n(a[k]) !== n(row[k]))
+  return ["title", "difficulty", "source", "notes", "set_by_name", "daily_date", "theme", "tip"].some(k => n(a[k]) !== n(row[k]))
     || (n(a.start_eval) === "" ? "" : +a.start_eval) !== (n(row.start_eval) === "" ? "" : +row.start_eval);
 }
 async function deleteIt(){

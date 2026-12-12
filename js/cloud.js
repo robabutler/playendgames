@@ -39,6 +39,7 @@ import { dayKey, readAttempts, readLocalStreak, triesAtLeast } from "./storage.j
 import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
+import { fromTile, isTrainingId, refreshRecommended, strength } from "./training.js";   // v5.5
 
 // The code of the position being played (null if none), and the day its tries count for
 const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
@@ -68,11 +69,12 @@ export function saveTry(resigned){
   const base = {
     p_day: dayFor(id),
     p_position_id: id,
-    p_strength: $("#lvl").value,
+    p_strength: strength(),   // master for training positions (v5.5)
     p_takebacks: Math.max(0, Math.min(3, 3 - G.undos)),
     p_mistakes: (G.rated || []).filter(r => r.cls === "mist").length,
     p_blunders: (G.rated || []).filter(r => r.cls === "blun").length,
-    p_moves: whiteMoves()
+    p_moves: whiteMoves(),
+    p_from_rec: fromTile()   // v5.5: played straight from the Recommended tile
   };
   if (resigned) {
     // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
@@ -123,14 +125,18 @@ async function send(t){
         // A database from before v4.16 has no p_game, from before v4.2 no p_moves, and from
         // before v3.19 no p_seconds: if the try is refused, send it again without them, newest first
         let body = item;
-        for (const drop of [null, "p_game", "p_moves", "p_seconds"]) {
+        for (const drop of [null, "p_from_rec", "p_game", "p_moves", "p_seconds"]) {
           if (drop) {
             if (!(drop in body)) continue;
             const {[drop]: _, ...rest0} = body; body = rest0;
           }
-          try { await rest("rpc/record_try", {method: "POST", body}); break; }
+          try {
+            await rest("rpc/record_try", {method: "POST", body});
+            if (isTrainingId(body.p_position_id)) refreshRecommended();   // its due day moved on: the next one for the tile (v5.5)
+            break;
+          }
           catch (e) {
-            const older = (e.status === 404 || e.status === 400) && ("p_game" in body || "p_moves" in body || "p_seconds" in body);
+            const older = (e.status === 404 || e.status === 400) && ("p_from_rec" in body || "p_game" in body || "p_moves" in body || "p_seconds" in body);
             if (!older) throw e;
           }
         }
