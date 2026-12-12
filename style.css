@@ -104,7 +104,7 @@
 /* =====================================================================
    2. PAGE BASICS AND LAYOUT
    ===================================================================== */
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);touch-action:manipulation}   /* v4.33: no double-tap zoom on iPhone (tapping a button twice quickly zoomed the page in, e.g. the My games step buttons); pinch zoom still works */
 /* While screens flip: a shade darker than the page behind the turning page (so its edge shows),
    page fills the screen and turns about its centre */
 html.flipping{background:color-mix(in srgb,var(--bg) 85%,#000);overflow:hidden}
