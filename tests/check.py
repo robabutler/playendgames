@@ -819,7 +819,7 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         watching = g.locator("body").evaluate("() => PE.G.watch === true")
         plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
         record(watching and plies >= 2, "admin: Solution plays both sides", f"{plies} moves played in 4.5 s")
-        # Confirm, Next day and Delete (v4.7)
+        # Confirm, Next to confirm (v5.6) and Delete (v4.7)
         page.locator("#t-conf").click(); page.wait_for_timeout(1200)
         filled = page.locator("#t-conf").evaluate("b => b.classList.contains('on')")
         record("admin_confirm_position" in calls and filled and page.locator("#t-count").inner_text() == "1",
@@ -830,7 +830,7 @@ def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
         asked = page.locator("#ask").is_visible() and "admin_delete_position" not in calls
         page.locator("#ask-yes").click(); page.wait_for_timeout(1500)
         record("D1000003" in nxt and asked and "admin_delete_position" in calls and "Deleted D1000003" in page.locator("#info").inner_text(),
-               "admin: Next day, then Delete asks first and deletes", f"next {nxt!r}, asked {asked}, info {page.locator('#info').inner_text()[:60]!r}")
+               "admin: Next to confirm (v5.6; Next day before), then Delete asks first and deletes", f"next {nxt!r}, asked {asked}, info {page.locator('#info').inner_text()[:60]!r}")
         # v4.23: a pasted Black-to-move FEN where Black is winning is turned round, colours swapped
         g.locator("body").evaluate("() => document.querySelector('#edit').classList.add('show')")
         g.locator("#ed-fen").fill("4k3/8/8/8/8/8/3q4/K7 b - - 0 1"); g.locator("#ed-load").click()
