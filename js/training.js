@@ -84,10 +84,10 @@ export function initTraining(){
   };
   const b = $("#tip-b");
   if (b) {
-    b.innerHTML = BULB + "<span>Tip</span>";
-    b.addEventListener("click", () => {
-      const t = $("#tip-t"), open = t.hidden;
-      t.hidden = !open; b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.innerHTML = BULB + "<span>Show tip</span>";
+    b.addEventListener("click", () => {   // v5.9: the tip takes the button's place
+      b.hidden = true;
+      const t = $("#tip-t"); t.hidden = false;
     });
   }
   const onLoad = G.onLoad;

@@ -23,12 +23,13 @@ export const strength = () => isTraining() ? "2200" : $("#lvl").value;
 export function playingFromTile(fen){ G.fromRec = key(fen); }
 export const fromTile = () => !!G.fromRec && G.fromRec === key(G.fen0);
 
-// The Tip button: only before the first move, and only when the position has a tip
+// The Show tip button: only before the first move, and only when the position has a tip.
+// Tapping it shows the tip in its place (v5.9: the button goes; the tip stays until the first move)
 export function updateTip(){
   const bar = $("#tipbar");
   if (!bar) return;
   const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch;
   bar.hidden = !(G.tip && before);
-  if (bar.hidden) { $("#tip-t").hidden = true; $("#tip-b").setAttribute("aria-expanded", "false"); }
+  if (bar.hidden) { $("#tip-t").hidden = true; $("#tip-b").hidden = false; }   // ready for the next game
   else $("#tip-t").textContent = G.tip;
 }
