@@ -42,6 +42,8 @@
   --lv2:#B4CBE3;--lv2ink:#1C4266;                   /* Intermediate: pale blue */
   --lv3:#5F86AE;--lv3ink:#fff;                      /* Master: mid blue */
   --lv4:#24507A;--lv4ink:#fff;                      /* Grandmaster: the accent */
+  /* Green (v4.31): the Recommended tile and the + on Set up a position */
+  --green:#2E7D4F;--ongreen:#fff;--greentint:rgba(46,125,79,.09);
   --dot:rgba(27,39,51,.38);     /* legal-move dots and capture rings */
   --sq:min(11.5vw,64px);        /* size of one board square */
   color-scheme:light;
@@ -58,6 +60,7 @@
     --light:#8CA3B9;--dark:#3D5870;--accent:#7FA8D6;--onaccent:#0B1419;--err:#FF8A80;
     --last:rgba(232,196,60,.45);--lastb:rgba(240,222,120,.24);--dot:rgba(10,16,22,.45);color-scheme:dark;
     --lv1:transparent;--lv1ink:#A9C4E2;--lv1line:#4F6E8E;--lv2:#2E4A66;--lv2ink:#D6E4F2;--lv3:#4D79A8;--lv3ink:#fff;--lv4:#7FA8D6;--lv4ink:#0B1419;
+    --green:#6CC593;--ongreen:#0B1419;--greentint:rgba(108,197,147,.10);
   }
 }
 /* Dark mode can also be forced with <html data-theme="dark"> */
@@ -66,6 +69,7 @@
   --light:#8CA3B9;--dark:#3D5870;--accent:#7FA8D6;--onaccent:#0B1419;--err:#FF8A80;
   --last:rgba(232,196,60,.45);--lastb:rgba(240,222,120,.24);--dot:rgba(10,16,22,.45);color-scheme:dark;
   --lv1:transparent;--lv1ink:#A9C4E2;--lv1line:#4F6E8E;--lv2:#2E4A66;--lv2ink:#D6E4F2;--lv3:#4D79A8;--lv3ink:#fff;--lv4:#7FA8D6;--lv4ink:#0B1419;
+    --green:#6CC593;--ongreen:#0B1419;--greentint:rgba(108,197,147,.10);
 }
 
 /* Board colour choices (Options > Board colours), set as <html data-board="…">.
@@ -524,8 +528,8 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pick-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 /* Recommended tile (v4.21): after Set up a position, outlined in green with a "Recommended" pill,
    as a taken-back move is outlined in coral in the key moments */
-.pk.rec{border:1.5px solid #2E7D4F;background:rgba(46,125,79,.09)}
-.pk .rec-l{align-self:flex-start;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:#2E7D4F;color:#fff}
+.pk.rec{border:1.5px solid var(--green);background:var(--greentint)}
+.pk .rec-l,.pk .own-l{align-self:flex-start;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:var(--green);color:var(--ongreen)}
 .pk{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
 .pk:hover{border-color:var(--accent)}
 .pk .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:4px;overflow:hidden}
@@ -544,7 +548,11 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk.editing .pe-row .pe-save{background:var(--accent);border-color:var(--accent);color:#fff}
 .pk.editing .pe-err{margin:0;font-size:.75rem;color:var(--muted)}
 .pk .tm{font-size:.78rem;color:var(--muted)}
-.pk.own{align-items:center;justify-content:center;min-height:120px;border-style:dashed;text-align:center}
+/* Set up a position (v4.31): a faded board with a green + on it, under a "Create" pill */
+.pk .own-b{position:relative;display:block}
+.pk .own-b::after{content:"";position:absolute;inset:0;border-radius:4px;background:color-mix(in srgb,var(--panel) 62%,transparent)}
+.pk .own-plus{position:absolute;left:50%;top:50%;z-index:1;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.pk.own:hover .own-plus{transform:scale(1.06)}
 .pk[data-id]{-webkit-tap-highlight-color:transparent}
 /* Level badge on each tile (v4.5), smaller than the result screen's; "Rating tonight" / "Not rated" dashed and grey */
 .pk .lvl{align-self:flex-start;font-size:10px;padding:5px 8px 4px;margin:0}
