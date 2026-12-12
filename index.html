@@ -72,7 +72,7 @@
   <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
   </button>
-  <!-- My games (v5.6): top-left, opposite the account button; opens reports.html -->
+  <!-- My games (v4.32): top-left, opposite the account button; opens reports.html -->
   <a class="gear rep" id="st-rep" href="reports.html" aria-label="My games" title="My games">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg>
   </a>
@@ -121,7 +121,7 @@
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg>
         </button>
         <button class="gear" id="home" type="button" aria-label="Home" title="Home">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.6h3V20H18V9.5"/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
         </button>
       </span>
       <p class="favmsg" id="favmsg" role="status" aria-live="polite" hidden></p>   <!-- "Added to favourites" etc., floats under the heart -->
@@ -137,7 +137,7 @@
         <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span><span id="wcp" hidden></span></div>   <!-- wcp: "17 · par 14" under the move score, result screen after a win (v4.21) -->
         <div id="acc"></div>  <!-- Accuracy, filled in by script -->
         <div class="ev"><span class="lb">Evaluation</span><span id="evn"></span></div>
-        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span><span id="clk-r" hidden></span></div>   <!-- clk-r: "Fastest 0:42" / "New fastest!!" (result screen, v5.6) -->
+        <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span><span id="clk-r" hidden></span></div>   <!-- clk-r: "Fastest 0:42" / "New fastest!!" (result screen, v5.1) -->
       </div>
       <div id="tally" aria-label="Move ratings this game"></div>
       <!-- Key moments (v4.16, result screen only, in Show insights): up to 5 of your moves with a small
@@ -200,7 +200,7 @@
      ===================================================================== -->
 <div id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-t">
   <button class="gear ab-x" id="pick-x" type="button" aria-label="Home" title="Home">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.6h3V20H18V9.5"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <h2 id="pick-t">My endgames</h2>
@@ -237,7 +237,7 @@
     <div class="pd-board" id="pd-board"></div>   <!-- the board, drawn by js/poscard.js -->
     <p class="pd-tip pd-fade" id="pd-tip">Tap a white piece to play</p>   <!-- how to start the game, as there is no Play button (v4.19) -->
     <!-- Share (v4.18, Play before): a short invitation and the position's link. To play, tap one of White's pieces. -->
-    <button class="st-btn st-play pd-fade" id="pd-share" type="button" aria-label="Share this position">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.6" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>
+    <button class="st-btn st-play pd-fade" id="pd-share" type="button" aria-label="Share this position">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>
   </div>
 </div>
 
@@ -277,7 +277,7 @@
 <div id="settings" role="dialog" aria-modal="true" aria-labelledby="set-t">
   <!-- Home, pinned to the top-right corner -->
   <button class="gear ab-x" id="set-x" type="button" aria-label="Home" title="Home">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.6h3V20H18V9.5"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
@@ -414,7 +414,7 @@
   <span class="end-fav" id="end-fav"></span>
   <!-- Home (top-right): back to the start screen -->
   <button class="gear ab-x" id="end-home" type="button" aria-label="Home" title="Home">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.6h3V20H18V9.5"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
@@ -425,7 +425,7 @@
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
     <p id="ende"></p>       <!-- streak line (no full stop) -->
     <div class="row">
-      <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.6" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
+      <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result">Share <svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></button>  <!-- main action: "Share" with the share icon -->
       <!-- After sharing, signed out (from v3.18): a nudge to create an account. At most once a day
            ("pe-nudge"); "Create account" opens the Account box in Settings. -->
       <div class="end-nudge" id="end-nudge" role="status" hidden>
@@ -479,7 +479,7 @@
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="about-t">
   <!-- Home, pinned to the top-right corner while the page scrolls -->
   <button class="gear ab-x" id="about-x" type="button" aria-label="Home" title="Home">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.6h3V20H18V9.5"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
