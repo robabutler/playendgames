@@ -104,7 +104,10 @@
 /* =====================================================================
    2. PAGE BASICS AND LAYOUT
    ===================================================================== */
-html{scroll-padding-top:env(safe-area-inset-top,0px);touch-action:manipulation}   /* v4.33: no double-tap zoom on iPhone (tapping a button twice quickly zoomed the page in, e.g. the My games step buttons); pinch zoom still works */
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+/* No double-tap zoom on iPhone (v4.33, v4.34): two quick taps anywhere (a button, the board, the page) zoomed the page in.
+   On html alone (v4.33) Safari still zoomed, so it is on every element; pinch zoom still works. */
+*,*::before,*::after{touch-action:manipulation}
 /* While screens flip: a shade darker than the page behind the turning page (so its edge shows),
    page fills the screen and turns about its centre */
 html.flipping{background:color-mix(in srgb,var(--bg) 85%,#000);overflow:hidden}

@@ -15,7 +15,7 @@
    This page doesn't load the game's code (js/main.js), only the pieces (js/pieces.js) and
    chess.js, so its sign-in handling is a small copy of js/account.js's session() and rest().
    ===================================================================== */
-import { PIMG } from "./pieces.js?v=4.33";
+import { PIMG } from "./pieces.js?v=4.34";
 
 const $ = s => document.querySelector(s);
 const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
