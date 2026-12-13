@@ -243,14 +243,16 @@ function fitPicker(){
 /* ---------- My level (v4.35) ---------- */
 // One row per level (always all four), then "Not rated" if any game has no level, then Total
 const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
+// v5.14: a level with games gets a blue + (the whole row taps), opening the endgames played at that level
 function drawLevels(shown){
-  const row = (label, list) => {
-    const n = list.length, won = list.filter(g => g.kind === "win").length;
-    return `<tr><td>${label}</td><td${n ? "" : ' class="none"'}>${n}</td><td${n ? "" : ' class="none"'}>${won}</td><td class="${n ? "pc" : "none"}">${pct(won, n)}</td></tr>`;
+  const row = (label, list, lv, name) => {
+    const n = list.length, won = list.filter(g => g.kind === "win").length, go = n && lv;
+    return `<tr${go ? ` class="lt-go" data-href="#lv=${lv}"` : ""}><td>${label}</td><td${n ? "" : ' class="none"'}>${n}</td><td${n ? "" : ' class="none"'}>${won}</td><td class="${n ? "pc" : "none"}">${pct(won, n)}</td>`
+      + `<td class="go-c">${go ? `<button type="button" aria-label="${esc(name)}: see the endgames">${INFO}</button>` : ""}</td></tr>`;
   };
-  const rows = Object.keys(LEVELS).map(lv => row(lvlPill(lv), shown.filter(g => g.level === lv)));
+  const rows = Object.keys(LEVELS).map(lv => row(lvlPill(lv), shown.filter(g => g.level === lv), lv, LEVELS[lv]));
   const unrated = shown.filter(g => !g.level);
-  if (unrated.length) rows.push(row("Not rated", unrated));
+  if (unrated.length) rows.push(row("Not rated", unrated, "none", "Not rated"));
   $("#lt-body").innerHTML = rows.join("");
   $("#lt-foot").innerHTML = row("Total", shown);
 }
@@ -423,15 +425,83 @@ function flipHome(e){
 }
 // Back from the start screen with the browser's back button: the page may come back as it was left, turned away
 window.addEventListener("pageshow", () => { const m = $("main.rp"); if (m) { m.getAnimations().forEach(a => a.cancel()); m.style.transformOrigin = ""; } flipping = false; });
+/* ---------- one level, one endgame (v5.14) ---------- */
+// The same position: its code, or its starting position for one with no code (as backFromGame)
+const posKey = x => x.id && /^[DUT]\d{7}$/.test(x.id) ? x.id : (x.fen || "").split(" ").slice(0, 2).join(" ");
+// The kind before an endgame's name, as on the game screen (js/gametitle.js): calendar, target, pencil
+const KIND = {
+  D: ["Daily", '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/><rect x="8" y="14" width="3" height="3" rx=".5"/>'],
+  T: ["Training", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'],
+  U: ["Set up by a player", '<path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>']
+};
+const kindSvg = id => {
+  const [label, d] = KIND[/^[DT]/.test(id || "") ? id[0] : "U"];
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}">${d}</svg>`;
+};
+// The report's period (Today, Week, Month, All, stepped back or not), as the lists above
+function inPeriod(){
+  const p = period(view.span, view.back);
+  return {p, list: p.f ? games.filter(g => g.at >= p.f && g.at < p.to) : games};
+}
+const periodWords = p => view.span === "all" ? "All time" : (view.span === "day" && view.back === 0 ? "Today · " : "") + p.label;
+// lv: a level (or "none" for games with no level); e: null for the level's endgames, or one endgame's key
+function drawDrill(lv, e){
+  const {p, list} = inPeriod();
+  const atLevel = list.filter(g => lv === "none" ? !g.level : g.level === lv);
+  const lvName = lv === "none" ? "Not rated" : LEVELS[lv] || "Level";
+  const won = l => l.filter(g => g.kind === "win").length;
+  if (e === null) {   // the endgames played at this level, most played first, with Played, Won, % won and a +
+    const by = new Map();
+    atLevel.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, title: g.title, games: []}); by.get(k).games.push(g); });
+    const ends = [...by.values()].sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
+    $("#dr-t .dk").innerHTML = "";
+    $("#dr-t .ht").textContent = lvName;
+    $("#dr-sub").textContent = periodWords(p) + " · " + (atLevel.length === 1 ? "1 game" : atLevel.length + " games")
+      + " · " + (ends.length === 1 ? "1 endgame" : ends.length + " endgames");
+    const row = x => `<tr class="lt-go" data-href="#lv=${lv}&e=${encodeURIComponent(x.k)}"><td class="en"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
+      + `<td>${x.games.length}</td><td>${won(x.games)}</td><td class="pc">${pct(won(x.games), x.games.length)}</td>`
+      + `<td class="go-c"><button type="button" aria-label="${esc(x.title)}: see the games">${INFO}</button></td></tr>`;
+    $("#dr-body").innerHTML = ends.length
+      ? `<table class="lt" aria-label="${esc(lvName)} endgames"><thead><tr><th scope="col">Endgame</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Games</span></th></tr></thead>`
+        + `<tbody>${ends.map(row).join("")}</tbody>`
+        + `<tfoot><tr><td>Total</td><td>${atLevel.length}</td><td>${won(atLevel)}</td><td>${pct(won(atLevel), atLevel.length)}</td><td class="go-c"></td></tr></tfoot></table>`
+        + `<p class="lt-note">Most played first. Draws and resignations count as played, not won.</p>`
+      : `<p class="empty">No games at this level in this period.</p>`;
+    return;
+  }
+  const mine = atLevel.filter(g => posKey(g) === e);   // the games at one endgame, in My games' format
+  const first = mine[0], n = k => mine.filter(g => g.kind === k).length;
+  $("#dr-t .dk").innerHTML = first ? kindSvg(first.id) : "";
+  $("#dr-t .ht").textContent = first ? first.title : "Endgame";
+  $("#dr-sub").textContent = lvName + " · " + periodWords(p) + " · " + (mine.length === 1 ? "1 game" : mine.length + " games");
+  $("#dr-body").innerHTML = `<div class="sum">`
+    + `<div class="chip"><span class="ic win">${ICON.win}</span><div class="n">${n("win")}</div><div class="l">Won</div></div>`
+    + `<div class="chip"><span class="ic draw">${ICON.draw}</span><div class="n">${n("draw")}</div><div class="l">Drawn</div></div>`
+    + `<div class="chip"><span class="ic loss">${ICON.loss}</span><div class="n">${n("loss")}</div><div class="l">Lost</div></div></div>`
+    + `<div class="list" id="dr-list">${mine.length ? mine.map(g => rowHtml(g, view.span !== "day", false)).join("") : `<p class="empty">No games in this period.</p>`}</div>`;
+}
+
 function closeGame(){
   stop();
-  $("#game-v").hidden = true; $("#list-v").hidden = false;
+  $("#game-v").hidden = true; $("#drill-v").hidden = true; $("#list-v").hidden = false;
 }
+const viewNow = () => !$("#game-v").hidden ? "game" : !$("#drill-v").hidden ? "drill:" + ($("#drill-v").dataset.at || "") : "list";
 function route(){
-  const m = /^#g=(.+)$/.exec(location.hash);
-  const toGame = !!m, inGame = !$("#game-v").hidden;
-  const go = () => { if (m) openGame(decodeURIComponent(m[1])); else closeGame(); };
-  if (toGame !== inGame && routed) flip(go); else go();   // list ↔ game: the card turns (v5.3)
+  const m = /^#g=(.+)$/.exec(location.hash), d = /^#lv=([a-z]+)(?:&e=(.+))?$/.exec(location.hash);
+  const to = m ? "game" : d ? "drill:" + location.hash : "list";
+  const go = () => {
+    if (m) { $("#drill-v").hidden = true; openGame(decodeURIComponent(m[1])); return; }
+    if (d) {   // v5.14: a level's endgames, or an endgame's games
+      stop();
+      $("#game-v").hidden = true; $("#list-v").hidden = true; $("#drill-v").hidden = false;
+      $("#drill-v").dataset.at = location.hash;
+      drawDrill(d[1], d[2] === undefined ? null : decodeURIComponent(d[2]));
+      window.scrollTo(0, 0);
+      return;
+    }
+    closeGame();
+  };
+  if (to !== viewNow() && routed) flip(go); else go();   // each change of screen turns the card (v5.3; the level lists from v5.14)
   routed = true;
 }
 let routed = false;   // the first route (opening the page at a game) doesn't turn
@@ -449,6 +519,13 @@ $("#rp-list").addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b) return;
   location.hash = "g=" + encodeURIComponent(b.dataset.key);
 });
+// v5.14: a level's row (or its +) opens its endgames; an endgame's opens its games; a game opens it
+$("#level-r").addEventListener("click", e => { const r = e.target.closest("tr.lt-go"); if (r) location.hash = r.dataset.href.slice(1); });
+$("#dr-body").addEventListener("click", e => {
+  const r = e.target.closest("tr.lt-go"); if (r) { location.hash = r.dataset.href.slice(1); return; }
+  const b = e.target.closest(".row"); if (b) location.hash = "g=" + encodeURIComponent(b.dataset.key);
+});
+$("#dr-back").addEventListener("click", () => { if (/^#lv=/.test(location.hash) && history.length > 1) history.back(); else location.hash = ""; });
 // Another game at the same position, from the list under a game (v5.3): replaces the one showing
 $("#g-hist").addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b || b.getAttribute("aria-current") === "true") return;
