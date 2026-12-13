@@ -475,9 +475,14 @@ $("#ed-play").addEventListener("click", () => {
    and show the start screen. Set up a position has a back arrow instead (back to My endgames);
    How to play keeps its ✕ because it is a pop-up. */
 export function goHome(){
-  ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
-  if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
-  $("#st-play").focus();
+  const go = () => {
+    ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+    if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
+    $("#st-play").focus();
+  };
+  // v5.12: from My endgames the card turns over to the start screen (v5.11 only turned it for Escape
+  // and tapping outside), whether My endgames was opened from the start screen or from a game
+  if ($("#pick").classList.contains("show")) flip(go); else go();
 }
 $("#pick-x").addEventListener("click", goHome);
 $("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePick(); });

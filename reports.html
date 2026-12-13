@@ -20,7 +20,7 @@
 <title>My games · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=5.11">
+<link rel="stylesheet" href="style.css?v=5.12">
 <style>
 /* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
 .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
@@ -91,10 +91,10 @@
 .ctr .cnt small{font-weight:500;color:var(--muted);font-size:.95rem}
 .ctr .ev{font:700 .8rem Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
 .ctr .ev:empty{display:none}
-.mv{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;font:500 .88rem Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 8px;margin-bottom:12px;scrollbar-width:none}
+.mv{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;font:500 .88rem Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px 4px;align-items:center;margin-bottom:12px;scrollbar-width:none}   /* v5.12: less padding around the taller moves */
 .mv::-webkit-scrollbar{display:none}
 .mv b{color:var(--muted);font-weight:500;margin-left:6px;align-self:center}
-.mv button{border:0;background:none;color:var(--ink);font:inherit;padding:3px 5px;border-radius:6px;cursor:pointer}
+.mv button{flex:none;min-height:44px;min-width:40px;border:0;background:none;color:var(--ink);font:inherit;padding:0 8px;border-radius:8px;cursor:pointer}   /* v5.12: 44px tall, easier to tap */
 .mv button[aria-current="true"]{background:var(--accent);color:var(--onaccent);font-weight:700}
 /* v5.11: your moves in their rating's colour: tinted, and filled when showing */
 .mv button.r-best{--rc:#178A6A}.mv button.r-exc{--rc:#3A9A3A}.mv button.r-good{--rc:#5B7C99}.mv button.r-inacc{--rc:#A67C00}.mv button.r-mist{--rc:#C8621A}.mv button.r-blun{--rc:#C03A36}
@@ -145,7 +145,7 @@
     <div class="rp-top">
       <!-- Which report (v4.35): My games (the list) or My level (a table by level); same period filters -->
       <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="games">My games</option><option value="level">My level</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
-      <a class="gear" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
+      <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
     <p class="rp-note" id="rp-out" hidden>Sign in to see your games. <a class="rp-link" href="./">Sign in on playendgames+</a></p>
     <div id="rp-in" hidden>
@@ -210,7 +210,7 @@
   </section>
 </main>
 
-<script src="chess.js?v=5.11"></script>
-<script type="module" src="./js/reports.js?v=5.11"></script>
+<script src="chess.js?v=5.12"></script>
+<script type="module" src="./js/reports.js?v=5.12"></script>
 </body>
 </html>

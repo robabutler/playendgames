@@ -28,6 +28,7 @@ export { LADDER, isTrainingId, isTraining, strength, playingFromTile, fromTile, 
 
 /* ---------- the Recommended tile ---------- */
 let rec = null, recLoaded = false, asking = null;
+export const recNow = () => rec;   // the training position due (v5.12: its title on the game screen, js/gametitle.js)
 // What the tile shows: {id, fen, title, level, stage, line}, or null for no tile
 export function recommendedTile(stageOf){
   if (!signedIn()) return Object.assign({line: "A good place to start"}, LADDER);

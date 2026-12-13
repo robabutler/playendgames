@@ -160,10 +160,10 @@ let games = [];   // newest first: {key, at, id, fen, title, level, plus, kind, 
 const view = {span: "day", back: 0, rep: "games"};
 try { if (localStorage.getItem("pe-report") === "level") view.rep = "level"; } catch (e) {}
 // A daily position the player can no longer read (e.g. a past one on a Free account) is named
-// as the database names it: "Daily endgame Fri 11 Dec 2026"
+// as the database names it: "Fri 11 Dec 2026" (from v5.12; "Daily endgame Fri 11 Dec 2026" before)
 function title(r, g){
   if (r.positions && r.positions.title) return r.positions.title;
-  if (/^D/.test(r.position_id) && r.day) return "Daily endgame " + shortDay(new Date(r.day + "T12:00:00"));
+  if (/^D/.test(r.position_id) && r.day) return shortDay(new Date(r.day + "T12:00:00"));   // v5.12: just the date, as the database names it
   return "Endgame";
 }
 async function fetchGames(){
@@ -271,8 +271,9 @@ function drawBoard(fen, from, to, rate){   // rate (v5.11): the squares in that 
   function cell(ri, f, ch){
     const sq = files[f] + (8 - ri), dark = (ri + f) % 2 === 1;
     const key = ch ? (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase() : null;
-    const co = (f === 0 ? `<span class="c" style="left:3px;top:2px;color:var(--${dark ? "light" : "dark"})">${8 - ri}</span>` : "")
-             + (ri === 7 ? `<span class="c" style="right:3px;bottom:1px;color:var(--${dark ? "light" : "dark"})">${files[f]}</span>` : "");
+    // v5.12: placed as on the game board: rank numbers top-right of the h-file, file letters bottom-left of the first rank
+    const co = (f === 7 ? `<span class="c" style="right:3px;top:2px;color:var(--${dark ? "light" : "dark"})">${8 - ri}</span>` : "")
+             + (ri === 7 ? `<span class="c" style="left:3px;bottom:1px;color:var(--${dark ? "light" : "dark"})">${files[f]}</span>` : "");
     return `<i class="${dark ? "d" : ""}${sq === from || sq === to ? " hl" + (rate ? " r-" + rate : "") : ""}">${key ? `<img src="${PIMG[key]}" alt="">` : ""}${co}</i>`;
   }
   $("#g-board").innerHTML = html;
@@ -405,6 +406,23 @@ function flip(swap){
     .catch(() => {})
     .then(() => { m.getAnimations().forEach(a => a.cancel()); m.style.transformOrigin = ""; flipping = false; });
 }
+// v5.12: Home turns the card over to the start screen. The start screen is another page, so the turn is
+// in two halves: this page turns away, then the start screen turns in as it opens (index.html, js/startup.js)
+function flipHome(e){
+  const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const phone = window.matchMedia && matchMedia("(max-width: " + FLIP_MAX_W + "px)").matches;
+  const m = $("main.rp"), href = e.currentTarget.getAttribute("href");
+  if (still || !phone || flipping || !m.animate || e.metaKey || e.ctrlKey || e.shiftKey) return;   // the link as it is
+  e.preventDefault();
+  flipping = true;
+  m.style.transformOrigin = "50% " + (window.scrollY + window.innerHeight / 2) + "px";
+  m.animate([{transform: "perspective(1400px) rotateY(0deg)"}, {transform: "perspective(1400px) rotateY(-90deg)"}],
+            {duration: FLIP_MS, easing: "ease-in", fill: "forwards"}).finished
+    .catch(() => {})
+    .then(() => { try { sessionStorage.setItem("pe-flip-in", "1"); } catch (x) {} location.href = href; });
+}
+// Back from the start screen with the browser's back button: the page may come back as it was left, turned away
+window.addEventListener("pageshow", () => { const m = $("main.rp"); if (m) { m.getAnimations().forEach(a => a.cancel()); m.style.transformOrigin = ""; } flipping = false; });
 function closeGame(){
   stop();
   $("#game-v").hidden = true; $("#list-v").hidden = false;
@@ -437,6 +455,7 @@ $("#g-hist").addEventListener("click", e => {
   location.replace("#g=" + encodeURIComponent(b.dataset.key));
 });
 $("#g-fav").addEventListener("click", toggleFav);
+$("#rp-home").addEventListener("click", flipHome);   // v5.12
 $("#g-back").addEventListener("click", () => { if (/^#g=/.test(location.hash)) history.back(); else closeGame(); });
 $("#g-moves").addEventListener("click", e => { const b = e.target.closest("button[data-ply]"); if (b) { stop(); show(+b.dataset.ply); } });
 $("#s-start").addEventListener("click", () => { stop(); show(0); });
