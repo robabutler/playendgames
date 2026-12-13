@@ -107,6 +107,9 @@ def layout_v512(browser, url):
         record(top == [True, True, True, True, "nowrap", True], name + ": game screen: the title top-left, Restart then Home on the right, no heart (v5.12)", f"{top} {page.inner_text('#gt')!r}")
         pill = page.evaluate("(() => { const z = document.querySelector('#tally .rt.zero'); return z ? getComputedStyle(z).color : ''; })()")
         record(pill not in ("", "rgb(255, 255, 255)"), name + ": rating pills at 0 have dark text (v5.12)", pill)
+        gi = page.evaluate("""(() => { const g = document.querySelector('#gt .gi'), t = document.querySelector('#gt .ht');
+            return [g.dataset.kind, getComputedStyle(g).color === getComputedStyle(t).color, Math.round(g.getBoundingClientRect().right) <= Math.round(t.getBoundingClientRect().left)]; })()""")
+        record(gi == ["daily", True, True], name + ": today's position has the calendar before its title, in the title's colour (v5.13)", str(gi))
         record(page.inner_text("#tipcard .tc-close") == "" or "Tap anywhere to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent"),
                name + ": the tip card says Tap anywhere to close (v5.12)")
         record(not real_errors(page), name + ": no errors in the page", str(real_errors(page)[:2]))
@@ -266,7 +269,7 @@ def play_throughs(browser, url):
               f"first card {first}, {n} boards")
         # v4.21: the Recommended tile comes next, outlined in green; signed out it's the Ladder mate
         rec = page.eval_on_selector_all("#pick-grid .pk", "els => els.slice(0, 2).map(e => e.id || (e.classList.contains('rec') ? 'rec:' + e.dataset.title : ''))")
-        check("My endgames: Recommended tile second, the Ladder mate (a training position from v5.5) when signed out (v4.21)", rec == ["pick-edit", "rec:Training: Ladder mate"], str(rec))
+        check("My endgames: Recommended tile second, the Ladder mate (a training position from v5.5) when signed out (v4.21)", rec == ["pick-edit", "rec:Ladder mate"], str(rec))
         page.click("#pick-x"); page.wait_for_timeout(300)
         page.click("#st-play"); page.wait_for_timeout(500)   # back to the game screen for the next check
 
@@ -434,6 +437,9 @@ def position_card(browser, url):
         started = (app(page, "G.chess.fen()") == MATE_IN_ONE and page.locator("#pd").count() == 0
                    and not page.is_visible("#pick") and page.is_visible("#board"))
         record(started, "play: tapping a favourite starts the game straight away, no position card (v5.10)")
+        kind = page.get_attribute("#gt .gi", "data-kind")
+        record(kind == "own" and page.locator("#gt .gi svg").count() == 1,
+               "play: a position set up by a player has the pencil before its title (v5.13)", str(kind))
         page.screenshot(path=str(OUT / "favourite-straight-to-game-phone.png"))
         rect = "s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); }"
         board_before = page.evaluate(f"({rect})('#board')")
@@ -1026,7 +1032,7 @@ def training(browser, url):
         page.click("#st-alt"); page.wait_for_timeout(800)
         tile = (page.inner_text("#pick-grid .pk.rec .nm"), page.inner_text("#pick-grid .pk.rec .tm"))
         page.click("#pick-grid .pk.rec"); page.wait_for_timeout(1200)   # v5.9: straight to the game, no card
-        straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
+        straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1" and page.get_attribute("#gt .gi", "data-kind") == "training"   # v5.13: the target before the title
         tipbar = page.is_visible("#tipbar") and page.inner_text("#tip-b").strip() == "Show tip"
         tipbar = tipbar and page.evaluate("document.querySelector('#tip-b').getBoundingClientRect().height") >= 44   # v5.10: start-screen size
         # v5.11: as wide as the start screen's buttons (230px), in the middle under the board

@@ -265,7 +265,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .topbar{width:calc(var(--sq)*8);display:flex;justify-content:space-between;align-items:center;gap:12px}   /* v5.12: the title on the left; Restart and Home on the right */
 /* v5.12: the position's title, as the other screens' headings: one line, "…" if there isn't room */
 .topbar .gt{flex:0 1 auto;min-width:0;margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--ink)}
-.topbar .gt .ht{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.topbar .gt{display:flex;align-items:center;gap:8px}
+.topbar .gt .ht{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.topbar .gt .gi{flex:none;display:grid;width:26px;height:26px;color:var(--ink)}   /* v5.13: daily, training or your own, in the title's colour */
+.topbar .gt .gi:empty{display:none}
+.topbar .gt .gi svg{width:26px;height:26px}
 .topbar .tb-r .fav{display:none}   /* v5.12: the heart only on the result screen (it moves there) */
 .topbar .gear{border-color:var(--accent);color:var(--accent)}
 .topbar .tb-r{display:flex;gap:8px}   /* favourite heart and Home together on the right (v3.6) */

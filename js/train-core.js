@@ -7,7 +7,7 @@ import { $ } from "./dom.js";
 import { G } from "./state.js";
 
 // The first training position, and the tile for signed-out players
-export const LADDER = {id: "T7671630", fen: "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", title: "Training: Ladder mate",
+export const LADDER = {id: "T7671630", fen: "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", title: "Ladder mate",
                        level: "beginner", made: null, stage: undefined, theme: "Basic mates"};
 
 export const key = fen => String(fen || "").split(" ").slice(0, 4).join(" ");

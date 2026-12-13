@@ -45,7 +45,7 @@
      move and winning. Otherwise it is only switched to White to move, as for everyone else.
    - Training positions (from v5.5): Set up a position also gets "New training position". A training
      position (T code) has no date and is never a daily position; its title always starts
-     "Training: "; it has a theme (its group, e.g. "Rook endings: Lucena") and a tip. Its difficulty
+     "Training: " (until v5.12; from v5.13 the game screen shows a target icon instead); it has a theme (its group, e.g. "Rook endings: Lucena") and a tip. Its difficulty
      comes from the nightly rating, so none is asked for. Any position can have a tip (shown to
      players behind a tip button under the board before the first move).
    - Everything here builds its own markup and styles, so index.html only has the one line
@@ -299,8 +299,8 @@ function draw(){
     <p class="adm-sub">${isNew ? (tr ? "Fill in the details and save to give it a T code. It’s rated tonight, then recommended to players in order of difficulty." : "Fill in the details and save to give it a D code. The date can be picked later.") : "Admin: change the details and save. Nothing you play here is saved."}</p>
     <form id="adm-form" novalidate>
       <div class="adm-grid">
-        <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="${tr ? "e.g. Lucena position (“Training: ” is added)" : "Blank: made from the pieces"}">
-          <span class="adm-hint">${tr ? "Every training position’s title starts “Training: ”." : "Once it has a date, the title is set from it: “Fri 11 Dec 2026” (v4.29)."}</span></label>
+        <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="${tr ? "e.g. Lucena position" : "Blank: made from the pieces"}">
+          <span class="adm-hint">${tr ? "The game screen shows a target before training titles, so no “Training: ” (v5.13)." : "Once it has a date, the title is set from it: “Fri 11 Dec 2026” (v4.29)."}</span></label>
         ${tr ? `<label class="wide">Theme <input name="theme" maxlength="60" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"></label>` : ""}
         <label class="wide">Tip <textarea name="tip" maxlength="280" placeholder="Shown to players behind a tip button under the board, before the first move. Blank: no tip.">${esc(p.tip)}</textarea></label>
         ${tr ? "" : `<div class="adm-lab"><span id="adm-dlab">Date${used ? " (already used, can’t change)" : ""}</span>
