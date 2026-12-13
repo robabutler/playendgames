@@ -300,7 +300,7 @@ function draw(){
     <form id="adm-form" novalidate>
       <div class="adm-grid">
         <label class="wide">Title <input name="title" maxlength="60" value="${esc(p.title)}" placeholder="${tr ? "e.g. Lucena position (“Training: ” is added)" : "Blank: made from the pieces"}">
-          <span class="adm-hint">${tr ? "Every training position’s title starts “Training: ”." : "Once it has a date, the title is set from it: “Daily endgame Fri 11 Dec 2026” (v4.29)."}</span></label>
+          <span class="adm-hint">${tr ? "Every training position’s title starts “Training: ”." : "Once it has a date, the title is set from it: “Fri 11 Dec 2026” (v4.29)."}</span></label>
         ${tr ? `<label class="wide">Theme <input name="theme" maxlength="60" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"></label>` : ""}
         <label class="wide">Tip <textarea name="tip" maxlength="280" placeholder="Shown to players behind a tip button under the board, before the first move. Blank: no tip.">${esc(p.tip)}</textarea></label>
         ${tr ? "" : `<div class="adm-lab"><span id="adm-dlab">Date${used ? " (already used, can’t change)" : ""}</span>

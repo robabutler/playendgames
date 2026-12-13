@@ -31,6 +31,7 @@ let shared = null;   // the position opened from a link: {id, fen, title, …}
 const key = fen => String(fen || "").trim().split(/\s+/).slice(0, 4).join(" ");
 
 // The code of a position opened from a shared link, if this is it
+export const sharedNow = () => shared;   // v5.12: its title on the game screen (js/gametitle.js)
 export const sharedId = fen => shared && fen && key(fen) === key(shared.fen) ? shared.id : null;
 
 // The link for the share text: this site (live or UAT) with the position's code, or its FEN

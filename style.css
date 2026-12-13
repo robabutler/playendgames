@@ -194,7 +194,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* Tally: 3 x 2 grid of pills counting this game's ratings */
 #tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
 #tally .rt{min-width:0;text-align:center;padding:3px 4px;font-size:.75rem;white-space:nowrap}
-#tally .rt.zero{opacity:.35}                    /* faded when the count is 0 */
+#tally .rt.zero{background:color-mix(in srgb,var(--c) 22%,var(--panel));color:color-mix(in srgb,var(--c) 45%,var(--ink))}   /* faded when the count is 0; v5.12: dark text on a light tint, so it can be read (was white at 35%) */
 #tally .rt.pop{animation:tpop .45s ease-out}   /* brief "pop" when a count goes up */
 @keyframes tpop{
   0%{transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 var(--c)}
@@ -262,7 +262,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
    used for every corner button.
    ===================================================================== */
 /* Top bar above the info panel: Home on the right, dark blue outline like the start screen's account button */
-.topbar{width:calc(var(--sq)*8);display:flex;justify-content:space-between}   /* Restart on the left, Home on the right */
+.topbar{width:calc(var(--sq)*8);display:flex;justify-content:space-between;align-items:center;gap:12px}   /* v5.12: the title on the left; Restart and Home on the right */
+/* v5.12: the position's title, as the other screens' headings: one line, "…" if there isn't room */
+.topbar .gt{flex:0 1 auto;min-width:0;margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--ink)}
+.topbar .gt .ht{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.topbar .tb-r .fav{display:none}   /* v5.12: the heart only on the result screen (it moves there) */
 .topbar .gear{border-color:var(--accent);color:var(--accent)}
 .topbar .tb-r{display:flex;gap:8px}   /* favourite heart and Home together on the right (v3.6) */
 .gear.fav[hidden]{display:none}   /* no heart for positions without a code */
@@ -273,7 +277,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .favmsg{position:absolute;right:0;top:calc(100% + 6px);z-index:20;max-width:90%;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:.85rem;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .favmsg[hidden]{display:none}
 .pk .nm .fh{color:var(--accent);margin-right:4px}   /* heart before a favourite's name in Choose endgame */
-.gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}   /* v5.12: every corner button with the blue outline, as the game screen's */
 .gear:disabled{opacity:.4;cursor:default}
 #rs{position:relative}
 /* small blue badge: tries so far, on the Restart button */
@@ -669,3 +673,19 @@ textarea,select,input,#ed-fen,.pk.editing input{font-size:16px}
 /* v5.11: opened by Play again in My games (index.html sets data-direct): nothing shows until the game
    board is ready, so the start screen doesn't flash up on the way (js/shared.js clears it) */
 html[data-direct] body{visibility:hidden}
+
+/* v5.12: How to play, About, Settings and Set up a position: no logo; the heading top-left, level with
+   the corner button, as My endgames and the report pages (28px, one line, "…" if there isn't room) */
+#howto,#about,#settings{padding-top:calc(env(safe-area-inset-top,0px) + 20px);padding-left:max(16px,calc(50% - var(--sq) * 4));padding-right:max(16px,calc(50% - var(--sq) * 4))}
+#edit{padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
+#howto .card,#about .card,#settings .card{width:100%}
+#howto h2.hd,#about h2.hd,#settings h2.hd,#edit h2.hd,#pick h2.hd{align-self:stretch;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding-right:56px;display:flex;align-items:center;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;text-align:left;color:var(--ink)}
+#edit h2.hd{margin:0}
+h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#howto .ab-lead,#about .ab-lead,#edit .ed-sub{align-self:stretch;text-align:left}
+/* The streak screen (v5.12): no cross; "Tap to see your result" is the button (a tap anywhere still goes on) */
+#streak .stk-tap{border:0;background:none;padding:10px 12px;cursor:pointer}
+/* The result screen (v5.12): no logo, so it no longer slides under the heart and Home on a tall result */
+#end,#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 80px),10vh)}
+/* v5.12: arriving from Home on a report page, the start screen waits turned away, then turns in (js/startup.js) */
+html[data-flipin] body{transform:perspective(1400px) rotateY(90deg)}

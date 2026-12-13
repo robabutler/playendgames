@@ -14,6 +14,7 @@ import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
+import { showTitle } from "./gametitle.js";   // v5.12
 import { strength, updateTip } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
@@ -122,6 +123,7 @@ export function updateStatus(){
 // and closes): the game screen keeps the move count, so its stats box doesn't grow and move the board
 export function moveList(){
   updateTip();   // the Tip button only before the first move (v5.5)
+  showTitle();   // the position's title, top-left (v5.12)
   const res = $("#end").classList.contains("show");
   const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = res ? moveScore() : null;
   $("#wcn").textContent = sc === null ? n : sc + "%";

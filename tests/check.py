@@ -83,6 +83,38 @@ def serve(directory):
     return f"http://127.0.0.1:{httpd.server_address[1]}"
 
 
+def layout_v512(browser, url):
+    """v5.12: the game screen's title and top bar, headings without the logo, blue corner buttons,
+    readable rating pills at 0, and the tip card's wording."""
+    name = "layout"
+    page = open_page(browser, url, 390, 844)
+    try:
+        if page.is_visible("#howto"):
+            hx = page.evaluate("(() => { const h = document.querySelector('#howto-t').getBoundingClientRect(), x = document.querySelector('#howto-x').getBoundingClientRect(); return [Math.abs((h.top + h.bottom) / 2 - (x.top + x.bottom) / 2) < 4, document.querySelectorAll('#howto .logo').length, document.querySelector('#howto-x').getAttribute('aria-label')]; })()")
+            record(hx == [True, 0, "Home"], name + ": How to play: heading level with the house, no logo, no cross (v5.12)", str(hx))
+            page.click("#howto-x"); page.wait_for_timeout(300)
+        page.click("#acct"); page.wait_for_timeout(400)
+        st = page.evaluate("""(() => { const h = document.querySelector('#set-t'), r = h.getBoundingClientRect(), x = document.querySelector('#set-x').getBoundingClientRect(), cs = getComputedStyle(h);
+            return [Math.abs((r.top + r.bottom) / 2 - (x.top + x.bottom) / 2) < 4, cs.fontSize, cs.textAlign, document.querySelectorAll('#settings .logo').length,
+                    getComputedStyle(document.querySelector('#set-x')).borderTopColor === getComputedStyle(document.querySelector('#st-play')).backgroundColor]; })()""")
+        record(st == [True, "28px", "left", 0, True], name + ": Settings: heading top-left, level with Home, 28px, no logo; blue corner button (v5.12)", str(st))
+        page.click("#set-x"); page.wait_for_timeout(900)
+        page.click("#st-play"); page.wait_for_timeout(1500)
+        top = page.evaluate("""(() => { const t = document.querySelector('#gt'), r = t.getBoundingClientRect(), rs = document.querySelector('#rs').getBoundingClientRect(),
+            h = document.querySelector('#home').getBoundingClientRect(), f = document.querySelector('#fav');
+            return [t.textContent.trim().length > 0, Math.round(r.left) < Math.round(rs.left), rs.left < h.left, Math.abs((r.top + r.bottom) / 2 - (rs.top + rs.bottom) / 2) < 4,
+                    getComputedStyle(t.querySelector('.ht')).whiteSpace, !f || f.offsetParent === null || !!f.closest('#endbox, .end-fav')]; })()""")
+        record(top == [True, True, True, True, "nowrap", True], name + ": game screen: the title top-left, Restart then Home on the right, no heart (v5.12)", f"{top} {page.inner_text('#gt')!r}")
+        pill = page.evaluate("(() => { const z = document.querySelector('#tally .rt.zero'); return z ? getComputedStyle(z).color : ''; })()")
+        record(pill not in ("", "rgb(255, 255, 255)"), name + ": rating pills at 0 have dark text (v5.12)", pill)
+        record(page.inner_text("#tipcard .tc-close") == "" or "Tap anywhere to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent"),
+               name + ": the tip card says Tap anywhere to close (v5.12)")
+        record(not real_errors(page), name + ": no errors in the page", str(real_errors(page)[:2]))
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    page.close()
+
+
 def open_page(browser, url, w, h, stockfish=False):
     page = browser.new_page(viewport={"width": w, "height": h})
     page.errors = []
@@ -589,22 +621,19 @@ def streak_screen(browser, url):
         page.screenshot(path=str(OUT / "streak-new-badge-phone.png"))
         page.wait_for_timeout(2600)
         stays = page.is_visible("#streak") and not page.is_visible("#end")
-        lg1 = page.evaluate("JSON.stringify(document.querySelector('#streak .logo').getBoundingClientRect())")
-        record(page.inner_text("#streak .lg-tag").strip() == "MASTER THE FINISH · DAILY", "streak: the full logo, with its line (v4.14)", page.inner_text("#streak .lg-tag"))
+        # v5.12: no logo on the streak and result screens, nor a cross on the streak screen
+        nologo = page.locator("#streak .logo, #end .logo, #streak .lg-tag, #end .lg-tag").count() == 0
         page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
-        lg2 = page.evaluate("JSON.stringify(document.querySelector('#end .logo').getBoundingClientRect())")
-        a, b = json.loads(lg1), json.loads(lg2)
-        record(abs(a["top"] - b["top"]) < 1 and abs(a["left"] - b["left"]) < 1 and abs(a["width"] - b["width"]) < 1,
-               "streak: the logo is in the same place as on the result screen (v4.13)", f"streak {a['left']:.1f},{a['top']:.1f} result {b['left']:.1f},{b['top']:.1f}")
+        record(nologo, "streak and result screens: no logo (v5.12)", str(nologo))
         record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "on a 4 day streak" in page.inner_text("#ende"),
                "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
         # v4.11: "4 days" on the result screen opens the streak screen again; a tap goes back
         page.click("#ende-n"); page.wait_for_timeout(1200)
         again = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.query_selector("#stk-svg .seg-new")
-        xr = page.evaluate("(() => { const a = document.querySelector('#stk-x').getBoundingClientRect(), b = document.querySelector('#end-home').getBoundingClientRect(); return [Math.round(a.left), Math.round(a.top), Math.round(b.left), Math.round(b.top)]; })()")
-        page.click("#stk-x"); page.wait_for_timeout(1200)   # v4.27: Close, top right, goes on too
-        record(xr[:2] == xr[2:] and page.is_visible("#end") and not page.is_visible("#streak"),
-               "streak: Close top right, where the result screen's Home is, goes on to the result (v4.27)", str(xr))
+        tap = page.inner_text("#stk-x").strip()
+        page.click("#stk-x"); page.wait_for_timeout(1200)   # v5.12: "Tap to see your result" is the button (no cross)
+        record(tap == "Tap to see your result" and page.is_visible("#end") and not page.is_visible("#streak"),
+               "streak: \"Tap to see your result\" goes on to the result, no cross (v5.12)", tap)
         page.click("#ende-n"); page.wait_for_timeout(1200)
         page.mouse.click(60, 780); page.wait_for_timeout(1200)
         record(again and page.is_visible("#end") and not page.is_visible("#streak"),
@@ -1009,7 +1038,7 @@ def training(browser, url):
         # tapping anywhere closes it and Show tip stays until the first move
         tip = page.inner_text("#tip-t") if page.is_visible("#tipcard") else "(no tip card)"
         card = page.evaluate("(() => { const r = document.querySelector('#tipcard .tc-in').getBoundingClientRect(); return [Math.round(r.bottom), Math.round(r.height)]; })()")
-        card_ok = card[0] > 844 * .8 and card[1] <= 844 * .7 + 1 and "Click anywhere to close" in page.inner_text("#tipcard")
+        card_ok = card[0] > 844 * .8 and card[1] <= 844 * .7 + 1 and "Tap anywhere to close" in page.inner_text("#tipcard")
         page.screenshot(path=str(OUT / "training-tip-phone.png"))
         page.mouse.click(195, 120); page.wait_for_timeout(200)
         card_ok = card_ok and not page.is_visible("#tipcard") and page.is_visible("#tip-b")
@@ -1047,7 +1076,7 @@ def reports_page(browser, url):
         {"try": 3, "played_at": day + "T00:03:00Z", "result": "0-1", "termination": "Resigned",
          "pgn": '[Result "0-1"]\n[FEN "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"]\n[Difficulty "Master"]\n\n1. Kc5 (1. Kb6 {Taken back}) 1... Rc7+ 0-1'}]
     rows = json.dumps([{"day": day, "position_id": "D5412935", "strength": "2200", "games": games,
-                        "positions": {"title": "Daily endgame Fri 11 Dec 2026", "difficulty": "master", "fen": "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"}}])
+                        "positions": {"title": "Fri 11 Dec 2026", "difficulty": "master", "fen": "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"}}])
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -1089,6 +1118,10 @@ def reports_page(browser, url):
         page.click('#g-moves button[data-ply="1"]'); page.wait_for_timeout(200)
         rated = page.evaluate("""(() => { const b = document.querySelector('#g-moves button[data-ply="1"]');
             return [b.className, document.querySelectorAll('#g-board i.hl.r-best').length, getComputedStyle(b).backgroundColor]; })()""")
+        # v5.12: coordinates as on the game board (rank numbers on the h-file, letters on the first rank); 44px moves
+        coord = page.evaluate("""(() => { const c = document.querySelectorAll('#g-board i'); const t = s => (s.querySelector('.c') || {}).textContent || '';
+            return [t(c[7]), t(c[0]), t(c[56]), Math.round(document.querySelector('#g-moves button').getBoundingClientRect().height)]; })()""")
+        record(coord[:3] == ["8", "", "a"] and coord[3] >= 44, name + ": game board coordinates as on the game board; moves 44px tall (v5.12)", str(coord))
         record(gh == [True, "28px", "nowrap", "ellipsis", 230, "Play again"] and rated[0] == "r-best" and rated[1] == 2,
                name + ": game title level with the buttons, one line; Play again at the start screen's width; moves and squares in their rating's colour (v5.11)", f"{gh}, {rated}")
         page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)
@@ -1306,6 +1339,7 @@ def main():
         delete_account(browser, new_url)
         profile_form(browser, new_url)
         reports_page(browser, new_url)
+        layout_v512(browser, new_url)
         training(browser, new_url)
         sign_in_renews(browser, new_url)
         key_moments(browser, new_url)
