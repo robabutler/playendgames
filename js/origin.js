@@ -1,0 +1,39 @@
+/* playendgames+ – js/origin.js (from v5.8)
+   Where the game being played was started from, so the corner button on the game screen and
+   on the result screen goes back there instead of always to the start screen:
+     - "home"  Today's endgame, a shared link, or the page just opened → the start screen (house)
+     - "pick"  a tile in My endgames (the Recommended tile too) or Set up a position → My endgames
+     - "games" "Play again" on a game in My games (reports.html) → back to that report, with the
+               card for the latest game at the position open
+   The button keeps its size and place (other screens line up with it); only its icon, label
+   and tooltip change. The going back itself is in js/controls.js (goBack).
+   One of the app's script files (modules): it only uses js/dom.js and js/state.js. */
+
+import { $ } from "./dom.js";
+import { G } from "./state.js";
+
+const svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const KINDS = {
+  home:  {label: "Home", icon: svg('<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>')},
+  // four little boards: the tiles of My endgames
+  pick:  {label: "Back to My endgames", icon: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>')},
+  // the bar chart of the My games button on the start screen
+  games: {label: "Back to My games", icon: svg('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/>')}
+};
+
+// Set where the game comes from; url is the page to go back to (for "games")
+export function setOrigin(kind, url){
+  if (!KINDS[kind]) kind = "home";
+  G.origin = kind;
+  G.backUrl = kind === "games" ? url || "reports.html" : null;
+  const k = KINDS[kind];
+  ["#home", "#end-home"].forEach(s => {
+    const b = $(s); if (!b) return;
+    if (b.dataset.origin === kind) return;
+    b.dataset.origin = kind;
+    b.innerHTML = k.icon;
+    b.setAttribute("aria-label", k.label);
+    b.title = k.label;
+  });
+}
+export const origin = () => G.origin || "home";

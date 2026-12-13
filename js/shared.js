@@ -23,6 +23,7 @@
 import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
 import { toBoard } from "./controls.js";
+import { setOrigin } from "./origin.js";   // v5.8
 import { TODAY } from "./positions.js";
 import { SB_URL, SB_KEY } from "./today.js";
 
@@ -30,6 +31,7 @@ let shared = null;   // the position opened from a link: {id, fen, title, …}
 const key = fen => String(fen || "").trim().split(/\s+/).slice(0, 4).join(" ");
 
 // The code of a position opened from a shared link, if this is it
+export const sharedNow = () => shared;   // v5.12: its title on the game screen (js/gametitle.js)
 export const sharedId = fen => shared && fen && key(fen) === key(shared.fen) ? shared.id : null;
 
 // The link for the share text: this site (live or UAT) with the position's code, or its FEN
@@ -80,25 +82,40 @@ export function initShared(){
   open();
 }
 
+// v5.11: from Play again in My games the game board opens straight away, without the start screen
+// turning over to it (index.html keeps the page hidden until then: data-direct)
+let direct = false;
+const board = () => {
+  if (!direct) { toBoard(); return; }
+  $("#start").classList.add("gone");
+  shown();
+};
+const shown = () => { delete document.documentElement.dataset.direct; };
 async function open(){
+  try { await openLink(); } finally { shown(); }
+}
+async function openLink(){
   if (PE_TEST) return;   // not inside admin.html
   const params = new URLSearchParams(location.search), id = (params.get("p") || "").trim().toUpperCase();
   if (!params.has("p") && !params.has("fen")) return;
+  direct = params.get("from") === "games";
   const rawFen = params.get("fen");
-  params.delete("p"); params.delete("fen");
+  // v5.8: "Play again" in My games adds from=games and the game's key, to go back there
+  if (params.get("from") === "games") setOrigin("games", "reports.html" + (params.get("g") ? "?g=" + encodeURIComponent(params.get("g")) : ""));
+  params.delete("p"); params.delete("fen"); params.delete("from"); params.delete("g");
   try { history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash); } catch (e) {}
   if (rawFen !== null && !id) {   // a position shared by its FEN (from v3.18)
     const fen = linkFen(rawFen);
     if (!fen) { note("That shared position isn’t valid. Here’s today’s endgame instead."); return; }
     loadFen(fen);
-    if (!G.err) toBoard();
+    if (!G.err) board();
     return;
   }
-  if (!/^[DU]\d{7}$/.test(id)) { note("That shared link isn’t complete. Here’s today’s endgame instead."); return; }
+  if (!/^[DUT]\d{7}$/.test(id)) { note("That shared link isn’t complete. Here’s today’s endgame instead."); return; }
 
   if (TODAY.saved && id === TODAY.id) {   // today's position: play it as today's
     loadFen(TODAY.fen);
-    if (!G.err) toBoard();
+    if (!G.err) board();
     return;
   }
   try {
@@ -111,7 +128,7 @@ async function open(){
     if (!p) { note("That shared position isn’t available. Here’s today’s endgame instead."); return; }
     shared = p;
     loadFen(p.fen);
-    if (!G.err) toBoard();
+    if (!G.err) board();
   } catch (e) {
     note("Couldn’t open the shared position. Check you’re online and try the link again.");
   }

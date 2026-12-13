@@ -157,6 +157,30 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 #wcp{font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted)}   /* "17 · par 14" under the move score (v4.21) */
 #wcp[hidden]{display:none}
+/* Your records at the position under Accuracy and Time, result screen only (v5.1): "Best 92%", "Fastest 0:42",
+   or "New best!!" / "New fastest!!" in the accent */
+#acc-r,#clk-r{display:block;font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted);margin-top:4px;white-space:nowrap}
+#acc-r.new,#clk-r.new,#wcp.new{color:var(--accent);font-weight:800}   /* #wcp.new: a new fewest moves (v5.2) */
+#acc-r[hidden],#clk-r[hidden]{display:none}
+/* Tip under the board, before the first move (v5.5). From v5.10 a large Show tip button, the size of the
+   start screen's buttons (.st-btn .st-play), in the middle under "Your move" */
+#tipbar{display:flex;justify-content:center;align-self:stretch;justify-self:stretch;width:100%;margin:12px 0 0}   /* v5.11: across the board's width, so the button sits in the middle */
+#tipbar[hidden]{display:none}
+#tip-b{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:min(230px,100%);flex:none;margin:0}   /* v5.11: the start screen's width */
+#tip-b svg{width:22px;height:22px;flex:none}
+.pk.editing .pe-tip{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .8rem/1.3 Inter,system-ui,sans-serif;resize:vertical}   /* v5.5 */
+
+/* Tip card (v5.10): opened by Show tip, near the bottom of the screen over a dimmed game. As tall as the
+   tip needs, up to 70% of the screen; a longer tip scrolls inside the card. Tapping anywhere closes it. */
+#tipcard{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:rgba(27,39,51,.45);cursor:pointer}
+#tipcard[hidden]{display:none}
+#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:70vh;max-height:70dvh;padding:24px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+#tipcard .tc-head{display:flex;align-items:center;gap:12px;flex:none}
+#tipcard .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
+#tipcard .tc-ic svg{width:24px;height:24px}
+#tipcard h2{margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif}
+#tip-t{margin:0;min-height:0;overflow-y:auto;font:500 1.1rem/1.5 Inter,system-ui,sans-serif;text-align:left;overscroll-behavior:contain}
+#tipcard .tc-close{flex:none;margin:0;padding-top:14px;border-top:1px solid var(--line);text-align:center;font:600 .875rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
 .rt{display:inline-block;padding:3px 10px;border-radius:999px;color:#fff;font:700 .8rem/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -170,7 +194,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* Tally: 3 x 2 grid of pills counting this game's ratings */
 #tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
 #tally .rt{min-width:0;text-align:center;padding:3px 4px;font-size:.75rem;white-space:nowrap}
-#tally .rt.zero{opacity:.35}                    /* faded when the count is 0 */
+#tally .rt.zero{background:color-mix(in srgb,var(--c) 22%,var(--panel));color:color-mix(in srgb,var(--c) 45%,var(--ink))}   /* faded when the count is 0; v5.12: dark text on a light tint, so it can be read (was white at 35%) */
 #tally .rt.pop{animation:tpop .45s ease-out}   /* brief "pop" when a count goes up */
 @keyframes tpop{
   0%{transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 var(--c)}
@@ -238,7 +262,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
    used for every corner button.
    ===================================================================== */
 /* Top bar above the info panel: Home on the right, dark blue outline like the start screen's account button */
-.topbar{width:calc(var(--sq)*8);display:flex;justify-content:space-between}   /* Restart on the left, Home on the right */
+.topbar{width:calc(var(--sq)*8);display:flex;justify-content:space-between;align-items:center;gap:12px}   /* v5.12: the title on the left; Restart and Home on the right */
+/* v5.12: the position's title, as the other screens' headings: one line, "…" if there isn't room */
+.topbar .gt{flex:0 1 auto;min-width:0;margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--ink)}
+.topbar .gt{display:flex;align-items:center;gap:8px}
+.topbar .gt .ht{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.topbar .gt .gi{flex:none;display:grid;width:26px;height:26px;color:var(--ink)}   /* v5.13: daily, training or your own, in the title's colour */
+.topbar .gt .gi:empty{display:none}
+.topbar .gt .gi svg{width:26px;height:26px}
+.topbar .tb-r .fav{display:none}   /* v5.12: the heart only on the result screen (it moves there) */
 .topbar .gear{border-color:var(--accent);color:var(--accent)}
 .topbar .tb-r{display:flex;gap:8px}   /* favourite heart and Home together on the right (v3.6) */
 .gear.fav[hidden]{display:none}   /* no heart for positions without a code */
@@ -249,14 +281,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .favmsg{position:absolute;right:0;top:calc(100% + 6px);z-index:20;max-width:90%;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:.85rem;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .favmsg[hidden]{display:none}
 .pk .nm .fh{color:var(--accent);margin-right:4px}   /* heart before a favourite's name in Choose endgame */
-.gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}   /* v5.12: every corner button with the blue outline, as the game screen's */
 .gear:disabled{opacity:.4;cursor:default}
 #rs{position:relative}
 /* small blue badge: tries so far, on the Restart button */
 .ub{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 11px/17px Inter,system-ui,sans-serif;text-align:center;pointer-events:none}
 
-/* "See result" button, shown after the game ends and the result screen is closed */
-.seeres{justify-self:start;font:inherit;font-weight:600;padding:8px 20px;border:1.5px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--accent);cursor:pointer}
 
 /* =====================================================================
    7. SETUP PANEL AND FORM CONTROLS
@@ -288,7 +318,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #start.gone{display:none}
 #start .st-in{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 /* Account button (placeholder until user accounts exist): top-right corner, dark blue outline */
-#start .acct{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#start .acct{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
 /* The big streak sentence is gone; a small streak line sits under the position instead */
 #start .st-meta{margin-top:34px;line-height:1.5}
 #st-date{font-weight:600}
@@ -388,7 +418,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end #endbox{width:100%;margin-bottom:14px}
 #endbox .info{width:100%}
 #endbox .ev{display:none}                              /* evaluation repeats the result, so hidden here */
-#endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr))}
+#endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}   /* Moves, Accuracy and Time lined up at the top, whatever is under each (v5.2) */
 /* +rating: overall game score, first row of the result box. Result screen only. */
 /* Label and number on one line, in the same styles as the Accuracy label and figure */
 .plus{display:none;justify-content:center;align-items:baseline;gap:8px;width:100%;padding:6px 0;white-space:nowrap}
@@ -407,7 +437,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
-#endshare,#pd-share{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon (the position card too, v4.18) */
+#endshare,#endagain,#st-alt{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
+.st-btn .bi,.st-btn .shi{width:22px;height:22px;flex:none}
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
 /* Account nudge after sharing, signed out (v3.18) */
@@ -451,9 +482,9 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #howto .st-btn{height:44px}
 /* "?" button: top-left of the start screen, opposite the account button */
-#start .help,#start .rep{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
-#start .help{left:calc(env(safe-area-inset-left,0px) + 66px)}   /* next to My games (v4.32): its width (44px) and an 8px gap */
-#about .ab-how{margin:2px 0 0;font-size:.9rem}   /* "New here? How to play" link on About */
+#start .rep{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#about .ab-howto{width:100%;text-align:left}   /* How to play inside About (v5.4) */
+#about .ab-howto .ab-lead{text-align:left}
 /* Privacy on About (from v3.23): the short version in a box like the credits, then the link to privacy.html */
 .ab-psum{align-self:stretch;margin:0;padding:10px 12px 10px 30px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;color:var(--muted);font-size:.9rem}
 .ab-psum li{margin:4px 0}
@@ -497,6 +528,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .acct-hi{font-weight:700;font-size:1rem}
 .acct-lb{background:none;border:0;padding:0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 #st-hello{font-weight:700;color:var(--accent)}
+#st-hello .stk-link{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:currentColor;cursor:pointer}   /* "10 day": opens the streak screen (v5.15) */
 /* Your profile (v4.24): first name, public name and avatar (a white piece on a coloured circle) */
 #settings .acct-box .acct-prof{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}
 .acct-sub{margin:0;font:700 .95rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
@@ -523,12 +555,15 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #settings .st-btn{height:44px}
 
 /* --- Position picker: a small board for each example position (from "Choose a position") --- */
-#pick{position:fixed;inset:0;z-index:65;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 72px),12vh) 18px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#pick{position:fixed;inset:0;z-index:65;display:none;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 20px) max(18px,calc(50% - var(--sq) * 4)) max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 #pick.show{display:flex}
 #pick .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
 #pick .card{width:min(520px,100%);display:flex;flex-direction:column;align-items:center}
-#pick h2{margin:0 0 6px;font:800 2.2rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
-#pick .pk-sub{margin:0 0 18px;color:var(--muted);font-size:.9rem}
+/* v5.11: the heading top-left, level with Home, the same size as My games on the report pages; always one
+   line, ending "…" if there isn't room. Line height 1.3 so the tails of y and g aren't cut off */
+#pick h2{align-self:stretch;box-sizing:border-box;min-height:44px;margin:0 0 4px;padding-right:56px;display:flex;align-items:center;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;text-align:left}
+#pick h2 .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#pick .pk-sub{align-self:stretch;margin:0 0 18px;color:var(--muted);font-size:.9rem;text-align:left}
 #pick-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 /* Recommended tile (v4.21): after Set up a position, outlined in green with a "Recommended" pill,
    as a taken-back move is outlined in coral in the key moments */
@@ -563,46 +598,25 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 /* Progress ring (v4.6), top right of each tile: New, Started, Learning, Winning, Mastered */
 .pk[data-id]{position:relative}
 .pk .prog{position:absolute;top:9px;right:9px;width:22px;height:22px;display:block}
+/* v5.15 (mock-up board 14): a favourite's tile has the level badge and the heart on its top row, the
+   kind of position before the title, and the progress ring with "Played 3 · won 67%" under it */
+.pk .pk-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px}
+.pk .pk-top .lvl{align-self:center}
+.pk .fx{position:relative;flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-2px -2px -2px 0;border-radius:50%;color:var(--accent);cursor:pointer}
+.pk .fx::before{content:"";position:absolute;inset:-8px}   /* a 44px target, so a near miss doesn't play the position */
+.pk .fx:focus-visible{background:var(--line);outline:none}
+@media (hover:hover){.pk .fx:hover{background:var(--line)}}   /* not on phones, where a tap would leave it showing */
+.pk .nm .ki{display:inline-grid;vertical-align:-3px;margin-right:5px;color:var(--ink)}
+.pk .nm .ki svg{width:16px;height:16px}
+.pk .tm.st{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.pk .tm.st .prog{position:static;flex:none;width:18px;height:18px}
+.pk.going{opacity:0;transform:scale(.94);transition:opacity .2s,transform .2s}
+.pick-undo{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:2;width:min(480px,calc(100% - 32px));box-sizing:border-box;transform:translate(-50%,24px);opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 6px 0 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:.9rem;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:opacity .2s,transform .2s}
+.pick-undo.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.pick-undo button{min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font:700 .9rem Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pick-undo button[hidden]{display:none}
 .pk .prog .trk{stroke:var(--line)} .pk .prog .arc{stroke:var(--accent)} .pk .prog .full{fill:var(--accent)}
 .lvl-pending{background:transparent;color:var(--muted);outline:1.5px dashed var(--muted);outline-offset:-1.5px}
-
-/* --- Position card (v3.19): a favourite's tile grown to the whole screen (js/poscard.js) ---
-   Your stats (Total and Today), the board (game-board size) and Play; Close top-right.
-   From v3.20 (#pd.aligned) js/poscard.js puts Close, the stats and the board exactly where the
-   game screen's Home, info panel and board are (--pd-* below), so Play doesn't move the board.
-   Without that (the game screen can't be measured) they simply stack in the middle. */
-#pd{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 70px),10vh) 18px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
-#pd.show{display:flex}
-#pd .ab-x{position:fixed;z-index:1}   /* placed with the other corner buttons below */
-#pd #pd-fav{position:fixed;z-index:1;border-color:var(--accent);color:var(--accent)}
-#pd #pd-fav[hidden]{display:none}   /* the Recommended tile's Ladder mate isn't a favourite */
-#pd .card{width:calc(var(--sq)*8);max-width:100%;display:flex;flex-direction:column;align-items:center}
-#pd .pd-stats{box-sizing:border-box;width:100%;margin:0 0 10px;padding:8px 10px}
-.pd-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
-.pd-tab thead th{padding:0 2px 6px;font:600 .75rem/1.15 Inter,system-ui,sans-serif;color:var(--muted);vertical-align:bottom}
-.pd-tab thead td{width:3.4em}
-.pd-tab .pl{color:var(--accent);font-weight:800}
-.pd-tab tbody th{padding:6px 0;text-align:left;font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted)}
-.pd-tab tbody td{padding:6px 2px;font:700 1.3rem/1 Inter,system-ui,sans-serif;color:var(--ink);white-space:nowrap}
-.pd-tab tbody tr + tr > *{border-top:1px solid var(--line)}
-.pd-board{width:calc(var(--sq)*8);max-width:100%;transform-origin:0 0}
-.pd-board .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:3px;overflow:hidden}
-.pd-board .mb i{position:relative;display:block}
-.pd-board .mb i.l{background:var(--light)} .pd-board .mb i.d{background:var(--dark)}
-.pd-board .mb img{position:absolute;inset:0;width:100%;height:100%}
-#pd .st-btn{margin-top:14px}
-/* "Tap a white piece to play" under the board (v4.19): there is no Play button since v4.18 */
-.pd-tip{margin:12px 0 0;font:600 15px/20px Inter,system-ui,sans-serif;color:var(--muted)}
-/* Lined up with the game screen (v3.20) */
-#pd.aligned{padding:0}
-#pd.aligned.show{display:block}
-#pd.aligned .card{position:relative;display:block;width:100%;max-width:none;height:var(--pd-h)}
-#pd.aligned .ab-x{position:absolute;left:var(--pd-hx);top:var(--pd-hy);right:auto}
-#pd.aligned #pd-fav{position:absolute;left:calc(var(--pd-hx) - 52px);top:var(--pd-hy);right:auto}   /* heart: 8px left of Close, as on the game screen (v4.27) */
-#pd.aligned .pd-stats{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:var(--pd-iy);height:var(--pd-ih);margin:0;display:flex;align-items:center}
-#pd.aligned .pd-board{position:absolute;left:var(--pd-bx);top:var(--pd-by);width:var(--pd-bw);max-width:none}
-#pd.aligned .pd-tip{position:absolute;left:var(--pd-bx);width:var(--pd-bw);top:calc(var(--pd-by) + var(--pd-bw) + 12px);margin:0}
-#pd.aligned .st-btn{position:absolute;left:calc(var(--pd-bx) + var(--pd-bw) / 2 - min(115px,50%));top:calc(var(--pd-by) + var(--pd-bw) + 46px);margin:0}   /* under the tip (v4.19; 18px under the board before) */
 
 /* --- Board editor: tap a piece in the tray, then tap squares --- */
 #edit{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 64px),9vh) 14px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
@@ -642,16 +656,15 @@ html.pe-test #edit .card{width:min(420px,100%)}
    the same distance from the top, and at the edges of a board-wide strip in the middle of the
    screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
    they were before. */
-#start .acct,#start .help,#start .rep,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#pd #pd-fav,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
-#start .acct,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#pd .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{right:calc(50% - var(--sq) * 4)}
-#pd #pd-fav{right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: 8px left of Close (v4.27) */
-#start .rep{left:calc(50% - var(--sq) * 4)}
-#start .help{left:calc(50% - var(--sq) * 4 + 52px)}   /* How to play: 8px right of My games (v4.32) */
+#start .acct,#start .rep,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .rep,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{right:calc(50% - var(--sq) * 4)}
+#start .acct{left:calc(50% - var(--sq) * 4)}   /* v5.10: account top-left, My games top-right */
 #end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: Home's width (44px) and an 8px gap to the left of Home */
 
 /* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */
 #streak{position:fixed;inset:0;min-height:100vh;min-height:100dvh;box-sizing:border-box;z-index:55;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center;cursor:pointer;outline:none}
 #streak.show{display:flex}
+#streak.home{z-index:66}   /* v5.15: opened from the start screen's "10 day", so above it */
 #streak .ab-x{position:fixed;z-index:1}   /* Close (v4.27), placed with the other corner buttons */
 #streak .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}   /* the logo at the same place as on the result screen (v4.13) */
 #streak .lg-tag{margin-bottom:26px}   /* the logo and its line as on the result screen (v4.14) */
@@ -672,7 +685,6 @@ html.pe-test #edit .card{width:min(420px,100%)}
 @keyframes stk-seg{to{stroke-dashoffset:0}}
 @keyframes stk-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){#streak.bump .stk-n,#streak .stk-badge.pop #stk-svg{animation:none}#streak .seg-new{animation:none;stroke-dashoffset:0}}
-.pd-board .mb img{cursor:pointer}   /* tap a White piece to start playing (v4.14) */
 
 /* v4.26 (kept last so it wins): every box you type in, and every drop-down, uses 16px text.
    Below 16px, Safari on an iPhone zooms the page in when the box is tapped, which makes the
@@ -680,3 +692,23 @@ html.pe-test #edit .card{width:min(420px,100%)}
 textarea,select,input,#ed-fen,.pk.editing input{font-size:16px}
 /* Corner buttons are 44px from v4.26 (Apple's smallest comfortable tap size), with 24px icons */
 .gear svg{width:24px;height:24px}
+
+/* v5.11: opened by Play again in My games (index.html sets data-direct): nothing shows until the game
+   board is ready, so the start screen doesn't flash up on the way (js/shared.js clears it) */
+html[data-direct] body{visibility:hidden}
+
+/* v5.12: How to play, About, Settings and Set up a position: no logo; the heading top-left, level with
+   the corner button, as My endgames and the report pages (28px, one line, "…" if there isn't room) */
+#howto,#about,#settings{padding-top:calc(env(safe-area-inset-top,0px) + 20px);padding-left:max(16px,calc(50% - var(--sq) * 4));padding-right:max(16px,calc(50% - var(--sq) * 4))}
+#edit{padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
+#howto .card,#about .card,#settings .card{width:100%}
+#howto h2.hd,#about h2.hd,#settings h2.hd,#edit h2.hd,#pick h2.hd{align-self:stretch;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding-right:56px;display:flex;align-items:center;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;text-align:left;color:var(--ink)}
+#edit h2.hd{margin:0}
+h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#howto .ab-lead,#about .ab-lead,#edit .ed-sub{align-self:stretch;text-align:left}
+/* The streak screen (v5.12): no cross; "Tap to see your result" is the button (a tap anywhere still goes on) */
+#streak .stk-tap{border:0;background:none;padding:10px 12px;cursor:pointer}
+/* The result screen (v5.12): no logo, so it no longer slides under the heart and Home on a tall result */
+#end,#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 80px),10vh)}
+/* v5.12: arriving from Home on a report page, the start screen waits turned away, then turns in (js/startup.js) */
+html[data-flipin] body{transform:perspective(1400px) rotateY(90deg)}

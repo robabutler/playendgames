@@ -13,6 +13,9 @@ import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
+import { newFewest, showRecords } from "./records.js";
+import { showTitle } from "./gametitle.js";   // v5.12
+import { strength, updateTip } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -116,12 +119,22 @@ export function updateStatus(){
 
 // "Moves" stat: number of moves White has made (0 before the first move). From v4.21, on the result
 // screen after a win with a known par, the move score instead ("94%"), with "17 · par 14" under it
-// (js/par.js)
+// (js/par.js). From v5.10 only while the result screen is open (js/startup.js calls this when it opens
+// and closes): the game screen keeps the move count, so its stats box doesn't grow and move the board
 export function moveList(){
-  const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = moveScore();
+  updateTip();   // the Tip button only before the first move (v5.5)
+  showTitle();   // the position's title, top-left (v5.12)
+  const res = $("#end").classList.contains("show");
+  const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = res ? moveScore() : null;
   $("#wcn").textContent = sc === null ? n : sc + "%";
   const p = $("#wcp");
-  if (p) { p.hidden = sc === null; p.textContent = sc === null ? "" : n + " · par " + G.par; }
+  // v5.2: a new fewest moves today marks the line in the accent: "4 · par 2!!", or "New fewest!!" with no par
+  const nf = res && newFewest();
+  if (p) {
+    p.hidden = sc === null && !nf;
+    p.textContent = sc !== null ? n + " · par " + G.par + (nf ? "!!" : "") : nf ? "New fewest!!" : "";
+    p.classList.toggle("new", nf);
+  }
   const w = $("#wcn").closest(".wc");
   if (w) w.setAttribute("aria-label", sc === null ? "Moves by White" : "Move score " + sc + " percent: " + n + " moves, par " + G.par);
 }
@@ -171,7 +184,9 @@ export function updateAcc(){
   const a = whiteAccuracy();
   // 100% before White's first move (nothing lost yet); "–" only while a move is still being analysed
   const none = !G.chess.history({verbose:true}).some(x => x.color === "w");
-  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span>";
+  $("#acc").innerHTML = "<span class=\"lb\">Accuracy</span><span class=\"vv\">" + (a === null ? (none ? "100%" : "–") : a.toFixed(0) + "%") + "</span><span id=\"acc-r\" hidden></span>";
+  G.lastAcc = a === null && none ? 100 : a;
+  showRecords(G.lastAcc);   // "Best 92%" / "New best!!" on the result screen (v5.1)
   updatePlus(a);
 }
 
@@ -181,6 +196,7 @@ export function updateAcc(){
      result           0 win · −20 draw · −40 loss (a loss on time is a loss)
      takebacks        −5 each
      best move shown  −10 if "Show White's best move" was on for any of your moves
+     moves over par   −1 for each of your moves over par, in a win with a known par (v5.3)
      time             −10 if the game took more than 5 minutes (only with No clock;
                       a 5-minute clock game has no time penalty)
      earlier tries    −1 for each earlier try at today's position (none on the 1st try)
@@ -201,10 +217,12 @@ export function plusRating(a){
   const takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  const level = PLUS_LEVEL[$("#lvl").value] || 0;
+  const level = PLUS_LEVEL[strength()] || 0;   // master for training positions (v5.5)
   const res = gameResult();
+  // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
+  const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
   const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - (G.bestUsed ? 10 : 0)
-          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries;
+          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar;
   return Math.min(100, Math.max(0, p));
 }
 export function updatePlus(a){

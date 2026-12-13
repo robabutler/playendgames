@@ -2,6 +2,8 @@
    End of game, Watch a solution and the share text.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
+import { strength } from "./train-core.js";
+import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
@@ -25,17 +27,19 @@ const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.diffic
    Fills in the result screen and shows it 0.9 s after mate or a draw.
    ===================================================================== */
 export function showEnd(c){
-  const box = $("#end"), see = $("#seeres");
+  const box = $("#end");
   // While the solution plays (and once it has finished) there is no result screen,
   // and no streak or try is counted. Restart, Home or Today's endgame leave it.
-  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); see.hidden = true; return; }
-  if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
-  see.hidden = false;
+  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); return; }
+  if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); return; }
   if (G.endShown) return;   // only fill it in once per game
   // The game ended on a move that threw away a win. Hold the result screen (and the
-  // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
+  // streak / try count) so the "Oh no…" box can offer a takeback; its Play on still opens it.
+  // (v5.10: the See result button under the board was removed; the result screen opens by itself)
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
+  showRecords();   // Best / Fastest under Accuracy and Time (v5.1)
+  moveList();      // and a new fewest under Moves (v5.2)
   const nd = $("#end-nudge"); if (nd) nd.hidden = true;   // the account nudge only shows after sharing (v3.18)
 
   // Streak (no full stop at the end)
@@ -165,8 +169,12 @@ function drawBadge(w, up){
   b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line);
   b.hidden = false;
 }
-function showStreak(o, toRes){
+/* o.home (v5.15): opened from the start screen's "10 day" link, so a tap anywhere flips back to the
+   start screen (toRes) and the button says so */
+export function showStreak(o, toRes){
   const s = $("#streak"), many = o.streak >= 2 || o.again;   // opened again from the result screen: "You're on a 1 day streak" too
+  $("#stk-x").textContent = o.home ? "Tap to go back" : "Tap to see your result";
+  s.classList.toggle("home", !!o.home);   // above the start screen
   $("#stk-n").textContent = o.streak;
   $("#stk-streak").hidden = !many;   // a 1-day streak: just "Today's endgame won" above the badge
   $("#stk-won").hidden = many;
@@ -230,7 +238,7 @@ export function watchStep(v){
   });
 }
 
-// Text for "Share result"
+// Text for "Share result". Comprehensive (Settings → Share text, v5.15; Standard is just above the return)
 /* Example:
      playendgames.com
      ➕rating 72              (a score out of 100: ‼️ added at 90 or more, ❗ at 80 or more)
@@ -256,6 +264,16 @@ export function shareText(){
   const pr = p === null ? null : Math.round(p);
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
+  /* Standard share text (v5.15, the default; Settings → Share text): a challenge, your ➕rating
+     (left out after a loss, and when there isn't one) and the link to the position:
+       Can you win this playendgames+ position?
+       My ➕rating 86 ❗
+       playendgames.com/?p=D2527276
+     Comprehensive is the full text below, as before. */
+  if (shareStyle() !== "full") {
+    const lost = G.timeUp || (c.in_checkmate() && c.turn() === me);
+    return ["Can you win this playendgames+ position?", lost || pr === null ? "" : "My ➕rating " + pr + flag, shareLink()].filter(Boolean).join(NL);
+  }
   return [
     shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
     // From v4.3, today's position: its day and level, e.g. "📅 Sunday · Grandmaster"
@@ -270,8 +288,11 @@ export function shareText(){
   ].filter(Boolean).join(NL);
 }
 
+// Share text style (v5.15): "standard" (the default) or "full" (Comprehensive), kept in this browser as "pe-share"
+export function shareStyle(){ try { return localStorage.getItem("pe-share") === "full" ? "full" : "standard"; } catch (e) { return "standard"; } }
+
 // Opponent level 1–4 for the share text, from Opponent strength in Settings
-export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[$("#lvl").value] || 3; }
+export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[strength()] || 3; }   // master for training positions (v5.5)
 
 /* One square per move you made, first move first:
    ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·

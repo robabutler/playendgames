@@ -13,7 +13,7 @@
     daily position" adds one.
   - From v4.7: a row of buttons under the list – Confirm (filled once confirmed; the badge is
     how many positions from today on are still Provisional), Edit, Save, Play, Show solution,
-    Delete (asks first) and Next day. They act on the position under the board (js/admin.js).
+    Delete (asks first) and Next to confirm (Next day before v5.6). They act on the position under the board (js/admin.js).
   - The list and the game talk with messages (js/testmode.js has the details).
 -->
 <html lang="en-GB">
@@ -25,10 +25,10 @@
 <title>Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
-@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=5.0) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=5.0) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=5.0) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=5.0) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=6.0) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=6.0) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=6.0) format("woff")}
+@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=6.0) format("woff")}
 /* The same colours as the game (style.css) */
 :root{--bg:#E6EAEE;--panel:#F5F7F9;--ink:#1B2733;--muted:#5A6B7B;--line:#C3CCD5;--accent:#24507A;--onaccent:#fff}
 /* Dark: as the device, unless Appearance in Settings says Light or Dark (data-theme, from v3.16) */
@@ -83,7 +83,7 @@ iframe{flex:1;width:100%;border:0;display:block}
   <!-- Home (top-right, from v3.12): back to the main site's start screen -->
   <a class="home" href="./" target="_top" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
   <div class="pick">
-    <select id="pos" aria-label="Daily position to test" disabled><option>Loading positions…</option></select>
+    <select id="pos" aria-label="Position to test" disabled><option>Loading positions…</option></select>
     <button id="reload" type="button" aria-label="Reload the list" title="Reload the list">↻</button>
     <button id="add" type="button" aria-label="New daily position" title="New daily position: set it up on the board">＋</button>
   </div>
@@ -95,7 +95,7 @@ iframe{flex:1;width:100%;border:0;display:block}
     <button id="t-play" type="button" aria-label="Play" title="Play from the start" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.8-3.5z" fill="currentColor"/></svg></button>
     <button id="t-sol" type="button" aria-label="Show solution" title="Show solution (the engine plays both sides)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg></button>
     <button id="t-del" type="button" aria-label="Delete" title="Delete" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
-    <button id="t-next" type="button" aria-label="Next day" title="Next day" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="t-next" type="button" aria-label="Next to confirm" title="Next to confirm" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
   <p class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="yes" id="ask-yes" type="button">Delete</button><button id="ask-no" type="button">Cancel</button></p>
   <p class="info" id="info" aria-live="polite"></p>
@@ -129,13 +129,13 @@ iframe{flex:1;width:100%;border:0;display:block}
     count();
     if (!list.length) { sel.innerHTML = "<option>No positions from today on</option>"; sel.disabled = true; info.textContent = ""; buttons(); return; }
     sel.innerHTML = '<option value="">Choose a position to test…</option>' + list.map((p, i) => {
-      const when = !p.daily_date ? "No date" : p.daily_date === today ? "Today" : day(p.daily_date);
+      const when = /^T/.test(p.id) ? "Training" : !p.daily_date ? "No date" : p.daily_date === today ? "Today" : day(p.daily_date);   // T: v5.6
       const label = (p.status === "provisional" ? "○ " : "") + when + " · " + (p.title || p.id) + (p.difficulty ? " · " + cap(p.difficulty) : "");
       return '<option value="' + i + '">' + label.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]) + "</option>";
     }).join("");
     sel.disabled = false;
-    const undated = list.filter(p => !p.daily_date).length;
-    info.textContent = (list.length - undated) + " from today on" + (undated ? ", " + undated + " with no date" : "");
+    const training = list.filter(p => /^T/.test(p.id)).length, undated = list.filter(p => !p.daily_date).length - training;
+    info.textContent = (list.length - undated - training) + " from today on" + (undated ? ", " + undated + " with no date" : "") + (training ? ", " + training + " training" : "");
     if (pick) {   // after a save: select it again (its fields stay under the board)
       const i = list.findIndex(p => p.id === pick);
       pick = null;
@@ -160,7 +160,7 @@ iframe{flex:1;width:100%;border:0;display:block}
     T("t-play").disabled = !has;
     T("t-sol").disabled = !has;
     T("t-del").disabled = !saved || s.used;
-    T("t-next").disabled = !list.length || sel.disabled || +sel.value >= list.length - 1 && sel.value !== "";
+    T("t-next").disabled = sel.disabled || nextToConfirm() < 0;
   }
   function load(){
     const p = list[+sel.value];
@@ -185,11 +185,21 @@ iframe{flex:1;width:100%;border:0;display:block}
     pick = nx ? nx.id : null; loadPick = !!nx;   // then play the next one
     send({type: "pe-test-do", action: "delete"});
   });
+  // Next to confirm (v5.6; Next day before): the next Provisional position after the one showing,
+  // daily or training, going round to the top of the list; none left, the button is off
+  function nextToConfirm(){
+    const i = sel.value === "" ? -1 : +sel.value;
+    for (let k = 1; k <= list.length; k++) {
+      const j = (i + k) % list.length;
+      if (j !== i && list[j] && list[j].status === "provisional") return j;
+    }
+    return -1;
+  }
   T("t-next").addEventListener("click", () => {
     closeAsk();
-    const i = sel.value === "" ? -1 : +sel.value;
-    if (i + 1 >= list.length) return;
-    sel.value = String(i + 1); load(); buttons();
+    const j = nextToConfirm();
+    if (j < 0) return;
+    sel.value = String(j); load(); buttons();
   });
   // Messages from the game (js/testmode.js)
   addEventListener("message", e => {

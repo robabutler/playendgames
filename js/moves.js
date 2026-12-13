@@ -2,6 +2,7 @@
    Playing moves, premoves and White's best move.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
+import { strength } from "./train-core.js";
 import { $ } from "./dom.js";
 import { G, legal, over } from "./state.js";
 import { render } from "./screen.js";
@@ -138,7 +139,8 @@ export function engineMove(wait){
 
 // Opponent strength in Elo, from the Settings screen (Master 2200 is the default)
 // "full" (Hard) means no limit: Stockfish plays at full strength
-export function opponentElo(){ const v = $("#lvl").value; return v === "full" ? Infinity : (+v || 2200); }
+export function opponentElo(){ const v = strength();   // master for training positions (v5.5)
+  return v === "full" ? Infinity : (+v || 2200); }
 
 // Turn an engine move such as "e7e8q" into a chess.js move (with its SAN) for this position
 export function uciMove(c, uci){

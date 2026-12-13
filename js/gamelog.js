@@ -22,6 +22,7 @@
                 move rating: best, exc, good, inacc, mist, blun); ?! ? ?? after an
                 inaccuracy, mistake or blunder. Chess apps ignore [%rate] and [%used]. */
 
+import { strength as opponentStrength } from "./train-core.js";
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { TODAY } from "./positions.js";
@@ -45,9 +46,11 @@ export function logUndo(n){
 }
 
 /* How the game ended, from White's side: {result: "1-0" | "0-1" | "1/2-1/2" | "*", termination}
-   resigned: the game was left part-way (Restart, Home …), which counts as a loss */
+   resigned: the game was left part-way (Restart, Home …), which counts as a loss; "draw" from v5.3
+   when it was left while the evaluation was level or better for White */
 export function gameEnd(resigned){
   const c = G.chess;
+  if (resigned === "draw") return {result: "1/2-1/2", termination: "Restarted"};   // left while level or ahead (v5.3)
   if (resigned) return {result: "0-1", termination: "Resigned"};
   if (G.timeUp) return {result: "0-1", termination: "Time"};
   if (c.in_checkmate()) return {result: c.turn() === "w" ? "0-1" : "1-0", termination: "Checkmate"};
@@ -125,7 +128,7 @@ export function gamePgn(resigned, extra){
   const daily = G.fen0 === TODAY.fen && TODAY.saved;
   let name = "";
   try { name = localStorage.getItem("pe-name") || ""; } catch (e) {}
-  const lvl = $("#lvl"), strength = lvl ? lvl.value : "";
+  const lvl = $("#lvl"), strength = lvl ? opponentStrength() : "";   // master for training positions (v5.5)
   const opp = lvl && lvl.selectedOptions[0] ? lvl.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, "") : "";
   const sec = Math.round(clockMs() / 1000);
   const hd = [

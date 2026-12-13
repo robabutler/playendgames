@@ -11,31 +11,55 @@ import { render } from "./screen.js";
 import { click, undo } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
-import { NL, shareText, showEnd, watchSolution } from "./results.js";
+import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
-import { saveTry } from "./cloud.js";
-import { favourites, refreshFavourites, renameFavourite } from "./favourites.js";
-import { signedIn } from "./account.js";
-import { cardOpen, closeCard, openCard } from "./poscard.js";
+import { saveTry, settled } from "./cloud.js";
+import { origin, setOrigin } from "./origin.js";   // v5.8
+import { favourites, refreshFavourites, renameFavourite, setFavourite, stageOf } from "./favourites.js";
+import { kindOf, kindSvg } from "./kinds.js";   // v5.15
+import { recommendedTile, refreshRecommended, playingFromTile } from "./training.js";   // v5.5
+import { rest, signedIn } from "./account.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
    ===================================================================== */
 // Board and toolbar
 $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
-// Home: back to the start screen. A game left with at least one move played (and no
-// result yet) counts as a try, and the board goes back to the position's starting point.
-// Leaving "Watch solution" stops it and resets the board (not a try).
+// Home: back to where the game was started from (v5.8, js/origin.js): the start screen, My
+// endgames or My games. A game left with at least one move played (and no result yet) counts
+// as a try, and the board goes back to the position's starting point. Leaving "Watch
+// solution" stops it and resets the board (not a try).
 $("#home").addEventListener("click", () => {
   if (G.watch) loadFen(G.fen0 || TODAY.fen);
   else if (G.chess && G.chess.history().length && !G.endShown) {
     saveTry(true); recordAttempt();
     loadFen(G.fen0 || TODAY.fen);
   }
-  flip(() => { startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); });
+  goBack();
 });
-// Home on the result screen: close it and go back to the start screen
-$("#end-home").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); startMeta(); $("#start").classList.remove("gone"); $("#st-play").focus(); }));
+// The same button on the result screen: close it and go back
+$("#end-home").addEventListener("click", goBack);
+let leaving = false;
+function goBack(){
+  const to = origin();
+  if (to === "games") {   // another page: wait for the try to be saved first (at most 8 seconds)
+    if (leaving) return;
+    leaving = true;
+    ["#home", "#end-home"].forEach(s => $(s).disabled = true);
+    const url = G.backUrl || "reports.html";
+    settled().then(() => location.assign(url));
+    return;
+  }
+  flip(() => {
+    $("#end").classList.remove("show");
+    startMeta(); $("#start").classList.remove("gone");
+    if (to === "pick") { $("#st-alt").focus({preventScroll: true}); openPick(); }   // closing it comes back to its button
+    else $("#st-play").focus();
+  });
+}
+// Back on this page from another one (the browser's back button after going to My games):
+// the page may come back as it was left, so let the buttons work again
+addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].forEach(s => $(s).disabled = false); });
 
 // Start screen: "Monday 7 December · Tried 3 times" (today's day and tries at today's position;
 // "Position D1 · …" before v4.3)
@@ -51,8 +75,15 @@ export function greeting(){
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const r = readStreak(), streak = (r.last === t || r.last === y) && r.n >= 2;
   const el = $("#st-hello"), name = el.dataset.name || "";
-  const st = streak ? "on a " + r.n + " day streak" : "";
-  el.textContent = name ? "Hey " + name + (st ? ", you’re " + st : "") : st ? "You’re " + st : "";
+  el.textContent = "";
+  if (streak) {   // v5.15: "10 day" opens the streak screen, as on the result screen; a tap flips back here
+    el.append((name ? "Hey " + name + ", you’re" : "You’re") + " on a ");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "stk-link"; b.id = "st-stk"; b.textContent = r.n + " day";
+    b.setAttribute("aria-label", r.n + " day streak: show the streak screen");
+    b.addEventListener("click", () => showStreak({streak: r.n, streakUp: false, dw: G.dw, winsUp: false, again: true, home: true}, () => { const x = $("#st-stk"); if (x) x.focus(); }));
+    el.append(b, " streak");
+  } else if (name) el.textContent = "Hey " + name;
   el.hidden = !el.textContent;
 }
 document.addEventListener("pe-name", greeting);   // the name arrives or changes (js/account.js)
@@ -131,21 +162,25 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
+// Share text (v5.15): Standard (the default) or Comprehensive, remembered in this browser ("pe-share" = "full")
+(function(){
+  const sel = $("#sharetxt");
+  sel.value = "standard";
+  try { if (localStorage.getItem("pe-share") === "full") sel.value = "full"; } catch (e) {}
+  sel.addEventListener("change", () => {
+    try { if (sel.value === "full") localStorage.setItem("pe-share", "full"); else localStorage.removeItem("pe-share"); } catch (e) {}
+  });
+})();
+
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || TODAY.fen); }));
 $("#endwatch").addEventListener("click", watchSolution);
-$("#seeres").addEventListener("click", () => {
-  if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
-  seeResult();
-});
-export const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); });
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
-  else if (cardOpen()) closeCard();   // the position card sits on top of My endgames
   else if ($("#edit").classList.contains("show")) closeEditor();
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
@@ -172,8 +207,9 @@ export function toBoard(){ flip(() => { $("#settings").classList.remove("show");
    Each favourite shows its title (never more than two lines), and "Set up by you" with a
    pencil after the title for positions you set up: the pencil opens a box on the tile to
    change the title (up to TITLE_MAX characters, so it fits in two lines).
-   From v3.19 tapping a favourite opens its position card (js/poscard.js): the tile grows to
-   the whole screen with your stats, the board and (from v4.18) Share, instead of going straight to the game. */
+   From v3.19 to v5.9 tapping a favourite opened its position card (stats, board and Share); from
+   v5.10 every tile starts the game straight away (the card and js/poscard.js were removed: My games
+   on reports.html has the stats). */
 /* A small board drawn from a FEN, White at the bottom: My endgames tiles, the position card and
    (from v4.18) the Key moments on the result screen. marks (optional, v4.18) adds a class to
    some squares, e.g. {g1: "mv", h7: "chk"}: "mv" the move played, "bad" a slip or taken-back
@@ -194,32 +230,61 @@ export function miniBoard(fen, marks){
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
 const TITLE_MAX = 30;   // longest title a player can type: two lines on the narrowest tile
 const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
+/* A favourite's tile (v5.15, from the 13 December mock-up, board 14): the level badge, and the heart
+   top right, which takes the position off My endgames (with Undo, see unFavourite); the board; the
+   kind of position (calendar, target or person, js/kinds.js) before the title, and the pencil after
+   it for positions you set up; then your progress ring and "Played 3 · won 67%" (before v5.15 the ring
+   was top right, the heart before the title and "Set up by you" under it). The heart and the pencil are
+   spans with role="button" (a button can't hold another button); the rest of the tile plays it. */
+const HEART = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6h2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>`;
+function playedLine(o){
+  if (o.tries === undefined && !(o.stage >= 0)) return "";
+  const says = o.tries === undefined ? "" : o.tries ? "Played " + o.tries + " · won " + Math.round(100 * (o.wins || 0) / o.tries) + "%" : "Not played yet";
+  return `<span class="tm st">${progressRing(o.stage)}<span>${says}</span></span>`;
+}
 function favTile(o){
   const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
-  // Level badge above the board (v4.5): "Master", or "Rating tonight" / "Not rated"
-  // and your progress ring top right (v4.6)
-  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${tileBadge(o.level, o.made)}${progressRing(o.stage)}${miniBoard(o.fen)}`
-    + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}`
-    + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title" title="Edit title">${PENCIL}</span>` : "")
-    + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;
+  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">`
+    + `<span class="pk-top">${tileBadge(o.level, o.made)}<span class="fx" role="button" tabindex="0" data-unfav="${esc(o.id)}" aria-label="Remove ${esc(o.title)} from My endgames" title="Remove from My endgames">${HEART}</span></span>`
+    + miniBoard(o.fen)
+    + `<span class="nm"><span class="ki">${kindSvg(kindOf(o.id))}</span>${esc(o.title)}`
+    + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title and tip" title="Edit title and tip">${PENCIL}</span>` : "")
+    + `</span>` + playedLine(o) + `</button>`;
 }
-/* Recommended (v4.21): the tile after Set up a position (top right on a phone), outlined in green.
-   For now: the favourite with your lowest best +rating; if you haven't played any of them yet, your
-   newest favourite; with no favourites (or signed out), the Ladder mate. It is shown once, in this
-   place. To become spaced repetition later (positions coming back when they're due). */
-export const LADDER = {id: "D1234567", fen: "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", title: "Ladder mate", level: "beginner", made: null, stage: undefined};
-export function recommended(favs){
-  if (!favs.length) return LADDER;
-  const played = favs.filter(o => typeof o.best === "number");
-  if (!played.length) return favs[0];   // newest first
-  return played.reduce((a, o) => o.best < a.best ? o : a);
+/* The heart on a tile (v5.15): the tile fades out and the others close up, and a bar at the bottom says
+   "Removed from My endgames" with Undo for UNDO_MS. Undo puts it back. If the database says no, the
+   tile comes back and the bar says why. */
+const UNDO_MS = 5000;
+let undoT = 0;
+async function unFavourite(id){
+  const o = favourites().find(x => x.id === id), t = $(`#pick-grid .pk[data-id="${CSS.escape(id)}"]`);
+  if (!o) return;
+  const bar = $("#pick-undo"), msg = $("#pick-undo-t"), btn = $("#pick-undo-b");
+  const say = (text, undo) => {
+    clearTimeout(undoT);
+    msg.textContent = text; btn.hidden = !undo; bar.classList.add("show");
+    undoT = setTimeout(() => bar.classList.remove("show"), UNDO_MS);
+  };
+  if (t) { t.classList.add("going"); await new Promise(r => setTimeout(r, 220)); }
+  try { await setFavourite(o, false); }
+  catch (e) { fillPick(); say("Couldn’t remove it. Check you’re online and try again.", false); return; }
+  fillPick();
+  say("Removed from My endgames", true);
+  btn.onclick = async () => {
+    btn.onclick = null; clearTimeout(undoT); bar.classList.remove("show");
+    try { await setFavourite(o, true); } catch (e) { say("Couldn’t put it back. Check you’re online and try again.", false); }
+    fillPick();
+  };
 }
+/* Recommended (v4.21; from v5.5 spaced repetition, js/training.js): the tile after Set up a position
+   (top right on a phone), outlined in green. The training position the database says is due today,
+   most overdue first, then new ones easiest first; none due, no tile. Signed out: the Ladder mate. */
 function recTile(o){
   const fav = favourites().some(x => x.id === o.id);
   return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
     + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
-    + `<span class="tm">${typeof o.best === "number" ? "Your best +rating " + Math.round(o.best) : fav ? "Not played yet" : "A good place to start"}</span></button>`;
+    + `<span class="tm">${esc(o.line || "")}</span></button>`;
 }
 /* Set up a position tile (v4.31, from the 12 December mock-ups): first in My endgames, the same
    shape as the other tiles. A "Create" pill, a faded board with a few faint pieces and a green +
@@ -232,10 +297,10 @@ function ownTile(){
     + `<span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`;
 }
 export function fillPick(){
-  const favs = favourites(), rec = recommended(favs);
-  $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
+  const favs = favourites(), rec = recommendedTile(stageOf);
+  $("#pick-sub").textContent = favs.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
-    + recTile(rec) + byLevel(favs.filter(o => o !== rec)).map(favTile).join("");
+    + (rec ? recTile(rec) : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
 }
 // Order of the tiles (v4.14): by difficulty, Beginner, Intermediate, Master, Grandmaster, then
 // positions not rated yet; newest favourite first within each. (v4.6–v4.13: by progress.)
@@ -250,15 +315,22 @@ function editTitle(id){
   box.className = "pk editing";
   box.innerHTML = miniBoard(o.fen)
     + `<input type="text" maxlength="${TITLE_MAX}" aria-label="Title" value="${esc(o.title.slice(0, TITLE_MAX))}">`
+    + `<textarea class="pe-tip" maxlength="280" rows="3" aria-label="Tip for players" placeholder="Tip for players (optional): shown before the first move"></textarea>`
     + `<span class="pe-row"><button type="button" class="pe-save">Save</button><button type="button" class="pe-cancel">Cancel</button></span>`
     + `<p class="pe-err" aria-live="polite">Up to ${TITLE_MAX} characters. Leave blank to name it from the pieces.</p>`;
   old.replaceWith(box);
-  const input = box.querySelector("input"), err = box.querySelector(".pe-err");
+  const input = box.querySelector("input"), tip = box.querySelector(".pe-tip"), err = box.querySelector(".pe-err");
   input.focus(); input.select();
+  // Its tip (v5.5), fetched as the box opens
+  let tipLoaded = false;
+  rest("positions?id=eq." + encodeURIComponent(id) + "&select=tip").then(r => {
+    if (!tipLoaded && Array.isArray(r) && r[0] && r[0].tip && !tip.value) tip.value = r[0].tip;
+    tipLoaded = true;
+  }).catch(() => { tipLoaded = true; });
   let saving = false;
   const save = async () => {
     if (saving) return; saving = true; err.textContent = "Saving…";
-    try { await renameFavourite(id, input.value.slice(0, TITLE_MAX)); fillPick(); }
+    try { await renameFavourite(id, input.value.slice(0, TITLE_MAX), tip.value); fillPick(); }
     catch (e) { saving = false; err.textContent = e.status === 403 ? "Only the player who set it up can change its title." : "Couldn’t save. Check you’re online and try again."; }
   };
   box.querySelector(".pe-save").addEventListener("click", save);
@@ -272,18 +344,23 @@ let pickReady = false;
 export function openPick(){
   const g = $("#pick-grid");
   fillPick();
+  // The tile's training position may have changed since the last game (v5.5): ask, then redraw
+  refreshRecommended(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); });
   if (!pickReady) {
     pickReady = true;
     g.addEventListener("click", e => {
       const pe = e.target.closest(".pe");
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
+      const fx = e.target.closest(".fx");   // the heart (v5.15)
+      if (fx) { e.preventDefault(); unFavourite(fx.dataset.unfav); return; }
       const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
-      openCard(b);   // the position card: stats, board and Play (js/poscard.js, from v3.19)
+      playTile(b);   // straight to the game (training positions from v5.9, every tile from v5.10)
     });
-    g.addEventListener("keydown", e => {   // the pencil from the keyboard
-      const pe = e.target.closest(".pe");
+    g.addEventListener("keydown", e => {   // the pencil and the heart from the keyboard
+      const pe = e.target.closest(".pe"), fx = e.target.closest(".fx");
       if (pe && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); editTitle(pe.dataset.edit); }
+      if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); unFavourite(fx.dataset.unfav); }
     });
   }
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
@@ -293,7 +370,23 @@ export function openPick(){
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
 }
-export function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); }
+// A tile starts the game straight away (training positions from v5.9, favourites from v5.10, when the
+// position card was removed), so the Show tip button is the first thing under the board
+function playTile(b){
+  G.fromRec = null;
+  setOrigin("pick");
+  if (b.dataset.rec) playingFromTile(b.dataset.fen);   // saved as played from the Recommended tile
+  loadFen(b.dataset.fen);
+  if (G.err) return;
+  toBoard();
+  window.scrollTo(0, 0);
+}
+export function closePick(){
+  clearTimeout(undoT); $("#pick-undo").classList.remove("show");
+  const go = () => { $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); };
+  // v5.11: back to the start screen the card turns over again (opened from it with a flip, js/startup.js)
+  if (!$("#start").classList.contains("gone")) flip(go); else go();
+}
 
 /* =====================================================================
    BOARD EDITOR
@@ -432,6 +525,7 @@ $("#ed-copy").addEventListener("click", async () => {
 $("#ed-play").addEventListener("click", () => {
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edMsg(pr, true); return; }
+  setOrigin("pick");   // Set up a position is opened from My endgames (v5.8)
   loadFen(fen);
   if (!G.err) toBoard(); else edMsg(G.err, true);
 });
@@ -440,9 +534,14 @@ $("#ed-play").addEventListener("click", () => {
    and show the start screen. Set up a position has a back arrow instead (back to My endgames);
    How to play keeps its ✕ because it is a pop-up. */
 export function goHome(){
-  ["#howto", "#about", "#settings", "#edit", "#pd", "#pick"].forEach(id => $(id).classList.remove("show"));
-  if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
-  $("#st-play").focus();
+  const go = () => {
+    ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+    if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
+    $("#st-play").focus();
+  };
+  // v5.12: from My endgames the card turns over to the start screen (v5.11 only turned it for Escape
+  // and tapping outside), whether My endgames was opened from the start screen or from a game
+  if ($("#pick").classList.contains("show")) flip(go); else go();
 }
 $("#pick-x").addEventListener("click", goHome);
 $("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePick(); });
@@ -482,8 +581,15 @@ export function closeHowto(){
   $("#howto").classList.remove("show");
   if (G.howFrom && G.howFrom !== document.body) G.howFrom.focus(); else $("#st-play").focus();
 }
-$("#help").addEventListener("click", openHowto);
-$("#about-how").addEventListener("click", openHowto);
+// How to play inside About (v5.4; the ? button on the start screen and About's "New here? How to play"
+// link were removed): a copy of the How to play screen's lead line and cards
+(function(){
+  const box = $("#about-howto"), src = $("#howto .card");
+  if (!box || !src) return;
+  const lead = src.querySelector(".ab-lead"), cards = src.querySelector("dl");
+  if (lead) box.appendChild(lead.cloneNode(true));
+  if (cards) box.appendChild(cards.cloneNode(true));
+})();
 $("#howto-x").addEventListener("click", closeHowto);
 $("#howto-close").addEventListener("click", closeHowto);
 $("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });

@@ -39,12 +39,20 @@ import { dayKey, readAttempts, readLocalStreak, triesAtLeast } from "./storage.j
 import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
+import { fromTile, isTrainingId, refreshRecommended, strength } from "./training.js";   // v5.5
 
 // The code of the position being played (null if none), and the day its tries count for
 const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
 // White's moves in the game as it stands (taken-back moves don't count) (from v4.2)
 const whiteMoves = () => G.chess.history({verbose: true}).filter(m => m.color === "w").length;
 const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Date());
+
+// The latest evaluation known (White's view, in hundredths of a pawn; a mate is ±1000) is 0 or above
+function levelOrAhead(){
+  const evs = G.evs || [], L = G.chess.history().length;
+  for (let i = Math.min(L, evs.length - 1); i >= 0; i--) if (typeof evs[i] === "number") return evs[i] >= 0;
+  return false;
+}
 
 const UNSENT = "pe-unsent";
 const WAIT_MS = 20000;   // longest wait for a finished game's +rating
@@ -54,29 +62,36 @@ export function saveTry(resigned){
   if (PE_TEST || !signedIn() || !G.chess || G.watch) return;
   const id = gameId();
   if (!id) {   // no code: just keep the streak going (from v3.14)
-    send({fn: "record_play", body: {p_day: dayKey(new Date())}});
+    track(send({fn: "record_play", body: {p_day: dayKey(new Date())}}));
     return;
   }
   const ver = G.ver;
   const base = {
     p_day: dayFor(id),
     p_position_id: id,
-    p_strength: $("#lvl").value,
+    p_strength: strength(),   // master for training positions (v5.5)
     p_takebacks: Math.max(0, Math.min(3, 3 - G.undos)),
     p_mistakes: (G.rated || []).filter(r => r.cls === "mist").length,
     p_blunders: (G.rated || []).filter(r => r.cls === "blun").length,
-    p_moves: whiteMoves()
+    p_moves: whiteMoves(),
+    p_from_rec: fromTile()   // v5.5: played straight from the Recommended tile
   };
-  if (resigned) { send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)}); return; }
+  if (resigned) {
+    // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
+    // (0.00 or above, the latest one known): a draw, with no +rating. Behind, or not known yet: a loss.
+    if (levelOrAhead()) { track(send({...base, p_result: "draw", p_score: 0, p_accuracy: null, p_resigned: false, p_game: gameRecord("draw")})); return; }
+    track(send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)})); return;
+  }
 
   const result = gameResult() || "loss";
   // Time on the game clock (your own thinking time), for a win: the position card's
   // "Fastest win" (from v3.19)
   // (the clock starts on the first tick after your first move, so a win straight away is 0)
   const secs = result !== "win" ? null : G.t0 === null ? 0
-             : Math.max(0, Math.round(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));
+             : Math.max(0, Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));   // whole seconds, as the Time figure shows them (v5.3; rounded before)
   const started = Date.now();
   const early = gameRecord(false);   // in case another game starts before the analysis is done
+  let done; track(new Promise(r => done = r));   // still to be sent while the +rating is worked out (v5.8)
   (function wait(){
     const same = G.ver === ver;
     const a = same ? whiteAccuracy() : null;
@@ -91,8 +106,17 @@ export function saveTry(resigned){
           p_accuracy: a === null ? null : round1(Math.min(100, Math.max(0, a))),
           p_resigned: false,
           ...(secs === null ? {} : {p_seconds: secs}),
-          p_game: same ? gameRecord(false, {plus: p, accuracy: a, moveScore: moveScore()}) : early});
+          p_game: same ? gameRecord(false, {plus: p, accuracy: a, moveScore: moveScore()}) : early}).finally(done);
   })();
+}
+
+/* Tries still being sent (v5.8). Going back to My games leaves this page, which would stop a
+   save part-way, so js/controls.js waits for them first (at most ms). */
+const pending = new Set();
+function track(p){ pending.add(p); p.finally(() => pending.delete(p)); return p; }
+export function settled(ms = 8000){
+  if (!pending.size) return Promise.resolve();
+  return Promise.race([Promise.allSettled([...pending]), new Promise(r => setTimeout(r, ms))]);
 }
 
 const round1 = x => Math.round(x * 10) / 10;
@@ -111,14 +135,18 @@ async function send(t){
         // A database from before v4.16 has no p_game, from before v4.2 no p_moves, and from
         // before v3.19 no p_seconds: if the try is refused, send it again without them, newest first
         let body = item;
-        for (const drop of [null, "p_game", "p_moves", "p_seconds"]) {
+        for (const drop of [null, "p_from_rec", "p_game", "p_moves", "p_seconds"]) {
           if (drop) {
             if (!(drop in body)) continue;
             const {[drop]: _, ...rest0} = body; body = rest0;
           }
-          try { await rest("rpc/record_try", {method: "POST", body}); break; }
+          try {
+            await rest("rpc/record_try", {method: "POST", body});
+            if (isTrainingId(body.p_position_id)) refreshRecommended();   // its due day moved on: the next one for the tile (v5.5)
+            break;
+          }
           catch (e) {
-            const older = (e.status === 404 || e.status === 400) && ("p_game" in body || "p_moves" in body || "p_seconds" in body);
+            const older = (e.status === 404 || e.status === 400) && ("p_from_rec" in body || "p_game" in body || "p_moves" in body || "p_seconds" in body);
             if (!older) throw e;
           }
         }

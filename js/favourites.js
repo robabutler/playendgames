@@ -34,7 +34,8 @@ const STORE = "pe-favs";
 let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}], newest first (mine: you set it up;
                           // level: positions.difficulty, null until rated; made: positions.created_at;
                           // stage: 0 New … 4 Mastered, see stageOf, undefined if not known;
-                          // best: your best +rating there on any day or strength, null if never played (v4.21))
+                          // best: your best +rating there on any day or strength, null if never played (v4.21);
+                          // tries, wins: games played and won there (v5.15))
 let busy = false;
 
 function readLocal(){
@@ -122,6 +123,8 @@ export async function refreshFavourites(){
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine,
       level: r.positions.difficulty || null, made: r.positions.created_at || null,
       stage: prog ? stageOf(prog[r.positions.id]) : undefined,
+      // games played and won there (v5.15, the tile's "Played 3 · won 67%"); undefined if not known
+      tries: prog ? (prog[r.positions.id] || {}).tries || 0 : undefined, wins: prog ? (prog[r.positions.id] || {}).wins || 0 : undefined,
       best: r.positions.id in best ? best[r.positions.id] : null}));
     writeLocal();
   } catch (e) {}   // offline: keep the copy in this browser
@@ -133,9 +136,11 @@ const won = () => !!(G.chess && G.chess.in_checkmate() && G.chess.turn() === "b"
 
 // Change the title of a position you set up (My endgames' pencil). A blank title is made
 // from the pieces by the database. Resolves with the saved title.
-export async function renameFavourite(id, title){
+export async function renameFavourite(id, title, tip){
+  const body = {title: title.trim() || null};
+  if (tip !== undefined) body.tip = String(tip).trim().slice(0, 280) || null;   // v5.5: a tip for your own position
   const rows = await rest("positions?id=eq." + encodeURIComponent(id) + "&select=id,title",
-                          {method: "PATCH", body: {title: title.trim() || null}, prefer: "return=representation"});
+                          {method: "PATCH", body, prefer: "return=representation"});
   const p = Array.isArray(rows) ? rows[0] : rows;
   if (!p) { const e = new Error("not_yours"); e.status = 403; throw e; }   // no row changed: not your position
   favs = favs.map(x => x.id === id ? Object.assign({}, x, {title: p.title || "Favourite"}) : x);

@@ -91,7 +91,7 @@ export function oops(){
               : sc < LOST_CP ? "Your game is now lost" : "Your game is a likely draw"};
 }
 
-// Hold back the result screen while the box is up (until "See result" or Play on is tapped)
+// Hold back the result screen while the box is up (until Play on is tapped)
 export function holdEnd(){ return !G.forceEnd && !!oops(); }
 
 export function updateSlip(){
