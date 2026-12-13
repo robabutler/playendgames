@@ -528,6 +528,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .acct-hi{font-weight:700;font-size:1rem}
 .acct-lb{background:none;border:0;padding:0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 #st-hello{font-weight:700;color:var(--accent)}
+#st-hello .stk-link{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:currentColor;cursor:pointer}   /* "10 day": opens the streak screen (v5.15) */
 /* Your profile (v4.24): first name, public name and avatar (a white piece on a coloured circle) */
 #settings .acct-box .acct-prof{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}
 .acct-sub{margin:0;font:700 .95rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
@@ -597,6 +598,23 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 /* Progress ring (v4.6), top right of each tile: New, Started, Learning, Winning, Mastered */
 .pk[data-id]{position:relative}
 .pk .prog{position:absolute;top:9px;right:9px;width:22px;height:22px;display:block}
+/* v5.15 (mock-up board 14): a favourite's tile has the level badge and the heart on its top row, the
+   kind of position before the title, and the progress ring with "Played 3 · won 67%" under it */
+.pk .pk-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px}
+.pk .pk-top .lvl{align-self:center}
+.pk .fx{position:relative;flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-2px -2px -2px 0;border-radius:50%;color:var(--accent);cursor:pointer}
+.pk .fx::before{content:"";position:absolute;inset:-8px}   /* a 44px target, so a near miss doesn't play the position */
+.pk .fx:focus-visible{background:var(--line);outline:none}
+@media (hover:hover){.pk .fx:hover{background:var(--line)}}   /* not on phones, where a tap would leave it showing */
+.pk .nm .ki{display:inline-grid;vertical-align:-3px;margin-right:5px;color:var(--ink)}
+.pk .nm .ki svg{width:16px;height:16px}
+.pk .tm.st{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.pk .tm.st .prog{position:static;flex:none;width:18px;height:18px}
+.pk.going{opacity:0;transform:scale(.94);transition:opacity .2s,transform .2s}
+.pick-undo{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:2;width:min(480px,calc(100% - 32px));box-sizing:border-box;transform:translate(-50%,24px);opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 6px 0 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:.9rem;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:opacity .2s,transform .2s}
+.pick-undo.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.pick-undo button{min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font:700 .9rem Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pick-undo button[hidden]{display:none}
 .pk .prog .trk{stroke:var(--line)} .pk .prog .arc{stroke:var(--accent)} .pk .prog .full{fill:var(--accent)}
 .lvl-pending{background:transparent;color:var(--muted);outline:1.5px dashed var(--muted);outline-offset:-1.5px}
 
@@ -646,6 +664,7 @@ html.pe-test #edit .card{width:min(420px,100%)}
 /* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */
 #streak{position:fixed;inset:0;min-height:100vh;min-height:100dvh;box-sizing:border-box;z-index:55;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center;cursor:pointer;outline:none}
 #streak.show{display:flex}
+#streak.home{z-index:66}   /* v5.15: opened from the start screen's "10 day", so above it */
 #streak .ab-x{position:fixed;z-index:1}   /* Close (v4.27), placed with the other corner buttons */
 #streak .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}   /* the logo at the same place as on the result screen (v4.13) */
 #streak .lg-tag{margin-bottom:26px}   /* the logo and its line as on the result screen (v4.14) */

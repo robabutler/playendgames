@@ -20,7 +20,7 @@
 <title>My games · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=5.14">
+<link rel="stylesheet" href="style.css?v=5.15">
 <style>
 /* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
 .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
@@ -142,6 +142,7 @@
 #drill-v .sum{margin-bottom:12px}
 #dr-body .lt th:not(:first-child),#dr-body .lt td:not(:first-child){padding-left:5px;padding-right:5px}   /* more room for the endgame's name */
 #dr-body .lt td:first-child,#dr-body .lt th:first-child{padding-right:4px}
+#dr-body .lt td.pl{color:var(--muted);font-weight:500}   /* v5.15: games played, a plain grey number beside the bold % won */
 .lt thead th{white-space:nowrap}
 /* v5.6: the "more" mark at the end of each game, the history under a game, the heart */
 .inf{flex:none;width:26px;height:26px;margin-left:-2px}   /* v5.10: blue circle with a white + */
@@ -242,7 +243,7 @@
   </section>
 </main>
 
-<script src="chess.js?v=5.14"></script>
-<script type="module" src="./js/reports.js?v=5.14"></script>
+<script src="chess.js?v=5.15"></script>
+<script type="module" src="./js/reports.js?v=5.15"></script>
 </body>
 </html>

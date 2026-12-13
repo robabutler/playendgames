@@ -4,7 +4,7 @@
    by its title, a shared one by the title it was shared with, and anything else (set up on the
    board, or a pasted FEN) as "Your position". One line, ending "…" if there isn't room (style.css).
    From v5.13 a plain icon before it shows the kind: a calendar (daily), a target (training) or a pencil
-   (your own); training titles no longer start "Training: " (database, 13 December 2026). */
+   (your own; a person from v5.15, js/kinds.js); training titles no longer start "Training: " (database, 13 December 2026). */
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { TODAY } from "./positions.js";
@@ -12,18 +12,14 @@ import { favourites } from "./favourites.js";
 import { recNow } from "./training.js";
 import { fromTile } from "./train-core.js";
 import { sharedNow } from "./shared.js";
+import { kindOf, kindSvg } from "./kinds.js";
 
 const key = fen => String(fen || "").split(" ").slice(0, 2).join(" ");
 
 // The kind of position (v5.13), by its code's first letter: D daily, T training, anything else
 // (U, set up by a player, or not saved yet) your own. Shown as a plain icon before the title, in the
-// title's colour, so it reads as part of the heading rather than as a button
-const ICONS = {
-  daily: ["Daily", '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/><rect x="8" y="14" width="3" height="3" rx=".5"/>'],
-  training: ["Training", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'],
-  own: ["Set up by a player", '<path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>']
-};
-const kindOf = id => /^D/.test(id || "") ? "daily" : /^T/.test(id || "") ? "training" : "own";
+// title's colour, so it reads as part of the heading rather than as a button. The icons are in
+// js/kinds.js (from v5.15 a person, not a pencil, for your own)
 
 // {title, kind} of the position being played
 export function gameInfo(){
@@ -51,8 +47,7 @@ export function showTitle(){
   const {title, kind} = gameInfo();
   if (el.textContent !== title) { el.textContent = title; $("#gt").title = title; }
   if (ic && ic.dataset.kind !== kind) {
-    const [label, paths] = ICONS[kind];
     ic.dataset.kind = kind;
-    ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}">${paths}</svg>`;
+    ic.innerHTML = kindSvg(kind);
   }
 }
