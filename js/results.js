@@ -27,15 +27,15 @@ const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.diffic
    Fills in the result screen and shows it 0.9 s after mate or a draw.
    ===================================================================== */
 export function showEnd(c){
-  const box = $("#end"), see = $("#seeres");
+  const box = $("#end");
   // While the solution plays (and once it has finished) there is no result screen,
   // and no streak or try is counted. Restart, Home or Today's endgame leave it.
-  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); see.hidden = true; return; }
-  if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); see.hidden = true; return; }
-  see.hidden = false;
+  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); return; }
+  if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); return; }
   if (G.endShown) return;   // only fill it in once per game
   // The game ended on a move that threw away a win. Hold the result screen (and the
-  // streak / try count) so the "Oh no…" box can offer a takeback; "See result" still opens it.
+  // streak / try count) so the "Oh no…" box can offer a takeback; its Play on still opens it.
+  // (v5.10: the See result button under the board was removed; the result screen opens by itself)
   if (holdEnd()) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   G.endShown = true;
   showRecords();   // Best / Fastest under Accuracy and Time (v5.1)

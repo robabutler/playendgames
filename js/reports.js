@@ -195,8 +195,9 @@ const WORD = {win: "Won", draw: "Drawn", loss: "Lost"};
 const lvlPill = lv => lv ? `<span class="lvl lvl-${lv}">${LEVELS[lv]}</span>` : "";
 const plusText = p => p === null ? "–" : "+" + p;
 
-const INFO = '<svg class="inf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6h.01" stroke-width="2.6"/></svg>';
-// One game in a list: icon, name, level, (day,) time, how it ended, +rating and the ⓘ mark (v5.3)
+// v5.10: a solid blue circle with a white + (the playendgames+ plus) in place of the ⓘ; the whole row opens the game
+const INFO = '<svg class="inf" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--accent)"/><path d="M12 6.5v11M6.5 12h11" stroke="var(--onaccent)" stroke-width="2.8" stroke-linecap="round"/></svg>';
+// One game in a list: icon, name, level, (day,) time, how it ended, +rating and the + mark (v5.3; a blue + from v5.10)
 function rowHtml(g, withDay, current){
   return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +rating " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
     + `<span class="ic ${g.kind}">${ICON[g.kind]}</span>`

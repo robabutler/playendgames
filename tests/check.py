@@ -362,7 +362,7 @@ def position_card(browser, url):
         else:
             route.fulfill(status=200, content_type="application/json", body="[]")
     page.route("**/*.supabase.co/**", supabase)
-    name = "position card"
+    name = "favourite tile"
     try:
         page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
             expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
@@ -389,42 +389,25 @@ def position_card(browser, url):
                     {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3}].map(m.stageOf); }""")
         record(stages == [0, 1, 2, 3, 3, 4], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6)", str(stages))
         page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
-        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(120)
-        page.screenshot(path=str(OUT / "position-card-opening-phone.png"))
-        page.wait_for_timeout(700)
-        page.screenshot(path=str(OUT / "position-card-phone.png"))
-        stats = [page.inner_text(s) for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
-        today_ = [page.inner_text(s + "-t") for s in ("#pd-played", "#pd-won", "#pd-best", "#pd-fast")]
-        ok = (page.is_visible("#pd") and page.get_attribute("#pd", "aria-label") == "Rook mate"
-              and stats == ["5", "3", "92", "1:04"] and today_ == ["2", "1", "81", "1:35"]
-              and page.is_visible("#pd-share") and not page.is_visible("#pd-play") and page.is_visible("#pd-x")
-              and page.inner_text("#pd-tip").strip() == "Tap a white piece to play"
-              and page.evaluate("document.querySelector('#pd-tip').getBoundingClientRect().top >= document.querySelector('#pd-board').getBoundingClientRect().bottom"
-                                " && document.querySelector('#pd-share').getBoundingClientRect().top >= document.querySelector('#pd-tip').getBoundingClientRect().bottom"))
-        record(ok, "play: " + name + " opens with stats (Total and Today), board, tip (v4.19) and Share (v4.18)", f"total {stats}, today {today_}")
-        # v4.18: Share sends a short invitation and the position's link (the share sheet stood in for)
-        page.evaluate("() => { window.__shared = null; navigator.share = async d => { window.__shared = d.text; }; }")
-        page.click("#pd-share"); page.wait_for_timeout(300)
-        shared = page.evaluate("window.__shared") or ""
-        record(shared.startswith("Can you win this endgame?") and shared.rstrip().endswith("/?p=U1234567") and page.is_visible("#pd"),
-               "play: " + name + " Share sends an invitation and the position's link (v4.18)", repr(shared))
-        # From v3.20 the card's board and Close are where the game screen's board and Home are
+        # v5.10: the position card was removed: tapping a favourite starts the game straight away
+        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(900)
+        started = (app(page, "G.chess.fen()") == MATE_IN_ONE and page.locator("#pd").count() == 0
+                   and not page.is_visible("#pick") and page.is_visible("#board"))
+        record(started, "play: tapping a favourite starts the game straight away, no position card (v5.10)")
+        page.screenshot(path=str(OUT / "favourite-straight-to-game-phone.png"))
         rect = "s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); }"
-        card_board, card_x = page.evaluate(f"[({rect})('#pd-board'), ({rect})('#pd-x')]")
-        page.click("#pd-x"); page.wait_for_timeout(700)
-        record(not page.is_visible("#pd") and page.is_visible("#pick"), "play: " + name + " closes back to My endgames")
-        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
-        page.click("#pd-board .mb > i:nth-child(57)"); page.wait_for_timeout(150)   # a1: White's rook starts the game (no Play from v4.18)
-        page.screenshot(path=str(OUT / "position-card-play-phone.png"))
-        page.wait_for_timeout(600)
-        game_board, game_home = page.evaluate(f"[({rect})('#board'), ({rect})('#home')]")
-        record(card_board == game_board and card_x[:2] == game_home[:2],
-               "play: " + name + " board and Close sit where the game's board and Home are",
-               f"card {card_board} {card_x}, game {game_board} {game_home}")
-        started = app(page, "G.chess.fen()") == MATE_IN_ONE and not page.is_visible("#pd") and not page.is_visible("#pick")
-        record(started, "play: " + name + " tapping a piece starts the position")
-        page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)   # the rook is already picked up
-        page.wait_for_timeout(1500)
+        board_before = page.evaluate(f"({rect})('#board')")
+        page.click('[data-sq="a1"]'); page.wait_for_timeout(150)
+        page.click('[data-sq="a8"]'); page.wait_for_timeout(400)   # Ra8 mate; the result screen opens 0.9 s later
+        # v5.10: in the moment before the result screen, the game screen keeps the move count and no lines
+        # under Moves, Accuracy and Time, so the stats box doesn't grow and the board doesn't move
+        board_after = page.evaluate(f"({rect})('#board')")
+        before_res = (page.inner_text("#wcn"), page.is_visible("#wcp"), page.is_visible("#acc-r"), page.is_visible("#clk-r"),
+                      page.is_visible("#end"), page.locator("#seeres").count())
+        record(before_res == ("1", False, False, False, False, 0) and board_after == board_before,
+               "play: at the end of the game the stats box and board stay still until the result screen; no See result (v5.10)",
+               f"Moves, lines shown, result screen, See result: {before_res}; board {board_before} → {board_after}")
+        page.wait_for_timeout(3600)
         tries = [b for f, b in sent if f == "record_try"]
         record(any('"p_seconds"' in b and '"p_result":"win"' in b for b in tries),
                "play: a win at a favourite sends its time", (tries[-1][:160] if tries else "nothing sent"))
@@ -447,33 +430,17 @@ def position_card(browser, url):
         record(any('"p_game"' in b and 'Ra8#' in b and '[Result \\"1-0\\"]' in b
                    and '"termination":"Checkmate"' in b for b in tries),
                "play: a try sends the game as PGN (v4.16)", (tries[-1][-260:] if tries else "nothing sent"))
-        # v4.14: tapping one of White's pieces on the card's board starts the game with it picked up
+        # v5.10: closing the result screen leaves the game screen as it was: move count, no lines, no See result
+        page.evaluate("document.querySelector('#end').classList.remove('show')"); page.wait_for_timeout(300)
+        closed = (page.inner_text("#wcn"), page.is_visible("#wcp"), page.is_visible("#acc-r"), page.is_visible("#clk-r"))
+        record(closed == ("1", False, False, False),
+               "play: closing the result screen goes back to the move count, with no lines under the stats (v5.10)", str(closed))
+        page.evaluate("document.querySelector('#end').classList.add('show')"); page.wait_for_timeout(300)
         if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
         label = page.get_attribute("#end-home", "aria-label")
         page.click("#end-home"); page.wait_for_timeout(1200)
         record(label == "Back to My endgames" and page.is_visible("#pick"),
                "play: " + name + " the result screen goes back to My endgames (v5.8)", f"label {label}, My endgames shown {page.is_visible('#pick')}")
-        if not page.is_visible("#pick"): page.click("#st-alt"); page.wait_for_timeout(500)
-        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(700)
-        page.click("#pd-board .mb > i:nth-child(57)"); page.wait_for_timeout(700)   # a1: White's rook
-        picked = not page.is_visible("#pd") and app(page, "G.sel") == "a1"
-        page.click('[data-sq="a8"]'); page.wait_for_timeout(1500)
-        record(picked and app(page, "G.chess.in_checkmate()"),
-               "play: tapping a piece on the card's board starts the game, no Play needed (v4.14)", f"picked {picked}, sel {app(page, 'G.sel')}")
-        # v4.27: the heart beside Close removes the favourite; the tile goes when the card closes
-        if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
-        page.click("#end-home"); page.wait_for_timeout(1200)
-        if not page.is_visible("#pick"): page.click("#st-alt"); page.wait_for_timeout(500)
-        page.click('#pick-grid .pk[data-id="U1234568"]'); page.wait_for_timeout(700)
-        hx, xx = page.evaluate(f"[({rect})('#pd-fav'), ({rect})('#pd-x')]")
-        beside = hx[1] == xx[1] and xx[0] - hx[0] == 52 and page.get_attribute("#pd-fav", "aria-pressed") == "true"
-        page.click("#pd-fav"); page.wait_for_timeout(400)
-        off = page.get_attribute("#pd-fav", "aria-pressed") == "false" and "Removed" in page.inner_text("#pd-tip")
-        deleted = ("favourites DELETE", "eq.U1234568") in sent
-        page.click("#pd-x"); page.wait_for_timeout(800)
-        gone = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 0
-        record(beside and off and deleted and gone,
-               "play: " + name + " heart beside Close removes the favourite (v4.27)", f"heart {hx} close {xx}, off {off}, deleted {deleted}, tile gone {gone}")
     except Exception as e:
         record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -1021,9 +988,22 @@ def training(browser, url):
         page.click("#pick-grid .pk.rec"); page.wait_for_timeout(1200)   # v5.9: straight to the game, no card
         straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
         tipbar = page.is_visible("#tipbar") and page.inner_text("#tip-b").strip() == "Show tip"
+        tipbar = tipbar and page.evaluate("document.querySelector('#tip-b').getBoundingClientRect().height") >= 44   # v5.10: start-screen size
         page.click("#tip-b"); page.wait_for_timeout(200)
-        tip = page.inner_text("#tip-t") if not page.is_visible("#tip-b") else "(Show tip still there)"
+        # v5.10: the tip opens in a card near the bottom of the screen, no taller than 70% of it;
+        # tapping anywhere closes it and Show tip stays until the first move
+        tip = page.inner_text("#tip-t") if page.is_visible("#tipcard") else "(no tip card)"
+        card = page.evaluate("(() => { const r = document.querySelector('#tipcard .tc-in').getBoundingClientRect(); return [Math.round(r.bottom), Math.round(r.height)]; })()")
+        card_ok = card[0] > 844 * .8 and card[1] <= 844 * .7 + 1 and "Click anywhere to close" in page.inner_text("#tipcard")
         page.screenshot(path=str(OUT / "training-tip-phone.png"))
+        page.mouse.click(195, 120); page.wait_for_timeout(200)
+        card_ok = card_ok and not page.is_visible("#tipcard") and page.is_visible("#tip-b")
+        # a long tip scrolls inside the card, which stays within 70% of the screen
+        page.evaluate("() => { document.querySelector('#tip-t').textContent = 'A long tip. '.repeat(150); }")
+        page.click("#tip-b"); page.wait_for_timeout(200)
+        long_h = page.evaluate("(() => { const t = document.querySelector('#tip-t'); return [Math.round(document.querySelector('#tipcard .tc-in').getBoundingClientRect().height), t.scrollHeight > t.clientHeight]; })()")
+        card_ok = card_ok and long_h[0] <= 844 * .7 + 1 and long_h[1]
+        page.mouse.click(195, 120); page.wait_for_timeout(200)
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200)
         page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)   # Qf8 mate
         after = page.is_visible("#tipbar")
@@ -1031,10 +1011,10 @@ def training(browser, url):
             if sent: break
             page.wait_for_timeout(500)
         got = [(x.get("p_position_id"), x.get("p_strength"), x.get("p_result"), x.get("p_from_rec")) for x in sent]
-        record(tile == ("Training: Queen test", "Due today · best +rating 71") and straight and tipbar and tip == "Mate on the back rank" and not after
+        record(tile == ("Training: Queen test", "Due today · best +rating 71") and straight and tipbar and tip == "Mate on the back rank" and card_ok and not after
                and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
-               name + ": the tile shows the position due and goes straight to the game (v5.9); Show tip before the first move, replaced by the tip; saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
-               f"tile {tile}, straight {straight}, tip shown {tipbar} {tip!r}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
+               name + ": the tile shows the position due and goes straight to the game (v5.9); a large Show tip before the first move opens the tip card (up to 70% high, scrolls, tap anywhere to close; v5.10); saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
+               f"tile {tile}, straight {straight}, tip shown {tipbar} {tip!r}, card {card_ok} {card} {long_h}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
     except Exception as e:
         record(False, name + ": the tile, tip and saving (v5.5)", str(e))
     page.close()
@@ -1070,14 +1050,15 @@ def reports_page(browser, url):
         page.screenshot(path=str(OUT / "my-games-phone.png"), full_page=True)
         record(out and counts == ["1", "1", "1"] and pluses == ["+0", "+99", "+23"] and "MASTER" in hows[0].upper() and "Resigned" in hows[0],
                name + ": lists today's games, newest first, with counts, levels and +rating (resignation +0)", f"signed out {out}, counts {counts}, +rating {pluses}, {hows}")
-        info = page.locator("#rp-list .row .inf").count()
+        info = page.locator("#rp-list .row .inf circle[fill]").count()   # v5.10: a solid blue circle with a white +
+        no_logo = page.locator(".rp .logo").count() == 0   # v5.10: no logo on the report pages
         page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(1000)   # the card turns on a phone (v5.3)
         start = page.inner_text("#g-cnt"); pieces = page.locator("#g-board img").count()
         # v5.3: under the game, every game at the position (newest first, this one marked); the heart
         hist = page.eval_on_selector_all("#g-hist .row", "els => els.map(e => e.querySelector('.pr').textContent + (e.getAttribute('aria-current') === 'true' ? '*' : ''))")
         heart = page.is_visible("#g-fav") and page.get_attribute("#g-fav", "aria-pressed") == "true"
-        record(info == 3 and hist == ["+0", "+99*", "+23"] and heart,
-               name + ": ⓘ on each game; a game lists your games at the position and shows the heart (v5.3)", f"ⓘ {info}, history {hist}, heart {heart}")
+        record(info == 3 and no_logo and hist == ["+0", "+99*", "+23"] and heart,
+               name + ": a blue + on each game and no logo (v5.10); a game lists your games at the position and shows the heart (v5.3)", f"+ {info}, no logo {no_logo}, history {hist}, heart {heart}")
         page.click("#s-end"); page.wait_for_timeout(200)
         end = page.inner_text("#g-cnt")
         page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)

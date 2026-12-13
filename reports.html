@@ -20,13 +20,14 @@
 <title>My games · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=5.9">
+<link rel="stylesheet" href="style.css?v=5.10">
 <style>
-/* My games: uses the game's colours, fonts, logo, corner buttons and level pills (style.css) */
+/* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
 .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
-.rp-top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
-.rp-top .logo{font-size:min(30px,8vw);margin:0}
+.rp-top{display:flex;justify-content:flex-end;align-items:center;min-height:44px}   /* v5.10: no logo, the corner buttons on the right as on the other screens */
 .rp h2{font:800 1.75rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:22px 0 4px}
+.rp-top h2{margin:0;min-width:0}   /* v5.10: My games sits level with Home, where the logo was */
+#list-v .rp-top{justify-content:space-between}
 .rp-note{color:var(--muted);margin:16px 0}
 .rp-link{display:inline-block;margin-top:4px;color:var(--accent);font-weight:600}
 /* Today / Week / Month / All */
@@ -113,7 +114,7 @@
 .lt tfoot td{font-weight:800;background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .lt-note{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 0}
 /* v5.6: the "more" mark at the end of each game, the history under a game, the heart */
-.inf{flex:none;width:20px;height:20px;color:var(--muted);margin-left:-4px}
+.inf{flex:none;width:26px;height:26px;margin-left:-2px}   /* v5.10: blue circle with a white + */
 .row[aria-current="true"]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .hh{font:700 1rem Inter,system-ui,sans-serif;margin:26px 0 10px}
 .rp-top .tr{position:relative;display:flex;gap:8px}
@@ -132,11 +133,10 @@
   <!-- The list of games -->
   <section id="list-v" aria-labelledby="rp-t">
     <div class="rp-top">
-      <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
+      <!-- Which report (v4.35): My games (the list) or My level (a table by level); same period filters -->
+      <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="games">My games</option><option value="level">My level</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
       <a class="gear" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
-    <!-- Which report (v4.35): My games (the list) or My level (a table by level); same period filters -->
-    <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="games">My games</option><option value="level">My level</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
     <p class="rp-note" id="rp-out" hidden>Sign in to see your games. <a class="rp-link" href="./">Sign in on playendgames+</a></p>
     <div id="rp-in" hidden>
       <div class="seg" role="group" aria-label="Period">
@@ -174,7 +174,6 @@
   <!-- One game: its board, step through it, or play it again -->
   <section id="game-v" aria-labelledby="g-t" hidden>
     <div class="rp-top">
-      <div class="logo" role="img" aria-label="playendgames"><span class="lg-a">play</span><span class="lg-b">endgames</span><span class="lg-c">+</span></div>
       <span class="tr">
       <!-- Favourite (v5.6): adds this position to My endgames, as the heart on the result screen -->
       <button class="gear fav" type="button" id="g-fav" aria-label="Add to favourites" aria-pressed="false" title="Add to favourites"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
@@ -201,7 +200,7 @@
   </section>
 </main>
 
-<script src="chess.js?v=5.9"></script>
-<script type="module" src="./js/reports.js?v=5.9"></script>
+<script src="chess.js?v=5.10"></script>
+<script type="module" src="./js/reports.js?v=5.10"></script>
 </body>
 </html>

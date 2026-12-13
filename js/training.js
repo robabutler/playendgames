@@ -82,13 +82,16 @@ export function initTraining(){
     if (G.fromRec && G.fromRec === k && known.has(k)) return known.get(k);
     return (before && before(fen)) || known.get(k) || null;
   };
-  const b = $("#tip-b");
-  if (b) {
+  const b = $("#tip-b"), card = $("#tipcard");
+  if (b && card) {
     b.innerHTML = BULB + "<span>Show tip</span>";
-    b.addEventListener("click", () => {   // v5.9: the tip takes the button's place
-      b.hidden = true;
-      const t = $("#tip-t"); t.hidden = false;
-    });
+    card.querySelector(".tc-ic").innerHTML = BULB;
+    // v5.10: the tip opens in a card near the bottom of the screen; tapping anywhere closes it
+    const close = () => { if (card.hidden) return; card.hidden = true; b.focus({preventScroll: true}); };
+    b.addEventListener("click", () => { $("#tip-t").scrollTop = 0; card.hidden = false; card.focus({preventScroll: true}); });
+    card.tabIndex = -1;
+    card.addEventListener("click", close);
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { e.stopPropagation(); close(); } }, true);
   }
   const onLoad = G.onLoad;
   G.onLoad = () => { if (onLoad) onLoad(); fetchTip(); };

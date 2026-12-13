@@ -16,9 +16,8 @@ import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { favourites, refreshFavourites, renameFavourite, stageOf } from "./favourites.js";
-import { recommendedTile, refreshRecommended, isTrainingId, playingFromTile } from "./training.js";   // v5.5
+import { recommendedTile, refreshRecommended, playingFromTile } from "./training.js";   // v5.5
 import { rest, signedIn } from "./account.js";
-import { cardOpen, closeCard, openCard } from "./poscard.js";
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -158,18 +157,12 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || TODAY.fen); }));
 $("#endwatch").addEventListener("click", watchSolution);
-$("#seeres").addEventListener("click", () => {
-  if (!G.endShown) { G.forceEnd = true; showEnd(G.chess); return; }   // result was held back: fill it in and show it
-  seeResult();
-});
-export const seeResult = () => flip(() => { $("#end").classList.add("show"); $("#endshare").focus(); });
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
-  else if (cardOpen()) closeCard();   // the position card sits on top of My endgames
   else if ($("#edit").classList.contains("show")) closeEditor();
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
@@ -196,8 +189,9 @@ export function toBoard(){ flip(() => { $("#settings").classList.remove("show");
    Each favourite shows its title (never more than two lines), and "Set up by you" with a
    pencil after the title for positions you set up: the pencil opens a box on the tile to
    change the title (up to TITLE_MAX characters, so it fits in two lines).
-   From v3.19 tapping a favourite opens its position card (js/poscard.js): the tile grows to
-   the whole screen with your stats, the board and (from v4.18) Share, instead of going straight to the game. */
+   From v3.19 to v5.9 tapping a favourite opened its position card (stats, board and Share); from
+   v5.10 every tile starts the game straight away (the card and js/poscard.js were removed: My games
+   on reports.html has the stats). */
 /* A small board drawn from a FEN, White at the bottom: My endgames tiles, the position card and
    (from v4.18) the Key moments on the result screen. marks (optional, v4.18) adds a class to
    some squares, e.g. {g1: "mv", h7: "chk"}: "mv" the move played, "bad" a slip or taken-back
@@ -304,8 +298,7 @@ export function openPick(){
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
       const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
-      if (isTrainingId(b.dataset.id)) { playTraining(b); return; }   // v5.9: straight to the game, no card
-      openCard(b);   // the position card: stats, board and Play (js/poscard.js, from v3.19)
+      playTile(b);   // straight to the game (training positions from v5.9, every tile from v5.10)
     });
     g.addEventListener("keydown", e => {   // the pencil from the keyboard
       const pe = e.target.closest(".pe");
@@ -319,9 +312,9 @@ export function openPick(){
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
 }
-// A training position (v5.9): its tile starts the game straight away, with no position card in
-// between, so the Show tip button is the first thing under the board
-function playTraining(b){
+// A tile starts the game straight away (training positions from v5.9, favourites from v5.10, when the
+// position card was removed), so the Show tip button is the first thing under the board
+function playTile(b){
   G.fromRec = null;
   setOrigin("pick");
   if (b.dataset.rec) playingFromTile(b.dataset.fen);   // saved as played from the Recommended tile
@@ -478,7 +471,7 @@ $("#ed-play").addEventListener("click", () => {
    and show the start screen. Set up a position has a back arrow instead (back to My endgames);
    How to play keeps its ✕ because it is a pop-up. */
 export function goHome(){
-  ["#howto", "#about", "#settings", "#edit", "#pd", "#pick"].forEach(id => $(id).classList.remove("show"));
+  ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
   if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
   $("#st-play").focus();
 }

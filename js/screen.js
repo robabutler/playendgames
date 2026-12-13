@@ -118,14 +118,16 @@ export function updateStatus(){
 
 // "Moves" stat: number of moves White has made (0 before the first move). From v4.21, on the result
 // screen after a win with a known par, the move score instead ("94%"), with "17 · par 14" under it
-// (js/par.js)
+// (js/par.js). From v5.10 only while the result screen is open (js/startup.js calls this when it opens
+// and closes): the game screen keeps the move count, so its stats box doesn't grow and move the board
 export function moveList(){
   updateTip();   // the Tip button only before the first move (v5.5)
-  const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = moveScore();
+  const res = $("#end").classList.contains("show");
+  const n = G.chess.history({verbose:true}).filter(x => x.color === "w").length, sc = res ? moveScore() : null;
   $("#wcn").textContent = sc === null ? n : sc + "%";
   const p = $("#wcp");
   // v5.2: a new fewest moves today marks the line in the accent: "4 · par 2!!", or "New fewest!!" with no par
-  const nf = newFewest();
+  const nf = res && newFewest();
   if (p) {
     p.hidden = sc === null && !nf;
     p.textContent = sc !== null ? n + " · par " + G.par + (nf ? "!!" : "") : nf ? "New fewest!!" : "";
