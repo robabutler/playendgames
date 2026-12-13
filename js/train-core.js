@@ -19,17 +19,18 @@ export const isTraining = () => !!(G.fen0 && G.idOf && isTrainingId(G.idOf(G.fen
 // The opponent's strength for this game: master (2200) for training positions, else Settings
 export const strength = () => isTraining() ? "2200" : $("#lvl").value;
 
-// A position started from the tile (js/poscard.js): its try is saved as played from the tile
+// A position started from the Recommended tile (js/controls.js): its try is saved as played from the tile
 export function playingFromTile(fen){ G.fromRec = key(fen); }
 export const fromTile = () => !!G.fromRec && G.fromRec === key(G.fen0);
 
 // The Show tip button: only before the first move, and only when the position has a tip.
-// Tapping it shows the tip in its place (v5.9: the button goes; the tip stays until the first move)
+// From v5.10 tapping it opens the tip in a card near the bottom of the screen (js/training.js);
+// the button stays until the first move, so the tip can be opened again
 export function updateTip(){
   const bar = $("#tipbar");
   if (!bar) return;
   const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch;
   bar.hidden = !(G.tip && before);
-  if (bar.hidden) { $("#tip-t").hidden = true; $("#tip-b").hidden = false; }   // ready for the next game
-  else $("#tip-t").textContent = G.tip;
+  $("#tip-t").textContent = G.tip || "";
+  if (bar.hidden) $("#tipcard").hidden = true;   // never left open into a game
 }

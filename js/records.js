@@ -97,6 +97,9 @@ export function showRecords(a){
       k.fewest = k.fewest === null ? myMoves() : Math.min(k.fewest, myMoves());
     }
   }
+  // v5.10: the lines show on the result screen only, not on the game screen in the moment before it
+  // opens, which made the stats box taller and moved the board (js/startup.js calls this again when it opens)
+  if (!$("#end").classList.contains("show")) { off(ar); off(tr); return; }
   // Best accuracy
   if (ar) {
     const now = a === null || a === undefined ? null : Math.round(a), prev = G.rec.acc === null ? null : Math.round(G.rec.acc);

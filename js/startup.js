@@ -10,6 +10,8 @@ import { flip, G, loadFen, over } from "./state.js";
 import { recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
+import { moveList } from "./screen.js";
+import { showRecords } from "./records.js";
 
 /* =====================================================================
    11. START-UP
@@ -62,6 +64,8 @@ import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
       if (info.parentNode !== home) home.insertBefore(info, $(".topbar").nextSibling);   // back under the Home bar
       if (fav.parentNode !== favHome) { favHome.insertBefore(fav, $("#home")); msgHome.appendChild(msg); }   // back next to Home
     }
+    // v5.10: the move score and the lines under Moves, Accuracy and Time on the result screen only
+    if (G.chess) { moveList(); showRecords(); }
   }).observe(end, {attributes: true, attributeFilter: ["class"]});
 })();
 
