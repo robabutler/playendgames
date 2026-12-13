@@ -164,9 +164,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #acc-r[hidden],#clk-r[hidden]{display:none}
 /* Tip under the board, before the first move (v5.5). From v5.10 a large Show tip button, the size of the
    start screen's buttons (.st-btn .st-play), in the middle under "Your move" */
-#tipbar{display:flex;justify-content:center;margin:12px 0 0}
+#tipbar{display:flex;justify-content:center;align-self:stretch;justify-self:stretch;width:100%;margin:12px 0 0}   /* v5.11: across the board's width, so the button sits in the middle */
 #tipbar[hidden]{display:none}
-#tip-b{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+#tip-b{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:min(230px,100%);flex:none;margin:0}   /* v5.11: the start screen's width */
 #tip-b svg{width:22px;height:22px;flex:none}
 .pk.editing .pe-tip{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .8rem/1.3 Inter,system-ui,sans-serif;resize:vertical}   /* v5.5 */
 
@@ -429,7 +429,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
-#endshare{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* "Share" then the icon */
+#endshare,#endagain,#st-alt{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
+.st-btn .bi,.st-btn .shi{width:22px;height:22px;flex:none}
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
 /* Account nudge after sharing, signed out (v3.18) */
@@ -545,12 +546,15 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #settings .st-btn{height:44px}
 
 /* --- Position picker: a small board for each example position (from "Choose a position") --- */
-#pick{position:fixed;inset:0;z-index:65;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 72px),12vh) 18px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#pick{position:fixed;inset:0;z-index:65;display:none;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 20px) max(18px,calc(50% - var(--sq) * 4)) max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 #pick.show{display:flex}
 #pick .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
 #pick .card{width:min(520px,100%);display:flex;flex-direction:column;align-items:center}
-#pick h2{margin:0 0 6px;font:800 2.2rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
-#pick .pk-sub{margin:0 0 18px;color:var(--muted);font-size:.9rem}
+/* v5.11: the heading top-left, level with Home, the same size as My games on the report pages; always one
+   line, ending "…" if there isn't room. Line height 1.3 so the tails of y and g aren't cut off */
+#pick h2{align-self:stretch;box-sizing:border-box;min-height:44px;margin:0 0 4px;padding-right:56px;display:flex;align-items:center;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;text-align:left}
+#pick h2 .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#pick .pk-sub{align-self:stretch;margin:0 0 18px;color:var(--muted);font-size:.9rem;text-align:left}
 #pick-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 /* Recommended tile (v4.21): after Set up a position, outlined in green with a "Recommended" pill,
    as a taken-back move is outlined in coral in the key moments */
@@ -661,3 +665,7 @@ html.pe-test #edit .card{width:min(420px,100%)}
 textarea,select,input,#ed-fen,.pk.editing input{font-size:16px}
 /* Corner buttons are 44px from v4.26 (Apple's smallest comfortable tap size), with 24px icons */
 .gear svg{width:24px;height:24px}
+
+/* v5.11: opened by Play again in My games (index.html sets data-direct): nothing shows until the game
+   board is ready, so the start screen doesn't flash up on the way (js/shared.js clears it) */
+html[data-direct] body{visibility:hidden}

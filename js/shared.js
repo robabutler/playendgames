@@ -81,10 +81,23 @@ export function initShared(){
   open();
 }
 
+// v5.11: from Play again in My games the game board opens straight away, without the start screen
+// turning over to it (index.html keeps the page hidden until then: data-direct)
+let direct = false;
+const board = () => {
+  if (!direct) { toBoard(); return; }
+  $("#start").classList.add("gone");
+  shown();
+};
+const shown = () => { delete document.documentElement.dataset.direct; };
 async function open(){
+  try { await openLink(); } finally { shown(); }
+}
+async function openLink(){
   if (PE_TEST) return;   // not inside admin.html
   const params = new URLSearchParams(location.search), id = (params.get("p") || "").trim().toUpperCase();
   if (!params.has("p") && !params.has("fen")) return;
+  direct = params.get("from") === "games";
   const rawFen = params.get("fen");
   // v5.8: "Play again" in My games adds from=games and the game's key, to go back there
   if (params.get("from") === "games") setOrigin("games", "reports.html" + (params.get("g") ? "?g=" + encodeURIComponent(params.get("g")) : ""));
@@ -94,14 +107,14 @@ async function open(){
     const fen = linkFen(rawFen);
     if (!fen) { note("That shared position isn’t valid. Here’s today’s endgame instead."); return; }
     loadFen(fen);
-    if (!G.err) toBoard();
+    if (!G.err) board();
     return;
   }
   if (!/^[DUT]\d{7}$/.test(id)) { note("That shared link isn’t complete. Here’s today’s endgame instead."); return; }
 
   if (TODAY.saved && id === TODAY.id) {   // today's position: play it as today's
     loadFen(TODAY.fen);
-    if (!G.err) toBoard();
+    if (!G.err) board();
     return;
   }
   try {
@@ -114,7 +127,7 @@ async function open(){
     if (!p) { note("That shared position isn’t available. Here’s today’s endgame instead."); return; }
     shared = p;
     loadFen(p.fen);
-    if (!G.err) toBoard();
+    if (!G.err) board();
   } catch (e) {
     note("Couldn’t open the shared position. Check you’re online and try the link again.");
   }

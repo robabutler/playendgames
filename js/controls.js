@@ -323,7 +323,11 @@ function playTile(b){
   toBoard();
   window.scrollTo(0, 0);
 }
-export function closePick(){ $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); }
+export function closePick(){
+  const go = () => { $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); };
+  // v5.11: back to the start screen the card turns over again (opened from it with a flip, js/startup.js)
+  if (!$("#start").classList.contains("gone")) flip(go); else go();
+}
 
 /* =====================================================================
    BOARD EDITOR
