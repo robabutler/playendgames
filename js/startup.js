@@ -42,7 +42,7 @@ import { showRecords } from "./records.js";
     loadFen(daily);
     close();
   });
-  $("#st-alt").addEventListener("click", openPick);   // boards to pick from
+  $("#st-alt").addEventListener("click", () => flip(openPick));   // boards to pick from; v5.11: the card turns over, as for Today's endgame
   $("#st-play").focus();
   // First visit in this browser: show How to play over the start screen
   let seen = true;

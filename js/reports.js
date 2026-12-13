@@ -79,7 +79,8 @@ async function rest(path, {method = "GET", body} = {}){
 /* ---------- reading a saved game ---------- */
 // A PGN header's value, e.g. tag(pgn, "PlusRating")
 const tag = (pgn, name) => { const m = new RegExp('\\[' + name + ' "([^"]*)"\\]').exec(pgn || ""); return m ? m[1] : ""; };
-// The main line: [{san, eval}] (taken-back moves are side lines in brackets, and are skipped)
+// The main line: [{san, eval, rate}] (taken-back moves are side lines in brackets, and are skipped).
+// rate (v5.11): your move's rating from its [%rate] (best, exc, good, inacc, mist, blun), "" if none
 export function mainLine(pgn){
   const text = String(pgn || "").replace(/^\s*\[[^\]]*\]\s*$/gm, "");
   const out = [];
@@ -90,12 +91,14 @@ export function mainLine(pgn){
     if (m[1] !== undefined) {   // a comment: the verdict for the move just before it
       const ev = /\[%eval ([^\]]+)\]/.exec(m[1]);
       if (depth === 0 && ev && out.length) out[out.length - 1].eval = ev[1].trim();
+      const rt = /\[%rate (best|exc|good|inacc|mist|blun)\]/.exec(m[1]);
+      if (depth === 0 && rt && out.length) out[out.length - 1].rate = rt[1];
     } else if (m[2]) depth++;
     else if (m[3]) depth = Math.max(0, depth - 1);
     else if (depth === 0) {
       const t = m[4];
       if (/^\d+\.+$/.test(t) || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(t) || /^\$\d+$/.test(t)) continue;
-      out.push({san: t.replace(/^\d+\.+/, ""), eval: ""});
+      out.push({san: t.replace(/^\d+\.+/, ""), eval: "", rate: ""});
     }
   }
   return out;
@@ -254,7 +257,7 @@ function drawLevels(shown){
 
 /* ---------- one game ---------- */
 const cur = {g: null, fens: [], line: [], ply: 0, timer: null};
-function drawBoard(fen, from, to){
+function drawBoard(fen, from, to, rate){   // rate (v5.11): the squares in that rating's colour
   const files = "abcdefgh";
   const rows = fen.split(" ")[0].split("/");
   let html = "";
@@ -270,14 +273,14 @@ function drawBoard(fen, from, to){
     const key = ch ? (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase() : null;
     const co = (f === 0 ? `<span class="c" style="left:3px;top:2px;color:var(--${dark ? "light" : "dark"})">${8 - ri}</span>` : "")
              + (ri === 7 ? `<span class="c" style="right:3px;bottom:1px;color:var(--${dark ? "light" : "dark"})">${files[f]}</span>` : "");
-    return `<i class="${dark ? "d" : ""}${sq === from || sq === to ? " hl" : ""}">${key ? `<img src="${PIMG[key]}" alt="">` : ""}${co}</i>`;
+    return `<i class="${dark ? "d" : ""}${sq === from || sq === to ? " hl" + (rate ? " r-" + rate : "") : ""}">${key ? `<img src="${PIMG[key]}" alt="">` : ""}${co}</i>`;
   }
   $("#g-board").innerHTML = html;
 }
 function show(ply){
   cur.ply = Math.max(0, Math.min(cur.line.length, ply));
   const mv = cur.ply ? cur.line[cur.ply - 1] : null;
-  drawBoard(cur.fens[cur.ply], mv && mv.from, mv && mv.to);
+  drawBoard(cur.fens[cur.ply], mv && mv.from, mv && mv.to, mv && mv.rate);
   const whole = Math.ceil(cur.line.length / 2), at = Math.ceil(cur.ply / 2);
   $("#g-cnt").innerHTML = cur.ply === 0 ? "Start <small>· " + whole + (whole === 1 ? " move" : " moves") + "</small>"
     : "Move " + at + " <small>of " + whole + "</small>";
@@ -315,7 +318,7 @@ function openGame(key){
   for (const m of mainLine(g.pgn)) {
     const mv = c.move(m.san, {sloppy: true});
     if (!mv) break;
-    cur.line.push({san: mv.san, from: mv.from, to: mv.to, eval: m.eval});
+    cur.line.push({san: mv.san, from: mv.from, to: mv.to, eval: m.eval, rate: m.rate});
     cur.fens.push(c.fen());
   }
   $("#g-t").textContent = g.title;
@@ -325,7 +328,9 @@ function openGame(key){
   let mv = "";
   cur.line.forEach((m, i) => {
     if (i % 2 === 0) mv += `<b>${i / 2 + 1}.</b>`;
-    mv += `<button type="button" data-ply="${i + 1}">${esc(m.san)}</button>`;
+    // v5.11: your move in its rating's colour, with the rating for screen readers
+    const rw = {best: "Best", exc: "Excellent", good: "Good", inacc: "Inaccuracy", mist: "Mistake", blun: "Blunder"}[m.rate];
+    mv += `<button type="button" data-ply="${i + 1}"${rw ? ` class="r-${m.rate}" aria-label="${esc(m.san)}, ${rw}"` : ""}>${esc(m.san)}</button>`;
   });
   $("#g-moves").innerHTML = mv || `<span style="color:var(--muted)">No moves</span>`;
   $("#g-again").href = (/^[DUT]\d{7}$/.test(g.id) ? "./?p=" + g.id : "./?fen=" + start.split(" ").slice(0, 2).join("_"))

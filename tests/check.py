@@ -389,6 +389,14 @@ def position_card(browser, url):
                     {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3}].map(m.stageOf); }""")
         record(stages == [0, 1, 2, 3, 3, 4], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6)", str(stages))
         page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
+        # v5.11: the heading top-left, level with Home, one line, the same size as My games; the start
+        # screen's My endgames button has the 2×2 icon before its words
+        head = page.evaluate("""(() => { const h = document.querySelector('#pick-t'), x = document.querySelector('#pick-x').getBoundingClientRect(),
+            r = h.getBoundingClientRect(), cs = getComputedStyle(h), t = h.querySelector('.ht');
+            return [Math.round(r.left), Math.abs((r.top + r.bottom) / 2 - (x.top + x.bottom) / 2) < 4, cs.fontSize, getComputedStyle(t).whiteSpace, cs.textAlign]; })()""")
+        icon = page.evaluate("document.querySelector('#st-alt').firstElementChild && document.querySelector('#st-alt').firstElementChild.tagName.toLowerCase()")
+        record(head[0] < 40 and head[1] and head[2] == "28px" and head[3] == "nowrap" and head[4] == "left" and icon == "svg",
+               "my endgames: heading top-left, level with Home, 28px, one line; 2×2 icon on the start screen's button (v5.11)", f"{head}, icon {icon}")
         # v5.10: the position card was removed: tapping a favourite starts the game straight away
         page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(900)
         started = (app(page, "G.chess.fen()") == MATE_IN_ONE and page.locator("#pd").count() == 0
@@ -423,6 +431,9 @@ def position_card(browser, url):
         record(recs == ("New best!!", "New fastest!!", "1 · par 1!!", "new") and len(set(tops)) == 1,
                "play: result screen records against today's tries: New best!!, New fastest!!, 1 · par 1!!, labels lined up (v5.1, v5.2)", f"{recs}, label tops {tops}")
         page.screenshot(path=str(OUT / "result-records-phone.png"))
+        firsts = page.evaluate("['#endshare', '#endagain'].map(s => (document.querySelector(s).firstElementChild || {}).tagName)")
+        record([str(f).lower() for f in firsts] == ["svg", "svg"] and page.inner_text("#endagain").strip() == "Play again",
+               "play: the result screen's Share and Play again have their icons first (v5.11)", str(firsts))
         # From v4.2 every try sends White's move count (mate in one: 1 move)
         record(any('"p_moves":1' in b and '"p_result":"win"' in b for b in tries),
                "play: a try sends White's move count", (tries[-1][:200] if tries else "nothing sent"))
@@ -950,7 +961,7 @@ REPORT_WIN = """[Event "playendgames+ daily"]
 [Difficulty "Master"]
 [PlusRating "99"]
 
-1. Kc5 {[%eval #29]} 1... Rc7+ {[%eval #29]} 2. Kd6 {[%eval #28]} 2... Rf7 3. d5 3... Rf6+ 4. Kc5 4... Rf5 5. Kc6 5... Rf2 6. Rc1 6... Kf7 7. d6 7... Ke8 8. Kc7 8... Rd2 9. Re1+ 9... Kf7 10. d7 10... Rc2+ 11. Kd8 11... Rc3 12. Rf1+ 12... Kg7 13. Rf5 13... Kg6 14. Rf4 14... Rc1 15. Ke7 15... Re1+ 16. Kd6 16... Ra1 17. d8=Q {[%eval #14]} 17... Rd1+ 18. Kc7 18... Rxd8 19. Kxd8 19... Kg5 20. Rf1 20... Kg4 21. Ke7 21... Kg5 22. Ke6 22... Kg4 23. Ke5 23... Kg3 24. Ke4 24... Kg2 25. Rf8 25... Kh1 26. Rg8 26... Kh2 27. Kf3 27... Kh1 28. Kf2 28... Kh2 29. Rh8# 1-0"""
+1. Kc5 {[%eval #29] [%rate best]} 1... Rc7+ {[%eval #29]} 2. Kd6 {[%eval #28]} 2... Rf7 3. d5 3... Rf6+ 4. Kc5 4... Rf5 5. Kc6 5... Rf2 6. Rc1 6... Kf7 7. d6 7... Ke8 8. Kc7 8... Rd2 9. Re1+ 9... Kf7 10. d7 10... Rc2+ 11. Kd8 11... Rc3 12. Rf1+ 12... Kg7 13. Rf5 13... Kg6 14. Rf4 14... Rc1 15. Ke7 15... Re1+ 16. Kd6 16... Ra1 17. d8=Q {[%eval #14]} 17... Rd1+ 18. Kc7 18... Rxd8 19. Kxd8 19... Kg5 20. Rf1 20... Kg4 21. Ke7 21... Kg5 22. Ke6 22... Kg4 23. Ke5 23... Kg3 24. Ke4 24... Kg2 25. Rf8 25... Kh1 26. Rg8 26... Kh2 27. Kf3 27... Kh1 28. Kf2 28... Kh2 29. Rh8# 1-0"""
 def training(browser, url):
     """v5.5: the Recommended tile shows the training position the database says is due; playing it
     from the tile is at master strength (whatever Settings says) and saved as played from the tile;
@@ -989,6 +1000,10 @@ def training(browser, url):
         straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
         tipbar = page.is_visible("#tipbar") and page.inner_text("#tip-b").strip() == "Show tip"
         tipbar = tipbar and page.evaluate("document.querySelector('#tip-b').getBoundingClientRect().height") >= 44   # v5.10: start-screen size
+        # v5.11: as wide as the start screen's buttons (230px), in the middle under the board
+        tipw = page.evaluate("""(() => { const b = document.querySelector('#tip-b').getBoundingClientRect(), d = document.querySelector('#board').getBoundingClientRect();
+            return [Math.round(b.width), Math.round(Math.abs((b.left + b.right) / 2 - (d.left + d.right) / 2))]; })()""")
+        tipbar = tipbar and tipw[0] == 230 and tipw[1] <= 2
         page.click("#tip-b"); page.wait_for_timeout(200)
         # v5.10: the tip opens in a card near the bottom of the screen, no taller than 70% of it;
         # tapping anywhere closes it and Show tip stays until the first move
@@ -1014,7 +1029,7 @@ def training(browser, url):
         record(tile == ("Training: Queen test", "Due today · best +rating 71") and straight and tipbar and tip == "Mate on the back rank" and card_ok and not after
                and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
                name + ": the tile shows the position due and goes straight to the game (v5.9); a large Show tip before the first move opens the tip card (up to 70% high, scrolls, tap anywhere to close; v5.10); saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
-               f"tile {tile}, straight {straight}, tip shown {tipbar} {tip!r}, card {card_ok} {card} {long_h}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
+               f"tile {tile}, straight {straight}, tip shown {tipbar} {tipw} {tip!r}, card {card_ok} {card} {long_h}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
     except Exception as e:
         record(False, name + ": the tile, tip and saving (v5.5)", str(e))
     page.close()
@@ -1064,6 +1079,19 @@ def reports_page(browser, url):
         page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)
         at17 = (page.inner_text("#g-cnt"), page.inner_text("#g-ev"))
         page.screenshot(path=str(OUT / "my-games-game-phone.png"))
+        # v5.11: the game's title top-left, level with the corner buttons, the size of My games, one line
+        # ending "…"; Play again (no "from the start") at the start screen's width; your moves coloured
+        # by their rating, and the board's squares with them
+        gh = page.evaluate("""(() => { const h = document.querySelector('#g-t'), r = h.getBoundingClientRect(), b = document.querySelector('#g-back').getBoundingClientRect(),
+            cs = getComputedStyle(h), a = document.querySelector('#g-again').getBoundingClientRect();
+            return [Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 4, cs.fontSize, cs.whiteSpace, cs.textOverflow, Math.round(a.width),
+                    document.querySelector('#g-again').textContent.trim()]; })()""")
+        page.click('#g-moves button[data-ply="1"]'); page.wait_for_timeout(200)
+        rated = page.evaluate("""(() => { const b = document.querySelector('#g-moves button[data-ply="1"]');
+            return [b.className, document.querySelectorAll('#g-board i.hl.r-best').length, getComputedStyle(b).backgroundColor]; })()""")
+        record(gh == [True, "28px", "nowrap", "ellipsis", 230, "Play again"] and rated[0] == "r-best" and rated[1] == 2,
+               name + ": game title level with the buttons, one line; Play again at the start screen's width; moves and squares in their rating's colour (v5.11)", f"{gh}, {rated}")
+        page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)
         again = page.get_attribute("#g-again", "href")
         page.click("#s-start"); page.click("#s-play"); page.wait_for_timeout(2000)
         played = page.inner_text("#g-cnt")
