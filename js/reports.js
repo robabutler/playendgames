@@ -21,6 +21,7 @@
    chess.js, so its sign-in handling is a small copy of js/account.js's session() and rest().
    ===================================================================== */
 import { PIMG } from "./pieces.js?v=5.7";
+import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
 const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
@@ -428,16 +429,8 @@ window.addEventListener("pageshow", () => { const m = $("main.rp"); if (m) { m.g
 /* ---------- one level, one endgame (v5.14) ---------- */
 // The same position: its code, or its starting position for one with no code (as backFromGame)
 const posKey = x => x.id && /^[DUT]\d{7}$/.test(x.id) ? x.id : (x.fen || "").split(" ").slice(0, 2).join(" ");
-// The kind before an endgame's name, as on the game screen (js/gametitle.js): calendar, target, pencil
-const KIND = {
-  D: ["Daily", '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/><rect x="8" y="14" width="3" height="3" rx=".5"/>'],
-  T: ["Training", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'],
-  U: ["Set up by a player", '<path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>']
-};
-const kindSvg = id => {
-  const [label, d] = KIND[/^[DT]/.test(id || "") ? id[0] : "U"];
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}">${d}</svg>`;
-};
+// The kind before an endgame's name, as on the game screen (js/gametitle.js): calendar, target, person
+const kindSvg = id => kindIcon(kindOf(id));   // daily, training or set up by a player (js/kinds.js; a person from v5.15)
 // The report's period (Today, Week, Month, All, stepped back or not), as the lists above
 function inPeriod(){
   const p = period(view.span, view.back);
@@ -450,7 +443,7 @@ function drawDrill(lv, e){
   const atLevel = list.filter(g => lv === "none" ? !g.level : g.level === lv);
   const lvName = lv === "none" ? "Not rated" : LEVELS[lv] || "Level";
   const won = l => l.filter(g => g.kind === "win").length;
-  if (e === null) {   // the endgames played at this level, most played first, with Played, Won, % won and a +
+  if (e === null) {   // the endgames played at this level, most played first: games played (a grey number, no heading), % won and a + (v5.15: no Won column, so the name has more room)
     const by = new Map();
     atLevel.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, title: g.title, games: []}); by.get(k).games.push(g); });
     const ends = [...by.values()].sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
@@ -459,13 +452,13 @@ function drawDrill(lv, e){
     $("#dr-sub").textContent = periodWords(p) + " · " + (atLevel.length === 1 ? "1 game" : atLevel.length + " games")
       + " · " + (ends.length === 1 ? "1 endgame" : ends.length + " endgames");
     const row = x => `<tr class="lt-go" data-href="#lv=${lv}&e=${encodeURIComponent(x.k)}"><td class="en"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
-      + `<td>${x.games.length}</td><td>${won(x.games)}</td><td class="pc">${pct(won(x.games), x.games.length)}</td>`
+      + `<td class="pl">${x.games.length}</td><td class="pc">${pct(won(x.games), x.games.length)}</td>`
       + `<td class="go-c"><button type="button" aria-label="${esc(x.title)}: see the games">${INFO}</button></td></tr>`;
     $("#dr-body").innerHTML = ends.length
-      ? `<table class="lt" aria-label="${esc(lvName)} endgames"><thead><tr><th scope="col">Endgame</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Games</span></th></tr></thead>`
+      ? `<table class="lt" aria-label="${esc(lvName)} endgames"><thead><tr><th scope="col">Endgame</th><th scope="col" class="pl"><span class="sr-only">Played</span></th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Games</span></th></tr></thead>`
         + `<tbody>${ends.map(row).join("")}</tbody>`
-        + `<tfoot><tr><td>Total</td><td>${atLevel.length}</td><td>${won(atLevel)}</td><td>${pct(won(atLevel), atLevel.length)}</td><td class="go-c"></td></tr></tfoot></table>`
-        + `<p class="lt-note">Most played first. Draws and resignations count as played, not won.</p>`
+        + `<tfoot><tr><td>Total</td><td class="pl">${atLevel.length}</td><td>${pct(won(atLevel), atLevel.length)}</td><td class="go-c"></td></tr></tfoot></table>`
+        + `<p class="lt-note">The number is games played. Most played first. Draws and resignations count as played, not won.</p>`
       : `<p class="empty">No games at this level in this period.</p>`;
     return;
   }

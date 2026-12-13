@@ -11,11 +11,12 @@ import { render } from "./screen.js";
 import { click, undo } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
-import { NL, shareText, showEnd, watchSolution } from "./results.js";
+import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
-import { favourites, refreshFavourites, renameFavourite, stageOf } from "./favourites.js";
+import { favourites, refreshFavourites, renameFavourite, setFavourite, stageOf } from "./favourites.js";
+import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile } from "./training.js";   // v5.5
 import { rest, signedIn } from "./account.js";
 
@@ -74,8 +75,15 @@ export function greeting(){
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const r = readStreak(), streak = (r.last === t || r.last === y) && r.n >= 2;
   const el = $("#st-hello"), name = el.dataset.name || "";
-  const st = streak ? "on a " + r.n + " day streak" : "";
-  el.textContent = name ? "Hey " + name + (st ? ", you’re " + st : "") : st ? "You’re " + st : "";
+  el.textContent = "";
+  if (streak) {   // v5.15: "10 day" opens the streak screen, as on the result screen; a tap flips back here
+    el.append((name ? "Hey " + name + ", you’re" : "You’re") + " on a ");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "stk-link"; b.id = "st-stk"; b.textContent = r.n + " day";
+    b.setAttribute("aria-label", r.n + " day streak: show the streak screen");
+    b.addEventListener("click", () => showStreak({streak: r.n, streakUp: false, dw: G.dw, winsUp: false, again: true, home: true}, () => { const x = $("#st-stk"); if (x) x.focus(); }));
+    el.append(b, " streak");
+  } else if (name) el.textContent = "Hey " + name;
   el.hidden = !el.textContent;
 }
 document.addEventListener("pe-name", greeting);   // the name arrives or changes (js/account.js)
@@ -154,6 +162,16 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
+// Share text (v5.15): Standard (the default) or Comprehensive, remembered in this browser ("pe-share" = "full")
+(function(){
+  const sel = $("#sharetxt");
+  sel.value = "standard";
+  try { if (localStorage.getItem("pe-share") === "full") sel.value = "full"; } catch (e) {}
+  sel.addEventListener("change", () => {
+    try { if (sel.value === "full") localStorage.setItem("pe-share", "full"); else localStorage.removeItem("pe-share"); } catch (e) {}
+  });
+})();
+
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || TODAY.fen); }));
 $("#endwatch").addEventListener("click", watchSolution);
@@ -212,14 +230,51 @@ export function miniBoard(fen, marks){
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
 const TITLE_MAX = 30;   // longest title a player can type: two lines on the narrowest tile
 const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
+/* A favourite's tile (v5.15, from the 13 December mock-up, board 14): the level badge, and the heart
+   top right, which takes the position off My endgames (with Undo, see unFavourite); the board; the
+   kind of position (calendar, target or person, js/kinds.js) before the title, and the pencil after
+   it for positions you set up; then your progress ring and "Played 3 · won 67%" (before v5.15 the ring
+   was top right, the heart before the title and "Set up by you" under it). The heart and the pencil are
+   spans with role="button" (a button can't hold another button); the rest of the tile plays it. */
+const HEART = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6h2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>`;
+function playedLine(o){
+  if (o.tries === undefined && !(o.stage >= 0)) return "";
+  const says = o.tries === undefined ? "" : o.tries ? "Played " + o.tries + " · won " + Math.round(100 * (o.wins || 0) / o.tries) + "%" : "Not played yet";
+  return `<span class="tm st">${progressRing(o.stage)}<span>${says}</span></span>`;
+}
 function favTile(o){
   const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
-  // Level badge above the board (v4.5): "Master", or "Rating tonight" / "Not rated"
-  // and your progress ring top right (v4.6)
-  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">${tileBadge(o.level, o.made)}${progressRing(o.stage)}${miniBoard(o.fen)}`
-    + `<span class="nm"><span class="fh" aria-label="Favourite">♥</span>${esc(o.title)}`
+  return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">`
+    + `<span class="pk-top">${tileBadge(o.level, o.made)}<span class="fx" role="button" tabindex="0" data-unfav="${esc(o.id)}" aria-label="Remove ${esc(o.title)} from My endgames" title="Remove from My endgames">${HEART}</span></span>`
+    + miniBoard(o.fen)
+    + `<span class="nm"><span class="ki">${kindSvg(kindOf(o.id))}</span>${esc(o.title)}`
     + (mineU ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit title and tip" title="Edit title and tip">${PENCIL}</span>` : "")
-    + `</span>` + (o.mine ? `<span class="tm by">Set up by you</span>` : "") + `</button>`;
+    + `</span>` + playedLine(o) + `</button>`;
+}
+/* The heart on a tile (v5.15): the tile fades out and the others close up, and a bar at the bottom says
+   "Removed from My endgames" with Undo for UNDO_MS. Undo puts it back. If the database says no, the
+   tile comes back and the bar says why. */
+const UNDO_MS = 5000;
+let undoT = 0;
+async function unFavourite(id){
+  const o = favourites().find(x => x.id === id), t = $(`#pick-grid .pk[data-id="${CSS.escape(id)}"]`);
+  if (!o) return;
+  const bar = $("#pick-undo"), msg = $("#pick-undo-t"), btn = $("#pick-undo-b");
+  const say = (text, undo) => {
+    clearTimeout(undoT);
+    msg.textContent = text; btn.hidden = !undo; bar.classList.add("show");
+    undoT = setTimeout(() => bar.classList.remove("show"), UNDO_MS);
+  };
+  if (t) { t.classList.add("going"); await new Promise(r => setTimeout(r, 220)); }
+  try { await setFavourite(o, false); }
+  catch (e) { fillPick(); say("Couldn’t remove it. Check you’re online and try again.", false); return; }
+  fillPick();
+  say("Removed from My endgames", true);
+  btn.onclick = async () => {
+    btn.onclick = null; clearTimeout(undoT); bar.classList.remove("show");
+    try { await setFavourite(o, true); } catch (e) { say("Couldn’t put it back. Check you’re online and try again.", false); }
+    fillPick();
+  };
 }
 /* Recommended (v4.21; from v5.5 spaced repetition, js/training.js): the tile after Set up a position
    (top right on a phone), outlined in green. The training position the database says is due today,
@@ -243,7 +298,7 @@ function ownTile(){
 }
 export function fillPick(){
   const favs = favourites(), rec = recommendedTile(stageOf);
-  $("#pick-sub").textContent = favs.length ? "Tap a board to play it" : "Tap ♥ on any position to keep it here";
+  $("#pick-sub").textContent = favs.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
     + (rec ? recTile(rec) : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
 }
@@ -296,13 +351,16 @@ export function openPick(){
     g.addEventListener("click", e => {
       const pe = e.target.closest(".pe");
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
+      const fx = e.target.closest(".fx");   // the heart (v5.15)
+      if (fx) { e.preventDefault(); unFavourite(fx.dataset.unfav); return; }
       const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
       playTile(b);   // straight to the game (training positions from v5.9, every tile from v5.10)
     });
-    g.addEventListener("keydown", e => {   // the pencil from the keyboard
-      const pe = e.target.closest(".pe");
+    g.addEventListener("keydown", e => {   // the pencil and the heart from the keyboard
+      const pe = e.target.closest(".pe"), fx = e.target.closest(".fx");
       if (pe && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); editTitle(pe.dataset.edit); }
+      if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); unFavourite(fx.dataset.unfav); }
     });
   }
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
@@ -324,6 +382,7 @@ function playTile(b){
   window.scrollTo(0, 0);
 }
 export function closePick(){
+  clearTimeout(undoT); $("#pick-undo").classList.remove("show");
   const go = () => { $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); };
   // v5.11: back to the start screen the card turns over again (opened from it with a flip, js/startup.js)
   if (!$("#start").classList.contains("gone")) flip(go); else go();

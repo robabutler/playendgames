@@ -34,7 +34,8 @@ const STORE = "pe-favs";
 let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}], newest first (mine: you set it up;
                           // level: positions.difficulty, null until rated; made: positions.created_at;
                           // stage: 0 New … 4 Mastered, see stageOf, undefined if not known;
-                          // best: your best +rating there on any day or strength, null if never played (v4.21))
+                          // best: your best +rating there on any day or strength, null if never played (v4.21);
+                          // tries, wins: games played and won there (v5.15))
 let busy = false;
 
 function readLocal(){
@@ -122,6 +123,8 @@ export async function refreshFavourites(){
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine,
       level: r.positions.difficulty || null, made: r.positions.created_at || null,
       stage: prog ? stageOf(prog[r.positions.id]) : undefined,
+      // games played and won there (v5.15, the tile's "Played 3 · won 67%"); undefined if not known
+      tries: prog ? (prog[r.positions.id] || {}).tries || 0 : undefined, wins: prog ? (prog[r.positions.id] || {}).wins || 0 : undefined,
       best: r.positions.id in best ? best[r.positions.id] : null}));
     writeLocal();
   } catch (e) {}   // offline: keep the copy in this browser

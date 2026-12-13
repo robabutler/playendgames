@@ -98,6 +98,10 @@ def layout_v512(browser, url):
             return [Math.abs((r.top + r.bottom) / 2 - (x.top + x.bottom) / 2) < 4, cs.fontSize, cs.textAlign, document.querySelectorAll('#settings .logo').length,
                     getComputedStyle(document.querySelector('#set-x')).borderTopColor === getComputedStyle(document.querySelector('#st-play')).backgroundColor]; })()""")
         record(st == [True, "28px", "left", 0, True], name + ": Settings: heading top-left, level with Home, 28px, no logo; blue corner button (v5.12)", str(st))
+        sh0 = page.input_value("#sharetxt")
+        page.select_option("#sharetxt", "full"); sh1 = page.evaluate("localStorage.getItem('pe-share')")
+        page.select_option("#sharetxt", "standard"); sh2 = page.evaluate("localStorage.getItem('pe-share')")
+        record(sh0 == "standard" and sh1 == "full" and sh2 is None, name + ": Settings: Share text is Standard by default, Comprehensive remembered on this device (v5.15)", f"{sh0} {sh1} {sh2}")
         page.click("#set-x"); page.wait_for_timeout(900)
         page.click("#st-play"); page.wait_for_timeout(1500)
         top = page.evaluate("""(() => { const t = document.querySelector('#gt'), r = t.getBoundingClientRect(), rs = document.querySelector('#rs').getBoundingClientRect(),
@@ -319,7 +323,15 @@ def play_throughs(browser, url):
               page.is_visible("#end") and page.inner_text("#endt").startswith("Win") and page.inner_text("#endd") == "Checkmate",
               f'{page.inner_text("#endt")} / {page.inner_text("#endd")}')
         share = app(page, "shareText()")
-        check("share text", share.startswith("playendgames.com") and "checkmate" in share and "🎯 accuracy" in share, share[:80])
+        lines = share.split("\r\n")
+        check("share text: Standard by default (v5.15)", len(lines) in (2, 3) and lines[0] == "Can you win this playendgames+ position?"
+              and lines[-1].startswith("playendgames.com") and (len(lines) == 2 or lines[1].startswith("My ➕rating ")), share[:120])
+        lost = app(page, "(() => { G.timeUp = true; const t = shareText(); G.timeUp = false; return t; })()")
+        check("share text: Standard leaves out the ➕rating after a loss (v5.15)", "rating" not in lost and len(lost.split("\r\n")) == 2, lost[:120])
+        page.evaluate("localStorage.setItem('pe-share', 'full')")
+        share = app(page, "shareText()")
+        check("share text: Comprehensive", share.startswith("playendgames.com") and "checkmate" in share and "🎯 accuracy" in share, share[:80])
+        page.evaluate("localStorage.removeItem('pe-share')")
 
         # Watch a solution
         page.click("#endwatch"); page.wait_for_timeout(3500)
@@ -382,6 +394,7 @@ def position_card(browser, url):
         u = route.request.url
         if "/rest/v1/favourites" in u:
             if route.request.method == "DELETE": sent.append(("favourites DELETE", u.rsplit("=", 1)[1]))
+            if route.request.method == "POST": sent.append(("favourites POST", route.request.post_data or ""))
             route.fulfill(status=200, content_type="application/json", body=fav)
         elif "/rest/v1/results" in u and "fastest_win_secs" in u:
             rows = json.loads(res)
@@ -430,6 +443,28 @@ def position_card(browser, url):
                     {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3}].map(m.stageOf); }""")
         record(stages == [0, 1, 2, 3, 3, 4], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6)", str(stages))
         page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
+        # v5.15 (board 14): the heart top right of each favourite's tile, the kind before the title (a
+        # person for positions set up by a player), and the progress ring with "Played 6 · won 67%"
+        tiles = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", """els => els.map(e => {
+            const fx = e.querySelector('.pk-top .fx'), r = e.getBoundingClientRect(), h = fx && fx.getBoundingClientRect();
+            return [e.dataset.id, !!fx && r.right - h.right < 16 && h.top - r.top < 16, !!e.querySelector('.nm .ki svg[aria-label="Set up by a player"]'),
+                    !e.querySelector('.nm .fh') && !e.querySelector('.tm.by'), e.querySelector('.tm.st') ? e.querySelector('.tm.st').innerText.trim() : '',
+                    !!e.querySelector('.tm.st .prog'), getComputedStyle(fx, '::before').inset]; })""")
+        sub = page.inner_text("#pick-sub").strip()
+        record(sub == "Tap the board to play… tap the heart to remove"
+               and [t[0] for t in tiles] == ["U1234567", "U1234568", "U1234569"] and all(t[1] and t[2] and t[3] and t[5] for t in tiles)
+               and [t[4] for t in tiles] == ["Played 6 · won 67%", "Played 1 · won 0%", "Not played yet"],
+               "my endgames: heart top right, a person before your own positions' titles, progress and played/won under (v5.15)", f"{sub!r} {tiles}")
+        n0 = len(sent)
+        page.click('#pick-grid .pk[data-id="U1234568"] .fx'); page.wait_for_timeout(700)
+        gone = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 0 and page.is_visible("#pick")
+        bar = page.evaluate("document.querySelector('#pick-undo').classList.contains('show')") and page.inner_text("#pick-undo-t") == "Removed from My endgames" and page.is_visible("#pick-undo-b")
+        page.screenshot(path=str(OUT / "my-endgames-removed-phone.png"))
+        page.click("#pick-undo-b"); page.wait_for_timeout(900)
+        back = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 1 and not page.evaluate("document.querySelector('#pick-undo').classList.contains('show')")
+        calls = [x for x in sent[n0:] if x[0].startswith("favourites")]
+        record(gone and bar and back and calls[:2] == [("favourites DELETE", "eq.U1234568"), ("favourites POST", '{"position_id":"U1234568"}')],
+               "my endgames: the heart removes a tile, with Undo to put it back (v5.15)", f"gone {gone}, bar {bar}, back {back}, calls {calls}")
         # v5.11: the heading top-left, level with Home, one line, the same size as My games; the start
         # screen's My endgames button has the 2×2 icon before its words
         head = page.evaluate("""(() => { const h = document.querySelector('#pick-t'), x = document.querySelector('#pick-x').getBoundingClientRect(),
@@ -445,7 +480,7 @@ def position_card(browser, url):
         record(started, "play: tapping a favourite starts the game straight away, no position card (v5.10)")
         kind = page.get_attribute("#gt .gi", "data-kind")
         record(kind == "own" and page.locator("#gt .gi svg").count() == 1,
-               "play: a position set up by a player has the pencil before its title (v5.13)", str(kind))
+               "play: a position set up by a player has the person before its title (v5.13, a person from v5.15)", str(kind))
         page.screenshot(path=str(OUT / "favourite-straight-to-game-phone.png"))
         rect = "s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); }"
         board_before = page.evaluate(f"({rect})('#board')")
@@ -577,7 +612,9 @@ def level_badges(browser, url):
                "result: Show insights opens the move ratings, not remembered (v4.18)",
                f"tally {page.is_visible('#tally')}, bar {page.is_visible('#more-bar')}, label {page.inner_text('#more-lb')!r}, saved {page.evaluate('localStorage.getItem(`pe-more`)')}")
         page.screenshot(path=str(OUT / "level-result-phone.png"))
+        page.evaluate("localStorage.setItem('pe-share', 'full')")   # v5.15: the day and level are in the Comprehensive text
         share = app(page, "shareText()")
+        page.evaluate("localStorage.removeItem('pe-share')")
         record(("📅 " + day_name + " · Grandmaster") in share, "level: the share text says the day and level", share[:120])
     except Exception as e:
         record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
@@ -589,6 +626,43 @@ def level_badges(browser, url):
 # Streak screen (v4.9): spins in when a game puts the streak up or the daily wins up (first win of
 # the day at today's daily position, signed in), then the result screen; the streak number grows
 # if the streak went up, the next segment round the badge fills in if the daily wins did. Phone size.
+# v5.15: on the start screen "3 day" in "You're on a 3 day streak" opens the streak screen over it;
+# its button says "Tap to go back", and a tap anywhere flips back to the start screen
+def streak_from_start(browser, url):
+    import datetime, json
+    y = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    name = "streak from the start screen"
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page(); page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", lambda route: route.abort())
+    ctx.add_init_script('localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps({"n": 3, "last": y})) + ');')
+    try:
+        page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1200)
+        line = page.inner_text("#st-hello").strip()
+        link = page.inner_text("#st-stk").strip() if page.query_selector("#st-stk") else ""
+        u = page.evaluate("getComputedStyle(document.querySelector('#st-stk')).textDecorationLine") if link else ""
+        page.click("#st-stk"); page.wait_for_timeout(1200)
+        shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "3"
+        top = page.evaluate("document.elementFromPoint(195, 300).closest('#streak, #start')?.id")
+        tap = page.inner_text("#stk-x").strip()
+        page.screenshot(path=str(OUT / "streak-from-start-phone.png"))
+        page.mouse.click(60, 780); page.wait_for_timeout(1200)
+        back = not page.is_visible("#streak") and page.is_visible("#st-play")
+        page.click("#st-stk"); page.wait_for_timeout(1200)
+        page.click("#stk-x"); page.wait_for_timeout(1200)
+        back2 = not page.is_visible("#streak") and page.is_visible("#st-play")
+        record(line == "You’re on a 3 day streak" and link == "3 day" and "underline" in u and shown and top == "streak" and tap == "Tap to go back" and back and back2,
+               name + ": \"3 day\" is a link to the streak screen, and a tap goes back (v5.15)",
+               f"line {line!r}, link {link!r} {u}, shown {shown}, top {top}, button {tap!r}, back {back} {back2}")
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
 def streak_screen(browser, url):
     import datetime, json
     t = datetime.date.today(); y = (t - datetime.timedelta(days=1)).isoformat()
@@ -1164,7 +1238,15 @@ def reports_page(browser, url):
         # games at that endgame in My games' format; each back arrow goes back a step
         plus = page.eval_on_selector_all("#lt-body tr", "els => els.map(e => !!e.querySelector('.go-c button'))")
         page.click("#lt-body tr.lt-go .go-c button"); page.wait_for_timeout(900)
-        ends = page.eval_on_selector_all("#dr-body tbody tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(0, 4).join('|'))")
+        ends = page.eval_on_selector_all("#dr-body tbody tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(0, 3).join('|'))")
+        # v5.15: no Won column; games played is a grey number with no heading, and the note says so
+        dr_cols = page.eval_on_selector_all("#dr-body thead th", "els => els.map(e => e.querySelector('.sr-only') ? '' : e.innerText.trim().toUpperCase())")
+        dr_total = page.eval_on_selector_all("#dr-body tfoot td", "els => els.map(e => e.innerText.trim()).slice(0, 3).join('|')")
+        dr_grey = page.eval_on_selector("#dr-body tbody td.pl", "e => getComputedStyle(e).fontWeight < 600 && getComputedStyle(e).color !== getComputedStyle(e.nextElementSibling).color")
+        dr_note = page.inner_text("#dr-body .lt-note").startswith("The number is games played.")
+        record(dr_cols[:3] == ["ENDGAME", "", "% WON"] and dr_total == "Total|3|33%" and dr_grey and dr_note,
+               name + ": a level's endgames show games played (grey, no heading) and % won, no Won column (v5.15)",
+               f"cols {dr_cols}, total {dr_total}, grey {dr_grey}, note {dr_note}")
         head = (page.inner_text("#dr-t").strip(), page.url.split("#", 1)[-1])
         page.screenshot(path=str(OUT / "my-level-endgames-phone.png"))
         page.click("#dr-body tbody tr.lt-go"); page.wait_for_timeout(900)
@@ -1179,7 +1261,7 @@ def reports_page(browser, url):
         back2 = page.is_visible("#drill-v") and page.locator("#dr-body tbody tr").count() == len(ends)
         page.click("#dr-back"); page.wait_for_timeout(900)
         back3 = page.is_visible("#list-v") and page.is_visible("#level-r")
-        record(plus == [False, False, True, False] and len(ends) == 1 and ends[0].endswith("|3|1|33%") and head[0] == "Master" and head[1] == "lv=master"
+        record(plus == [False, False, True, False] and len(ends) == 1 and ends[0].endswith("|3|33%") and head[0] == "Master" and head[1] == "lv=master"
                and nrows == 3 and counts == ["1", "1", "1"] and to_game and back1 and back2 and back3,
                name + ": My level's + opens a level's endgames, then an endgame's games, then a game; back arrows step back (v5.14)",
                f"+ {plus}, ends {ends}, head {head}, rows {nrows}, counts {counts}, game {to_game}, back {back1} {back2} {back3}")
@@ -1368,6 +1450,7 @@ def main():
         back_to_games(browser, new_url)
         level_badges(browser, new_url)
         streak_screen(browser, new_url)
+        streak_from_start(browser, new_url)
         flip_no_jump(browser, new_url)
         clock_warnings(browser, new_url)
         admin_calendar(browser, new_url)

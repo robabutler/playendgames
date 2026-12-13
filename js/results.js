@@ -169,8 +169,12 @@ function drawBadge(w, up){
   b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line);
   b.hidden = false;
 }
-function showStreak(o, toRes){
+/* o.home (v5.15): opened from the start screen's "10 day" link, so a tap anywhere flips back to the
+   start screen (toRes) and the button says so */
+export function showStreak(o, toRes){
   const s = $("#streak"), many = o.streak >= 2 || o.again;   // opened again from the result screen: "You're on a 1 day streak" too
+  $("#stk-x").textContent = o.home ? "Tap to go back" : "Tap to see your result";
+  s.classList.toggle("home", !!o.home);   // above the start screen
   $("#stk-n").textContent = o.streak;
   $("#stk-streak").hidden = !many;   // a 1-day streak: just "Today's endgame won" above the badge
   $("#stk-won").hidden = many;
@@ -234,7 +238,7 @@ export function watchStep(v){
   });
 }
 
-// Text for "Share result"
+// Text for "Share result". Comprehensive (Settings → Share text, v5.15; Standard is just above the return)
 /* Example:
      playendgames.com
      ➕rating 72              (a score out of 100: ‼️ added at 90 or more, ❗ at 80 or more)
@@ -260,6 +264,16 @@ export function shareText(){
   const pr = p === null ? null : Math.round(p);
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
+  /* Standard share text (v5.15, the default; Settings → Share text): a challenge, your ➕rating
+     (left out after a loss, and when there isn't one) and the link to the position:
+       Can you win this playendgames+ position?
+       My ➕rating 86 ❗
+       playendgames.com/?p=D2527276
+     Comprehensive is the full text below, as before. */
+  if (shareStyle() !== "full") {
+    const lost = G.timeUp || (c.in_checkmate() && c.turn() === me);
+    return ["Can you win this playendgames+ position?", lost || pr === null ? "" : "My ➕rating " + pr + flag, shareLink()].filter(Boolean).join(NL);
+  }
   return [
     shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
     // From v4.3, today's position: its day and level, e.g. "📅 Sunday · Grandmaster"
@@ -273,6 +287,9 @@ export function shareText(){
     moveRow(8)    // 8 squares per line, like a chessboard; fixed lines so every chat app shows them the same way
   ].filter(Boolean).join(NL);
 }
+
+// Share text style (v5.15): "standard" (the default) or "full" (Comprehensive), kept in this browser as "pe-share"
+export function shareStyle(){ try { return localStorage.getItem("pe-share") === "full" ? "full" : "standard"; } catch (e) { return "standard"; } }
 
 // Opponent level 1–4 for the share text, from Opponent strength in Settings
 export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[strength()] || 3; }   // master for training positions (v5.5)
