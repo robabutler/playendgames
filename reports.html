@@ -20,7 +20,7 @@
 <title>My games · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=5.13">
+<link rel="stylesheet" href="style.css?v=5.14">
 <style>
 /* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
 .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
@@ -28,7 +28,7 @@
 .rp h2{font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:22px 0 4px}   /* v5.11: line height 1.3, so the tails of y and g aren't cut off */
 .rp-top h2{margin:0;min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* level with the corner buttons; v5.11: always one line, "…" if there isn't room */
 .rp-top{gap:12px}
-#list-v .rp-top,#game-v .rp-top{justify-content:space-between}
+#list-v .rp-top,#game-v .rp-top,#drill-v .rp-top{justify-content:space-between}
 .rp-top .tr{flex:none}
 .rp-note{color:var(--muted);margin:16px 0}
 .rp-link{display:inline-block;margin-top:4px;color:var(--accent);font-weight:600}
@@ -123,6 +123,26 @@
 .lt td.none{color:var(--muted);font-weight:500}
 .lt tfoot td{font-weight:800;background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .lt-note{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 0}
+/* v5.14: a blue + at the end of each level with games (and each endgame), opening the next list; the whole row taps */
+.lt th.go-c,.lt td.go-c{width:28px;padding-left:4px;text-align:right}
+.lt tr.lt-go{cursor:pointer}
+.lt tr.lt-go:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.lt td.go-c button{display:grid;place-items:center;width:28px;height:28px;margin:-6px 0 -6px auto;padding:0;border:0;background:none;cursor:pointer}
+.lt td.go-c .inf{width:26px;height:26px;margin:0}
+.lt td.en{max-width:0;width:100%}
+.lt td.en .enm{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600}
+.lt td.en .enm span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lt td.en svg{flex:none;width:18px;height:18px}
+.dr-sub{text-align:left;margin:4px 0 14px}
+#dr-t{display:flex;align-items:center;gap:8px}
+#dr-t .dk{display:grid;flex:none}
+#dr-t .dk:empty{display:none}
+#dr-t .dk svg{width:26px;height:26px}
+#dr-t .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#drill-v .sum{margin-bottom:12px}
+#dr-body .lt th:not(:first-child),#dr-body .lt td:not(:first-child){padding-left:5px;padding-right:5px}   /* more room for the endgame's name */
+#dr-body .lt td:first-child,#dr-body .lt th:first-child{padding-right:4px}
+.lt thead th{white-space:nowrap}
 /* v5.6: the "more" mark at the end of each game, the history under a game, the heart */
 .inf{flex:none;width:26px;height:26px;margin-left:-2px}   /* v5.10: blue circle with a white + */
 .row[aria-current="true"]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -172,13 +192,25 @@
       <!-- My level (v4.35): played, won and % won for each level in the period -->
       <div id="level-r" hidden>
         <table class="lt" aria-label="Games by level">
-          <thead><tr><th scope="col">Level</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">% won</th></tr></thead>
+          <thead><tr><th scope="col">Level</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Endgames</span></th></tr></thead>
           <tbody id="lt-body"></tbody>
           <tfoot id="lt-foot"></tfoot>
         </table>
         <p class="lt-note">Draws and resignations count as played, not won.</p>
       </div>
     </div>
+  </section>
+
+  <!-- My level, one level or one endgame (v5.14): the + on a level opens the endgames played at that
+       level (#lv=beginner), with Played, Won and % won; the + on an endgame opens its games (#lv=beginner&e=…)
+       in My games' format. Same period as the report (js/reports.js drawDrill) -->
+  <section id="drill-v" aria-labelledby="dr-t" hidden>
+    <div class="rp-top">
+      <h2 class="gh" id="dr-t"><span class="dk" aria-hidden="true"></span><span class="ht"></span></h2>
+      <span class="tr"><button class="gear" type="button" id="dr-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg></button></span>
+    </div>
+    <p class="rp-sub dr-sub" id="dr-sub"></p>
+    <div id="dr-body"></div>
   </section>
 
   <!-- One game: its board, step through it, or play it again -->
@@ -210,7 +242,7 @@
   </section>
 </main>
 
-<script src="chess.js?v=5.13"></script>
-<script type="module" src="./js/reports.js?v=5.13"></script>
+<script src="chess.js?v=5.14"></script>
+<script type="module" src="./js/reports.js?v=5.14"></script>
 </body>
 </html>

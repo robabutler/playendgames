@@ -113,6 +113,12 @@ def layout_v512(browser, url):
         record(page.inner_text("#tipcard .tc-close") == "" or "Tap anywhere to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent"),
                name + ": the tip card says Tap anywhere to close (v5.12)")
         record(not real_errors(page), name + ": no errors in the page", str(real_errors(page)[:2]))
+        # v5.14: how long game history is kept, in the privacy policy and About's short version
+        about = page.evaluate("document.querySelector('#about .ab-psum').textContent")
+        page.goto(url.split("?")[0].rstrip("/") + "/privacy.html"); page.wait_for_timeout(500)
+        pol = page.inner_text("body")
+        record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "13 December 2026" in pol
+               and "at least 3 months" in about, name + ": privacy policy and About say how long game history is kept (v5.14)")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     page.close()
@@ -1146,7 +1152,7 @@ def reports_page(browser, url):
         # My level (v4.35): the heading's drop-down switches to a table by level, same period
         page.click("#g-back"); page.wait_for_timeout(1000)
         page.select_option("#rp-rep", "level"); page.wait_for_timeout(200)
-        table = page.eval_on_selector_all("#level-r tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).join('|'))")
+        table = page.eval_on_selector_all("#level-r tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(0, 4).join('|'))")   # v5.14: the + column left out
         hidden_list = not page.is_visible("#rp-list")
         page.screenshot(path=str(OUT / "my-level-phone.png"), full_page=True)
         page.reload(); page.wait_for_timeout(900)
@@ -1154,6 +1160,29 @@ def reports_page(browser, url):
         record(hidden_list and kept and "MASTER|3|1|33%" in [t.upper() for t in table] and "BEGINNER|0|0|–" in [t.upper() for t in table]
                and table[-1] == "Total|3|1|33%",
                name + ": My level shows played, won and % won by level, and is remembered (v4.35)", f"{table}, list hidden {hidden_list}, kept {kept}")
+        # v5.14: the + on a level with games opens its endgames (Played, Won, % won), whose + opens the
+        # games at that endgame in My games' format; each back arrow goes back a step
+        plus = page.eval_on_selector_all("#lt-body tr", "els => els.map(e => !!e.querySelector('.go-c button'))")
+        page.click("#lt-body tr.lt-go .go-c button"); page.wait_for_timeout(900)
+        ends = page.eval_on_selector_all("#dr-body tbody tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(0, 4).join('|'))")
+        head = (page.inner_text("#dr-t").strip(), page.url.split("#", 1)[-1])
+        page.screenshot(path=str(OUT / "my-level-endgames-phone.png"))
+        page.click("#dr-body tbody tr.lt-go"); page.wait_for_timeout(900)
+        nrows = page.locator("#dr-list .row").count()
+        counts = page.eval_on_selector_all("#dr-body .sum .n", "els => els.map(e => e.textContent)")
+        page.screenshot(path=str(OUT / "my-level-games-phone.png"))
+        page.click("#dr-list .row"); page.wait_for_timeout(900)
+        to_game = page.is_visible("#game-v") and not page.is_visible("#drill-v")
+        page.click("#g-back"); page.wait_for_timeout(900)
+        back1 = page.is_visible("#drill-v") and page.locator("#dr-list .row").count() == nrows
+        page.click("#dr-back"); page.wait_for_timeout(900)
+        back2 = page.is_visible("#drill-v") and page.locator("#dr-body tbody tr").count() == len(ends)
+        page.click("#dr-back"); page.wait_for_timeout(900)
+        back3 = page.is_visible("#list-v") and page.is_visible("#level-r")
+        record(plus == [False, False, True, False] and len(ends) == 1 and ends[0].endswith("|3|1|33%") and head[0] == "Master" and head[1] == "lv=master"
+               and nrows == 3 and counts == ["1", "1", "1"] and to_game and back1 and back2 and back3,
+               name + ": My level's + opens a level's endgames, then an endgame's games, then a game; back arrows step back (v5.14)",
+               f"+ {plus}, ends {ends}, head {head}, rows {nrows}, counts {counts}, game {to_game}, back {back1} {back2} {back3}")
         page.select_option("#rp-rep", "games")
         # v5.8: back from a game played with "Play again": ?g= opens the card of the latest game at
         # that position (try 3 here), and its back arrow goes to the list, staying on the page
