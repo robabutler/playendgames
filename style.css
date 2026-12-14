@@ -72,6 +72,12 @@
     --green:#6CC593;--ongreen:#0B1419;--greentint:rgba(108,197,147,.10);
 }
 
+/* Admin (v6.2; here from v6.4): a sand background, warm near-black in dark mode, so it's obvious this is
+   admin. admin.html, and the game opened from it for Play and Solution (index.html in test mode) */
+:root.pe-admin{--bg:#F2ECE1}
+@media (prefers-color-scheme:dark){:root.pe-admin:not([data-theme="light"]){--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}}
+:root.pe-admin[data-theme="dark"]{--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}
+
 /* Board colour choices (Options > Board colours), set as <html data-board="…">.
    Slate blue is the default above; each option sets light and dark mode squares.
    Saved in this browser as "pe-board". */
@@ -174,7 +180,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
    tip needs, up to 70% of the screen; a longer tip scrolls inside the card. Tapping anywhere closes it. */
 #tipcard{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:rgba(27,39,51,.45);cursor:pointer}
 #tipcard[hidden]{display:none}
-#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:70vh;max-height:70dvh;padding:24px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:80vh;max-height:80dvh;padding:22px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
 #tipcard .tc-head{display:flex;align-items:center;gap:12px;flex:none}
 #tipcard .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
 #tipcard .tc-ic svg{width:24px;height:24px}
@@ -191,7 +197,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .tf-sw.tf-sq{width:12px;height:12px;margin:0 5px;border:2px solid;border-radius:4px}   /* v6.3: solid, rounded, as the areas */
 .tf-sw.tf-sq.dot{border-style:dotted}
 .tf-co{font:700 .24px Inter,system-ui,sans-serif;pointer-events:none}   /* v6.3: coordinates on a tip's board */
-#tipcard .tc-close{flex:none;margin:0;padding-top:14px;border-top:1px solid var(--line);text-align:center;font:600 .875rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
+#tipcard .tc-close{flex:none;margin:0 0 0 auto;align-self:flex-start;text-align:right;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}   /* v6.4: top right, "Tap to close" */
+/* v6.4: a tip longer than the card fades at the bottom, with "More below", until scrolled to the end */
+#tip-t.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
+.tc-more{flex:none;margin:-8px 0 0;display:flex;align-items:center;justify-content:center;gap:4px;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
+.tc-more[hidden]{display:none}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
 .rt{display:inline-block;padding:3px 10px;border-radius:999px;color:#fff;font:700 .8rem/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}

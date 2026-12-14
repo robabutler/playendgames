@@ -41,11 +41,18 @@ export function gameInfo(){
 export const gameTitle = () => gameInfo().title;
 
 // Called with every redraw of the moves (js/screen.js), so it follows the position being played
+// v6.4: a daily title from this year without its year ("Mon 14 Dec 2026" → "Mon 14 Dec"), so it fits a
+// phone beside Restart and Home. Only on the game screen: elsewhere titles keep the full date.
+function thisYear(t){
+  const m = /^([A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}) (\d{4})$/.exec(t || "");
+  return m && +m[2] === new Date().getFullYear() ? m[1] : t;
+}
 export function showTitle(){
   const el = $("#gt .ht"), ic = $("#gt .gi");
   if (!el) return;
   const {title, kind} = gameInfo();
-  if (el.textContent !== title) { el.textContent = title; $("#gt").title = title; }
+  const shown = thisYear(title);
+  if (el.textContent !== shown) { el.textContent = shown; $("#gt").title = title; }
   if (ic && ic.dataset.kind !== kind) {
     ic.dataset.kind = kind;
     ic.innerHTML = kindSvg(kind);
