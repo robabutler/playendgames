@@ -1,0 +1,835 @@
+/* =====================================================================
+   playendgames+ — js/adminpage.js (from v6.1): the admin page (admin.html)
+   =====================================================================
+   A page of its own: it doesn't load the game's code (js/main.js), only the piece images
+   (js/pieces.js), chess.js, the tip format (js/tipfmt.js) and the kind icons (js/kinds.js).
+   Stockfish (js/engine.js, js/tablebase.js) is loaded only when asked to work something out, and the
+   game itself (index.html?test, js/testmode.js) only for Play and Solution. Its sign-in handling is a
+   small copy of js/account.js's session() and rest(), as in js/reports.js.
+
+   - The list: every daily (D) and training (T) position. Admins see them all (row-level security);
+     anyone else gets a note. Filters: Daily / Training, level, theme and status, kept on this device
+     ("pe-admin-f"). Order: today and the days after it, daily positions with no date, training
+     positions, then the daily positions already used (newest first).
+       Level: from the engine rating (position_ratings.overall_difficulty: 1–2 Beginner, 3–4
+       Intermediate, 5–6 Master, 7 Grandmaster) when it was rated on the same pieces, otherwise the
+       position's difficulty; neither, "Not rated".
+       Theme: a training position's theme up to its colon ("Rook endings: Lucena" → "Rook endings");
+       a daily position's endgame category, in the same words where they match.
+       Status: Provisional, Confirmed, Used (a daily position whose day has come: date and pieces fixed)
+       and Check failed (a check in the rating failed, or the rating was done on other pieces).
+   - A position (#p=D1234567; #new for a new one): the board; Edit pieces (a tray of pieces, the
+     eraser and Clear, or paste a FEN; a Black-to-move FEN with Black winning is turned round and the
+     colours swapped, as from v4.23); Confirm (admin_confirm_position), Play and Solution (the game over
+     the page), Rate now (to come in v6) and Delete (asks first; admin_delete_position); the details;
+     the tip, written with the richer format and shown in a live preview exactly as players will see
+     it; the engine rating; private notes; more about the position; Save (admin_save_position, which
+     checks the rules: one position per day, today or later, no duplicate pieces, dates and pieces
+     fixed once used or played).
+   ===================================================================== */
+import { PIMG } from "./pieces.js";
+import { tipHtml, tipCheck } from "./tipfmt.js";
+import { kindSvg } from "./kinds.js";
+
+const $ = s => document.querySelector(s);
+const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
+const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
+const STORE = "pe-auth";
+const FILTERS = "pe-admin-f";
+const TIP_MAX = 1000;   // positions.tip's limit (280 before v6.1)
+const START_FEN = "4k3/8/8/8/8/8/8/4K3 w - - 0 1";   // a new position starts with the two kings
+const STILL_WIN_CP = 150;   // as js/analysis.js: over +1.5 is winning
+
+/* ---------- sign-in (as js/account.js) ---------- */
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.access_token && s.refresh_token) return s; } catch (e) {}
+  return null;
+}
+function expiry(s){
+  let exp = +s.expires_at || 0;
+  try {
+    const part = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const t = +JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).exp;
+    if (t && (!exp || t < exp)) exp = t;
+  } catch (e) {}
+  return exp;
+}
+async function session(force){
+  const s = load();
+  if (!s) return null;
+  if (!force && Date.now() < (expiry(s) - 60) * 1000) return s;
+  try {
+    const r = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {method: "POST",
+      headers: {apikey: SB_KEY, "Content-Type": "application/json"}, body: JSON.stringify({refresh_token: s.refresh_token})});
+    if (r.status >= 400 && r.status < 500) return null;
+    if (!r.ok) return s;
+    const d = await r.json();
+    const n = {access_token: d.access_token, refresh_token: d.refresh_token,
+               expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
+               email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
+    try { localStorage.setItem(STORE, JSON.stringify(n)); } catch (e) {}
+    return n;
+  } catch (e) { return s; }
+}
+async function rest(path, {method = "GET", body} = {}){
+  let s = await session();
+  if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
+  const ask = t => fetch(SB_URL + "/rest/v1/" + path, {method, body: body ? JSON.stringify(body) : undefined,
+    headers: Object.assign({apikey: SB_KEY, Authorization: "Bearer " + t}, body ? {"Content-Type": "application/json"} : {})});
+  let r = await ask(s.access_token);
+  if (r.status === 401) { const n = await session(true); if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; } r = await ask(n.access_token); }
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((data && (data.message || data.msg)) || ("Error " + r.status)); e.status = r.status; e.details = data && data.details; throw e; }
+  return data;
+}
+
+/* ---------- small helpers ---------- */
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+const localDay = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const today = localDay();
+const nice = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric"}).replace(",", "") : "";   // "Fri 4 Dec 2026", as the daily titles
+const when = t => t ? new Date(t).toLocaleString("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "";
+const key = f => String(f || "").split(" ").slice(0, 4).join(" ");
+const LEVELS = {beginner: "Beginner", intermediate: "Intermediate", master: "Master", grandmaster: "Grandmaster"};
+const levelOf = n => n <= 2 ? "beginner" : n <= 4 ? "intermediate" : n <= 6 ? "master" : "grandmaster";
+const CATS = {pawn: "King and pawn", rook: "Rook endings", queen: "Queen endings", minor_piece: "Minor pieces", mixed_piece: "Mixed pieces"};
+const MEASURES = [["length", "Length"], ["margin", "Margin"], ["narrow", "Narrow path"], ["material", "Material"], ["forgiveness", "Forgiveness"]];
+const nm = k => String(k).replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const val = v => v == null ? "–" : typeof v === "object" ? JSON.stringify(v) : typeof v === "boolean" ? (v ? "yes" : "no") : String(v);
+const TICK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`;
+const WARN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.1"/></svg>`;
+const BULB = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>`;
+const LOCK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+
+/* ---------- the data ---------- */
+let all = [];   // positions (D and T), as from the database
+const ratings = new Map();   // position ID → {overall_difficulty, checks, fen} (for the tiles)
+const fullRatings = new Map();   // position ID → its whole position_ratings row, or null (for the edit page)
+
+const kindOf = p => p.new ? p.kind : /^T/.test(p.id) ? "training" : "daily";
+const isUsed = p => !p.new && kindOf(p) === "daily" && !!p.daily_date && p.daily_date <= today;
+function facts(p){
+  const kind = kindOf(p), r = ratings.get(p.id), rated = !!r && key(r.fen) === key(p.fen);
+  const n = rated ? +r.overall_difficulty : null;
+  const level = n ? levelOf(n) : (p.difficulty || null);
+  const theme = kind === "training" ? ((p.theme || "").split(":")[0].trim() || "No theme") : (CATS[p.endgame_category] || "Other");
+  const fails = rated ? Object.entries(r.checks || {}).filter(([, o]) => o && o.level === "fail").map(([k]) => nm(k)) : [];
+  const warn = fails.length ? (fails.length === 1 ? "Check failed: " + fails[0] : fails.length + " checks failed")
+             : r && !rated ? "Rated on other pieces" : "";
+  const status = isUsed(p) ? "used" : (p.status || "confirmed");
+  const name = kind === "training" ? (p.title || p.id) : p.daily_date ? nice(p.daily_date) : "No date";
+  return {kind, n, level, theme, warn, status, name};
+}
+function order(a, b){
+  const g = p => { const k = kindOf(p); return k === "training" ? 2 : isUsed(p) ? 3 : p.daily_date ? 0 : 1; };
+  const ga = g(a), gb = g(b);
+  if (ga !== gb) return ga - gb;
+  if (ga === 0) return a.daily_date < b.daily_date ? -1 : 1;
+  if (ga === 3) return a.daily_date > b.daily_date ? -1 : 1;
+  return String(a.created_at || "") < String(b.created_at || "") ? -1 : 1;
+}
+
+/* ---------- start ---------- */
+async function boot(){
+  const out = t => { $("#ad-out").innerHTML = t; $("#ad-out").hidden = false; $("#ad-in").hidden = true; };
+  if (!load()) { out(`Sign in with an admin account on the main page first, then come back. <a href="./">Sign in on playendgames+</a>`); return; }
+  try {
+    const me = await rest("profiles?select=account_type");
+    if (!me || !me[0] || me[0].account_type !== "admin") { out("This account isn’t an admin. Only admins can use this page."); return; }
+    const [rows, rs] = await Promise.all([
+      rest("positions?select=*&or=(id.like.D*,id.like.T*)&order=daily_date.asc.nullslast,created_at.asc"),
+      rest("position_ratings?select=position_id,overall_difficulty,checks,fen").catch(() => [])
+    ]);
+    all = rows || [];
+    for (const r of rs || []) ratings.set(r.position_id, r);
+  } catch (e) {
+    out(e && e.status === 401 ? `Your sign-in has run out. <a href="./">Sign in on playendgames+</a>, then come back.` : "Couldn’t load the positions. Check you’re online and reload the page.");
+    return;
+  }
+  $("#ad-out").hidden = true; $("#ad-in").hidden = false;
+  readFilters(); themes(); drawList(); route();
+}
+
+/* ---------- the list ---------- */
+let F = {type: "all", level: "all", theme: "all", status: "all"};
+function readFilters(){ try { Object.assign(F, JSON.parse(localStorage.getItem(FILTERS) || "{}")); } catch (e) {} }
+function keepFilters(){ try { localStorage.setItem(FILTERS, JSON.stringify(F)); } catch (e) {} }
+function themes(){
+  const s = $("#f-theme"), have = [...new Set(all.map(p => facts(p).theme))].sort();
+  s.innerHTML = `<option value="all">All</option>` + have.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  if (F.theme !== "all" && !have.includes(F.theme)) F.theme = "all";
+}
+function shown(){
+  return all.slice().sort(order).filter(p => {
+    const f = facts(p);
+    return (F.type === "all" || f.kind === F.type)
+      && (F.level === "all" || (F.level === "none" ? !f.level : f.level === F.level))
+      && (F.theme === "all" || f.theme === F.theme)
+      && (F.status === "all" || (F.status === "check" ? !!f.warn : f.status === F.status));
+  });
+}
+function miniBoard(fen){
+  let html = "", sq = 0;
+  for (const ch of String(fen).split(" ")[0].replace(/\//g, "")) {
+    const n = /\d/.test(ch) ? +ch : 1;
+    for (let i = 0; i < n; i++, sq++) {
+      const img = /\d/.test(ch) ? "" : `<img src="${PIMG[(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase()]}" alt="">`;
+      html += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}">${img}</i>`;
+    }
+  }
+  return `<span class="mb2" aria-hidden="true">${html}</span>`;
+}
+function tile(p){
+  const f = facts(p);
+  const mark = f.status === "used" ? `<span class="mk-used">${p.daily_date === today ? "TODAY" : "USED"}</span>`
+    : f.status === "provisional" ? `<span class="mk prov" title="Provisional" aria-label="Provisional">${TICK}</span>`
+    : `<span class="mk conf" title="Confirmed" aria-label="Confirmed">${TICK}</span>`;
+  const sub = [p.id, f.n ? "rating " + f.n : "", kindOf(p) === "training" ? (p.theme || "") : f.theme].filter(Boolean).join(" · ");
+  return `<button type="button" class="ad-t" data-id="${esc(p.id)}">
+    <span class="ad-th"><span class="pill${f.level ? "" : " none"}">${f.level ? LEVELS[f.level] : "Not rated"}</span><span class="sp"></span>${mark}</span>
+    ${miniBoard(p.fen)}
+    <span class="ad-tn">${kindSvg(f.kind)}<span>${esc(f.name)}</span></span>
+    <span class="ad-ts">${esc(sub)}</span>
+    ${f.warn ? `<span class="ad-warn">${WARN}${esc(f.warn)}</span>` : ""}
+  </button>`;
+}
+function drawList(){
+  for (const b of document.querySelectorAll("#f-type button")) b.setAttribute("aria-pressed", String(b.dataset.v === F.type));
+  $("#f-level").value = F.level; $("#f-theme").value = F.theme; $("#f-status").value = F.status;
+  const list = shown(), prov = list.filter(p => facts(p).status === "provisional").length;
+  $("#f-n").textContent = list.length + (list.length === 1 ? " position" : " positions");
+  $("#f-conf").textContent = "· " + (prov ? prov + " to confirm" : "none to confirm");
+  $("#f-clear").hidden = F.type === "all" && F.level === "all" && F.theme === "all" && F.status === "all";
+  const add = F.status === "all" || F.status === "provisional" || F.status === "confirmed";
+  $("#grid").innerHTML = (add ? `<button type="button" class="ad-t ad-new" id="ad-newbtn">
+      <span class="ad-th"><span class="pill green">Create</span></span>
+      <span class="mb2" aria-hidden="true"><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></span>
+      <span class="ad-tn"><span>New position</span></span>
+      <span class="ad-ts">${F.type === "training" ? "Training" : F.type === "daily" ? "Daily" : "Daily or training"}</span>
+    </button>` : "") + list.map(tile).join("")
+    + (list.length ? "" : `<p class="ad-note" style="grid-column:1/-1">No positions match these filters.</p>`);
+}
+$("#f-type").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; F.type = b.dataset.v; keepFilters(); drawList(); });
+for (const [id, k] of [["#f-level", "level"], ["#f-theme", "theme"], ["#f-status", "status"]])
+  $(id).addEventListener("change", e => { F[k] = e.target.value; keepFilters(); drawList(); });
+$("#f-clear").addEventListener("click", () => { F = {type: "all", level: "all", theme: "all", status: "all"}; keepFilters(); drawList(); });
+let listY = 0;
+$("#grid").addEventListener("click", e => {
+  const t = e.target.closest(".ad-t"); if (!t) return;
+  listY = window.scrollY; fromList = true;
+  location.hash = t.id === "ad-newbtn" ? "#new" + (F.type === "training" ? "-training" : "") : "#p=" + t.dataset.id;
+});
+
+/* ---------- the two pages (the address after #) ---------- */
+function route(){
+  closeGame();
+  const h = location.hash;
+  const m = /^#p=([DT]\d{7})$/.exec(h);
+  if (m) {
+    const p = all.find(x => x.id === m[1]);
+    if (p) { openEdit(p); return; }
+    $("#list-msg").textContent = m[1] + " wasn’t found.";
+  } else if (/^#new/.test(h)) { openNew(/training/.test(h) ? "training" : "daily"); return; }
+  showList();
+}
+function showList(){
+  cur = null; $("#edit-v").hidden = true; $("#list-v").hidden = false;
+  document.title = "Admin · playendgames+";
+  drawList();
+  requestAnimationFrame(() => window.scrollTo(0, listY));
+}
+addEventListener("hashchange", () => { if (all.length || !$("#ad-in").hidden) route(); });
+
+/* ---------- one position ---------- */
+let cur = null;   // the position being edited: a copy of its row (with what's typed), or {new: true, kind, …}
+let E = {on: false, b: {}, sel: "wk", msg: "", bad: false};   // the pieces editor
+let dirty = false;
+
+function openEdit(p){
+  cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = "";
+  showEdit();
+  loadRating(p.id);
+}
+function openNew(kind){
+  const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
+  cur = {new: true, kind, id: "", fen: START_FEN, title: "", daily_date: null, start_eval: null, source: "", notes: "",
+         set_by_name: kind === "training" ? "" : me, theme: "", tip: "", status: ""};
+  dirty = false;
+  startEditing("Place the pieces (White to move), or paste a FEN.");
+  showEdit();
+}
+function showEdit(){
+  $("#list-v").hidden = true; $("#edit-v").hidden = false;
+  drawEdit();
+  window.scrollTo(0, 0);
+}
+
+function boardFrom(fen){
+  const b = {}; let r = 8;
+  for (const row of String(fen).split(" ")[0].split("/")) {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) { f += +ch; continue; }
+      b["abcdefgh"[f] + r] = (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase();
+      f++;
+    }
+    r--;
+  }
+  return b;
+}
+function fenFrom(b){
+  let s = "";
+  for (let r = 8; r >= 1; r--) {
+    let empty = 0;
+    for (let f = 0; f < 8; f++) {
+      const k = b["abcdefgh"[f] + r];
+      if (!k) { empty++; continue; }
+      if (empty) { s += empty; empty = 0; }
+      s += k[0] === "w" ? k[1].toUpperCase() : k[1];
+    }
+    if (empty) s += empty;
+    if (r > 1) s += "/";
+  }
+  return s + " w - - 0 1";
+}
+// As js/controls.js's edProblem: what's wrong with the pieces, or ""
+function problem(b){
+  const v = Object.values(b), n = k => v.filter(x => x === k).length;
+  if (n("wk") !== 1 || n("bk") !== 1) return "Each side needs exactly one king.";
+  for (const [sq, k] of Object.entries(b)) if (k[1] === "p" && (sq[1] === "1" || sq[1] === "8")) return "Pawns can’t stand on the first or last rank.";
+  const ks = Object.keys(b).filter(q => b[q][1] === "k");
+  if (Math.abs(ks[0].charCodeAt(0) - ks[1].charCodeAt(0)) <= 1 && Math.abs(ks[0][1] - ks[1][1]) <= 1) return "The kings can’t stand next to each other.";
+  const fen = fenFrom(b);
+  const c2 = new Chess(); if (c2.load(fen.replace(" w ", " b ")) && c2.in_check()) return "Black is in check, but it’s White to move.";
+  const c = new Chess(); if (!c.load(fen)) return "That position isn’t valid.";
+  if (c.in_checkmate()) return "That position is already checkmate.";
+  if (c.in_stalemate()) return "That position is already stalemate.";
+  return "";
+}
+function startEditing(msg){ E.on = true; E.b = boardFrom(cur.fen); E.msg = msg || "Tap a piece below, then the squares. Or paste a FEN."; E.bad = false; }
+// What the pieces on the board are now (the editor's while editing a new position)
+const liveFen = () => cur.new && E.on ? fenFrom(E.b) : cur.fen;
+
+function boardHtml(b, editing){
+  let html = "";
+  for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) {
+    const sq = "abcdefgh"[f] + r, k = b[sq], cls = (f + r) % 2 ? "d" : "l";   // a1 dark
+    const co = (f === 7 ? `<span class="co r">${r}</span>` : "") + (r === 1 ? `<span class="co f">${"abcdefgh"[f]}</span>` : "");
+    const img = k ? `<img src="${PIMG[k]}" alt="">` : "";
+    html += editing
+      ? `<button type="button" class="${cls}" data-sq="${sq}" aria-label="${sq} ${k ? (k[0] === "w" ? "white " : "black ") + PN[k[1]] : "empty"}">${co}${img}</button>`
+      : `<span class="${cls}">${co}${img}</span>`;
+  }
+  return html;
+}
+const PN = {k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn"};
+const TRAY = ["wk", "wq", "wr", "wb", "wn", "wp", "x", "bk", "bq", "br", "bb", "bn", "bp", "clear"];
+
+function statusPill(){
+  if (cur.new) return `<span class="pill green">New</span>`;
+  if (isUsed(cur)) return `<span class="pill none">${cur.daily_date === today ? "Today" : "Used"}</span>`;
+  return cur.status === "provisional" ? `<span class="pill">Provisional</span>` : `<span class="pill solid">Confirmed</span>`;
+}
+function heading(){
+  const kind = kindOf(cur);
+  if (kind === "training") return cur.title || (cur.new ? "New training position" : cur.id);
+  return cur.daily_date ? nice(cur.daily_date) : cur.new ? "New daily position" : "No date yet";
+}
+
+function drawEdit(){
+  const p = cur, kind = kindOf(p), used = isUsed(p), f = facts(p);
+  const r = ratings.get(p.id), rated = !p.new && !!r && key(r.fen) === key(p.fen);
+  const levelLine = p.new ? "Rated overnight once saved" : rated ? "From the engine rating, " + r.overall_difficulty + " of 7"
+    : r ? "Rated on other pieces: re-rated overnight" : "Not rated yet: rated overnight";
+  const trainingThemes = [...new Set(all.filter(x => /^T/.test(x.id) && x.theme).map(x => x.theme))].sort();
+  const sel = E.sel;
+  $("#edit-v").innerHTML = `
+  <div class="ad-eh">
+    <button class="gear" type="button" id="ed-back" aria-label="Back to the positions" title="Back to the positions"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="tt"><div class="code">${p.new ? "New" : esc(p.id)} · ${kind === "training" ? "Training" : "Daily"}</div><h1 id="ed-title">${esc(heading())}</h1></div>
+    ${statusPill()}
+  </div>
+
+  <div class="bd" id="bd">${boardHtml(E.on ? E.b : boardFrom(p.fen), E.on)}</div>
+  ${E.on ? `
+  <div class="tray" role="group" aria-label="Pieces">${TRAY.map(k => k === "clear"
+      ? `<button type="button" data-k="clear" aria-label="Clear the board">Clear</button>`
+      : `<button type="button" data-k="${k}" aria-pressed="${sel === k}" aria-label="${k === "x" ? "Eraser" : (k[0] === "w" ? "White " : "Black ") + PN[k[1]]}">${k === "x"
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H8.5L3.5 15a2 2 0 0 1 0-2.8l9-9a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 18.3"/><path d="M7 9.5l7.5 7.5"/></svg>`
+        : `<img src="${PIMG[k]}" alt="">`}</button>`).join("")}</div>
+  <div class="ad-fen"><label class="sr-only" for="ed-fen">FEN</label><input id="ed-fen" value="${esc(fenFrom(E.b))}" spellcheck="false" autocomplete="off" enterkeyhint="done"></div>
+  <p class="msg${E.bad ? " bad" : ""}" id="ed-msg" aria-live="polite" style="margin:8px 0 0">${esc(E.msg)}</p>
+  ${p.new ? "" : `<div class="ed-row"><button class="btn2 main" type="button" id="ed-use">Use these pieces</button><button class="btn2" type="button" id="ed-cancel">Cancel</button></div>`}`
+  : `
+  <div class="ad-fen">
+    <button class="btn2" type="button" id="ed-pieces"${used ? ` disabled title="Its pieces are fixed: it has already been the daily position"` : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Edit pieces</button>
+    <label class="sr-only" for="ed-fenro">FEN</label><input id="ed-fenro" value="${esc(p.fen)}" readonly>
+  </div>`}
+
+  <div class="acts" role="toolbar" aria-label="This position">
+    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || used ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : "Confirm"}</button>
+    <button type="button" id="t-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button>
+    <button type="button" id="t-sol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>Solution</button>
+    <button type="button" id="t-rate" disabled title="Coming later in v6. Until then positions are rated overnight."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Rate now</button>
+    <button type="button" id="t-del" class="del"${p.new || used ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
+  </div>
+  <div class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="btn2 yes" type="button" id="ask-yes"></button><button class="btn2" type="button" id="ask-no">Cancel</button></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+
+  <form id="fm" novalidate>
+  <section class="card" aria-labelledby="h-det">
+    <h2 id="h-det">Details</h2>
+    <label class="f">Title<input name="title" maxlength="60" value="${esc(p.title)}" placeholder="${kind === "training" ? "e.g. Lucena position" : "Blank: made from the pieces"}">
+      <span class="hint">${kind === "training" ? "The game shows a target before training titles." : "Once it has a date, the title is set from it, e.g. “Fri 11 Dec 2026”."}</span></label>
+    <div class="f">Type
+      <div class="seg2" role="group" aria-label="Type" id="ed-kind">
+        <button type="button" data-v="daily" aria-pressed="${kind === "daily"}"${p.new ? "" : " disabled"}>Daily</button>
+        <button type="button" data-v="training" aria-pressed="${kind === "training"}"${p.new ? "" : " disabled"}>Training</button>
+      </div>${p.new ? "" : `<span class="hint">Fixed once saved (the code’s letter).</span>`}</div>
+    ${kind === "daily" ? `
+    <div class="f2">
+      <div class="f"><span id="d-lab">Date${used ? " (fixed)" : ""}</span>
+        <div class="dwrap"><button type="button" class="dbtn" id="d-btn" aria-labelledby="d-lab d-btn" aria-haspopup="dialog" aria-expanded="false"${used ? " disabled" : ""}></button><div id="cal" role="dialog" aria-label="Choose a date" hidden></div></div></div>
+      <label class="f">Set up by<input name="set_by_name" maxlength="40" value="${esc(p.set_by_name)}" placeholder="First name"></label>
+    </div>` : ""}
+    <div class="f2">
+      <div class="f">Level<div class="ro">${LOCK}${f.level ? LEVELS[f.level] : "Not rated"}</div><span class="hint">${esc(levelLine)}</span></div>
+      ${kind === "training"
+        ? `<label class="f">Theme<input name="theme" maxlength="60" list="themes" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"><datalist id="themes">${trainingThemes.map(t => `<option value="${esc(t)}">`).join("")}</datalist></label>`
+        : `<div class="f">Category<div class="ro">${LOCK}${esc(f.theme)}</div><span class="hint">From the pieces</span></div>`}
+    </div>
+    ${kind === "daily" ? `
+    <div class="f" style="gap:12px">
+      <label class="f">Start evaluation<span class="evr"><input name="start_eval" type="number" step="0.01" inputmode="decimal" value="${p.start_eval == null ? "" : esc(p.start_eval)}" placeholder="e.g. 2.1"><button class="btn2" type="button" id="ev-go">Work out</button></span><span class="hint">White’s evaluation at the start; Work out asks Stockfish</span></label>
+      <label class="f">Source<input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. From a game Kasparov won"></label>
+    </div>` : `<label class="f">Source<input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. Classic study"></label>`}
+  </section>
+
+  <section class="card" aria-labelledby="h-tip">
+    <div class="hr"><h2 id="h-tip">Tip</h2><span>Shown before the first move</span></div>
+    <div class="tbar" role="toolbar" aria-label="Add to the tip">
+      <button type="button" class="b" data-ins="bold" aria-label="Bold" title="Bold: **words**">B</button>
+      <button type="button" data-ins="board" title="A board with these pieces"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Board</button>
+      <button type="button" data-ins="arrow" title="An arrow"><i style="width:14px;height:4px;border-radius:2px;background:#2F7D4F"></i>Arrow</button>
+      <button type="button" data-ins="dotted" title="A dotted arrow"><i style="width:14px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#C2410C 0 3px,transparent 3px 6px)"></i>Dotted</button>
+      <button type="button" data-ins="square" title="A shaded area"><i style="width:12px;height:12px;box-sizing:border-box;border:1.5px dashed #2F6FD6;background:rgba(47,111,214,.18);border-radius:2px"></i>Area</button>
+    </div>
+    <label class="f"><span class="sr-only">Tip text</span><textarea name="tip" id="tip" rows="7" maxlength="${TIP_MAX}" placeholder="Shown to players behind Show tip, before the first move. Blank: no tip.">${esc(p.tip)}</textarea>
+      <span class="hint" id="tip-n"></span></label>
+    <p class="tcheck" id="tip-c" aria-live="polite"></p>
+    <div class="tlab">LIVE PREVIEW</div>
+    <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3></div><div class="tbody" id="tip-p"></div></div>
+    <details class="more"><summary>How to write a richer tip</summary>
+      <dl>
+        <dt>**words**</dt><dd>bold</dd>
+        <dt>[board: FEN]</dt><dd>a small board, on its own line (Board adds the pieces above)</dd>
+        <dt>[arrow: b5-b8 green]</dt><dd>an arrow; green, orange, blue or red; add dotted</dd>
+        <dt>[square: b5-e8 blue]</dt><dd>a shaded area between two corners, or one square</dd>
+        <dt>Key</dt><dd>words after an arrow or square code are its line in the key</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-rat" id="rating">${ratingHtml()}</section>
+
+  <section class="card" aria-labelledby="h-notes">
+    <div class="hr"><h2 id="h-notes">Notes</h2><span>Private, never shown to players</span></div>
+    <label class="f"><span class="sr-only">Notes</span><textarea name="notes" rows="3" maxlength="1000" placeholder="e.g. the Lichess game and players">${esc(p.notes)}</textarea></label>
+  </section>
+
+  ${p.new ? "" : `<section class="card"><details class="more"><summary>More about this position</summary><dl>
+    <dt>ID</dt><dd>${esc(p.id)}</dd>
+    <dt>Status</dt><dd>${esc(nm(p.status || "–"))}</dd>
+    <dt>Num</dt><dd>${esc(p.num || "–")}</dd>
+    <dt>FEN</dt><dd>${esc(p.fen)}${p.fenChanged ? " (new pieces, not saved yet)" : ""}</dd>
+    <dt>FEN key</dt><dd>${esc(p.fen_key || "–")}</dd>
+    <dt>Material</dt><dd>${esc(p.material || "–")}</dd>
+    <dt>Category</dt><dd>${esc(p.endgame_category || "–")}</dd>
+    <dt>Date</dt><dd>${p.daily_date ? esc(nice(p.daily_date)) : "–"}</dd>
+    <dt>Is daily</dt><dd>${p.is_daily === true ? "Yes" : p.is_daily === false ? "No" : "–"}</dd>
+    <dt>Based on</dt><dd>${esc(p.based_on || "–")}</dd>
+    <dt>Created</dt><dd>${esc(when(p.created_at))}</dd>
+  </dl></details></section>`}
+
+  <div class="save"><button class="btn2 main" type="submit" id="save">Save</button><button class="btn2" type="button" id="ed-close">Cancel</button></div>
+  <p class="msg" id="msg2" aria-live="polite" style="margin-top:10px"></p>
+  </form>`;
+  document.title = (p.new ? "New position" : p.id) + " · Admin · playendgames+";
+  if (kind === "daily") dateText();
+  tipDraw();
+}
+
+/* the engine rating (position_ratings) */
+function ratingHtml(){
+  const p = cur;
+  const head = `<div class="hr"><h2 id="h-rat">Engine rating</h2><span>${(() => { const r = fullRatings.get(p.id); return r && r.rated_at ? "Rated " + esc(when(r.rated_at)) : ""; })()}</span></div>`;
+  if (p.new) return head + `<p class="ad-note" style="margin:0">Rated overnight once it’s saved.</p>`;
+  if (!fullRatings.has(p.id)) return head + `<p class="ad-note" style="margin:0">Loading…</p>`;
+  const r = fullRatings.get(p.id);
+  if (!r) return head + `<p class="ad-note" style="margin:0">Not rated yet: positions are rated overnight.</p>`;
+  if (r.error) return head + `<p class="ad-note" style="margin:0">Couldn’t load the rating.</p>`;
+  const n = +r.overall_difficulty, m = r.measures || {}, c = r.checks || {};
+  const extra = Object.keys(m).filter(k => !MEASURES.some(([x]) => x === k)).map(k => [k, nm(k)]);
+  const restOf = o => Object.entries(o || {}).filter(([k]) => !["rating", "level", "reason"].includes(k)).map(([k, v]) => nm(k) + ": " + val(v)).join(" · ");
+  return head + `
+    ${key(r.fen) !== key(p.fen) ? `<p class="stale">Rated on different pieces from these: it’s rated again overnight.</p>` : ""}
+    <div class="big"><b>${esc(n)}</b><span>of 7 · ${LEVELS[levelOf(n)]}</span></div>
+    <div class="ms">${MEASURES.concat(extra).filter(([k]) => m[k]).map(([k, t]) => `<span>${t}</span><span>${esc(val(m[k].rating))}</span>`).join("")}</div>
+    <div class="ck">${Object.entries(c).map(([k, o]) => `<div><span class="lv ${esc((o && o.level) || "")}">${esc((o && o.level) || "–")}</span><span><b>${esc(nm(k))}</b>${o && o.reason ? ": " + esc(o.reason) : ""}</span></div>`).join("") || "<div>No checks</div>"}</div>
+    <details class="more"><summary>More</summary><dl>
+      <dt>White moves</dt><dd>${esc(val(r.white_moves))}</dd>
+      <dt>Weighted</dt><dd>${esc(val(r.weighted))}</dd>
+      <dt>Method</dt><dd>${esc(val(r.method))}</dd>
+      <dt>Rated FEN</dt><dd>${esc(r.fen)}</dd>
+      ${MEASURES.concat(extra).filter(([k]) => m[k] && restOf(m[k])).map(([k, t]) => `<dt>${t}</dt><dd>${esc(restOf(m[k]))}</dd>`).join("")}
+    </dl></details>`;
+}
+async function loadRating(id){
+  if (!fullRatings.has(id)) {
+    try { const r = await rest("position_ratings?select=*&position_id=eq." + encodeURIComponent(id)); fullRatings.set(id, (r && r[0]) || null); }
+    catch (e) { fullRatings.set(id, {error: true}); }
+  }
+  if (cur && cur.id === id && $("#rating")) $("#rating").innerHTML = ratingHtml();
+}
+
+/* the tip: counter, check and the live preview */
+function tipDraw(){
+  const t = $("#tip"); if (!t) return;
+  const v = t.value, c = tipCheck(v);
+  $("#tip-n").textContent = v.length + " of " + TIP_MAX + " characters";
+  $("#tip-c").textContent = c.text; $("#tip-c").classList.toggle("bad", !c.ok);
+  $("#tip-p").innerHTML = v.trim() ? tipHtml(v) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+}
+function insert(kind){
+  const t = $("#tip"), a = t.selectionStart, z = t.selectionEnd, v = t.value;
+  let text, pick = null;
+  if (kind === "bold") {
+    const inner = v.slice(a, z) || "words";
+    text = "**" + inner + "**"; pick = [a + 2, a + 2 + inner.length];
+  } else {
+    const line = {board: "[board: " + liveFen().split(" ")[0] + "]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 blue] "}[kind];
+    const before = a > 0 && v[a - 1] !== "\n" ? "\n" : "", after = kind === "board" ? "\n" : "";
+    text = before + line + after;
+    const s = a + before.length + line.indexOf(":") + 2, e = kind === "board" ? s : a + before.length + line.indexOf("]");
+    pick = kind === "board" ? null : [s, e];
+  }
+  t.setRangeText(text, a, z, "end");
+  if (pick) t.setSelectionRange(pick[0], pick[1]);
+  t.focus();
+  cur.tip = t.value; dirty = true; tipDraw();
+}
+
+/* the date: the page's own month calendar (as from v3.21) */
+const iso = (y, m, d) => y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+let calY = 0, calM = 0;
+const other = d => { const o = all.find(x => x.daily_date === d); return o && (!cur || o.id !== cur.id) ? o : null; };
+function dateText(){
+  const b = $("#d-btn"); if (!b) return;
+  const v = cur.daily_date;
+  b.textContent = v ? nice(v) + (v === today ? " (today)" : "") : "No date";
+  b.classList.toggle("none", !v);
+}
+function drawCal(){
+  const c = $("#cal"); if (!c) return;
+  const v = cur.daily_date;
+  const first = new Date(calY, calM, 1), days = new Date(calY, calM + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  let cells = ["M", "T", "W", "T", "F", "S", "S"].map(w => `<span class="cal-w" aria-hidden="true">${w}</span>`).join("");
+  for (let i = 0; i < lead; i++) cells += "<span></span>";
+  let taken = 0;
+  for (let d = 1; d <= days; d++) {
+    const k = iso(calY, calM, d), o = other(k), past = k < today;
+    if (o && !past) taken++;
+    const cls = ["cal-d", past ? "past" : "", k === today ? "today" : "", o ? "taken" : "", k === v ? "sel" : ""].filter(Boolean).join(" ");
+    const lab = nice(k) + (o ? ": " + (o.title || o.id) + " (" + o.id + ")" : "") + (past ? ", before today" : "");
+    cells += `<button type="button" class="${cls}" data-d="${k}" aria-label="${esc(lab)}"${past ? " disabled" : ""}${k === v ? ' aria-pressed="true"' : ""}>${d}</button>`;
+  }
+  const free = Array.from({length: days}, (_, i) => iso(calY, calM, i + 1)).filter(k => k >= today && !other(k)).length;
+  c.innerHTML = `<div class="cal-h"><button type="button" data-step="-1" aria-label="Previous month">‹</button><span>${esc(first.toLocaleDateString("en-GB", {month: "long", year: "numeric"}))}</span><button type="button" data-step="1" aria-label="Next month">›</button></div>
+    <div class="cal-g">${cells}</div>
+    <p class="cal-k"><i></i>Has a daily position · ${taken} taken, ${free} free this month</p>
+    <p class="cal-m" id="cal-m" aria-live="polite"></p>
+    <div class="cal-f"><button type="button" data-clear>No date</button><button type="button" data-close>Close</button></div>`;
+}
+function openCal(){
+  const v = cur.daily_date || today;
+  calY = +v.slice(0, 4); calM = +v.slice(5, 7) - 1;
+  drawCal();
+  $("#cal").hidden = false; $("#d-btn").setAttribute("aria-expanded", "true");
+  const s = $("#cal .cal-d.sel") || $("#cal .cal-d.today") || $("#cal .cal-d:not([disabled])");
+  if (s) s.focus({preventScroll: true});
+}
+function closeCal(){ const c = $("#cal"); if (!c || c.hidden) return; c.hidden = true; $("#d-btn").setAttribute("aria-expanded", "false"); }
+
+/* messages */
+function say(t, how){
+  for (const id of ["#msg", "#msg2"]) { const m = $(id); if (m) { m.textContent = t; m.classList.toggle("bad", how === "bad"); m.classList.toggle("good", how === "good"); } }
+}
+let asking = null;
+function ask(text, yes, then){
+  const a = $("#ask"); if (!a) return;
+  $("#ask-t").textContent = text; $("#ask-yes").textContent = yes; asking = then;
+  a.hidden = false; $("#ask-no").focus();
+  a.scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+function closeAsk(){ const a = $("#ask"); if (a) a.hidden = true; asking = null; }
+function leave(){
+  if (dirty) { ask("Leave without saving your changes?", "Leave", () => { dirty = false; back(); }); return; }
+  back();
+}
+let fromList = false;   // opened from a tile here: Back goes back in the history, so the phone's Back matches
+function back(){ if (fromList) { fromList = false; history.back(); } else location.hash = ""; }
+
+/* the pieces editor */
+function editorClick(sq){
+  if (E.sel === "x") delete E.b[sq];
+  else if (E.b[sq] === E.sel) delete E.b[sq];   // tapping the same piece again takes it off
+  else {
+    if (E.sel[1] === "k") for (const q of Object.keys(E.b)) if (E.b[q] === E.sel) delete E.b[q];   // one king a side
+    E.b[sq] = E.sel;
+  }
+  afterEdit();
+}
+function afterEdit(){
+  const pr = problem(E.b);
+  E.msg = pr || (cur.new ? "Pieces ready." : "Tap Use these pieces to keep them, then Save."); E.bad = !!pr;
+  if (cur.new) { if (!pr) cur.fen = fenFrom(E.b); dirty = true; }
+  redrawBoard();
+}
+function redrawBoard(){
+  $("#bd").innerHTML = boardHtml(E.b, true);
+  for (const b of document.querySelectorAll(".tray [data-k]")) if (b.dataset.k !== "clear") b.setAttribute("aria-pressed", String(b.dataset.k === E.sel));
+  const f = $("#ed-fen"); if (f) f.value = fenFrom(E.b);
+  const m = $("#ed-msg"); if (m) { m.textContent = E.msg; m.classList.toggle("bad", E.bad); }
+}
+// A FEN typed or pasted into the editor
+let bCheck = 0;
+async function pasteFen(text){
+  const t = String(text || "").trim().replace(/\s+/g, " ");
+  if (!t) return;
+  const parts = t.split(" ");
+  const full = parts.length >= 2 ? t : t + " w - - 0 1";
+  const c = new Chess();
+  const fixed = full.split(" ").length === 4 ? full + " 0 1" : full.split(" ").length === 5 ? full + " 1" : full;
+  if (!/^([pnbrqkPNBRQK1-8]+\/){7}[pnbrqkPNBRQK1-8]+$/.test(fixed.split(" ")[0])) { E.msg = "That isn’t a FEN."; E.bad = true; redrawBoard(); return; }
+  E.b = boardFrom(fixed);
+  const black = fixed.split(" ")[1] === "b";
+  if (!black) { afterEdit(); return; }
+  // Black to move (v4.23): if Black is winning, turn the board round and swap the colours
+  const n = ++bCheck, was = JSON.stringify(E.b);
+  E.msg = "Black to move: checking whether Black is winning…"; E.bad = false; redrawBoard();
+  try {
+    const bfen = fenFrom(E.b).replace(" w ", " b ");
+    if (!c.load(bfen)) throw new Error("invalid");
+    const {Engine} = await import("./engine.js");
+    const tb = await import("./tablebase.js");
+    const a = tb.tbSize(bfen) ? tb.withTablebase(await Engine.analyse(bfen), await tb.tbProbe(bfen)) : await Engine.analyse(bfen);
+    if (n !== bCheck || JSON.stringify(E.b) !== was || !E.on) return;
+    const s = a ? a.s : 0;
+    if (s > STILL_WIN_CP) {
+      const m = {};
+      for (const [sq, k] of Object.entries(E.b)) m[sq[0] + (9 - +sq[1])] = (k[0] === "w" ? "b" : "w") + k[1];
+      E.b = m;
+      afterEdit();
+      if (!E.bad) E.msg = "Black was winning, so the board has been turned round and the colours swapped: now White to move and winning.";
+    } else {
+      afterEdit();
+      if (!E.bad) E.msg = "Black isn’t winning (" + (s > 0 ? "+" : "") + (s / 100).toFixed(1) + " for Black), so it’s only been changed to White to move.";
+    }
+    redrawBoard();
+  } catch (e) {
+    if (n !== bCheck) return;
+    afterEdit();
+    if (!E.bad) { E.msg = "Couldn’t check who’s winning. Changed to White to move."; redrawBoard(); }
+  }
+}
+
+/* Start evaluation: Stockfish (and the tablebase with 7 or fewer pieces) */
+async function workOut(){
+  const b = $("#ev-go"); b.disabled = true; b.textContent = "Working…";
+  try {
+    const fen = liveFen();
+    const {Engine} = await import("./engine.js");
+    const tb = await import("./tablebase.js");
+    const a = tb.tbSize(fen) ? tb.withTablebase(await Engine.analyse(fen), await tb.tbProbe(fen)) : await Engine.analyse(fen);
+    const inp = $("#fm") && $("#fm").start_eval;
+    if (!inp) return;
+    if (!a || a.mate != null || Math.abs(a.s) >= 90000) say("It’s a forced mate, so there’s no number to put in.");
+    else { inp.value = (a.s / 100).toFixed(2); cur.start_eval = inp.value; dirty = true; say("Start evaluation worked out: " + (a.s >= 0 ? "+" : "") + (a.s / 100).toFixed(2) + "."); }
+  } catch (e) { say("Couldn’t work it out. Try again.", "bad"); }
+  finally { const x = $("#ev-go"); if (x) { x.disabled = false; x.textContent = "Work out"; } }
+}
+
+/* Save, Confirm, Delete */
+let busy = false;
+async function save(){
+  if (busy || !cur) return;
+  if (E.on && !cur.new) { say("Tap Use these pieces (or Cancel) first.", "bad"); return; }
+  if (cur.new && E.on) { const pr = problem(E.b); if (pr) { say(pr, "bad"); return; } cur.fen = fenFrom(E.b); }
+  const tr = kindOf(cur) === "training";
+  const ev = String(cur.start_eval == null ? "" : cur.start_eval).trim();
+  if (!tr && ev !== "" && isNaN(+ev)) { say("Start evaluation should be a number, e.g. 2.1", "bad"); return; }
+  if (String(cur.tip || "").length > TIP_MAX) { say("Keep the tip to " + TIP_MAX + " characters.", "bad"); return; }
+  const tc = tipCheck(cur.tip || "");
+  if (!tc.ok) { say("The tip: " + tc.text, "bad"); return; }
+  const body = {
+    p_id: cur.new ? null : cur.id,
+    p_fen: cur.new || cur.fenChanged ? cur.fen : null,
+    p_title: cur.title || "", p_daily_date: tr ? null : (cur.daily_date || null), p_difficulty: null,
+    p_start_eval: tr || ev === "" ? null : +ev,
+    p_source: cur.source || "", p_notes: cur.notes || "", p_set_by_name: tr ? null : (cur.set_by_name || ""),
+    p_kind: tr ? "training" : "daily", p_theme: tr ? (cur.theme || "") : null, p_tip: cur.tip || ""
+  };
+  busy = true; say("Saving…"); $("#save").disabled = true;
+  try {
+    const r = await rest("rpc/admin_save_position", {method: "POST", body});
+    const row = Array.isArray(r) ? r[0] : r;
+    const i = all.findIndex(x => x.id === row.id);
+    if (i >= 0) all[i] = row; else all.push(row);
+    const wasNew = !!cur.new;
+    cur = Object.assign({}, row); dirty = false; E.on = false;
+    themes();
+    if (wasNew) { history.replaceState(null, "", "#p=" + row.id); }
+    drawEdit(); loadRating(row.id);
+    say(wasNew ? "Saved as " + row.id + "." : "Saved.", "good");
+  } catch (e) {
+    say(e.details || e.message || "Couldn’t save. Check you’re online and try again.", "bad");
+  } finally { busy = false; const s = $("#save"); if (s) s.disabled = false; }
+}
+async function confirmIt(){
+  if (busy || !cur || cur.new) return;
+  if (cur.status === "confirmed") { say("Already confirmed."); return; }
+  busy = true; say("Confirming…");
+  try {
+    const r = await rest("rpc/admin_confirm_position", {method: "POST", body: {p_id: cur.id}});
+    const row = Array.isArray(r) ? r[0] : r;
+    const i = all.findIndex(x => x.id === cur.id);
+    if (i >= 0) all[i].status = row.status;
+    cur.status = row.status;
+    const keep = dirty; drawEdit(); dirty = keep;
+    say("Confirmed " + cur.id + "." + (keep ? " Other changes aren’t saved yet: tap Save." : ""), "good");
+  } catch (e) {
+    say(e.details || e.message || "Couldn’t confirm. Check you’re online and try again.", "bad");
+  } finally { busy = false; }
+}
+async function deleteIt(){
+  if (busy || !cur || cur.new) return;
+  const id = cur.id;
+  busy = true; say("Deleting…");
+  try {
+    await rest("rpc/admin_delete_position", {method: "POST", body: {p_id: id}});
+    all = all.filter(x => x.id !== id); ratings.delete(id); fullRatings.delete(id);
+    dirty = false; themes();
+    location.hash = "";
+    $("#list-msg").textContent = "Deleted " + id + ".";
+  } catch (e) {
+    say(e.details || e.message || "Couldn’t delete. Check you’re online and try again.", "bad");
+  } finally { busy = false; }
+}
+
+/* Play and Solution: the game over the page (index.html?test, js/testmode.js) */
+let frame = null, ready = false, pending = null;
+function openGame(type){
+  const fen = liveFen();
+  const pr = problem(boardFrom(fen));
+  if (pr) { say(pr, "bad"); return; }
+  $("#game-s").textContent = (type === "pe-test-solution" ? "Solution: the engine plays both sides" : "Playing") + " · nothing is saved";
+  $("#game-o").hidden = false;
+  document.body.style.overflow = "hidden";
+  pending = {type, fen};
+  if (!frame) {
+    frame = document.createElement("iframe");
+    frame.title = "Game (test mode)"; frame.src = "./?test";
+    $("#game-o").appendChild(frame);
+  } else if (ready) send();
+  $("#game-x").focus();
+}
+function send(){ if (pending && frame && frame.contentWindow) { frame.contentWindow.postMessage(pending, location.origin); pending = null; } }
+function closeGame(){ const o = $("#game-o"); if (o && !o.hidden) { o.hidden = true; document.body.style.overflow = ""; } }
+addEventListener("message", e => {
+  if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin) return;
+  const m = e.data || {};
+  if (m.type === "pe-test-ready") { ready = true; send(); }
+  else if (m.type === "pe-test-error") $("#game-s").textContent = m.text || "That position can’t be played.";
+});
+$("#game-x").addEventListener("click", closeGame);
+
+/* ---------- the edit page's taps and typing (one set of listeners) ---------- */
+const ev = $("#edit-v");
+ev.addEventListener("click", e => {
+  const t = e.target;
+  const c = $("#cal");
+  if (c && !c.hidden && !t.closest(".dwrap")) closeCal();
+  if (t.closest("#ed-back") || t.closest("#ed-close")) { leave(); return; }
+  if (t.closest("#ask-no")) { closeAsk(); return; }
+  if (t.closest("#ask-yes")) { const f = asking; closeAsk(); if (f) f(); return; }
+  if (t.closest("#ed-pieces")) { startEditing(); drawEdit(); return; }
+  if (t.closest("#ed-cancel")) { E.on = false; drawEdit(); say(""); return; }
+  if (t.closest("#ed-use")) {
+    const pr = problem(E.b);
+    if (pr) { E.msg = pr; E.bad = true; redrawBoard(); return; }
+    const nf = fenFrom(E.b), changed = key(nf) !== key(cur.fen);
+    if (changed) { cur.fen = nf; cur.fenChanged = true; dirty = true; }
+    E.on = false; drawEdit();
+    say(changed ? "New pieces on the board. Tap Save to keep them." : "The pieces are the same as before.");
+    return;
+  }
+  const sq = t.closest("#bd button[data-sq]");
+  if (sq && E.on) { editorClick(sq.dataset.sq); return; }
+  const tk = t.closest(".tray [data-k]");
+  if (tk) {
+    if (tk.dataset.k === "clear") { const kings = Object.fromEntries(Object.entries(E.b).filter(([, k]) => k[1] === "k")); E.b = kings; afterEdit(); }
+    else { E.sel = tk.dataset.k; redrawBoard(); }
+    return;
+  }
+  const kd = t.closest("#ed-kind button");
+  if (kd && cur.new && !kd.disabled) {
+    if (kd.dataset.v !== cur.kind) { cur.kind = kd.dataset.v; if (cur.kind === "training") { cur.daily_date = null; cur.set_by_name = ""; } dirty = true; drawEdit(); }
+    return;
+  }
+  if (t.closest("#t-conf")) { closeAsk(); confirmIt(); return; }
+  if (t.closest("#t-play")) { openGame("pe-test-load"); return; }
+  if (t.closest("#t-sol")) { openGame("pe-test-solution"); return; }
+  if (t.closest("#t-del")) { ask("Delete " + cur.id + "? This can’t be undone.", "Delete", deleteIt); return; }
+  if (t.closest("#ev-go")) { workOut(); return; }
+  const ins = t.closest(".tbar [data-ins]");
+  if (ins) { insert(ins.dataset.ins); return; }
+  if (t.closest("#d-btn")) { $("#cal").hidden ? openCal() : closeCal(); return; }
+  if (c && c.contains(t)) {
+    const step = t.closest("[data-step]"), day = t.closest(".cal-d");
+    if (step) { calM += +step.dataset.step; if (calM < 0) { calM = 11; calY--; } if (calM > 11) { calM = 0; calY++; } drawCal(); return; }
+    if (t.closest("[data-clear]")) { cur.daily_date = null; dirty = true; dateText(); closeCal(); return; }
+    if (t.closest("[data-close]")) { closeCal(); return; }
+    if (day && !day.disabled) {
+      const o = other(day.dataset.d);
+      if (o) { $("#cal-m").textContent = nice(day.dataset.d) + " already has " + (o.title || o.id) + " (" + o.id + "). Choose a free day."; return; }
+      cur.daily_date = day.dataset.d; dirty = true; dateText(); closeCal();
+      $("#ed-title").textContent = heading();
+    }
+  }
+});
+ev.addEventListener("input", e => {
+  const t = e.target;
+  if (!cur || !t.name) return;
+  if (["title", "set_by_name", "theme", "start_eval", "source", "tip", "notes"].includes(t.name)) {
+    cur[t.name] = t.value; dirty = true;
+    if (t.name === "tip") tipDraw();
+    if (t.name === "title") $("#ed-title").textContent = heading();
+  }
+});
+ev.addEventListener("change", e => { if (e.target.id === "ed-fen") pasteFen(e.target.value); });
+ev.addEventListener("paste", e => {
+  if (e.target.id !== "ed-fen") return;
+  e.preventDefault();
+  const t = (e.clipboardData || window.clipboardData).getData("text");
+  e.target.value = t; pasteFen(t);
+});
+ev.addEventListener("keydown", e => {
+  if (e.target.id === "ed-fen" && e.key === "Enter") { e.preventDefault(); pasteFen(e.target.value); }
+  if (e.key === "Escape") { closeCal(); closeAsk(); }
+});
+ev.addEventListener("submit", e => { e.preventDefault(); save(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("#game-o").hidden) closeGame(); });
+addEventListener("beforeunload", e => { if (dirty && cur) { e.preventDefault(); e.returnValue = ""; } });
+
+boot();

@@ -1,225 +1,260 @@
 <!DOCTYPE html>
 <!--
-  playendgames+ — admin.html (from v3.10)
-  Test any daily position before its day: pick it from the list at the top, and play it in
-  the game below (the real game page, index.html, inside this page in test mode).
+  playendgames+ — admin.html (a page of its own from v6.1; from v3.10 to v6.0 it held the game in a frame)
+  For admins (profiles.account_type = admin): every daily and training position, to check, change,
+  confirm, delete and add. Built from the 14 December 2026 mock-up ("Admin redesign – starter").
 
-  - Sign in with an admin account (profiles.account_type = admin) on the main page of the same
-    site first (sign-in can't finish inside this page), then tap ↻. The database only shows future positions to admins, so the
-    list stays empty for anyone else.
-  - Nothing is saved while testing: no tries, streak or day's best (index.html's PE_TEST).
-  - From v3.13: the list also has daily positions with no date yet; the position's fields show
-    under the board to change and save (js/admin.js); ＋ opens Set up a position, where "New
-    daily position" adds one.
-  - From v4.7: a row of buttons under the list – Confirm (filled once confirmed; the badge is
-    how many positions from today on are still Provisional), Edit, Save, Play, Show solution,
-    Delete (asks first) and Next to confirm (Next day before v5.6). They act on the position under the board (js/admin.js).
-  - The list and the game talk with messages (js/testmode.js has the details).
+  - First page, the list: filters (Daily / Training, level, theme, status), remembered on this device,
+    and a tile for each position (level, confirmed mark, board, date or title, code, rating, theme, and a
+    warning for a failed check). "New position" starts a new one. Tap a tile to edit it.
+  - Second page, editing a position (#p=D1234567 in the address, so the phone's Back returns to the list):
+    the board, Edit pieces (a piece tray and the FEN), Confirm, Play, Solution, Delete; the details
+    (title, date from the page's own calendar, Set up by, theme, start evaluation, source); the tip with
+    the richer format (bold, a board with arrows and squares, js/tipfmt.js) and a live preview; the engine
+    rating; private notes; Save.
+  - Play and Solution open the real game (index.html?test) over the page, only when first tapped: that is
+    the only time the game's code is loaded. Nothing is saved while testing (index.html's PE_TEST).
+  - Sign in with an admin account on the main page first. The page only loads what it needs: the piece
+    images, chess.js, the tip format, and Stockfish only when it's asked to work something out
+    (js/adminpage.js has the details).
 -->
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<script>try{var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- Appearance from Settings (v3.16) -->
+<script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance from Settings -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=6.1">
 <style>
-@font-face{font-family:Inter;font-style:normal;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=6.0) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=6.0) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff?v=6.0) format("woff")}
-@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff?v=6.0) format("woff")}
-/* The same colours as the game (style.css) */
-:root{--bg:#E6EAEE;--panel:#F5F7F9;--ink:#1B2733;--muted:#5A6B7B;--line:#C3CCD5;--accent:#24507A;--onaccent:#fff}
-/* Dark: as the device, unless Appearance in Settings says Light or Dark (data-theme, from v3.16) */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419}}
-:root[data-theme="dark"]{--bg:#11181F;--panel:#18222C;--ink:#E6EBF0;--muted:#97A6B5;--line:#2B3947;--accent:#7FA8D6;--onaccent:#0B1419}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:400 15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-body{display:flex;flex-direction:column}
-/* The admin bar */
-.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
-.logo{font:300 22px/1 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--muted);white-space:nowrap}
-.logo b{font-weight:800;color:var(--ink)}
-.logo i{font-style:normal;font-weight:800;color:var(--accent)}
-.tag{font:600 .7rem/1 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--onaccent);background:var(--accent);padding:4px 7px;border-radius:6px}
-.pick{flex:1 1 320px;display:flex;gap:8px;min-width:0}
-select{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 16px Inter,system-ui,sans-serif}   /* 16px: no iPhone zoom when tapped (v4.28) */
-input,textarea{font-size:16px}
-select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 1.1rem Inter,system-ui,sans-serif;cursor:pointer}
-/* Home, top-right: on wide screens after the list, on phones on the logo's row (the list wraps below) */
-.home{flex:none;display:grid;place-items:center;width:40px;height:40px;box-sizing:border-box;border:1px solid var(--accent);border-radius:10px;color:var(--accent);order:3}
-.home:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.pick{order:2}
-.info{order:5}
-@media (max-width:640px){.home{order:1;margin-left:auto}.pick{flex-basis:100%}.tools{max-width:none}}
-.info{flex-basis:100%;margin:0;font-size:.8rem;color:var(--muted);min-height:1.1em}
-.info.bad{color:#c62828;font-weight:600}
-/* The buttons row (v4.7): the position under the board */
-.tools{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;max-width:520px}
-.tools button{position:relative;width:auto;height:44px;display:grid;place-items:center;color:var(--accent);padding:0}
-.tools button svg{width:24px;height:24px}
-.tools button:disabled{opacity:.35;cursor:default}
-.tools #t-del{color:#c62828}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tools #t-del{color:#ef8a80}}
-:root[data-theme="dark"] .tools #t-del{color:#ef8a80}
-.tools .on .tick-bg{fill:currentColor}
-.tools .on .tick{stroke:var(--onaccent)}
-.badge{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;border:2px solid var(--panel);border-radius:999px;background:var(--accent);color:var(--onaccent);font:700 .68rem/16px Inter,system-ui,sans-serif;text-align:center}
-.badge[hidden]{display:none}
-.ask{order:4;flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:.85rem;font-weight:600}
-.ask[hidden]{display:none}
-.ask span{flex:1 1 200px}
-.ask button{width:auto;height:36px;padding:0 14px;font-size:.85rem}
-.ask .yes{background:#c62828;border-color:#c62828;color:#fff}
-/* The game, below the bar */
-iframe{flex:1;width:100%;border:0;display:block}
+/* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
+.ad{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 32px);box-sizing:border-box}
+.ad-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.ad h1{margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+.ad-sub{margin:2px 0 12px;color:var(--muted);font-size:.95rem}
+.ad-note{margin:16px 0;color:var(--muted)}
+.ad-note a{color:var(--accent);font-weight:600}
+.ad input,.ad select,.ad textarea{font:500 16px/1.35 Inter,system-ui,sans-serif;color:var(--ink)}   /* 16px: no iPhone zoom */
+/* Filters */
+.ad-filt{display:flex;flex-direction:column;gap:10px;padding:12px;margin-bottom:14px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px}
+.seg2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:3px;background:var(--bg);border-radius:10px}
+.seg2 button{height:40px;border:0;border-radius:8px;background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
+.seg2 button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
+.seg2 button:disabled{cursor:default}
+.ad-sel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ad-sel label{display:flex;flex-direction:column;gap:4px;font:600 .72rem Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ad-sel select{width:100%;height:44px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.ad-count{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.9rem;color:var(--muted)}
+.ad-count b{color:var(--ink)}
+.ad-count button{margin-left:auto;border:0;background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer;padding:6px 0}
+/* Tiles */
+.ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.ad-t{display:flex;flex-direction:column;gap:7px;min-width:0;padding:10px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.ad-t:hover{border-color:var(--accent)}
+.ad-th{display:flex;align-items:center;gap:6px;min-height:26px}
+.pill{font:700 .68rem/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1.5px solid color-mix(in srgb,var(--accent) 50%,transparent);border-radius:99px;padding:4px 8px;white-space:nowrap}
+.pill.none{color:var(--muted);border-color:var(--line)}
+.pill.solid{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.pill.green{background:var(--green);border-color:var(--green);color:var(--ongreen)}
+.ad-th .sp{flex:1}
+.mk{flex:none;width:24px;height:24px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center}
+.mk svg{width:14px;height:14px}
+.mk.prov{border:2.5px solid var(--accent);color:var(--accent)}
+.mk.conf{background:var(--accent);color:var(--onaccent)}
+.mk-used{font:700 .66rem Inter,system-ui,sans-serif;letter-spacing:.06em;color:var(--muted)}
+.mb2{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:6px;overflow:hidden}
+.mb2 i{display:block;position:relative}
+.mb2 i.l{background:var(--light)} .mb2 i.d{background:var(--dark)}
+.mb2 img{position:absolute;inset:0;width:100%;height:100%}
+.ad-tn{display:flex;align-items:center;gap:6px;min-width:0;font:700 .95rem/1.3 Inter,system-ui,sans-serif}
+.ad-tn svg{flex:none;width:15px;height:15px;color:var(--accent)}
+.ad-tn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-ts{margin-top:-3px;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-warn{display:flex;align-items:center;gap:5px;font:700 .78rem/1.3 Inter,system-ui,sans-serif;color:var(--warn)}
+.ad-warn svg{flex:none;width:14px;height:14px}
+.ad-new .mb2{background:repeating-conic-gradient(color-mix(in srgb,var(--dark) 45%,var(--panel)) 0 25%,color-mix(in srgb,var(--light) 55%,var(--panel)) 0 50%) 0 0/25% 25%;place-items:center;display:grid}
+.ad-new .plus{width:52px;height:52px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.ad-new .plus svg{width:28px;height:28px}
+:root{--warn:#B23A0B}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--warn:#F4A26B}}
+:root[data-theme="dark"]{--warn:#F4A26B}
+/* Editing a position */
+.ad-eh{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:14px}
+.ad-eh .tt{flex:1;min-width:0}
+.ad-eh .code{font:700 .75rem Inter,system-ui,sans-serif;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.ad-eh h1{font-size:1.35rem;line-height:1.25;overflow-wrap:anywhere}
+.bd{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:8px;overflow:hidden;user-select:none;-webkit-user-select:none}
+.bd>*{position:relative;display:block;margin:0;padding:0;border:0;border-radius:0}
+.bd .l{background:var(--light)} .bd .d{background:var(--dark)}
+.bd img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bd button{cursor:pointer}
+.bd button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.bd .co{position:absolute;font:700 9px/1 Inter,system-ui,sans-serif;pointer-events:none}
+.bd .co.r{top:2px;right:3px} .bd .co.f{bottom:2px;left:3px}
+.bd .l .co{color:var(--dark)} .bd .d .co{color:var(--light)}
+.ad-fen{display:flex;gap:8px;align-items:center;margin-top:10px}
+.ad-fen input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13px;color:var(--muted)}
+.ad-fen input:not([readonly]){color:var(--ink);background:var(--bg);font-size:16px}
+.btn2{flex:none;height:44px;padding:0 14px;border:1.5px solid var(--accent);border-radius:10px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none}
+.btn2 svg{width:16px;height:16px}
+.btn2.main{background:var(--accent);color:var(--onaccent)}
+.btn2:disabled{opacity:.4;cursor:default}
+.tray{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.tray button{aspect-ratio:1;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;font:600 .7rem Inter,system-ui,sans-serif}
+.tray button img{width:100%;height:100%}
+.tray button svg{width:60%;height:60%}
+.tray button[aria-pressed="true"]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.ed-row{display:flex;gap:8px;margin-top:10px}
+.ed-row .btn2{flex:1}
+.acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0}
+.acts button{height:62px;padding:0;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);color:var(--accent);font:600 .72rem Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.acts button svg{width:24px;height:24px}
+.acts button:disabled{opacity:.38;cursor:default}
+.acts .del{color:var(--err)}
+.acts .on .tick-bg{fill:currentColor} .acts .on .tick{stroke:var(--onaccent)}
+.ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 14px;padding:10px 12px;border:1.5px solid var(--err);border-radius:12px;font-weight:600;font-size:.9rem}
+.ask span{flex:1 1 180px}
+.ask .btn2{height:38px}
+.ask .yes{background:var(--err);border-color:var(--err);color:#fff}
+.msg{min-height:1.3em;margin:0 0 12px;font-size:.9rem;font-weight:600;color:var(--muted)}
+.msg.bad{color:var(--err)}
+.msg.good{color:var(--green)}
+.msg:empty{min-height:0;margin:0}
+.card{display:flex;flex-direction:column;gap:12px;margin-bottom:14px;padding:14px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px}
+.card h2{margin:0;font:700 .78rem Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card .hr{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.card .hr span{font-size:.8rem;color:var(--muted);text-align:right}
+.f{display:flex;flex-direction:column;gap:5px;min-width:0;font:600 .82rem Inter,system-ui,sans-serif;color:var(--muted)}
+.f input,.f select,.f textarea,.f .ro,.f .dbtn{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.f textarea{padding:10px 12px;resize:vertical;line-height:1.45}
+.f .ro{display:flex;align-items:center;gap:6px;border-style:dashed;color:var(--ink);font:600 15px Inter,system-ui,sans-serif}
+.f .ro svg{flex:none;width:14px;height:14px;color:var(--muted)}
+.f .hint{font-weight:500;font-size:.75rem}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.evr{display:flex;gap:6px}
+.evr input{flex:1;min-width:0}
+.evr .btn2{height:44px;padding:0 10px;font-size:.8rem}
+.dbtn{text-align:left;color:var(--ink);font:500 16px Inter,system-ui,sans-serif;cursor:pointer}
+.dbtn:disabled{opacity:.6;cursor:default}
+.dbtn.none{color:var(--muted)}
+.dwrap{position:relative}
+/* the date calendar (as before v6.1) */
+#cal{position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:286px;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 8px 24px rgba(0,0,0,.18);color:var(--ink);font-weight:500}
+#cal .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font:700 .9rem Inter,system-ui,sans-serif}
+#cal .cal-h button{width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 1rem Inter,system-ui,sans-serif;cursor:pointer}
+#cal .cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+#cal .cal-w{padding:4px 0;text-align:center;font:600 .7rem Inter,system-ui,sans-serif;color:var(--muted)}
+#cal .cal-d{position:relative;height:34px;padding:0;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer}
+#cal .cal-d.past{color:var(--muted);opacity:.45;cursor:default}
+#cal .cal-d.today{border-color:var(--accent)}
+#cal .cal-d.taken{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+#cal .cal-d.taken::after,#cal .cal-k i{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--accent)}
+#cal .cal-d.sel{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
+#cal .cal-k{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:.75rem;color:var(--muted)}
+#cal .cal-k i{position:static;display:inline-block;margin:0;flex:none}
+#cal .cal-m{min-height:1.2em;margin:6px 0 0;font-size:.75rem}
+#cal .cal-f{display:flex;gap:8px;margin-top:8px}
+#cal .cal-f button{flex:1;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 .8rem Inter,system-ui,sans-serif;cursor:pointer}
+/* the tip */
+.tbar{display:flex;flex-wrap:wrap;gap:6px}
+.tbar button{height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:600 .82rem Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.tbar .b{font-weight:800;font-size:1rem}
+.tbar i{display:inline-block;flex:none}
+.tcheck{margin:-4px 0 0;font:600 .8rem/1.35 Inter,system-ui,sans-serif;color:var(--green)}
+.tcheck.bad{color:var(--err)}
+.tlab{font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
+.tprev{display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:18px;background:var(--bg);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+.tprev .tc-head{display:flex;align-items:center;gap:10px}
+.tprev .tc-ic{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
+.tprev .tc-ic svg{width:20px;height:20px}
+.tprev h3{margin:0;font:800 1.15rem Inter,system-ui,sans-serif}
+.tprev .tbody{font:500 1.05rem/1.5 Inter,system-ui,sans-serif}
+.tprev .empty{color:var(--muted);font-size:.9rem}
+/* the engine rating */
+.big{display:flex;align-items:baseline;gap:8px}
+.big b{font:800 2.1rem/1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+.big span{color:var(--muted)}
+.ms{display:grid;grid-template-columns:1fr auto;row-gap:7px;font-size:.9rem}
+.ms span:nth-child(odd){color:var(--muted)}
+.ms span:nth-child(even){font-weight:700;text-align:right}
+.ck{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:.88rem}
+.ck div{display:flex;align-items:flex-start;gap:8px}
+.lv{flex:none;min-width:44px;text-align:center;padding:3px 6px;border-radius:99px;font:700 .65rem/1.3 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:color-mix(in srgb,var(--muted) 20%,transparent);color:var(--ink)}
+.lv.pass{background:var(--green);color:var(--ongreen)}
+.lv.fail{background:var(--err);color:#fff}
+.lv.warn{background:var(--warn);color:#fff}
+.stale{margin:0;font-weight:700;font-size:.85rem;color:var(--err)}
+details.more{font-size:.85rem}
+details.more summary{cursor:pointer;font-weight:600;color:var(--accent);padding:4px 0}
+details.more dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}
+details.more dt{color:var(--muted);font-weight:600}
+details.more dd{margin:0;overflow-wrap:anywhere}
+.save{display:flex;gap:10px;align-items:center}
+.save .btn2{height:50px;font-size:1rem}
+.save .btn2.main{flex:1}
+/* Play and Solution: the game over the page */
+#game-o{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--bg)}
+#game-o .gbar{flex:none;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 8px;background:var(--panel);border-bottom:1px solid var(--line);font-weight:600;font-size:.9rem}
+#game-o .gbar span{flex:1;min-width:0;color:var(--muted)}
+#game-o iframe{flex:1;width:100%;border:0;display:block}
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
+<script>const SF_FILE = "stockfish-18-lite-single.js";   // for js/engine.js, loaded only when Stockfish is needed</script>
+<script type="importmap">
+{
+  "imports": {
+    "./js/pieces.js": "./js/pieces.js?v=6.1",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.1",
+    "./js/dom.js": "./js/dom.js?v=6.1",
+    "./js/engine.js": "./js/engine.js?v=6.1",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.1",
+    "./js/kinds.js": "./js/kinds.js?v=6.1"
+  }
+}
+</script>
 </head>
 <body>
-<div class="bar">
-  <div class="logo" aria-label="playendgames+">play<b>endgames</b><i>+</i></div>
-  <span class="tag">Admin</span>
-  <!-- Home (top-right, from v3.12): back to the main site's start screen -->
-  <a class="home" href="./" target="_top" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
-  <div class="pick">
-    <select id="pos" aria-label="Position to test" disabled><option>Loading positions…</option></select>
-    <button id="reload" type="button" aria-label="Reload the list" title="Reload the list">↻</button>
-    <button id="add" type="button" aria-label="New daily position" title="New daily position: set it up on the board">＋</button>
-  </div>
-  <!-- The buttons row (v4.7): act on the position under the board -->
-  <div class="tools" role="toolbar" aria-label="Position">
-    <button id="t-conf" type="button" aria-label="Confirm" title="Confirm" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg><span class="badge" id="t-count" hidden></span></button>
-    <button id="t-edit" type="button" aria-label="Edit position" title="Edit position (the pieces)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V13"/><path d="M17.6 3.6a2.1 2.1 0 0 1 3 3L12 15.2l-4 1 1-4z"/></svg></button>
-    <button id="t-save" type="button" aria-label="Save" title="Save" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h10.8L20 7.7v10.8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M8 4v4.5h7V4"/><path d="M7.5 20v-6h9v6"/></svg></button>
-    <button id="t-play" type="button" aria-label="Play" title="Play from the start" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.8-3.5z" fill="currentColor"/></svg></button>
-    <button id="t-sol" type="button" aria-label="Show solution" title="Show solution (the engine plays both sides)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg></button>
-    <button id="t-del" type="button" aria-label="Delete" title="Delete" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
-    <button id="t-next" type="button" aria-label="Next to confirm" title="Next to confirm" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-  </div>
-  <p class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="yes" id="ask-yes" type="button">Delete</button><button id="ask-no" type="button">Cancel</button></p>
-  <p class="info" id="info" aria-live="polite"></p>
-</div>
-<iframe id="game" src="./?test" title="Game (test mode)"></iframe>
+<main class="ad">
+  <!-- First page: the list -->
+  <section id="list-v" aria-labelledby="ad-t">
+    <div class="ad-top">
+      <h1 id="ad-t">Admin</h1>
+      <a class="gear" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
+    </div>
+    <p class="ad-note" id="ad-out" hidden></p>
+    <div id="ad-in" hidden>
+      <p class="ad-sub">Tap a board to edit it</p>
+      <div class="ad-filt">
+        <div class="seg2" role="group" aria-label="Type" id="f-type">
+          <button type="button" data-v="all" aria-pressed="true">All</button>
+          <button type="button" data-v="daily" aria-pressed="false">Daily</button>
+          <button type="button" data-v="training" aria-pressed="false">Training</button>
+        </div>
+        <div class="ad-sel">
+          <label>Level<select id="f-level"><option value="all">All</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="master">Master</option><option value="grandmaster">Grandmaster</option><option value="none">Not rated</option></select></label>
+          <label>Theme<select id="f-theme"><option value="all">All</option></select></label>
+          <label>Status<select id="f-status"><option value="all">All</option><option value="provisional">Provisional</option><option value="confirmed">Confirmed</option><option value="used">Used</option><option value="check">Check failed</option></select></label>
+        </div>
+        <div class="ad-count" aria-live="polite"><b id="f-n"></b><span id="f-conf"></span><button type="button" id="f-clear" hidden>Clear filters</button></div>
+      </div>
+      <p class="msg" id="list-msg" aria-live="polite"></p>
+      <div class="ad-grid" id="grid"></div>
+    </div>
+  </section>
 
-<script>
-(function(){
-  const sel = document.getElementById("pos"), info = document.getElementById("info"), game = document.getElementById("game");
-  let list = [], pick = null;   // pick: a position ID to select once the list arrives (after a save)
-  let note = "";   // shown before the next position's line (after a delete, v4.7)
-  let loadPick = false;   // …and play it (after a delete: the next one, v4.7)
-  let state = {shown: false};   // what's under the board (js/admin.js), for the buttons (v4.7)
-  const T = id => document.getElementById(id);
-  const send = m => game.contentWindow && game.contentWindow.postMessage(m, location.origin);
-  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
-  const day = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
-  const msg = {
-    "signed-out": "Sign in with an admin account on the main page of this site (same address without admin.html), then tap ↻.",
-    "not-admin": "This account isn't an admin. Only admins can see future positions.",
-    "failed": "Couldn’t load the positions. Check you’re online and tap ↻."
-  };
-  function describe(p){
-    info.classList.remove("bad");
-    if (!p) { info.textContent = ""; return; }
-    const by = p.source || (p.set_by_name ? "Set up by " + p.set_by_name : "");
-    info.textContent = note + p.id + (by ? " · " + by : "") + " · nothing is saved while testing";
-  }
-  function fill(positions, today){
-    list = positions;
-    count();
-    if (!list.length) { sel.innerHTML = "<option>No positions from today on</option>"; sel.disabled = true; info.textContent = ""; buttons(); return; }
-    sel.innerHTML = '<option value="">Choose a position to test…</option>' + list.map((p, i) => {
-      const when = /^T/.test(p.id) ? "Training" : !p.daily_date ? "No date" : p.daily_date === today ? "Today" : day(p.daily_date);   // T: v5.6
-      const label = (p.status === "provisional" ? "○ " : "") + when + " · " + (p.title || p.id) + (p.difficulty ? " · " + cap(p.difficulty) : "");
-      return '<option value="' + i + '">' + label.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]) + "</option>";
-    }).join("");
-    sel.disabled = false;
-    const training = list.filter(p => /^T/.test(p.id)).length, undated = list.filter(p => !p.daily_date).length - training;
-    info.textContent = (list.length - undated - training) + " from today on" + (undated ? ", " + undated + " with no date" : "") + (training ? ", " + training + " training" : "");
-    if (pick) {   // after a save: select it again (its fields stay under the board)
-      const i = list.findIndex(p => p.id === pick);
-      pick = null;
-      if (i >= 0) { sel.value = String(i); if (loadPick) load(); else describe(list[i]); }
-    }
-    loadPick = false;
-    buttons();
-  }
-  // The buttons row (v4.7)
-  function count(){   // positions from today on still Provisional
-    const n = list.filter(p => p.status === "provisional").length, b = T("t-count");
-    b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n;
-    T("t-conf").setAttribute("aria-label", "Confirm" + (n ? " (" + n + " not confirmed yet)" : ""));
-  }
-  function buttons(){
-    const s = state, has = !!s.shown, saved = has && !!s.id;
-    const c = T("t-conf"), on = saved && s.status === "confirmed";
-    c.disabled = !saved; c.classList.toggle("on", on); c.setAttribute("aria-pressed", on ? "true" : "false");
-    c.title = on ? "Confirmed" : saved ? "Confirm this position" : "Confirm";
-    T("t-edit").disabled = !has || s.used;
-    T("t-save").disabled = !has;
-    T("t-play").disabled = !has;
-    T("t-sol").disabled = !has;
-    T("t-del").disabled = !saved || s.used;
-    T("t-next").disabled = sel.disabled || nextToConfirm() < 0;
-  }
-  function load(){
-    const p = list[+sel.value];
-    if (sel.value === "" || !p) { describe(null); return; }
-    send({type: "pe-test-load", fen: p.fen, position: p});
-    describe(p);
-  }
-  const ask = T("ask");
-  function closeAsk(){ ask.hidden = true; }
-  T("t-conf").addEventListener("click", () => send({type: "pe-test-do", action: "confirm"}));
-  for (const [id, a] of [["t-edit", "edit"], ["t-save", "save"], ["t-play", "play"], ["t-sol", "solution"]])
-    T(id).addEventListener("click", () => { closeAsk(); send({type: "pe-test-do", action: a}); });
-  T("t-del").addEventListener("click", () => {
-    if (!state.id) return;
-    T("ask-t").textContent = "Delete " + state.id + "? This can’t be undone.";
-    ask.hidden = false; T("ask-no").focus();
-  });
-  T("ask-no").addEventListener("click", () => { closeAsk(); T("t-del").focus(); });
-  T("ask-yes").addEventListener("click", () => {
-    closeAsk();
-    const i = list.findIndex(p => p.id === state.id), nx = list[i + 1] || list[i - 1];
-    pick = nx ? nx.id : null; loadPick = !!nx;   // then play the next one
-    send({type: "pe-test-do", action: "delete"});
-  });
-  // Next to confirm (v5.6; Next day before): the next Provisional position after the one showing,
-  // daily or training, going round to the top of the list; none left, the button is off
-  function nextToConfirm(){
-    const i = sel.value === "" ? -1 : +sel.value;
-    for (let k = 1; k <= list.length; k++) {
-      const j = (i + k) % list.length;
-      if (j !== i && list[j] && list[j].status === "provisional") return j;
-    }
-    return -1;
-  }
-  T("t-next").addEventListener("click", () => {
-    closeAsk();
-    const j = nextToConfirm();
-    if (j < 0) return;
-    sel.value = String(j); load(); buttons();
-  });
-  // Messages from the game (js/testmode.js)
-  addEventListener("message", e => {
-    if (e.source !== game.contentWindow || e.origin !== location.origin) return;
-    const m = e.data || {};
-    if (m.type === "pe-test-saved") { pick = m.id; send({type: "pe-test-list"}); return; }
-    if (m.type === "pe-test-deleted") { note = "Deleted " + m.id + ". "; if (!pick) sel.value = ""; send({type: "pe-test-list"}); return; }
-    if (m.type === "pe-test-state") { state = m; if (!m.shown) closeAsk(); buttons(); return; }
-    if (m.type === "pe-test-say") { info.textContent = m.text || ""; info.classList.toggle("bad", !!m.bad); return; }
-    if (m.type !== "pe-test-list") return;
-    if (m.error) { list = []; count(); sel.innerHTML = "<option>No positions</option>"; sel.disabled = true; info.textContent = msg[m.error] || msg.failed; buttons(); return; }
-    fill(m.positions || [], m.today);
-  });
-  sel.addEventListener("change", () => { closeAsk(); load(); buttons(); });
-  document.getElementById("add").addEventListener("click", () => { sel.value = ""; describe(null); send({type: "pe-test-new"}); });
-  document.getElementById("reload").addEventListener("click", () => {
-    closeAsk(); sel.disabled = true; sel.innerHTML = "<option>Loading positions…</option>"; info.textContent = ""; buttons();
-    send({type: "pe-test-list"});
-  });
-})();
-</script>
+  <!-- Second page: one position -->
+  <section id="edit-v" hidden aria-labelledby="ed-title"></section>
+</main>
+
+<!-- Play and Solution: the real game in test mode, loaded the first time it's needed -->
+<div id="game-o" hidden role="dialog" aria-modal="true" aria-label="Test the position">
+  <div class="gbar"><span id="game-s">Testing: nothing is saved</span><button class="btn2" type="button" id="game-x">Back to the position</button></div>
+</div>
+
+<script src="chess.js?v=6.1"></script>
+<script type="module" src="./js/adminpage.js?v=6.1"></script>
 </body>
 </html>
