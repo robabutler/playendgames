@@ -180,6 +180,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #tipcard .tc-ic svg{width:24px;height:24px}
 #tipcard h2{margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif}
 #tip-t{margin:0;min-height:0;overflow-y:auto;font:500 1.1rem/1.5 Inter,system-ui,sans-serif;text-align:left;overscroll-behavior:contain}
+/* Richer tips (v6.1, js/tipfmt.js): paragraphs, a small board with arrows and shaded squares, and its key */
+.tf-p{margin:0}
+.tf-p+.tf-p,.tf-p+.tf-b,.tf-b+.tf-p,.tf-b+.tf-b{margin-top:.75em}
+.tf-b{margin:0}
+.tf-b svg{display:block;width:100%;max-width:300px;height:auto;margin:0 auto;border-radius:8px}
+.tf-k{list-style:none;margin:.7em 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font:500 .85rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
+.tf-k li{display:flex;align-items:center;gap:8px}
+.tf-sw{flex:none;width:22px;height:5px;border-radius:3px}
+.tf-sw.tf-sq{width:12px;height:12px;margin:0 5px;border:2px dashed;border-radius:3px}
 #tipcard .tc-close{flex:none;margin:0;padding-top:14px;border-top:1px solid var(--line);text-align:center;font:600 .875rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */

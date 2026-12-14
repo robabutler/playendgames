@@ -5,6 +5,7 @@
 
 import { $ } from "./dom.js";
 import { G } from "./state.js";
+import { tipHtml } from "./tipfmt.js";   // richer tips: bold, a board with arrows and squares (v6.1)
 
 // The first training position, and the tile for signed-out players
 export const LADDER = {id: "T7671630", fen: "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", title: "Ladder mate",
@@ -31,6 +32,6 @@ export function updateTip(){
   if (!bar) return;
   const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch;
   bar.hidden = !(G.tip && before);
-  $("#tip-t").textContent = G.tip || "";
+  $("#tip-t").innerHTML = tipHtml(G.tip || "");   // v6.1: drawn by js/tipfmt.js (plain tips look as before)
   if (bar.hidden) $("#tipcard").hidden = true;   // never left open into a game
 }

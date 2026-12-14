@@ -1,0 +1,128 @@
+/* playendgames+ – js/tipfmt.js (from v6.1)
+   Richer tips: how a tip's text (positions.tip) is drawn, in the game's tip card (js/train-core.js)
+   and in the live preview on admin.html (js/adminpage.js), so both always look the same.
+   One of the app's script files (modules): what it uses from the others is listed below.
+
+   A tip is plain text, with:
+     **bold**                    bold words
+     a line break                a new line; an empty line starts a new paragraph
+     [board: FEN]                a small board, on a line of its own (the pieces part of a FEN is enough)
+     [arrow: b5-b8 green]        an arrow on the board above it; colours green (default), orange, blue,
+                                 red; add "dotted" for a dotted arrow, e.g. [arrow: g5-f6 orange dotted]
+     [square: b5-e8 blue]        a shaded area from one corner square to the other (or one square,
+                                 [square: e4]); same colours, blue by default
+   Text after an arrow or square code on the same line is its line in the key under the board:
+     [arrow: b5-b8 green] Your pawn runs for b8
+   Arrows and squares belong to the board before them; with no board yet they are ignored.
+   tipHtml(text) gives the HTML; tipCheck(text) gives {ok, text} for the admin page's line under the box.
+   A tip with none of this comes out exactly as before (its words, escaped). */
+
+import { PIMG } from "./pieces.js";
+
+const COLOURS = {green: "#2F7D4F", orange: "#C2410C", blue: "#2F6FD6", red: "#B3261E"};
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const SQ = /^[a-h][1-8]$/;
+const xy = s => [s.charCodeAt(0) - 97, 8 - +s[1]];   // a8 = [0, 0]
+
+// One line → a code ({kind, …, key, bad}) or null for ordinary text
+function code(line){
+  const m = /^\[(board|arrow|square)\s*:\s*([^\]]*)\]\s*(.*)$/i.exec(line.trim());
+  if (!m) return null;
+  const kind = m[1].toLowerCase(), arg = m[2].trim(), key = m[3].trim();
+  if (kind === "board") {
+    const b = arg.split(/\s+/)[0];
+    const rows = b.split("/");
+    const ok = rows.length === 8 && rows.every(r => /^[pnbrqkPNBRQK1-8]+$/.test(r)
+      && r.split("").reduce((n, ch) => n + (/\d/.test(ch) ? +ch : 1), 0) === 8);
+    return ok ? {kind, board: b} : {kind, bad: "the board needs a FEN, e.g. [board: 8/8/8/1P4k1/8/8/8/7K]"};
+  }
+  const words = arg.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const sqs = (words.shift() || "").split("-");
+  const colour = words.find(w => COLOURS[w]) || (kind === "arrow" ? "green" : "blue");
+  const dotted = words.includes("dotted");
+  const unknown = words.filter(w => !COLOURS[w] && w !== "dotted");
+  if (kind === "arrow" && (sqs.length !== 2 || !sqs.every(s => SQ.test(s)) || sqs[0] === sqs[1]))
+    return {kind, bad: "an arrow needs two squares, e.g. [arrow: b5-b8 green]"};
+  if (kind === "square" && (sqs.length > 2 || !sqs.every(s => SQ.test(s))))
+    return {kind, bad: "a square needs one square or two corners, e.g. [square: b5-e8]"};
+  if (unknown.length) return {kind, bad: "“" + unknown[0] + "” isn’t a colour (green, orange, blue, red) or “dotted”"};
+  return {kind, from: sqs[0], to: sqs[1] || sqs[0], colour, dotted, key};
+}
+
+// Split a tip into blocks: {text: [lines]} paragraphs and {board, marks: []} boards
+function parse(text){
+  const blocks = [], bad = [];
+  let para = null, board = null;
+  String(text || "").replace(/\r/g, "").split("\n").forEach((line, i) => {
+    const c = code(line);
+    if (!c) {
+      if (!line.trim()) { para = null; return; }
+      if (!para) { para = {text: []}; blocks.push(para); }
+      para.text.push(line.trim());
+      return;
+    }
+    para = null;
+    if (c.bad) { bad.push("Line " + (i + 1) + ": " + c.bad + "."); return; }
+    if (c.kind === "board") { board = {board: c.board, marks: []}; blocks.push(board); return; }
+    if (!board) { bad.push("Line " + (i + 1) + ": put a [board: …] line before this " + c.kind + "."); return; }
+    board.marks.push(c);
+  });
+  return {blocks, bad};
+}
+
+let uid = 0;   // marker ids must be unique on the page (the admin preview and the tip card can both be there)
+function boardSvg(b){
+  const n = ++uid;
+  let sq = "", pc = "", r = 0;
+  for (const row of b.board.split("/")) {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) sq += `<rect x="${f}" y="${r}" width="1" height="1" style="fill:var(--${(f + r) % 2 ? "dark" : "light"})"/>`; continue; }
+      sq += `<rect x="${f}" y="${r}" width="1" height="1" style="fill:var(--${(f + r) % 2 ? "dark" : "light"})"/>`;
+      pc += `<image href="${PIMG[(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase()]}" x="${f}" y="${r}" width="1" height="1"/>`;
+      f++;
+    }
+    r++;
+  }
+  const used = new Set();
+  let areas = "", arrows = "";
+  for (const m of b.marks) {
+    const col = COLOURS[m.colour];
+    const [x1, y1] = xy(m.from), [x2, y2] = xy(m.to);
+    if (m.kind === "square") {
+      const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1) + 1, h = Math.abs(y2 - y1) + 1;
+      areas += `<rect x="${x + .05}" y="${y + .05}" width="${w - .1}" height="${h - .1}" rx=".08" fill="${col}" fill-opacity=".2" stroke="${col}" stroke-width=".07"${m.dotted ? ` stroke-dasharray=".05 .12" stroke-linecap="round"` : ` stroke-dasharray=".2 .12"`}/>`;
+    } else {
+      used.add(m.colour);
+      const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, len = Math.hypot(bx - ax, by - ay);
+      const ex = bx - (bx - ax) / len * .32, ey = by - (by - ay) / len * .32;   // the head ends inside the square
+      arrows += `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="${col}" stroke-width=".17" stroke-linecap="round" opacity=".9"${m.dotted ? ` stroke-dasharray=".02 .24"` : ""} marker-end="url(#tfm${n}${m.colour})"/>`;
+    }
+  }
+  const defs = [...used].map(c => `<marker id="tfm${n}${c}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="${COLOURS[c]}"/></marker>`).join("");
+  const key = b.marks.filter(m => m.key).map(m => {
+    const col = COLOURS[m.colour];
+    const sw = m.kind === "square"
+      ? `<span class="tf-sw tf-sq" style="border-color:${col};background:${col}33"></span>`
+      : `<span class="tf-sw" style="background:${m.dotted ? `repeating-linear-gradient(90deg,${col} 0 3px,transparent 3px 7px)` : col}"></span>`;
+    return `<li>${sw}<span>${bold(m.key)}</span></li>`;
+  }).join("");
+  return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip">${defs ? `<defs>${defs}</defs>` : ""}${sq}${areas}${pc}${arrows}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
+}
+
+export function tipHtml(text){
+  const {blocks} = parse(text);
+  return blocks.map(b => b.text ? `<p class="tf-p">${b.text.map(bold).join("<br>")}</p>` : boardSvg(b)).join("");
+}
+
+// For the admin page: what the codes came to, or what's wrong with them
+export function tipCheck(text){
+  const {blocks, bad} = parse(text);
+  if (bad.length) return {ok: false, text: bad.join(" ")};
+  const boards = blocks.filter(b => b.board), marks = boards.flatMap(b => b.marks);
+  const arrows = marks.filter(m => m.kind === "arrow").length, areas = marks.length - arrows;
+  if (!boards.length) return {ok: true, text: ""};
+  const n = (k, w) => k + " " + w + (k === 1 ? "" : "s");
+  return {ok: true, text: "Codes read fine · " + [n(boards.length, "board"), n(arrows, "arrow"), n(areas, "area")].join(", ")};
+}
