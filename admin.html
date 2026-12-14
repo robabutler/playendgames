@@ -27,7 +27,7 @@
 <title>Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=6.2">
+<link rel="stylesheet" href="style.css?v=6.3">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
 /* v6.2: a sand background (warm near-black in dark mode), so it's obvious this is admin */
@@ -172,6 +172,21 @@
 .tbar button{height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:600 .82rem Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .tbar .b{font-weight:800;font-size:1rem}
 .tbar i{display:inline-block;flex:none}
+/* the tip box with line numbers, and mistakes in red behind their line (v6.3) */
+.tbox{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+.tgut{flex:none;min-width:30px;padding:11px 0;box-sizing:border-box;background:color-mix(in srgb,var(--line) 35%,var(--bg));color:var(--muted);font:600 12px/1.45 Inter,system-ui,sans-serif;text-align:right;user-select:none}
+.tgut div{padding:0 6px;box-sizing:border-box;line-height:23.2px}
+.tgut div.bad{background:color-mix(in srgb,var(--err) 22%,transparent);color:var(--err)}
+.tw{position:relative;flex:1;min-width:0}
+.tmir,.tw textarea{box-sizing:border-box;width:100%;margin:0;padding:10px 12px;border:0;font:500 16px/1.45 Inter,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+.tmir{position:absolute;inset:0;color:transparent;pointer-events:none}
+.tmir div.bad{background:color-mix(in srgb,var(--err) 16%,transparent);border-radius:3px}
+.f .tw textarea{position:relative;display:block;min-height:0;background:transparent;border:0;border-radius:0;resize:none;overflow:hidden}
+.f .tw textarea:focus{outline:none}
+.tbox:focus-within{outline:2px solid var(--accent);outline-offset:0}
+#tip-p svg image,#tip-p svg line,#tip-p .tf-co,#tip-p svg rect:not([data-sq]){pointer-events:none}
+#tip-p svg rect[data-sq]{cursor:pointer}
+#tip-p svg .pick{fill:rgba(255,193,7,.55);stroke:#B98900;stroke-width:.05;pointer-events:none}
 .tcheck{margin:-4px 0 0;font:600 .8rem/1.35 Inter,system-ui,sans-serif;color:var(--green)}
 .tcheck.bad{color:var(--err)}
 .tlab{font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
@@ -227,12 +242,12 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/pieces.js": "./js/pieces.js?v=6.2",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.2",
-    "./js/dom.js": "./js/dom.js?v=6.2",
-    "./js/engine.js": "./js/engine.js?v=6.2",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.2",
-    "./js/kinds.js": "./js/kinds.js?v=6.2"
+    "./js/pieces.js": "./js/pieces.js?v=6.3",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.3",
+    "./js/dom.js": "./js/dom.js?v=6.3",
+    "./js/engine.js": "./js/engine.js?v=6.3",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.3",
+    "./js/kinds.js": "./js/kinds.js?v=6.3"
   }
 }
 </script>
@@ -277,7 +292,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
   <div class="gbar"><span id="game-s">Testing: nothing is saved</span><button class="btn2" type="button" id="game-x">Back to the position</button></div>
 </div>
 
-<script src="chess.js?v=6.2"></script>
-<script type="module" src="./js/adminpage.js?v=6.2"></script>
+<script src="chess.js?v=6.3"></script>
+<script type="module" src="./js/adminpage.js?v=6.3"></script>
 </body>
 </html>

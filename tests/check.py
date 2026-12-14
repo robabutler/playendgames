@@ -980,9 +980,26 @@ def admin_page(browser, base):
         page.fill("#tip", "Push the **pawns** together.\n[board: 8/8/4k3/8/8/3K4/3PP3/8]\n[arrow: d2-d4 green] The d-pawn first\n[square: d5-e6] Where the king goes")
         page.wait_for_timeout(200)
         prev = page.evaluate("() => [document.querySelectorAll('#tip-p svg line').length, document.querySelectorAll('#tip-p .tf-k li').length, document.querySelector('#tip-p b').textContent, document.querySelector('#tip-c').textContent]")
-        page.click("#save"); page.wait_for_timeout(600)
+        # v6.3: line numbers, a mistake's line in red, tapping squares on the preview board adds a code
+        page.fill("#tip", page.input_value("#tip") + "\n[arrow: z9-b8]")
+        page.wait_for_timeout(200)
+        gut = page.evaluate("() => [document.querySelectorAll('#tip-g div').length, [...document.querySelectorAll('#tip-g div.bad')].map(d => d.textContent), document.querySelectorAll('#tip-m div.bad').length]")
+        page.fill("#tip", page.input_value("#tip").rsplit("\n", 1)[0]); page.wait_for_timeout(200)
+        page.click('#tip-p rect[data-sq="e2"]'); page.click('#tip-p rect[data-sq="e4"]')
+        lit = page.evaluate("document.querySelectorAll('#tip-p .pick').length")
+        page.click('.tbar [data-ins="dotted"]'); page.wait_for_timeout(200)
+        page.click('#tip-p rect[data-sq="f6"]'); page.click('.tbar [data-ins="square"]'); page.wait_for_timeout(200)
+        tv = page.input_value("#tip")
+        coords = page.evaluate("document.querySelectorAll('#tip-p .tf-co').length")
+        solid = page.evaluate("() => { const r = [...document.querySelectorAll('#tip-p svg rect:not([data-sq])')].filter(x => x.getAttribute('fill-opacity')); return r.length ? [r[0].getAttribute('stroke-dasharray'), +r[0].getAttribute('rx')] : null; }")
+        two_saves = page.locator("#save-tip").count() == 1
+        record(gut[0] == 5 and gut[1] == ["5"] and gut[2] == 1 and lit == 2 and "[arrow: e2-e4 green dotted]" in tv and "[square: f6 green]" in tv
+               and tv.index("[arrow: e2-e4 green dotted]") < tv.index("[square: f6 green]") and coords == 16 and solid and solid[0] is None and solid[1] >= .2 and two_saves,
+               name + ": tip box line numbers and a mistake in red; tap squares then Dotted or Area adds the code (green); coordinates; solid rounded areas; Save under the preview (v6.3)",
+               f"gutter {gut}, lit {lit}, tip {tv[-80:]!r}, coords {coords}, area {solid}, second save {two_saves}")
+        page.click("#save-tip"); page.wait_for_timeout(600)
         body = json.loads(saved[-1]) if saved else {}
-        record(body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen and body.get("p_daily_date") == d(3) and "[arrow: d2-d4 green]" in (body.get("p_tip") or "")
+        record(body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen and body.get("p_daily_date") == d(3) and "[arrow: d2-d4 green]" in (body.get("p_tip") or "") and "[arrow: e2-e4 green dotted]" in (body.get("p_tip") or "")
                and prev[:3] == [1, 2, "pawns"] and "1 board, 1 arrow, 1 area" in prev[3] and "Saved" in page.inner_text("#msg"),
                name + ": Edit pieces and the richer tip (live preview) are sent with Save", f"preview {prev}, sent {str(body)[:140]}")
         # Play and Solution: the game opens over the page only now, with the position

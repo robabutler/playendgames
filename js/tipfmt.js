@@ -17,11 +17,15 @@
    Arrows and squares belong to the board before them; with no board yet they are ignored.
    tipHtml(text, fen) gives the HTML; tipCheck(text, fen) gives {ok, text} for the admin page's line under
    the box. fen is the position the tip belongs to, for [board: current].
-   A tip with none of this comes out exactly as before (its words, escaped). */
+   A tip with none of this comes out exactly as before (its words, escaped).
+   From v6.3: areas have a solid outline with rounded corners ("dotted" for a dotted one); the board shows
+   its coordinates as the game board does; each square of the board carries data-sq (the admin page's
+   preview lets you tap squares to add a code); tipCheck also returns the numbers of the lines with a
+   mistake. */
 
 import { PIMG } from "./pieces.js";
 
-const COLOURS = {green: "#2F7D4F", orange: "#C2410C", blue: "#2F6FD6", red: "#B3261E"};
+const COLOURS = {green: "#2F7D4F", orange: "#E08A00", blue: "#2F6FD6", red: "#B3261E"};   // v6.3: orange more yellow (was #C2410C, too close to red)
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 const SQ = /^[a-h][1-8]$/;
@@ -54,7 +58,7 @@ function code(line, fen){
 
 // Split a tip into blocks: {text: [lines]} paragraphs and {board, marks: []} boards
 function parse(text, fen){
-  const blocks = [], bad = [];
+  const blocks = [], bad = [], badLines = [];
   let para = null, board = null;
   String(text || "").replace(/\r/g, "").split("\n").forEach((line, i) => {
     const c = code(line, fen);
@@ -65,12 +69,12 @@ function parse(text, fen){
       return;
     }
     para = null;
-    if (c.bad) { bad.push("Line " + (i + 1) + ": " + c.bad + "."); return; }
+    if (c.bad) { bad.push("Line " + (i + 1) + ": " + c.bad + "."); badLines.push(i + 1); return; }
     if (c.kind === "board") { board = {board: c.board, marks: []}; blocks.push(board); return; }
-    if (!board) { bad.push("Line " + (i + 1) + ": put a [board: …] line before this " + c.kind + "."); return; }
+    if (!board) { bad.push("Line " + (i + 1) + ": put a [board: …] line before this " + c.kind + "."); badLines.push(i + 1); return; }
     board.marks.push(c);
   });
-  return {blocks, bad};
+  return {blocks, bad, badLines};
 }
 
 let uid = 0;   // marker ids must be unique on the page (the admin preview and the tip card can both be there)
@@ -80,8 +84,9 @@ function boardSvg(b){
   for (const row of b.board.split("/")) {
     let f = 0;
     for (const ch of row) {
-      if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) sq += `<rect x="${f}" y="${r}" width="1" height="1" style="fill:var(--${(f + r) % 2 ? "dark" : "light"})"/>`; continue; }
-      sq += `<rect x="${f}" y="${r}" width="1" height="1" style="fill:var(--${(f + r) % 2 ? "dark" : "light"})"/>`;
+      const cell = ff => `<rect x="${ff}" y="${r}" width="1" height="1" data-sq="${"abcdefgh"[ff] + (8 - r)}" style="fill:var(--${(ff + r) % 2 ? "dark" : "light"})"/>`;
+      if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) sq += cell(f); continue; }
+      sq += cell(f);
       pc += `<image href="${PIMG[(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase()]}" x="${f}" y="${r}" width="1" height="1"/>`;
       f++;
     }
@@ -94,7 +99,7 @@ function boardSvg(b){
     const [x1, y1] = xy(m.from), [x2, y2] = xy(m.to);
     if (m.kind === "square") {
       const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1) + 1, h = Math.abs(y2 - y1) + 1;
-      areas += `<rect x="${x + .05}" y="${y + .05}" width="${w - .1}" height="${h - .1}" rx=".08" fill="${col}" fill-opacity=".2" stroke="${col}" stroke-width=".07"${m.dotted ? ` stroke-dasharray=".05 .12" stroke-linecap="round"` : ` stroke-dasharray=".2 .12"`}/>`;
+      areas += `<rect x="${x + .06}" y="${y + .06}" width="${w - .12}" height="${h - .12}" rx=".2" fill="${col}" fill-opacity=".2" stroke="${col}" stroke-width=".08"${m.dotted ? ` stroke-dasharray=".01 .16" stroke-linecap="round"` : ""}/>`;   // v6.3: solid, rounded
     } else {
       used.add(m.colour);
       const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, len = Math.hypot(bx - ax, by - ay);
@@ -106,11 +111,17 @@ function boardSvg(b){
   const key = b.marks.filter(m => m.key).map(m => {
     const col = COLOURS[m.colour];
     const sw = m.kind === "square"
-      ? `<span class="tf-sw tf-sq" style="border-color:${col};background:${col}33"></span>`
+      ? `<span class="tf-sw tf-sq${m.dotted ? " dot" : ""}" style="border-color:${col};background:${col}33"></span>`
       : `<span class="tf-sw" style="background:${m.dotted ? `repeating-linear-gradient(90deg,${col} 0 3px,transparent 3px 7px)` : col}"></span>`;
     return `<li>${sw}<span>${bold(m.key)}</span></li>`;
   }).join("");
-  return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip">${defs ? `<defs>${defs}</defs>` : ""}${sq}${areas}${pc}${arrows}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
+  // Coordinates (v6.3), as on the game board: ranks top right of the h-file, files bottom left of rank 1
+  let co = "";
+  for (let i = 0; i < 8; i++) {
+    co += `<text x="7.95" y="${i + .25}" text-anchor="end" class="tf-co" style="fill:var(--${(7 + i) % 2 ? "light" : "dark"})">${8 - i}</text>`;
+    co += `<text x="${i + .05}" y="7.95" class="tf-co" style="fill:var(--${(i + 7) % 2 ? "light" : "dark"})">${"abcdefgh"[i]}</text>`;
+  }
+  return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip">${defs ? `<defs>${defs}</defs>` : ""}${sq}${co}${areas}${pc}${arrows}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
 }
 
 export function tipHtml(text, fen){
@@ -120,11 +131,11 @@ export function tipHtml(text, fen){
 
 // For the admin page: what the codes came to, or what's wrong with them
 export function tipCheck(text, fen){
-  const {blocks, bad} = parse(text, fen);
-  if (bad.length) return {ok: false, text: bad.join(" ")};
+  const {blocks, bad, badLines} = parse(text, fen);
+  if (bad.length) return {ok: false, text: bad.join(" "), lines: badLines};
   const boards = blocks.filter(b => b.board), marks = boards.flatMap(b => b.marks);
   const arrows = marks.filter(m => m.kind === "arrow").length, areas = marks.length - arrows;
-  if (!boards.length) return {ok: true, text: ""};
+  if (!boards.length) return {ok: true, text: "", lines: []};
   const n = (k, w) => k + " " + w + (k === 1 ? "" : "s");
-  return {ok: true, text: "Codes read fine · " + [n(boards.length, "board"), n(arrows, "arrow"), n(areas, "area")].join(", ")};
+  return {ok: true, lines: [], text: "Codes read fine · " + [n(boards.length, "board"), n(arrows, "arrow"), n(areas, "area")].join(", ")};
 }
