@@ -24,6 +24,24 @@ export const strength = () => isTraining() ? "2200" : $("#lvl").value;
 export function playingFromTile(fen){ G.fromRec = key(fen); }
 export const fromTile = () => !!G.fromRec && G.fromRec === key(G.fen0);
 
+/* ---------- tips (v6.2) ---------- */
+// A daily position's tip only from the second try (the first try is played without it)
+const isDailyId = id => /^D\d{7}$/.test(id || "");
+const codeNow = () => G.idOf && G.fen0 ? G.idOf(G.fen0) : null;
+export const tipAllowed = () => !(isDailyId(codeNow()) && (G.attempt || 1) < 2);
+// Opening the tip costs 5 +rating for this game and every later game at the position today.
+// Kept in this browser for the day ("pe-tip-open": {day, ids}); signed in, also on the account
+// (results.tip_opened, set by record_try and read back by js/cloud.js syncTries)
+const TIPS = "pe-tip-open";
+const localDay = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function readTips(){ try { const t = JSON.parse(localStorage.getItem(TIPS) || "null"); if (t && t.day === localDay() && Array.isArray(t.ids)) return t; } catch (e) {} return {day: localDay(), ids: []}; }
+export function markTipOpened(id = codeNow()){
+  if (!id) return;
+  const t = readTips();
+  if (!t.ids.includes(id)) { t.ids.push(id); try { localStorage.setItem(TIPS, JSON.stringify(t)); } catch (e) {} }
+}
+export function tipOpenedToday(id = codeNow()){ return !!id && readTips().ids.includes(id); }
+
 // The Show tip button: only before the first move, and only when the position has a tip.
 // From v5.10 tapping it opens the tip in a card near the bottom of the screen (js/training.js);
 // the button stays until the first move, so the tip can be opened again
@@ -31,7 +49,7 @@ export function updateTip(){
   const bar = $("#tipbar");
   if (!bar) return;
   const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch;
-  bar.hidden = !(G.tip && before);
-  $("#tip-t").innerHTML = tipHtml(G.tip || "");   // v6.1: drawn by js/tipfmt.js (plain tips look as before)
+  bar.hidden = !(G.tip && before && tipAllowed());   // v6.2: daily positions from the second try
+  $("#tip-t").innerHTML = tipHtml(G.tip || "", G.fen0);   // v6.1: drawn by js/tipfmt.js (plain tips look as before); G.fen0 for [board: current] (v6.2)
   if (bar.hidden) $("#tipcard").hidden = true;   // never left open into a game
 }

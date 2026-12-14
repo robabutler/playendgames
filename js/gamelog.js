@@ -22,7 +22,7 @@
                 move rating: best, exc, good, inacc, mist, blun); ?! ? ?? after an
                 inaccuracy, mistake or blunder. Chess apps ignore [%rate] and [%used]. */
 
-import { strength as opponentStrength } from "./train-core.js";
+import { strength as opponentStrength, tipOpenedToday } from "./train-core.js";
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { TODAY } from "./positions.js";
@@ -153,7 +153,8 @@ export function gamePgn(resigned, extra){
     ["Par", G.par ? String(G.par) : ""],   // v4.21
     ["MoveScore", x.moveScore == null ? "" : String(x.moveScore)],
     ["TimeUsed", String(sec)],
-    ["BestMoveShown", G.bestUsed ? "Yes" : "No"]
+    ["BestMoveShown", G.bestUsed ? "Yes" : "No"],
+    ["TipOpened", tipOpenedToday() ? "Yes" : ""]   // v6.2: the tip was opened at this position today
   ].filter(([, v]) => v !== "");   // a figure that isn't known (e.g. no position code) is left out
   return hd.map(([k, v]) => "[" + k + " \"" + q(v) + "\"]").join("\n") + "\n\n" + wrap(tokens.join(" "));
 }

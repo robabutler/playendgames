@@ -7,6 +7,7 @@
      **bold**                    bold words
      a line break                a new line; an empty line starts a new paragraph
      [board: FEN]                a small board, on a line of its own (the pieces part of a FEN is enough)
+     [board: current]            the position's own starting pieces (from v6.2): follows any change to them
      [arrow: b5-b8 green]        an arrow on the board above it; colours green (default), orange, blue,
                                  red; add "dotted" for a dotted arrow, e.g. [arrow: g5-f6 orange dotted]
      [square: b5-e8 blue]        a shaded area from one corner square to the other (or one square,
@@ -14,7 +15,8 @@
    Text after an arrow or square code on the same line is its line in the key under the board:
      [arrow: b5-b8 green] Your pawn runs for b8
    Arrows and squares belong to the board before them; with no board yet they are ignored.
-   tipHtml(text) gives the HTML; tipCheck(text) gives {ok, text} for the admin page's line under the box.
+   tipHtml(text, fen) gives the HTML; tipCheck(text, fen) gives {ok, text} for the admin page's line under
+   the box. fen is the position the tip belongs to, for [board: current].
    A tip with none of this comes out exactly as before (its words, escaped). */
 
 import { PIMG } from "./pieces.js";
@@ -26,12 +28,12 @@ const SQ = /^[a-h][1-8]$/;
 const xy = s => [s.charCodeAt(0) - 97, 8 - +s[1]];   // a8 = [0, 0]
 
 // One line → a code ({kind, …, key, bad}) or null for ordinary text
-function code(line){
+function code(line, fen){
   const m = /^\[(board|arrow|square)\s*:\s*([^\]]*)\]\s*(.*)$/i.exec(line.trim());
   if (!m) return null;
   const kind = m[1].toLowerCase(), arg = m[2].trim(), key = m[3].trim();
   if (kind === "board") {
-    const b = arg.split(/\s+/)[0];
+    const b = /^current$/i.test(arg) ? String(fen || "").split(" ")[0] : arg.split(/\s+/)[0];
     const rows = b.split("/");
     const ok = rows.length === 8 && rows.every(r => /^[pnbrqkPNBRQK1-8]+$/.test(r)
       && r.split("").reduce((n, ch) => n + (/\d/.test(ch) ? +ch : 1), 0) === 8);
@@ -51,11 +53,11 @@ function code(line){
 }
 
 // Split a tip into blocks: {text: [lines]} paragraphs and {board, marks: []} boards
-function parse(text){
+function parse(text, fen){
   const blocks = [], bad = [];
   let para = null, board = null;
   String(text || "").replace(/\r/g, "").split("\n").forEach((line, i) => {
-    const c = code(line);
+    const c = code(line, fen);
     if (!c) {
       if (!line.trim()) { para = null; return; }
       if (!para) { para = {text: []}; blocks.push(para); }
@@ -111,14 +113,14 @@ function boardSvg(b){
   return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip">${defs ? `<defs>${defs}</defs>` : ""}${sq}${areas}${pc}${arrows}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
 }
 
-export function tipHtml(text){
-  const {blocks} = parse(text);
+export function tipHtml(text, fen){
+  const {blocks} = parse(text, fen);
   return blocks.map(b => b.text ? `<p class="tf-p">${b.text.map(bold).join("<br>")}</p>` : boardSvg(b)).join("");
 }
 
 // For the admin page: what the codes came to, or what's wrong with them
-export function tipCheck(text){
-  const {blocks, bad} = parse(text);
+export function tipCheck(text, fen){
+  const {blocks, bad} = parse(text, fen);
   if (bad.length) return {ok: false, text: bad.join(" ")};
   const boards = blocks.filter(b => b.board), marks = boards.flatMap(b => b.marks);
   const arrows = marks.filter(m => m.kind === "arrow").length, areas = marks.length - arrows;

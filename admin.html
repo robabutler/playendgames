@@ -27,9 +27,15 @@
 <title>Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=6.1">
+<link rel="stylesheet" href="style.css?v=6.2">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
+/* v6.2: a sand background (warm near-black in dark mode), so it's obvious this is admin */
+:root{--bg:#F2ECE1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}}
+:root[data-theme="dark"]{--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}
+.adm-tag{flex:none;font:700 .68rem/1 Inter,system-ui,sans-serif;letter-spacing:.1em;color:var(--onaccent);background:var(--accent);border-radius:6px;padding:5px 8px}
+.ad-hl{display:flex;align-items:center;gap:10px;min-width:0}
 .ad{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 32px);box-sizing:border-box}
 .ad-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .ad h1{margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em}
@@ -44,8 +50,11 @@
 .seg2 button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
 .seg2 button:disabled{cursor:default}
 .ad-sel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ad-row1{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;align-items:end}
+.ad-st{display:flex;flex-direction:column;gap:4px;font:600 .72rem Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ad-st select,.ad-sel select{width:100%;height:44px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.ad-sel select:disabled{opacity:.45}
 .ad-sel label{display:flex;flex-direction:column;gap:4px;font:600 .72rem Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.ad-sel select{width:100%;height:44px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .ad-count{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.9rem;color:var(--muted)}
 .ad-count b{color:var(--ink)}
 .ad-count button{margin-left:auto;border:0;background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer;padding:6px 0}
@@ -74,9 +83,9 @@
 .ad-ts{margin-top:-3px;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ad-warn{display:flex;align-items:center;gap:5px;font:700 .78rem/1.3 Inter,system-ui,sans-serif;color:var(--warn)}
 .ad-warn svg{flex:none;width:14px;height:14px}
-.ad-new .mb2{background:repeating-conic-gradient(color-mix(in srgb,var(--dark) 45%,var(--panel)) 0 25%,color-mix(in srgb,var(--light) 55%,var(--panel)) 0 50%) 0 0/25% 25%;place-items:center;display:grid}
-.ad-new .plus{width:52px;height:52px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.18)}
-.ad-new .plus svg{width:28px;height:28px}
+.ad-new .mb2{background:repeating-conic-gradient(color-mix(in srgb,var(--dark) 45%,var(--panel)) 0 25%,color-mix(in srgb,var(--light) 55%,var(--panel)) 0 50%) 0 0/25% 25%;place-items:center;display:grid;grid-template-columns:1fr}
+.ad-new .ad-plus{width:52px;height:52px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.ad-new .ad-plus svg{width:28px;height:28px}
 :root{--warn:#B23A0B}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--warn:#F4A26B}}
 :root[data-theme="dark"]{--warn:#F4A26B}
@@ -84,6 +93,7 @@
 .ad-eh{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:14px}
 .ad-eh .tt{flex:1;min-width:0}
 .ad-eh .code{font:700 .75rem Inter,system-ui,sans-serif;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.ad-hr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .ad-eh h1{font-size:1.35rem;line-height:1.25;overflow-wrap:anywhere}
 .bd{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:8px;overflow:hidden;user-select:none;-webkit-user-select:none}
 .bd>*{position:relative;display:block;margin:0;padding:0;border:0;border-radius:0}
@@ -91,9 +101,9 @@
 .bd img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .bd button{cursor:pointer}
 .bd button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
-.bd .co{position:absolute;font:700 9px/1 Inter,system-ui,sans-serif;pointer-events:none}
-.bd .co.r{top:2px;right:3px} .bd .co.f{bottom:2px;left:3px}
-.bd .l .co{color:var(--dark)} .bd .d .co{color:var(--light)}
+.bd .ad-co{position:absolute;font:700 9px/1 Inter,system-ui,sans-serif;pointer-events:none}
+.bd .ad-co.r{top:2px;right:3px} .bd .ad-co.f{bottom:2px;left:3px}
+.bd .l .ad-co{color:var(--dark)} .bd .d .ad-co{color:var(--light)}
 .ad-fen{display:flex;gap:8px;align-items:center;margin-top:10px}
 .ad-fen input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13px;color:var(--muted)}
 .ad-fen input:not([readonly]){color:var(--ink);background:var(--bg);font-size:16px}
@@ -106,8 +116,8 @@
 .tray button img{width:100%;height:100%}
 .tray button svg{width:60%;height:60%}
 .tray button[aria-pressed="true"]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
-.ed-row{display:flex;gap:8px;margin-top:10px}
-.ed-row .btn2{flex:1}
+.ad-edrow{display:flex;gap:8px;margin-top:10px}
+.ad-edrow .btn2{flex:1}
 .acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0}
 .acts button{height:62px;padding:0;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);color:var(--accent);font:600 .72rem Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
 .acts button svg{width:24px;height:24px}
@@ -165,7 +175,7 @@
 .tcheck{margin:-4px 0 0;font:600 .8rem/1.35 Inter,system-ui,sans-serif;color:var(--green)}
 .tcheck.bad{color:var(--err)}
 .tlab{font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
-.tprev{display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:18px;background:var(--bg);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+.tprev{display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
 .tprev .tc-head{display:flex;align-items:center;gap:10px}
 .tprev .tc-ic{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
 .tprev .tc-ic svg{width:20px;height:20px}
@@ -182,11 +192,22 @@
 .ck{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:.88rem}
 .ck div{display:flex;align-items:flex-start;gap:8px}
 .lv{flex:none;min-width:44px;text-align:center;padding:3px 6px;border-radius:99px;font:700 .65rem/1.3 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:color-mix(in srgb,var(--muted) 20%,transparent);color:var(--ink)}
-.lv.pass{background:var(--green);color:var(--ongreen)}
-.lv.fail{background:var(--err);color:#fff}
-.lv.warn{background:var(--warn);color:#fff}
+.lv.lv-pass{background:var(--green);color:var(--ongreen)}
+.lv.lv-fail{background:var(--err);color:#fff}
+.lv.lv-warn{background:var(--warn);color:#fff}
 .stale{margin:0;font-weight:700;font-size:.85rem;color:var(--err)}
 details.more{font-size:.85rem}
+details.more .cols-h{margin:12px 0 6px;font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+details.more .cols{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+details.more .cols li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+details.more .cols i{flex:none;width:22px;height:6px;border-radius:3px}
+details.more .cols.ex li{gap:6px}
+details.more code{font-size:.8rem;padding:1px 5px;border-radius:5px;background:var(--bg);overflow-wrap:anywhere}
+.pl-h{font:700 .85rem Inter,system-ui,sans-serif;margin-top:2px}
+.pl-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;text-align:center}
+.pl-g b{display:block;font:800 1.25rem/1.2 Inter,system-ui,sans-serif}
+.pl-g span{display:block;font-size:.72rem;color:var(--muted)}
+.pl-o{margin:0;font-size:.85rem;line-height:1.4}
 details.more summary{cursor:pointer;font-weight:600;color:var(--accent);padding:4px 0}
 details.more dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}
 details.more dt{color:var(--muted);font-weight:600}
@@ -206,12 +227,12 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/pieces.js": "./js/pieces.js?v=6.1",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.1",
-    "./js/dom.js": "./js/dom.js?v=6.1",
-    "./js/engine.js": "./js/engine.js?v=6.1",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.1",
-    "./js/kinds.js": "./js/kinds.js?v=6.1"
+    "./js/pieces.js": "./js/pieces.js?v=6.2",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.2",
+    "./js/dom.js": "./js/dom.js?v=6.2",
+    "./js/engine.js": "./js/engine.js?v=6.2",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.2",
+    "./js/kinds.js": "./js/kinds.js?v=6.2"
   }
 }
 </script>
@@ -221,22 +242,24 @@ details.more dd{margin:0;overflow-wrap:anywhere}
   <!-- First page: the list -->
   <section id="list-v" aria-labelledby="ad-t">
     <div class="ad-top">
-      <h1 id="ad-t">Admin</h1>
+      <div class="ad-hl"><h1 id="ad-t">Admin</h1><span class="adm-tag">ADMIN</span></div>
       <a class="gear" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
     <p class="ad-note" id="ad-out" hidden></p>
     <div id="ad-in" hidden>
       <p class="ad-sub">Tap a board to edit it</p>
       <div class="ad-filt">
-        <div class="seg2" role="group" aria-label="Type" id="f-type">
-          <button type="button" data-v="all" aria-pressed="true">All</button>
-          <button type="button" data-v="daily" aria-pressed="false">Daily</button>
-          <button type="button" data-v="training" aria-pressed="false">Training</button>
+        <div class="ad-row1">
+          <div class="seg2" role="group" aria-label="Type" id="f-type">
+            <button type="button" data-v="daily" aria-pressed="true">Daily</button>
+            <button type="button" data-v="training" aria-pressed="false">Training</button>
+          </div>
+          <label class="ad-st">Status<select id="f-status"></select></label>
         </div>
         <div class="ad-sel">
           <label>Level<select id="f-level"><option value="all">All</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="master">Master</option><option value="grandmaster">Grandmaster</option><option value="none">Not rated</option></select></label>
           <label>Theme<select id="f-theme"><option value="all">All</option></select></label>
-          <label>Status<select id="f-status"><option value="all">All</option><option value="provisional">Provisional</option><option value="confirmed">Confirmed</option><option value="used">Used</option><option value="check">Check failed</option></select></label>
+          <label>Course<select id="f-course"><option value="all">All</option></select></label>
         </div>
         <div class="ad-count" aria-live="polite"><b id="f-n"></b><span id="f-conf"></span><button type="button" id="f-clear" hidden>Clear filters</button></div>
       </div>
@@ -254,7 +277,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
   <div class="gbar"><span id="game-s">Testing: nothing is saved</span><button class="btn2" type="button" id="game-x">Back to the position</button></div>
 </div>
 
-<script src="chess.js?v=6.1"></script>
-<script type="module" src="./js/adminpage.js?v=6.1"></script>
+<script src="chess.js?v=6.2"></script>
+<script type="module" src="./js/adminpage.js?v=6.2"></script>
 </body>
 </html>

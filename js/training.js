@@ -22,7 +22,7 @@ import { G } from "./state.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { rest, session, signedIn } from "./account.js";
 import { dayKey } from "./storage.js";
-import { LADDER, key, known, updateTip } from "./train-core.js";
+import { LADDER, key, known, updateTip, markTipOpened } from "./train-core.js";
 
 export { LADDER, isTrainingId, isTraining, strength, playingFromTile, fromTile, updateTip } from "./train-core.js";
 
@@ -89,7 +89,7 @@ export function initTraining(){
     card.querySelector(".tc-ic").innerHTML = BULB;
     // v5.10: the tip opens in a card near the bottom of the screen; tapping anywhere closes it
     const close = () => { if (card.hidden) return; card.hidden = true; b.focus({preventScroll: true}); };
-    b.addEventListener("click", () => { $("#tip-t").scrollTop = 0; card.hidden = false; card.focus({preventScroll: true}); });
+    b.addEventListener("click", () => { markTipOpened(); $("#tip-t").scrollTop = 0; card.hidden = false; card.focus({preventScroll: true}); });   // v6.2: 5 off the +rating today
     card.tabIndex = -1;
     card.addEventListener("click", close);
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { e.stopPropagation(); close(); } }, true);
