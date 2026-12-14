@@ -28,7 +28,13 @@
      check of the difficulty scale).
    - Every try also sends the whole game as PGN (p_game, from v4.16: js/gamelog.js), taken-back
      moves, evaluations, clock times and move ratings included, kept in results.games.
-   - Signed out: nothing is sent. The streak and tries in this browser work as before. */
+   - From v6.2 every try also sends whether the position's tip was opened today (p_tip_opened,
+     results.tip_opened), and syncTries reads it back, so the 5 off the +rating follows the player
+     to their other devices that day.
+   - Signed out: the streak and tries stay in this browser. From v6.2 each finished or left game
+     at a position with a code is also counted anonymously (record_anon_play, the anon_plays table):
+     the position, the day, which try it was on this device, the result, and the kind of device
+     (phone, tablet or computer) and website or app. Nothing that identifies the player or device. */
 
 import { $ } from "./dom.js";
 import { TODAY } from "./positions.js";
@@ -40,6 +46,8 @@ import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
 import { fromTile, isTrainingId, refreshRecommended, strength } from "./training.js";   // v5.5
+import { markTipOpened, tipOpenedToday, updateTip } from "./train-core.js";   // v6.2
+import { SB_URL, SB_KEY } from "./today.js";   // v6.2: the anonymous count
 
 // The code of the position being played (null if none), and the day its tries count for
 const gameId = () => G.idOf ? G.idOf(G.fen0) : null;
@@ -59,7 +67,8 @@ const WAIT_MS = 20000;   // longest wait for a finished game's +rating
 
 // Call when a try ends: resigned = true for a game left part-way
 export function saveTry(resigned){
-  if (PE_TEST || !signedIn() || !G.chess || G.watch) return;
+  if (PE_TEST || !G.chess || G.watch) return;
+  if (!signedIn()) { anonPlay(resigned); return; }   // v6.2
   const id = gameId();
   if (!id) {   // no code: just keep the streak going (from v3.14)
     track(send({fn: "record_play", body: {p_day: dayKey(new Date())}}));
@@ -74,7 +83,8 @@ export function saveTry(resigned){
     p_mistakes: (G.rated || []).filter(r => r.cls === "mist").length,
     p_blunders: (G.rated || []).filter(r => r.cls === "blun").length,
     p_moves: whiteMoves(),
-    p_from_rec: fromTile()   // v5.5: played straight from the Recommended tile
+    p_from_rec: fromTile(),   // v5.5: played straight from the Recommended tile
+    p_tip_opened: tipOpenedToday(id)   // v6.2
   };
   if (resigned) {
     // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
@@ -110,6 +120,30 @@ export function saveTry(resigned){
   })();
 }
 
+/* ---------- signed-out games, counted anonymously (v6.2) ---------- */
+// The kind of device, broadly: an iPad's Safari presents itself as a Mac, so a Mac with a touch screen is a tablet
+export function deviceKind(){
+  const ua = navigator.userAgent || "", touch = (navigator.maxTouchPoints || 0) > 1;
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touch)) return "tablet";
+  if (/Android/.test(ua) && !/Mobile/.test(ua)) return "tablet";
+  if (/iPhone|iPod|Mobile|Android/.test(ua)) return "phone";
+  return "computer";
+}
+// Website, or the iPhone or Android app (Capacitor, when the apps exist)
+export function platformKind(){
+  const c = window.Capacitor, p = c && c.getPlatform ? c.getPlatform() : "web";
+  return p === "ios" ? "ios-app" : p === "android" ? "android-app" : "website";
+}
+function anonPlay(resigned){
+  const id = gameId();
+  if (!id || typeof fetch === "undefined") return;
+  const result = resigned ? (levelOrAhead() ? "draw" : "loss") : (gameResult() || "loss");
+  const body = {p_position_id: id, p_day: dayFor(id), p_try: Math.max(1, Math.min(999, G.attempt || 1)),
+                p_result: result, p_device: deviceKind(), p_platform: platformKind()};
+  track(fetch(SB_URL + "/rest/v1/rpc/record_anon_play", {method: "POST", keepalive: true,
+    headers: {apikey: SB_KEY, "Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => {}));
+}
+
 /* Tries still being sent (v5.8). Going back to My games leaves this page, which would stop a
    save part-way, so js/controls.js waits for them first (at most ms). */
 const pending = new Set();
@@ -135,7 +169,7 @@ async function send(t){
         // A database from before v4.16 has no p_game, from before v4.2 no p_moves, and from
         // before v3.19 no p_seconds: if the try is refused, send it again without them, newest first
         let body = item;
-        for (const drop of [null, "p_from_rec", "p_game", "p_moves", "p_seconds"]) {
+        for (const drop of [null, "p_tip_opened", "p_from_rec", "p_game", "p_moves", "p_seconds"]) {
           if (drop) {
             if (!(drop in body)) continue;
             const {[drop]: _, ...rest0} = body; body = rest0;
@@ -146,7 +180,7 @@ async function send(t){
             break;
           }
           catch (e) {
-            const older = (e.status === 404 || e.status === 400) && ("p_from_rec" in body || "p_game" in body || "p_moves" in body || "p_seconds" in body);
+            const older = (e.status === 404 || e.status === 400) && ("p_tip_opened" in body || "p_from_rec" in body || "p_game" in body || "p_moves" in body || "p_seconds" in body);
             if (!older) throw e;
           }
         }
@@ -175,11 +209,14 @@ export async function syncTries(){
   if (!id) return;
   const fen = G.fen0, ver = G.ver;
   try {
-    const rows = await rest("results?select=tries&position_id=eq." + encodeURIComponent(id) + "&day=eq." + dayFor(id));
+    const q = "&position_id=eq." + encodeURIComponent(id) + "&day=eq." + dayFor(id);
+    // v6.2: whether the tip was opened today too (a database from before v6.2 has no tip_opened)
+    const rows = await rest("results?select=tries,tip_opened" + q).catch(() => rest("results?select=tries" + q));
+    if ((rows || []).some(r => r.tip_opened)) markTipOpened(id);
     const n = (rows || []).reduce((s, r) => s + (r.tries || 0), 0);
     if (!triesAtLeast(fen, n)) return;
     if (G.ver === ver && G.chess && !G.chess.history().length && !G.endShown) G.attempt = readAttempts() + 1;
-    updateUndo();
+    updateUndo(); updateTip();   // v6.2: a daily position's tip shows from the second try
     if (!$("#start").classList.contains("gone")) startMeta();
   } catch (e) {}   // offline: this browser's count is used
 }

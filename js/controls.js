@@ -393,13 +393,11 @@ export function closePick(){
    E.b holds the pieces by square ("e1": "wk"); E.sel is the tray choice
    ("wq", or "x" for the eraser). Cleared every time the editor opens.
    ===================================================================== */
-export const E = {b: {}, sel: null, flip: false};
-// Set by js/admin.js (v4.23): called with a pasted Black-to-move FEN once its pieces are on the editor board
-export const edHooks = {blackToMove: null};
+const E = {b: {}, sel: null, flip: false};
 export const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
 export const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
-export function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
-export function edFen(){
+function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
+function edFen(){
   let rows = [];
   for (let r = 8; r >= 1; r--) {
     let row = "", e = 0;
@@ -414,7 +412,7 @@ export function edFen(){
   return rows.join("/") + " w - - 0 1";   // all positions are White to move
 }
 // Why the position can't be played yet, or "" if it can
-export function edProblem(fen){
+function edProblem(fen){
   const v = Object.values(E.b), n = k => v.filter(x => x === k).length;
   if (n("wk") !== 1 || n("bk") !== 1) return "Each side needs exactly one king.";
   for (const [sq, k] of Object.entries(E.b)) if (k[1] === "p" && (sq[1] === "1" || sq[1] === "8")) return "Pawns can't stand on the first or last rank.";
@@ -427,7 +425,7 @@ export function edProblem(fen){
   if (c.in_stalemate()) return "That position is already stalemate.";
   return "";
 }
-export function edRender(){
+function edRender(){
   let html = "";
   for (let ri = 0; ri < 8; ri++) for (let fi = 0; fi < 8; fi++) {
     const rank = E.flip ? ri + 1 : 8 - ri, file = E.flip ? 7 - fi : fi, sq = "abcdefgh"[file] + rank, k = E.b[sq];
@@ -446,7 +444,7 @@ export function edRender(){
   $("#ed-play").style.opacity = pr ? ".45" : "";
   return pr;
 }
-export function openEditor(){
+function openEditor(){
   G.edFrom = document.activeElement;
   E.b = {}; E.sel = null;   // Always start with an empty board
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
@@ -479,7 +477,7 @@ $("#ed-board").addEventListener("click", e => {
 /* Paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
    The pieces go on the board so they can be checked or changed before Play; positions are
    always White to move, so a Black-to-move FEN is switched to White (with a note). */
-export function edLoadFen(raw){
+function edLoadFen(raw){
   let f = String(raw || "").trim().replace(/\s+/g, " ");
   if (!f) { edMsg("Paste a FEN first.", true); return; }
   const parts = f.split(" ");
@@ -504,14 +502,6 @@ export function edLoadFen(raw){
   const black = f.split(" ")[1] === "b", note = black ? " Changed to White to move." : "";
   if (pr) edMsg(pr + note, true);
   else edMsg("Position loaded." + note + " Tap Play, or change the pieces first.");
-  if (black && edHooks.blackToMove) edHooks.blackToMove(f);
-}
-// The same position with the board turned round and the colours swapped (v4.23): Black's
-// pieces become White's on the mirrored squares (a7 → a2), so Black to move becomes White to move
-export function mirrorBoard(b){
-  const m = {};
-  for (const [sq, k] of Object.entries(b)) m[sq[0] + (9 - sq[1])] = (k[0] === "w" ? "b" : "w") + k[1];
-  return m;
 }
 $("#ed-load").addEventListener("click", () => edLoadFen($("#ed-fen").value));
 $("#ed-fen").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); edLoadFen($("#ed-fen").value); } });

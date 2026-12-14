@@ -105,7 +105,9 @@ const LOCK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 /* ---------- the data ---------- */
 let all = [];   // positions (D and T), as from the database
 const ratings = new Map();   // position ID → {overall_difficulty, checks, fen} (for the tiles)
-const fullRatings = new Map();   // position ID → its whole position_ratings row, or null (for the edit page)
+const fullRatings = new Map();
+let courses = [];   // training_courses rows {id, name, description}, by name (v6.2)
+const stats = new Map();   // position ID → admin_position_stats(), for the Played box (v6.2)   // position ID → its whole position_ratings row, or null (for the edit page)
 
 const kindOf = p => p.new ? p.kind : /^T/.test(p.id) ? "training" : "daily";
 const isUsed = p => !p.new && kindOf(p) === "daily" && !!p.daily_date && p.daily_date <= today;
@@ -137,10 +139,12 @@ async function boot(){
   try {
     const me = await rest("profiles?select=account_type");
     if (!me || !me[0] || me[0].account_type !== "admin") { out("This account isn’t an admin. Only admins can use this page."); return; }
-    const [rows, rs] = await Promise.all([
+    const [rows, rs, cs] = await Promise.all([
       rest("positions?select=*&or=(id.like.D*,id.like.T*)&order=daily_date.asc.nullslast,created_at.asc"),
-      rest("position_ratings?select=position_id,overall_difficulty,checks,fen").catch(() => [])
+      rest("position_ratings?select=position_id,overall_difficulty,checks,fen").catch(() => []),
+      rest("training_courses?select=id,name,description&order=name").catch(() => [])   // v6.2; none before the v6.2 database change
     ]);
+    courses = cs || [];
     all = rows || [];
     for (const r of rs || []) ratings.set(r.position_id, r);
   } catch (e) {
@@ -148,22 +152,40 @@ async function boot(){
     return;
   }
   $("#ad-out").hidden = true; $("#ad-in").hidden = false;
-  readFilters(); themes(); drawList(); route();
+  readFilters(); drawList(); route();
 }
 
 /* ---------- the list ---------- */
-let F = {type: "all", level: "all", theme: "all", status: "all"};
-function readFilters(){ try { Object.assign(F, JSON.parse(localStorage.getItem(FILTERS) || "{}")); } catch (e) {} }
+const NO_FILTERS = {level: "all", theme: "all", status: "all", course: "all"};
+let F = {type: "daily", ...NO_FILTERS};   // v6.2: Daily or Training (no All), Daily first
+function readFilters(){
+  try { Object.assign(F, JSON.parse(localStorage.getItem(FILTERS) || "{}")); } catch (e) {}
+  if (F.type !== "training") F.type = "daily";   // v6.1's "All" falls back to Daily
+  if (!F.course) F.course = "all";
+}
 function keepFilters(){ try { localStorage.setItem(FILTERS, JSON.stringify(F)); } catch (e) {} }
+// The drop-downs offer only what fits the chosen type (v6.2)
 function themes(){
-  const s = $("#f-theme"), have = [...new Set(all.map(p => facts(p).theme))].sort();
+  const of = all.filter(p => kindOf(p) === F.type);
+  const s = $("#f-theme"), have = [...new Set(of.map(p => facts(p).theme))].sort();
   s.innerHTML = `<option value="all">All</option>` + have.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
   if (F.theme !== "all" && !have.includes(F.theme)) F.theme = "all";
+  const st = F.type === "daily"
+    ? [["all", "All"], ["provisional", "Provisional"], ["confirmed", "Confirmed"], ["used", "Used"], ["check", "Check failed"]]
+    : [["all", "All"], ["provisional", "Provisional"], ["confirmed", "Confirmed"], ["check", "Check failed"]];
+  $("#f-status").innerHTML = st.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+  if (!st.some(([v]) => v === F.status)) F.status = "all";
+  const c = $("#f-course");
+  c.innerHTML = F.type === "daily" ? `<option value="all">–</option>`
+    : `<option value="all">All</option>` + courses.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("") + `<option value="none">No course</option>`;
+  c.disabled = F.type === "daily";   // daily positions have no course
+  if (F.type === "daily" || (F.course !== "none" && F.course !== "all" && !courses.some(x => x.id === F.course))) F.course = "all";
 }
 function shown(){
   return all.slice().sort(order).filter(p => {
     const f = facts(p);
-    return (F.type === "all" || f.kind === F.type)
+    return f.kind === F.type
+      && (F.type !== "training" || F.course === "all" || (F.course === "none" ? !p.training_course : p.training_course === F.course))
       && (F.level === "all" || (F.level === "none" ? !f.level : f.level === F.level))
       && (F.theme === "all" || f.theme === F.theme)
       && (F.status === "all" || (F.status === "check" ? !!f.warn : f.status === F.status));
@@ -196,24 +218,25 @@ function tile(p){
 }
 function drawList(){
   for (const b of document.querySelectorAll("#f-type button")) b.setAttribute("aria-pressed", String(b.dataset.v === F.type));
-  $("#f-level").value = F.level; $("#f-theme").value = F.theme; $("#f-status").value = F.status;
+  themes();
+  $("#f-level").value = F.level; $("#f-theme").value = F.theme; $("#f-status").value = F.status; $("#f-course").value = F.course;
   const list = shown(), prov = list.filter(p => facts(p).status === "provisional").length;
   $("#f-n").textContent = list.length + (list.length === 1 ? " position" : " positions");
   $("#f-conf").textContent = "· " + (prov ? prov + " to confirm" : "none to confirm");
-  $("#f-clear").hidden = F.type === "all" && F.level === "all" && F.theme === "all" && F.status === "all";
+  $("#f-clear").hidden = F.level === "all" && F.theme === "all" && F.status === "all" && F.course === "all";
   const add = F.status === "all" || F.status === "provisional" || F.status === "confirmed";
   $("#grid").innerHTML = (add ? `<button type="button" class="ad-t ad-new" id="ad-newbtn">
       <span class="ad-th"><span class="pill green">Create</span></span>
-      <span class="mb2" aria-hidden="true"><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></span>
+      <span class="mb2" aria-hidden="true"><span class="ad-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></span>
       <span class="ad-tn"><span>New position</span></span>
-      <span class="ad-ts">${F.type === "training" ? "Training" : F.type === "daily" ? "Daily" : "Daily or training"}</span>
+      <span class="ad-ts">${F.type === "training" ? "Training" : "Daily"}</span>
     </button>` : "") + list.map(tile).join("")
     + (list.length ? "" : `<p class="ad-note" style="grid-column:1/-1">No positions match these filters.</p>`);
 }
 $("#f-type").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; F.type = b.dataset.v; keepFilters(); drawList(); });
-for (const [id, k] of [["#f-level", "level"], ["#f-theme", "theme"], ["#f-status", "status"]])
+for (const [id, k] of [["#f-level", "level"], ["#f-theme", "theme"], ["#f-status", "status"], ["#f-course", "course"]])
   $(id).addEventListener("change", e => { F[k] = e.target.value; keepFilters(); drawList(); });
-$("#f-clear").addEventListener("click", () => { F = {type: "all", level: "all", theme: "all", status: "all"}; keepFilters(); drawList(); });
+$("#f-clear").addEventListener("click", () => { F = {type: F.type, ...NO_FILTERS}; keepFilters(); drawList(); });
 let listY = 0;
 $("#grid").addEventListener("click", e => {
   const t = e.target.closest(".ad-t"); if (!t) return;
@@ -249,7 +272,7 @@ let dirty = false;
 function openEdit(p){
   cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = "";
   showEdit();
-  loadRating(p.id);
+  loadRating(p.id); loadStats(p.id);
 }
 function openNew(kind){
   const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
@@ -315,7 +338,7 @@ function boardHtml(b, editing){
   let html = "";
   for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) {
     const sq = "abcdefgh"[f] + r, k = b[sq], cls = (f + r) % 2 ? "d" : "l";   // a1 dark
-    const co = (f === 7 ? `<span class="co r">${r}</span>` : "") + (r === 1 ? `<span class="co f">${"abcdefgh"[f]}</span>` : "");
+    const co = (f === 7 ? `<span class="ad-co r">${r}</span>` : "") + (r === 1 ? `<span class="ad-co f">${"abcdefgh"[f]}</span>` : "");
     const img = k ? `<img src="${PIMG[k]}" alt="">` : "";
     html += editing
       ? `<button type="button" class="${cls}" data-sq="${sq}" aria-label="${sq} ${k ? (k[0] === "w" ? "white " : "black ") + PN[k[1]] : "empty"}">${co}${img}</button>`
@@ -348,7 +371,7 @@ function drawEdit(){
   <div class="ad-eh">
     <button class="gear" type="button" id="ed-back" aria-label="Back to the positions" title="Back to the positions"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="tt"><div class="code">${p.new ? "New" : esc(p.id)} · ${kind === "training" ? "Training" : "Daily"}</div><h1 id="ed-title">${esc(heading())}</h1></div>
-    ${statusPill()}
+    <span class="ad-hr">${statusPill()}<span class="adm-tag">ADMIN</span></span>
   </div>
 
   <div class="bd" id="bd">${boardHtml(E.on ? E.b : boardFrom(p.fen), E.on)}</div>
@@ -360,7 +383,7 @@ function drawEdit(){
         : `<img src="${PIMG[k]}" alt="">`}</button>`).join("")}</div>
   <div class="ad-fen"><label class="sr-only" for="ed-fen">FEN</label><input id="ed-fen" value="${esc(fenFrom(E.b))}" spellcheck="false" autocomplete="off" enterkeyhint="done"></div>
   <p class="msg${E.bad ? " bad" : ""}" id="ed-msg" aria-live="polite" style="margin:8px 0 0">${esc(E.msg)}</p>
-  ${p.new ? "" : `<div class="ed-row"><button class="btn2 main" type="button" id="ed-use">Use these pieces</button><button class="btn2" type="button" id="ed-cancel">Cancel</button></div>`}`
+  ${p.new ? "" : `<div class="ad-edrow"><button class="btn2 main" type="button" id="ed-use">Use these pieces</button><button class="btn2" type="button" id="ed-cancel">Cancel</button></div>`}`
   : `
   <div class="ad-fen">
     <button class="btn2" type="button" id="ed-pieces"${used ? ` disabled title="Its pieces are fixed: it has already been the daily position"` : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Edit pieces</button>
@@ -399,6 +422,8 @@ function drawEdit(){
         ? `<label class="f">Theme<input name="theme" maxlength="60" list="themes" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"><datalist id="themes">${trainingThemes.map(t => `<option value="${esc(t)}">`).join("")}</datalist></label>`
         : `<div class="f">Category<div class="ro">${LOCK}${esc(f.theme)}</div><span class="hint">From the pieces</span></div>`}
     </div>
+    ${kind === "training" ? `<label class="f">Course<select name="training_course"><option value="">No course</option>${courses.map(c => `<option value="${esc(c.id)}"${p.training_course === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
+      <span class="hint">${courses.length ? esc((courses.find(c => c.id === p.training_course) || {}).description || "Training positions can be grouped into courses.") : "No courses yet: they’re added in the database for now."}</span></label>` : ""}
     ${kind === "daily" ? `
     <div class="f" style="gap:12px">
       <label class="f">Start evaluation<span class="evr"><input name="start_eval" type="number" step="0.01" inputmode="decimal" value="${p.start_eval == null ? "" : esc(p.start_eval)}" placeholder="e.g. 2.1"><button class="btn2" type="button" id="ev-go">Work out</button></span><span class="hint">White’s evaluation at the start; Work out asks Stockfish</span></label>
@@ -410,7 +435,7 @@ function drawEdit(){
     <div class="hr"><h2 id="h-tip">Tip</h2><span>Shown before the first move</span></div>
     <div class="tbar" role="toolbar" aria-label="Add to the tip">
       <button type="button" class="b" data-ins="bold" aria-label="Bold" title="Bold: **words**">B</button>
-      <button type="button" data-ins="board" title="A board with these pieces"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Board</button>
+      <button type="button" data-ins="board" title="A board with this position’s pieces: [board: current]"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Board</button>
       <button type="button" data-ins="arrow" title="An arrow"><i style="width:14px;height:4px;border-radius:2px;background:#2F7D4F"></i>Arrow</button>
       <button type="button" data-ins="dotted" title="A dotted arrow"><i style="width:14px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#C2410C 0 3px,transparent 3px 6px)"></i>Dotted</button>
       <button type="button" data-ins="square" title="A shaded area"><i style="width:12px;height:12px;box-sizing:border-box;border:1.5px dashed #2F6FD6;background:rgba(47,111,214,.18);border-radius:2px"></i>Area</button>
@@ -424,14 +449,34 @@ function drawEdit(){
       <dl>
         <dt>**words**</dt><dd>bold</dd>
         <dt>[board: FEN]</dt><dd>a small board, on its own line (Board adds the pieces above)</dd>
-        <dt>[arrow: b5-b8 green]</dt><dd>an arrow; green, orange, blue or red; add dotted</dd>
-        <dt>[square: b5-e8 blue]</dt><dd>a shaded area between two corners, or one square</dd>
+        <dt>[board: current]</dt><dd>this position’s own starting pieces (follows any change to them)</dd>
+        <dt>[arrow: b5-b8 green]</dt><dd>an arrow from one square to another</dd>
+        <dt>[square: b5-e8 blue]</dt><dd>a shaded area between two corners, or one square: [square: b5]</dd>
         <dt>Key</dt><dd>words after an arrow or square code are its line in the key</dd>
       </dl>
+      <h4 class="cols-h">Colours</h4>
+      <ul class="cols">
+        <li><i style="background:#2F7D4F"></i><b>green</b> · arrows’ default: your plan, the winning move</li>
+        <li><i style="background:#C2410C"></i><b>orange</b> · the opponent’s best try, a threat</li>
+        <li><i style="background:#2F6FD6"></i><b>blue</b> · squares’ default: key squares, the square of the pawn, a zone</li>
+        <li><i style="background:#B3261E"></i><b>red</b> · a mistake, squares to avoid</li>
+        <li><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 3px,transparent 3px 7px)"></i><b>dotted</b> · with any colour, on arrows and squares</li>
+      </ul>
+      <h4 class="cols-h">Examples</h4>
+      <ul class="cols ex">
+        <li><code>[arrow: b5-b8]</code> a green arrow</li>
+        <li><code>[arrow: g5-f6 orange dotted]</code></li>
+        <li><code>[square: b5-e8]</code> a blue area</li>
+        <li><code>[square: e4 red]</code> one square</li>
+        <li><code>[square: c6-e6 green dotted]</code></li>
+      </ul>
+      <p class="ad-note" style="margin:6px 0 0;font-size:.82rem">Any other word (e.g. yellow) is shown in red under the tip box, and the tip won’t save until it’s fixed.</p>
     </details>
   </section>
 
   <section class="card" aria-labelledby="h-rat" id="rating">${ratingHtml()}</section>
+
+  ${p.new ? "" : `<section class="card" aria-labelledby="h-played" id="played">${playedHtml()}</section>`}
 
   <section class="card" aria-labelledby="h-notes">
     <div class="hr"><h2 id="h-notes">Notes</h2><span>Private, never shown to players</span></div>
@@ -476,7 +521,7 @@ function ratingHtml(){
     ${key(r.fen) !== key(p.fen) ? `<p class="stale">Rated on different pieces from these: it’s rated again overnight.</p>` : ""}
     <div class="big"><b>${esc(n)}</b><span>of 7 · ${LEVELS[levelOf(n)]}</span></div>
     <div class="ms">${MEASURES.concat(extra).filter(([k]) => m[k]).map(([k, t]) => `<span>${t}</span><span>${esc(val(m[k].rating))}</span>`).join("")}</div>
-    <div class="ck">${Object.entries(c).map(([k, o]) => `<div><span class="lv ${esc((o && o.level) || "")}">${esc((o && o.level) || "–")}</span><span><b>${esc(nm(k))}</b>${o && o.reason ? ": " + esc(o.reason) : ""}</span></div>`).join("") || "<div>No checks</div>"}</div>
+    <div class="ck">${Object.entries(c).map(([k, o]) => `<div><span class="lv lv-${esc((o && o.level) || "none")}">${esc((o && o.level) || "–")}</span><span><b>${esc(nm(k))}</b>${o && o.reason ? ": " + esc(o.reason) : ""}</span></div>`).join("") || "<div>No checks</div>"}</div>
     <details class="more"><summary>More</summary><dl>
       <dt>White moves</dt><dd>${esc(val(r.white_moves))}</dd>
       <dt>Weighted</dt><dd>${esc(val(r.weighted))}</dd>
@@ -493,13 +538,50 @@ async function loadRating(id){
   if (cur && cur.id === id && $("#rating")) $("#rating").innerHTML = ratingHtml();
 }
 
+/* the Played box (v6.2): admin_position_stats() – totals only, never who played */
+const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "–";
+function playedHtml(){
+  const p = cur;
+  const head = `<h2 id="h-played">Played</h2>`;
+  if (!stats.has(p.id)) return head + `<p class="ad-note" style="margin:0">Loading…</p>`;
+  const st = stats.get(p.id);
+  if (!st || st.error) return head + `<p class="ad-note" style="margin:0">Couldn’t load the figures.</p>`;
+  const part = (label, i, o) => {
+    i = i || {}; o = o || {};
+    const dev = [["phone", "phone"], ["tablet", "tablet"], ["computer", "computer"]].filter(([k]) => o[k]).map(([k, t]) => o[k] + " " + t).join(", ");
+    const plat = [["ios_app", "iPhone app"], ["android_app", "Android app"]].filter(([k]) => o[k]).map(([k, t]) => o[k] + " " + t).join(", ");
+    return `<div class="pl-h">${label}</div>
+      <div class="pl-g">
+        <div><b>${i.players || 0}</b><span>Players</span></div>
+        <div><b>${i.games || 0}</b><span>Games</span></div>
+        <div><b>${pct(i.wins || 0, i.games || 0)}</b><span>Won</span></div>
+        <div><b>${pct(i.first_won || 0, i.rows || 0)}</b><span>Won 1st try</span></div>
+        <div><b>${i.avg_best == null ? "–" : Math.round(i.avg_best)}</b><span>Avg best +rating</span></div>
+        <div><b>${i.tip_opened || 0}</b><span>Opened the tip</span></div>
+      </div>
+      <p class="pl-o"><b>Signed out:</b> ${o.games || 0} games, ${o.devices || 0} devices, ${o.wins || 0} wins${dev ? " · " + dev : ""}${plat ? " · " + plat : ""}</p>`;
+  };
+  const si = st.signed_in || {}, so = st.signed_out || {};
+  let html = head;
+  if (st.daily_date && si.day) html += part("Its day, " + esc(nice(st.daily_date)), si.day, so.day);
+  html += part(st.daily_date ? "All time" : "All time", si.all, so.all);
+  if (st.training) html += `<p class="pl-o"><b>Recommended tile:</b> recommended to ${st.training.recommended} player${st.training.recommended === 1 ? "" : "s"}, played from the tile ${st.training.from_tile} time${st.training.from_tile === 1 ? "" : "s"}, mastered by ${st.training.mastered}</p>`;
+  return html + `<p class="hint" style="margin:0;font-size:.75rem;color:var(--muted)">Signed in: players with an account. Signed out: counted anonymously, one row per game; a device is a first try on that device that day.</p>`;
+}
+async function loadStats(id){
+  if (!id) return;
+  try { stats.set(id, await rest("rpc/admin_position_stats", {method: "POST", body: {p_id: id}})); }
+  catch (e) { stats.set(id, {error: true}); }
+  if (cur && cur.id === id && $("#played")) $("#played").innerHTML = playedHtml();
+}
+
 /* the tip: counter, check and the live preview */
 function tipDraw(){
   const t = $("#tip"); if (!t) return;
-  const v = t.value, c = tipCheck(v);
+  const v = t.value, c = tipCheck(v, liveFen());
   $("#tip-n").textContent = v.length + " of " + TIP_MAX + " characters";
   $("#tip-c").textContent = c.text; $("#tip-c").classList.toggle("bad", !c.ok);
-  $("#tip-p").innerHTML = v.trim() ? tipHtml(v) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+  $("#tip-p").innerHTML = v.trim() ? tipHtml(v, liveFen()) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
 }
 function insert(kind){
   const t = $("#tip"), a = t.selectionStart, z = t.selectionEnd, v = t.value;
@@ -508,7 +590,7 @@ function insert(kind){
     const inner = v.slice(a, z) || "words";
     text = "**" + inner + "**"; pick = [a + 2, a + 2 + inner.length];
   } else {
-    const line = {board: "[board: " + liveFen().split(" ")[0] + "]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 blue] "}[kind];
+    const line = {board: "[board: current]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 blue] "}[kind];
     const before = a > 0 && v[a - 1] !== "\n" ? "\n" : "", after = kind === "board" ? "\n" : "";
     text = before + line + after;
     const s = a + before.length + line.indexOf(":") + 2, e = kind === "board" ? s : a + before.length + line.indexOf("]");
@@ -670,7 +752,7 @@ async function save(){
   const ev = String(cur.start_eval == null ? "" : cur.start_eval).trim();
   if (!tr && ev !== "" && isNaN(+ev)) { say("Start evaluation should be a number, e.g. 2.1", "bad"); return; }
   if (String(cur.tip || "").length > TIP_MAX) { say("Keep the tip to " + TIP_MAX + " characters.", "bad"); return; }
-  const tc = tipCheck(cur.tip || "");
+  const tc = tipCheck(cur.tip || "", liveFen());
   if (!tc.ok) { say("The tip: " + tc.text, "bad"); return; }
   const body = {
     p_id: cur.new ? null : cur.id,
@@ -680,6 +762,7 @@ async function save(){
     p_source: cur.source || "", p_notes: cur.notes || "", p_set_by_name: tr ? null : (cur.set_by_name || ""),
     p_kind: tr ? "training" : "daily", p_theme: tr ? (cur.theme || "") : null, p_tip: cur.tip || ""
   };
+  if (tr) body.p_course = cur.training_course || "";   // v6.2 ("" = no course)
   busy = true; say("Saving…"); $("#save").disabled = true;
   try {
     const r = await rest("rpc/admin_save_position", {method: "POST", body});
@@ -690,7 +773,7 @@ async function save(){
     cur = Object.assign({}, row); dirty = false; E.on = false;
     themes();
     if (wasNew) { history.replaceState(null, "", "#p=" + row.id); }
-    drawEdit(); loadRating(row.id);
+    drawEdit(); loadRating(row.id); loadStats(row.id);
     say(wasNew ? "Saved as " + row.id + "." : "Saved.", "good");
   } catch (e) {
     say(e.details || e.message || "Couldn’t save. Check you’re online and try again.", "bad");
@@ -811,7 +894,7 @@ ev.addEventListener("click", e => {
 ev.addEventListener("input", e => {
   const t = e.target;
   if (!cur || !t.name) return;
-  if (["title", "set_by_name", "theme", "start_eval", "source", "tip", "notes"].includes(t.name)) {
+  if (["title", "set_by_name", "theme", "start_eval", "source", "tip", "notes", "training_course"].includes(t.name)) {
     cur[t.name] = t.value; dirty = true;
     if (t.name === "tip") tipDraw();
     if (t.name === "title") $("#ed-title").textContent = heading();
