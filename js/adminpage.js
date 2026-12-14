@@ -270,7 +270,7 @@ let E = {on: false, b: {}, sel: "wk", msg: "", bad: false};   // the pieces edit
 let dirty = false;
 
 function openEdit(p){
-  cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = "";
+  cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = ""; picks = [];
   showEdit();
   loadRating(p.id); loadStats(p.id);
 }
@@ -278,7 +278,7 @@ function openNew(kind){
   const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
   cur = {new: true, kind, id: "", fen: START_FEN, title: "", daily_date: null, start_eval: null, source: "", notes: "",
          set_by_name: kind === "training" ? "" : me, theme: "", tip: "", status: ""};
-  dirty = false;
+  dirty = false; picks = [];
   startEditing("Place the pieces (White to move), or paste a FEN.");
   showEdit();
 }
@@ -437,14 +437,18 @@ function drawEdit(){
       <button type="button" class="b" data-ins="bold" aria-label="Bold" title="Bold: **words**">B</button>
       <button type="button" data-ins="board" title="A board with this position’s pieces: [board: current]"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Board</button>
       <button type="button" data-ins="arrow" title="An arrow"><i style="width:14px;height:4px;border-radius:2px;background:#2F7D4F"></i>Arrow</button>
-      <button type="button" data-ins="dotted" title="A dotted arrow"><i style="width:14px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#C2410C 0 3px,transparent 3px 6px)"></i>Dotted</button>
-      <button type="button" data-ins="square" title="A shaded area"><i style="width:12px;height:12px;box-sizing:border-box;border:1.5px dashed #2F6FD6;background:rgba(47,111,214,.18);border-radius:2px"></i>Area</button>
+      <button type="button" data-ins="dotted" title="A dotted arrow"><i style="width:14px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#E08A00 0 3px,transparent 3px 6px)"></i>Dotted</button>
+      <button type="button" data-ins="square" title="A shaded area"><i style="width:12px;height:12px;box-sizing:border-box;border:1.5px solid #2F6FD6;background:rgba(47,111,214,.18);border-radius:4px"></i>Area</button>
     </div>
-    <label class="f"><span class="sr-only">Tip text</span><textarea name="tip" id="tip" rows="7" maxlength="${TIP_MAX}" placeholder="Shown to players behind Show tip, before the first move. Blank: no tip.">${esc(p.tip)}</textarea>
-      <span class="hint" id="tip-n"></span></label>
+    <div class="f"><label class="sr-only" for="tip">Tip text</label>
+      <div class="tbox"><div class="tgut" id="tip-g" aria-hidden="true"></div><div class="tw"><div class="tmir" id="tip-m" aria-hidden="true"></div><textarea name="tip" id="tip" rows="7" maxlength="${TIP_MAX}" spellcheck="true" placeholder="Shown to players behind Show tip, before the first move. Blank: no tip.">${esc(p.tip)}</textarea></div></div>
+      <span class="hint" id="tip-n"></span></div>
     <p class="tcheck" id="tip-c" aria-live="polite"></p>
     <div class="tlab">LIVE PREVIEW</div>
     <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3></div><div class="tbody" id="tip-p"></div></div>
+    <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area), then Arrow, Dotted or Area.</p>
+    <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
+    <p class="msg" id="msg3" aria-live="polite"></p>
     <details class="more"><summary>How to write a richer tip</summary>
       <dl>
         <dt>**words**</dt><dd>bold</dd>
@@ -457,7 +461,7 @@ function drawEdit(){
       <h4 class="cols-h">Colours</h4>
       <ul class="cols">
         <li><i style="background:#2F7D4F"></i><b>green</b> · arrows’ default: your plan, the winning move</li>
-        <li><i style="background:#C2410C"></i><b>orange</b> · the opponent’s best try, a threat</li>
+        <li><i style="background:#E08A00"></i><b>orange</b> · the opponent’s best try, a threat</li>
         <li><i style="background:#2F6FD6"></i><b>blue</b> · squares’ default: key squares, the square of the pawn, a zone</li>
         <li><i style="background:#B3261E"></i><b>red</b> · a mistake, squares to avoid</li>
         <li><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 3px,transparent 3px 7px)"></i><b>dotted</b> · with any colour, on arrows and squares</li>
@@ -582,6 +586,63 @@ function tipDraw(){
   $("#tip-n").textContent = v.length + " of " + TIP_MAX + " characters";
   $("#tip-c").textContent = c.text; $("#tip-c").classList.toggle("bad", !c.ok);
   $("#tip-p").innerHTML = v.trim() ? tipHtml(v, liveFen()) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+  lines(c.lines || []);
+  showPicks();
+}
+/* Line numbers and mistakes in red (v6.3). The box grows with the text (no scrolling inside it).
+   A copy of the text sits behind it, wrapped the same way, one block per line: it gives each line
+   number its height and shows a red band behind a line with a mistake. */
+function lines(bad){
+  const t = $("#tip"), m = $("#tip-m"), g = $("#tip-g");
+  if (!t || !m || !g) return;
+  const ls = t.value.split("\n");
+  m.innerHTML = ls.map((l, i) => `<div class="${bad.includes(i + 1) ? "bad" : ""}">${esc(l) || "&nbsp;"}</div>`).join("");
+  t.style.height = "auto";
+  t.style.height = Math.max(t.scrollHeight, m.scrollHeight + 2) + "px";
+  const hs = [...m.children].map(d => d.getBoundingClientRect().height);
+  g.innerHTML = ls.map((_, i) => `<div class="${bad.includes(i + 1) ? "bad" : ""}" style="height:${hs[i]}px">${i + 1}</div>`).join("");
+}
+/* Tap squares on the preview's board to add a code (v6.3): two squares for an arrow, one or two for an
+   area; then Arrow, Dotted or Area. Green unless changed by hand. */
+let picks = [];   // squares tapped, in order: {board: which board in the preview (0 = the first), sq}
+function showPicks(){
+  const boards = document.querySelectorAll("#tip-p .tf-b svg");
+  boards.forEach((svg, bi) => {
+    svg.querySelectorAll(".pick").forEach(x => x.remove());
+    for (const p of picks.filter(p => p.board === bi)) {
+      const r = svg.querySelector(`rect[data-sq="${p.sq}"]`); if (!r) continue;
+      const h = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      h.setAttribute("class", "pick"); for (const a of ["x", "y", "width", "height"]) h.setAttribute(a, r.getAttribute(a));
+      svg.insertBefore(h, r.nextSibling);
+    }
+  });
+  const hint = $("#tip-pick");
+  if (hint) hint.hidden = !boards.length;
+}
+function pickSquare(svg, sq){
+  const board = [...document.querySelectorAll("#tip-p .tf-b svg")].indexOf(svg);
+  if (picks.length && picks[0].board !== board) picks = [];
+  const i = picks.findIndex(p => p.sq === sq);
+  if (i >= 0) picks.splice(i, 1);
+  else { picks.push({board, sq}); if (picks.length > 2) picks.shift(); }
+  showPicks();
+}
+// Add the code for the picked squares after the lines of their board (before the next [board: …])
+function addPicked(kind){
+  const t = $("#tip"), sqs = picks.map(p => p.sq);
+  if (kind !== "square" && sqs.length < 2) { say(sqs.length ? "Tap a second square for the arrow." : "", sqs.length ? "bad" : ""); return; }
+  const code = kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
+  const ls = t.value.split("\n"), boardsAt = ls.map((l, i) => /^\s*\[board\s*:/i.test(l) ? i : -1).filter(i => i >= 0);
+  const next = boardsAt[picks[0].board + 1];
+  let at = next === undefined ? ls.length : next;
+  while (at > 0 && !ls[at - 1].trim() && next !== undefined) at--;   // before the blank lines ahead of the next board
+  ls.splice(at, 0, code + " ");
+  t.value = ls.join("\n").replace(/^\n/, "");
+  picks = [];
+  cur.tip = t.value; dirty = true; tipDraw();
+  const pos = t.value.split("\n").slice(0, at + 1).join("\n").length;
+  t.focus({preventScroll: true}); t.setSelectionRange(pos, pos);
+  say("Added " + code + ". Type its line for the key after it.");
 }
 function insert(kind){
   const t = $("#tip"), a = t.selectionStart, z = t.selectionEnd, v = t.value;
@@ -590,7 +651,7 @@ function insert(kind){
     const inner = v.slice(a, z) || "words";
     text = "**" + inner + "**"; pick = [a + 2, a + 2 + inner.length];
   } else {
-    const line = {board: "[board: current]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 blue] "}[kind];
+    const line = {board: "[board: current]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 green] "}[kind];
     const before = a > 0 && v[a - 1] !== "\n" ? "\n" : "", after = kind === "board" ? "\n" : "";
     text = before + line + after;
     const s = a + before.length + line.indexOf(":") + 2, e = kind === "board" ? s : a + before.length + line.indexOf("]");
@@ -645,7 +706,7 @@ function closeCal(){ const c = $("#cal"); if (!c || c.hidden) return; c.hidden =
 
 /* messages */
 function say(t, how){
-  for (const id of ["#msg", "#msg2"]) { const m = $(id); if (m) { m.textContent = t; m.classList.toggle("bad", how === "bad"); m.classList.toggle("good", how === "good"); } }
+  for (const id of ["#msg", "#msg2", "#msg3"]) { const m = $(id); if (m) { m.textContent = t; m.classList.toggle("bad", how === "bad"); m.classList.toggle("good", how === "good"); } }
 }
 let asking = null;
 function ask(text, yes, then){
@@ -876,7 +937,9 @@ ev.addEventListener("click", e => {
   if (t.closest("#t-del")) { ask("Delete " + cur.id + "? This can’t be undone.", "Delete", deleteIt); return; }
   if (t.closest("#ev-go")) { workOut(); return; }
   const ins = t.closest(".tbar [data-ins]");
-  if (ins) { insert(ins.dataset.ins); return; }
+  if (ins) { if (picks.length && ins.dataset.ins !== "bold" && ins.dataset.ins !== "board") addPicked(ins.dataset.ins); else insert(ins.dataset.ins); return; }
+  const tsq = t.closest("#tip-p rect[data-sq]");
+  if (tsq) { pickSquare(tsq.ownerSVGElement, tsq.dataset.sq); return; }
   if (t.closest("#d-btn")) { $("#cal").hidden ? openCal() : closeCal(); return; }
   if (c && c.contains(t)) {
     const step = t.closest("[data-step]"), day = t.closest(".cal-d");

@@ -188,7 +188,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .tf-k{list-style:none;margin:.7em 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font:500 .85rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
 .tf-k li{display:flex;align-items:center;gap:8px}
 .tf-sw{flex:none;width:22px;height:5px;border-radius:3px}
-.tf-sw.tf-sq{width:12px;height:12px;margin:0 5px;border:2px dashed;border-radius:3px}
+.tf-sw.tf-sq{width:12px;height:12px;margin:0 5px;border:2px solid;border-radius:4px}   /* v6.3: solid, rounded, as the areas */
+.tf-sw.tf-sq.dot{border-style:dotted}
+.tf-co{font:700 .24px Inter,system-ui,sans-serif;pointer-events:none}   /* v6.3: coordinates on a tip's board */
 #tipcard .tc-close{flex:none;margin:0;padding-top:14px;border-top:1px solid var(--line);text-align:center;font:600 .875rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
