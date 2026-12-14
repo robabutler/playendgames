@@ -27,7 +27,9 @@ What it checks
      its stats, closes, and Play starts the position; a win sends its time.
      From v3.21, admin.html's date calendar marks days that already have a daily position;
      from v3.22, Edit position sends new pieces with Save, Play starts the position, and
-     Solution plays it to the end. From v3.24, Delete account asks first, deletes and signs out.
+     Solution plays it to the end. From v6.1 admin.html is a page of its own: the list and its
+     filters, a position's page, the calendar, Edit pieces, the richer tip's live preview, Save,
+     Play and Solution over the page, Confirm, Delete, a new training position. From v3.24, Delete account asks first, deletes and signs out.
      From v4.16, the game record keeps taken-back moves, its PGN has them and the outcome, a try
      sends it, and the result screen's Show more has Key moments. From v4.18: Show insights (always
      folded at first), no Watch a solution for today's endgame, the position card's Share.
@@ -114,14 +116,14 @@ def layout_v512(browser, url):
         gi = page.evaluate("""(() => { const g = document.querySelector('#gt .gi'), t = document.querySelector('#gt .ht');
             return [g.dataset.kind, getComputedStyle(g).color === getComputedStyle(t).color, Math.round(g.getBoundingClientRect().right) <= Math.round(t.getBoundingClientRect().left)]; })()""")
         record(gi == ["daily", True, True], name + ": today's position has the calendar before its title, in the title's colour (v5.13)", str(gi))
-        record(page.inner_text("#tipcard .tc-close") == "" or "Tap anywhere to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent"),
-               name + ": the tip card says Tap anywhere to close (v5.12)")
+        record("Tap to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent") and page.evaluate("!!document.querySelector('#tipcard .tc-head .tc-close')"),
+               name + ": the tip card says Tap to close, top right by the heading (v6.4; Tap anywhere to close at the bottom from v5.12)")
         record(not real_errors(page), name + ": no errors in the page", str(real_errors(page)[:2]))
         # v5.14: how long game history is kept, in the privacy policy and About's short version
         about = page.evaluate("document.querySelector('#about .ab-psum').textContent")
         page.goto(url.split("?")[0].rstrip("/") + "/privacy.html"); page.wait_for_timeout(500)
         pol = page.inner_text("body")
-        record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "13 December 2026" in pol
+        record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "14 December 2026" in pol
                and "at least 3 months" in about, name + ": privacy policy and About say how long game history is kept (v5.14)")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
@@ -838,136 +840,221 @@ def clock_warnings(browser, url):
     page.context.close()
 
 
-# Admin date calendar (from v3.21): admin.html's date picker marks days that already have a
-# daily position; tapping one says which instead of choosing it; a free day can be chosen.
+# The admin page (a page of its own from v6.1; the date calendar from v3.21, Edit / Play /
+# Solution from v3.22, the buttons from v4.7, the Black-to-move FEN from v4.23).
 # Signed in as an admin, with Supabase stood in for.
-def admin_calendar(browser, base):   # and, from v3.22, Edit position and Play
+def admin_page(browser, base):
     import datetime, json
     t = datetime.date.today()
     d = lambda n: (t + datetime.timedelta(days=n)).isoformat()
     row = {"id": "D1000001", "fen": "8/5k2/8/3K4/8/8/4P3/8 w - - 0 1", "title": "Today's one", "difficulty": "master",
            "daily_date": d(0), "start_eval": None, "source": None, "notes": "", "set_by_name": "Rob", "material": "",
-           "endgame_category": "", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z",
-           "status": "confirmed", "num": None, "fen_key": None, "is_daily": True}
-    pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1), status="provisional"),
-           dict(row, id="D1000003", title="Lucena", daily_date=d(4), status="provisional")]
-    rating = {"position_id": "D1000002", "fen": row["fen"], "method": "v1", "overall_difficulty": 5, "white_moves": 12,
-              "weighted": 4.6, "measures": {"length": {"rating": 5, "moves": 12, "source": "engine"}, "margin": {"eval": 5.08, "mate": False, "rating": 4},
-              "narrow": {"count": 0, "turns": 31, "rating": 1, "only_moves": 0}, "material": {"pieces": 17, "rating": 7}, "forgiveness": {"rating": 2, "lose_share": 0.057}},
-              "checks": {"sound": {"level": "pass", "reason": "the line ends in mate"}, "point": {"level": "info", "reason": "forgiving: nearly every move wins at every turn (fine for technique positions)"},
-                         "fussy": {"level": "warn", "reason": "many quiet moves in a row before anything happens on the board at all"}, "trivial": {"level": "pass"}, "fights": {"level": "pass"}},
-              "details": {"deep": False, "line": " ".join(["Rb6 Rab8 Rxb8 Rxb8 Rd2 a5 Kg1 Rf8 Re2 g5 fxg5 hxg5 h3 Rd8 Ne4 g4"] * 3), "first_move": "Kd6",
-                          "tablebase": {"fen": "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", "fromMove": 1}}, "rated_at": "2026-12-06T17:00:00Z"}
+           "endgame_category": "pawn", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z",
+           "status": "confirmed", "num": None, "fen_key": None, "is_daily": True, "theme": None, "tip": None}
+    pos = [row, dict(row, id="D1000002", title="Rook ending", daily_date=d(1), status="provisional", endgame_category="rook",
+                     fen="8/5k2/8/3K4/8/8/R5r1/4P3 w - - 0 1".replace("4P3", "8")),
+           dict(row, id="D1000003", title="Lucena", daily_date=d(4), status="provisional"),
+           dict(row, id="T1000004", title="Opposition", daily_date=None, status="confirmed", is_daily=False,
+                theme="King and pawn: opposition", fen="8/8/3k4/8/3K4/3P4/8/8 w - - 0 1", difficulty="beginner", training_course="kp-beginner")]
+    for x in pos: x.setdefault("training_course", None)
+    courses = [{"id": "kp-beginner", "name": "King and pawn beginner", "description": "The first king and pawn ideas."}]
+    played = {"daily_date": d(1), "signed_in": {"all": {"players": 12, "games": 30, "wins": 18, "rows": 14, "first_won": 7, "avg_best": 61.5, "tip_opened": 3}, "day": None},
+              "signed_out": {"all": {"games": 43, "devices": 12, "wins": 18, "phone": 30, "tablet": 5, "computer": 8, "website": 43, "ios_app": 0, "android_app": 0}, "day": None}}
+    rating = {"position_id": "D1000002", "fen": pos[1]["fen"], "method": "v1", "overall_difficulty": 5, "white_moves": 12,
+              "weighted": 4.6, "measures": {"length": {"rating": 5, "moves": 12}, "margin": {"eval": 5.08, "rating": 4},
+              "narrow": {"rating": 1}, "material": {"rating": 7}, "forgiveness": {"rating": 2}},
+              "checks": {"sound": {"level": "pass", "reason": "the line ends in mate"}, "point": {"level": "fail", "reason": "a reason that is quite long and has to wrap inside the box on a phone without making it wider"},
+                         "single": {"level": "info", "reason": "never a single only move"}, "fussy": {"level": "warn", "reason": "many quiet moves in a row"}},
+              "details": {}, "rated_at": "2026-12-06T17:00:00Z"}
     saved = []; calls = []
     def supabase(route):
         u = route.request.url
         if "/rest/v1/rpc/admin_save_position" in u:
             saved.append(route.request.post_data or "{}")
             sent = json.loads(saved[-1])
-            out = dict(pos[1], fen=sent.get("p_fen") or pos[1]["fen"], daily_date=sent.get("p_daily_date"))
+            base_row = next((x for x in pos if x["id"] == sent.get("p_id")), pos[1])
+            out = dict(base_row, fen=sent.get("p_fen") or base_row["fen"], daily_date=sent.get("p_daily_date"), tip=sent.get("p_tip"))
+            if not sent.get("p_id"): out["id"] = "T1000099"
             route.fulfill(status=200, content_type="application/json", body=json.dumps(out)); return
-        for f in ("admin_confirm_position", "admin_delete_position"):   # v4.7
+        for f in ("admin_confirm_position", "admin_delete_position"):
             if "/rest/v1/rpc/" + f in u:
                 calls.append(f)
-                if f == "admin_confirm_position": pos[1]["status"] = "confirmed"
-                else: pos[:] = [x for x in pos if x["id"] != json.loads(route.request.post_data or "{}").get("p_id")]
-                route.fulfill(status=200, content_type="application/json",
-                              body=json.dumps(pos[1]) if f == "admin_confirm_position" else ""); return
+                pid = json.loads(route.request.post_data or "{}").get("p_id")
+                if f == "admin_confirm_position":
+                    r = next(x for x in pos if x["id"] == pid); r["status"] = "confirmed"
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(r)); return
+                pos[:] = [x for x in pos if x["id"] != pid]
+                route.fulfill(status=204, body=""); return
+        if "/rest/v1/training_courses" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(courses)); return
+        if "/rest/v1/rpc/admin_position_stats" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(played)); return
         if "/rest/v1/position_ratings" in u:
-            route.fulfill(status=200, content_type="application/json", body=json.dumps([rating] if "D1000002" in u else [])); return
+            route.fulfill(status=200, content_type="application/json",
+                          body=json.dumps([rating] if ("D1000002" in u or "position_id=eq" not in u) else [])); return
         body = ('[{"account_type":"admin"}]' if "/rest/v1/profiles" in u and "account_type" in u
                 else json.dumps(pos) if "/rest/v1/positions" in u and "or=" in u else "[]")
         route.fulfill(status=200, content_type="application/json", body=body)
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
-    page = ctx.new_page(); errors = []
+    page = ctx.new_page(); errors = []; loaded = []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: loaded.append(r.url))
     ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/tablebase.lichess.ovh/**", lambda route: route.abort())
     ctx.route("**/*.supabase.co/**", supabase)
     ctx.add_init_script("""localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
         expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
         localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1");""")
-    name = "admin: date calendar"
+    name = "admin"
     try:
         page.goto(base + "admin.html")
-        page.wait_for_function("document.querySelector('#pos') && !document.querySelector('#pos').disabled", timeout=15000)
-        page.select_option("#pos", "1"); page.wait_for_timeout(1500)   # Rook ending (tomorrow)
-        g = page.frame_locator("#game")
-        g.locator("#adm-date").click(); page.wait_for_timeout(300)
-        page.screenshot(path=str(OUT / "admin-calendar-phone.png"))
-        marked = g.locator("#adm-cal .cal-d.taken").evaluate_all("els => els.map(e => e.dataset.d)")
-        def day(x):   # the button for a day, turning to the next month if need be (near a month's end)
+        page.wait_for_selector("#grid .ad-t[data-id]", timeout=15000)
+        page.screenshot(path=str(OUT / "admin-list-phone.png"))
+        # The list: a page of its own (no game in a frame), tiles in order, filters
+        own = not any("/js/main.js" in u or "/js/app.js" in u for u in loaded) and page.locator("iframe").count() == 0
+        ids = page.locator("#grid .ad-t[data-id]").evaluate_all("els => els.map(e => e.dataset.id)")
+        bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+        tag = page.is_visible("#list-v .adm-tag")
+        plus = page.evaluate("() => { const p = document.querySelector('#ad-newbtn .ad-plus').getBoundingClientRect(), b = document.querySelector('#ad-newbtn .mb2').getBoundingClientRect(); return Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) < 3; }")
+        record(own and ids == ["D1000002", "D1000003", "D1000001"] and page.locator("#ad-newbtn").count() == 1 and bg == "rgb(242, 236, 225)" and tag and plus,
+               name + ": a page of its own; Daily first, in order (coming days, then used); sand background and ADMIN tag (v6.2); New position's + in the middle", f"own {own}, {ids}, bg {bg}, tag {tag}, plus centred {plus}")
+        warn = page.locator('.ad-t[data-id="D1000002"] .ad-warn').inner_text()
+        lvl = page.locator('.ad-t[data-id="D1000002"] .pill').inner_text().strip().lower()
+        course_off = page.locator("#f-course").is_disabled()
+        status_opts = page.locator("#f-status option").evaluate_all("els => els.map(e => e.value)")
+        page.select_option("#f-status", "provisional"); page.wait_for_timeout(100)
+        pv = page.locator("#grid .ad-t[data-id]").evaluate_all("els => els.map(e => e.dataset.id)")
+        conf = page.inner_text("#f-conf")
+        page.select_option("#f-status", "all"); page.select_option("#f-theme", "Rook endings"); page.wait_for_timeout(100)
+        th = page.locator("#grid .ad-t[data-id]").evaluate_all("els => els.map(e => e.dataset.id)")
+        page.click("#f-clear"); page.wait_for_timeout(100)
+        page.click('#f-type button[data-v="training"]'); page.wait_for_timeout(100)
+        tr = page.locator("#grid .ad-t[data-id]").evaluate_all("els => els.map(e => e.dataset.id)")
+        tr_status = page.locator("#f-status option").evaluate_all("els => els.map(e => e.value)")
+        page.select_option("#f-course", "none"); page.wait_for_timeout(100)
+        no_course = page.locator("#grid .ad-t[data-id]").count()
+        page.select_option("#f-course", "kp-beginner"); page.wait_for_timeout(100)
+        in_course = page.locator("#grid .ad-t[data-id]").evaluate_all("els => els.map(e => e.dataset.id)")
+        page.click("#f-clear"); page.click('#f-type button[data-v="daily"]'); page.wait_for_timeout(100)
+        kept = page.evaluate("localStorage.getItem('pe-admin-f')")
+        record(tr == ["T1000004"] and pv == ["D1000002", "D1000003"] and "2 to confirm" in conf and th == ["D1000002"]
+               and "Check failed" in warn and lvl == "master" and '"daily"' in kept and course_off and "used" in status_opts and "used" not in tr_status
+               and no_course == 0 and in_course == ["T1000004"],
+               name + ": filters (Daily / Training, status by type, theme, course; v6.2), level from the rating, a failed check on the tile",
+               f"{tr} {pv} {conf!r} {th} {warn!r} {lvl!r} course off {course_off} {status_opts} {tr_status} {no_course} {in_course}")
+        # A position: the edit page
+        page.click('.ad-t[data-id="D1000002"]'); page.wait_for_selector("#edit-v:not([hidden]) #bd", timeout=5000)
+        page.wait_for_timeout(400)
+        head = page.inner_text("#edit-v .ad-eh")
+        rated = "of 7" in page.inner_text("#rating") and "Master" in page.inner_text("#rating")
+        wide = page.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        page.screenshot(path=str(OUT / "admin-edit-phone.png"), full_page=True)
+        badges = page.evaluate("() => [...document.querySelectorAll('#rating .lv')].map(b => Math.round(b.getBoundingClientRect().width))")
+        record(badges and max(badges) < 80 and len(badges) == 4, name + ": the check badges (PASS, FAIL, INFO, WARN) stay small (v6.2: INFO took the game's .info style)", str(badges))
+        pl = page.inner_text("#played") if page.locator("#played").count() else ""
+        order = page.evaluate("() => { const s = [...document.querySelectorAll('#edit-v section.card')].map(x => x.id || x.getAttribute('aria-labelledby')); return s.indexOf('played') === s.indexOf('h-notes') - 1; }")
+        record("43 games" in pl and "12 devices" in pl and "30 phone" in pl and "60%" in pl and order,
+               name + ": the Played box, just above Notes (v6.2)", f"{pl[:120]!r} order {order}")
+        record("D1000002" in head and "provisional" in head.lower() and location_hash(page) == "#p=D1000002" and rated and wide[0] <= wide[1] + 1,
+               name + ": tapping a tile opens the position, its rating, and fits the phone", f"{head[:60]!r} {location_hash(page)} rated {rated} {wide}")
+        # The date calendar: days already taken are marked and can't be chosen; a free one can
+        page.click("#d-btn"); page.wait_for_timeout(200)
+        marked = page.locator("#cal .cal-d.taken").evaluate_all("els => els.map(e => e.dataset.d)")
+        def day(x):
             for _ in range(2):
-                if g.locator(f'#adm-cal .cal-d[data-d="{x}"]').count(): break
-                g.locator('#adm-cal [data-step="1"]').click(); page.wait_for_timeout(100)
-            return g.locator(f'#adm-cal .cal-d[data-d="{x}"]')
-        day(d(4)).click(); page.wait_for_timeout(200)
-        said = g.locator("#adm-calm").inner_text()
-        day(d(3)).click(); page.wait_for_timeout(200)
-        chosen = g.locator('#adm-form input[name="daily_date"]').input_value()
-        # The other two days are marked (not the position's own day, tomorrow); the month may not show all of them
+                if page.locator(f'#cal .cal-d[data-d="{x}"]').count(): break
+                page.click('#cal [data-step="1"]'); page.wait_for_timeout(100)
+            return page.locator(f'#cal .cal-d[data-d="{x}"]')
+        day(d(4)).click(); page.wait_for_timeout(100)
+        said = page.inner_text("#cal-m")
+        day(d(3)).click(); page.wait_for_timeout(100)
+        chosen = page.inner_text("#d-btn")
         want = [x for x in (d(0), d(4)) if x[:7] == d(1)[:7]]
-        ok = (marked == want and "Lucena" in said and chosen == d(3) and g.locator("#adm-cal").is_hidden())
-        record(ok, name + " marks days already taken", f"marked {marked}, message {said[:60]!r}, chosen {chosen}")
-        # Edit position and Play (from v3.22): new pieces come back to the form, Save sends them
+        record(marked == want and "Lucena" in said and page.locator("#cal").is_hidden() and str(int(d(3)[8:])) in chosen,
+               name + ": the date calendar marks days already taken", f"marked {marked}, {said[:50]!r}, chosen {chosen!r}")
+        # Edit pieces: paste a FEN, use the pieces, Save sends them with the date
         new_fen = "8/8/4k3/8/8/3K4/3PP3/8 w - - 0 1"
-        badge = page.locator("#t-count").inner_text()
-        rated = "of 7" in g.locator("#adm-rating").inner_text() and "Provisional" in g.locator("#adm").inner_text()
-        page.screenshot(path=str(OUT / "admin-buttons-phone.png"))
-        g.locator("#adm-rating").screenshot(path=str(OUT / "admin-rating-phone.png"))
-        # v4.8: the rating never makes the page wider than the phone, and the check badges keep their own size
-        wide = g.locator("body").evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
-        badge_w = g.locator("#adm-rating .lvl-info").evaluate("e => e.getBoundingClientRect().width")
-        record(wide[0] <= wide[1] + 1 and badge_w < 80, "admin: engine rating fits the phone (v4.8)", f"page {wide[0]} wide in {wide[1]}, info badge {badge_w:.0f}px")
-        record(badge == "2" and rated and not page.locator("#t-conf").evaluate("b => b.classList.contains('on')"),
-               "admin: buttons row, unconfirmed count and engine rating", f"badge {badge!r}, rating shown {rated}")
-        page.locator("#t-edit").click(); page.wait_for_timeout(400)
-        use_shown = g.locator("#ed-use").is_visible() and g.locator("#ed-use").inner_text() == "Use for D1000002"
-        g.locator("#ed-fen").fill(new_fen); g.locator("#ed-load").click(); page.wait_for_timeout(200)
-        g.locator("#ed-use").click(); page.wait_for_timeout(800)
-        flagged = "new pieces" in g.locator("#adm").inner_text()
-        page.locator("#t-save").click(); page.wait_for_timeout(800)
+        page.click("#ed-pieces"); page.wait_for_timeout(100)
+        page.fill("#ed-fen", new_fen); page.press("#ed-fen", "Enter"); page.wait_for_timeout(200)
+        page.click("#ed-use"); page.wait_for_timeout(200)
+        page.fill("#tip", "Push the **pawns** together.\n[board: 8/8/4k3/8/8/3K4/3PP3/8]\n[arrow: d2-d4 green] The d-pawn first\n[square: d5-e6] Where the king goes")
+        page.wait_for_timeout(200)
+        prev = page.evaluate("() => [document.querySelectorAll('#tip-p svg line').length, document.querySelectorAll('#tip-p .tf-k li').length, document.querySelector('#tip-p b').textContent, document.querySelector('#tip-c').textContent]")
+        # v6.3: line numbers, a mistake's line in red, tapping squares on the preview board adds a code
+        page.fill("#tip", page.input_value("#tip") + "\n[arrow: z9-b8]")
+        page.wait_for_timeout(200)
+        gut = page.evaluate("() => [document.querySelectorAll('#tip-g div').length, [...document.querySelectorAll('#tip-g div.bad')].map(d => d.textContent), document.querySelectorAll('#tip-m div.bad').length]")
+        page.fill("#tip", page.input_value("#tip").rsplit("\n", 1)[0]); page.wait_for_timeout(200)
+        page.click('#tip-p rect[data-sq="e2"]'); page.click('#tip-p rect[data-sq="e4"]')
+        lit = page.evaluate("document.querySelectorAll('#tip-p .pick').length")
+        page.click('.tbar [data-ins="dotted"]'); page.wait_for_timeout(200)
+        page.click('#tip-p rect[data-sq="f6"]'); page.click('.tbar [data-ins="square"]'); page.wait_for_timeout(200)
+        tv = page.input_value("#tip")
+        coords = page.evaluate("document.querySelectorAll('#tip-p .tf-co').length")
+        solid = page.evaluate("() => { const r = [...document.querySelectorAll('#tip-p svg rect:not([data-sq])')].filter(x => x.getAttribute('fill-opacity')); return r.length ? [r[0].getAttribute('stroke-dasharray'), +r[0].getAttribute('rx')] : null; }")
+        two_saves = page.locator("#save-tip").count() == 1
+        record(gut[0] == 5 and gut[1] == ["5"] and gut[2] == 1 and lit == 2 and "[arrow: e2-e4 green dotted]" in tv and "[square: f6 green]" in tv
+               and tv.index("[arrow: e2-e4 green dotted]") < tv.index("[square: f6 green]") and coords == 16 and solid and solid[0] is None and solid[1] >= .2 and two_saves,
+               name + ": tip box line numbers and a mistake in red; tap squares then Dotted or Area adds the code (green); coordinates; solid rounded areas; Save under the preview (v6.3)",
+               f"gutter {gut}, lit {lit}, tip {tv[-80:]!r}, coords {coords}, area {solid}, second save {two_saves}")
+        page.click("#save-tip"); page.wait_for_timeout(600)
         body = json.loads(saved[-1]) if saved else {}
-        record(use_shown and flagged and body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen
-               and body.get("p_daily_date") == d(3),
-               "admin: Edit position sends the new pieces with Save", f"button {use_shown}, flagged {flagged}, sent {str(body)[:120]}")
-        page.locator("#t-play").click(); page.wait_for_timeout(600)
-        fen_now = g.locator("body").evaluate("() => PE.G.chess.fen()")
-        record(fen_now == new_fen, "admin: Play starts the position", fen_now)
-        # Solution: the engine plays both sides (watched for a few moves; the whole game takes a while)
-        page.locator("#t-sol").click(); page.wait_for_timeout(4500)
+        record(body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen and body.get("p_daily_date") == d(3) and "[arrow: d2-d4 green]" in (body.get("p_tip") or "") and "[arrow: e2-e4 green dotted]" in (body.get("p_tip") or "")
+               and prev[:3] == [1, 2, "pawns"] and "1 board, 1 arrow, 1 area" in prev[3] and "Saved" in page.inner_text("#msg"),
+               name + ": Edit pieces and the richer tip (live preview) are sent with Save", f"preview {prev}, sent {str(body)[:140]}")
+        # Play and Solution: the game opens over the page only now, with the position
+        page.click("#t-play")
+        page.wait_for_function("() => { const f = document.querySelector('#game-o iframe'); return f && f.contentWindow.PE && f.contentWindow.PE.G.chess && f.contentWindow.PE.G.chess.fen() === '" + new_fen + "'; }", timeout=20000)
+        g = page.frame_locator("#game-o iframe")
+        look = g.locator("body").evaluate("""() => [getComputedStyle(document.body).backgroundColor, document.querySelector('#home').getAttribute('aria-label'),
+            !document.querySelector('#tipbar').hidden, document.querySelector('#tip-t').textContent.includes('pawns')]""")
+        bar = page.locator("#game-o .gbar").count()
+        record(page.is_visible("#game-o") and bar == 0 and look == ["rgb(242, 236, 225)", "Back to admin", True, True],
+               name + ": Play opens the game as players see it: no bar, the sand background, a back arrow for Home, Show tip from the first try with the tip as typed (v6.4)", f"bar {bar}, {look}")
+        g.locator("#home").click(); page.wait_for_timeout(300)
+        record(page.is_hidden("#game-o"), name + ": the back arrow returns to the position (v6.4)")
+        page.click("#t-sol"); page.wait_for_timeout(4500)
         watching = g.locator("body").evaluate("() => PE.G.watch === true")
         plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
-        record(watching and plies >= 2, "admin: Solution plays both sides", f"{plies} moves played in 4.5 s")
-        # Confirm, Next to confirm (v5.6) and Delete (v4.7)
-        page.locator("#t-conf").click(); page.wait_for_timeout(1200)
+        record(watching and plies >= 2, name + ": Solution plays both sides", f"{plies} moves played in 4.5 s")
+        g.locator("#home").click(); page.wait_for_timeout(200)
+        # Confirm, then Delete asks first and deletes
+        page.click("#t-conf"); page.wait_for_timeout(600)
         filled = page.locator("#t-conf").evaluate("b => b.classList.contains('on')")
-        record("admin_confirm_position" in calls and filled and page.locator("#t-count").inner_text() == "1",
-               "admin: Confirm fills the circle and lowers the count", f"filled {filled}, count {page.locator('#t-count').inner_text()!r}")
-        page.locator("#t-next").click(); page.wait_for_timeout(800)
-        nxt = g.locator("#adm h3").inner_text()
-        page.locator("#t-del").click(); page.wait_for_timeout(200)
-        asked = page.locator("#ask").is_visible() and "admin_delete_position" not in calls
-        page.locator("#ask-yes").click(); page.wait_for_timeout(1500)
-        record("D1000003" in nxt and asked and "admin_delete_position" in calls and "Deleted D1000003" in page.locator("#info").inner_text(),
-               "admin: Next to confirm (v5.6; Next day before), then Delete asks first and deletes", f"next {nxt!r}, asked {asked}, info {page.locator('#info').inner_text()[:60]!r}")
-        # v4.23: a pasted Black-to-move FEN where Black is winning is turned round, colours swapped
-        g.locator("body").evaluate("() => document.querySelector('#edit').classList.add('show')")
-        g.locator("#ed-fen").fill("4k3/8/8/8/8/8/3q4/K7 b - - 0 1"); g.locator("#ed-load").click()
-        page.wait_for_function("() => document.querySelector('#game').contentDocument.querySelector('#ed-msg').textContent.includes('Black was winning')", timeout=15000)
-        flipped = g.locator("#ed-fen").input_value()
-        g.locator("#ed-fen").fill("4k3/8/8/8/8/8/8/KQ6 b - - 0 1"); g.locator("#ed-load").click()
-        page.wait_for_function("() => document.querySelector('#game').contentDocument.querySelector('#ed-msg').textContent.includes('isn’t winning')", timeout=15000)
-        kept = g.locator("#ed-fen").input_value()
-        bw = g.locator("body").evaluate("() => [document.querySelector('#ed-board').getBoundingClientRect().width, innerWidth]")
-        record(bw[0] >= min(420, bw[1] - 28) - 1, "admin: the editor's board uses the full width (v4.28)", f"board {bw[0]:.0f} in {bw[1]}")
-        g.locator("#edit #ed-x").click()
-        record(flipped == "k7/3Q4/8/8/8/8/8/4K3 w - - 0 1" and kept == "4k3/8/8/8/8/8/8/KQ6 w - - 0 1",
-               "admin: a Black-to-move FEN with Black winning is flipped to White (v4.23)", f"flipped {flipped!r}, kept {kept!r}")
+        record("admin_confirm_position" in calls and filled and "confirmed" in page.inner_text("#edit-v .ad-eh").lower(),
+               name + ": Confirm fills the circle", f"filled {filled}")
+        page.click("#t-del"); page.wait_for_timeout(200)
+        asked = page.is_visible("#ask") and "admin_delete_position" not in calls
+        page.click("#ask-yes"); page.wait_for_timeout(800)
+        gone = page.locator('.ad-t[data-id="D1000002"]').count() == 0 and page.is_visible("#list-v")
+        record(asked and "admin_delete_position" in calls and gone and "Deleted D1000002" in page.inner_text("#list-msg"),
+               name + ": Delete asks first, deletes and goes back to the list", f"asked {asked}, gone {gone}")
+        # New position: a training one, set up on the board; a Black-to-move FEN with Black winning is turned round (v4.23)
+        page.click("#f-type button[data-v=\"training\"]"); page.click("#ad-newbtn"); page.wait_for_selector("#ed-fen", timeout=5000)
+        page.fill("#ed-fen", "4k3/8/8/8/8/8/3q4/K7 b - - 0 1"); page.press("#ed-fen", "Enter")
+        page.wait_for_function("() => document.querySelector('#ed-msg').textContent.includes('Black was winning')", timeout=20000)
+        flipped = page.input_value("#ed-fen")
+        page.fill("input[name=title]", "Queen mate")
+        page.click('.tbar [data-ins="board"]'); page.wait_for_timeout(100)
+        board_current = "[board: current]" in page.input_value("#tip") and page.evaluate("document.querySelectorAll('#tip-p svg rect').length") >= 64
+        cs = page.locator('select[name="training_course"] option').evaluate_all("els => els.map(e => e.value)")
+        page.select_option('select[name="training_course"]', "kp-beginner")
+        page.click("#save"); page.wait_for_timeout(600)
+        body = json.loads(saved[-1]) if saved else {}
+        record(board_current and cs == ["", "kp-beginner"] and body.get("p_course") == "kp-beginner",
+               name + ": the Board button adds [board: current], drawn in the preview; a training position's Course is saved (v6.2)", f"board {board_current}, courses {cs}, sent course {body.get('p_course')!r}")
+        record(flipped == "k7/3Q4/8/8/8/8/8/4K3 w - - 0 1" and body.get("p_kind") == "training" and body.get("p_fen") == flipped
+               and location_hash(page) == "#p=T1000099",
+               name + ": a new training position; a Black-to-move FEN with Black winning is flipped to White (v4.23)", f"flipped {flipped!r}, sent {str(body)[:120]}")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = [e for e in errors if not any(x in e for x in IGNORED_ERRORS)]
     record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
     ctx.close()
+
+
+def location_hash(page):
+    return page.evaluate("location.hash")
 
 
 # Delete account (from v3.24): Settings → Delete account asks first, then calls
@@ -1124,7 +1211,7 @@ def training(browser, url):
         # tapping anywhere closes it and Show tip stays until the first move
         tip = page.inner_text("#tip-t") if page.is_visible("#tipcard") else "(no tip card)"
         card = page.evaluate("(() => { const r = document.querySelector('#tipcard .tc-in').getBoundingClientRect(); return [Math.round(r.bottom), Math.round(r.height)]; })()")
-        card_ok = card[0] > 844 * .8 and card[1] <= 844 * .7 + 1 and "Tap anywhere to close" in page.inner_text("#tipcard")
+        card_ok = card[0] > 844 * .8 and card[1] <= 844 * .8 + 1 and "Tap to close" in page.inner_text("#tipcard")   # v6.4: up to 80%
         page.screenshot(path=str(OUT / "training-tip-phone.png"))
         page.mouse.click(195, 120); page.wait_for_timeout(200)
         card_ok = card_ok and not page.is_visible("#tipcard") and page.is_visible("#tip-b")
@@ -1132,7 +1219,10 @@ def training(browser, url):
         page.evaluate("() => { document.querySelector('#tip-t').textContent = 'A long tip. '.repeat(150); }")
         page.click("#tip-b"); page.wait_for_timeout(200)
         long_h = page.evaluate("(() => { const t = document.querySelector('#tip-t'); return [Math.round(document.querySelector('#tipcard .tc-in').getBoundingClientRect().height), t.scrollHeight > t.clientHeight]; })()")
-        card_ok = card_ok and long_h[0] <= 844 * .7 + 1 and long_h[1]
+        more = page.evaluate("() => [!document.querySelector('#tip-more').hidden, document.querySelector('#tip-t').classList.contains('more')]")
+        page.evaluate("() => { const t = document.querySelector('#tip-t'); t.scrollTop = t.scrollHeight; t.dispatchEvent(new Event('scroll')); }"); page.wait_for_timeout(100)
+        end = page.evaluate("() => [document.querySelector('#tip-more').hidden, document.querySelector('#tip-t').classList.contains('more')]")
+        card_ok = card_ok and long_h[0] <= 844 * .8 + 1 and long_h[1] and more == [True, True] and end == [True, False]   # v6.4: More below, gone at the end
         page.mouse.click(195, 120); page.wait_for_timeout(200)
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200)
         page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)   # Qf8 mate
@@ -1145,10 +1235,68 @@ def training(browser, url):
                and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
                name + ": the tile shows the position due and goes straight to the game (v5.9); a large Show tip before the first move opens the tip card (up to 70% high, scrolls, tap anywhere to close; v5.10); saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
                f"tile {tile}, straight {straight}, tip shown {tipbar} {tipw} {tip!r}, card {card_ok} {card} {long_h}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
+        record(bool(sent) and sent[0].get("p_tip_opened") is True, name + ": opening the tip is sent with the try (p_tip_opened, v6.2)", str(sent[0].get("p_tip_opened") if sent else None))
     except Exception as e:
         record(False, name + ": the tile, tip and saving (v5.5)", str(e))
     page.close()
 
+
+
+def daily_tip_and_count(browser, url):
+    """v6.2: a daily position's tip only from the second try; opening it is remembered for the day
+    (5 off the +rating); [board: current] draws the position; signed-out games are counted
+    anonymously (record_anon_play: position, day, try, result, device, platform)."""
+    name = "daily tip and signed-out count"
+    import json
+    plays = []
+    fen = "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/shared_position" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{"id": "D7777777", "fen": fen, "title": "Fri 4 Dec 2026"}])); return
+        if "/rest/v1/rpc/position_tip" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps("Mate on the **back rank**.\n[board: current]\n[arrow: f7-f8 green] The queen goes here")); return
+        if "/rest/v1/rpc/record_anon_play" in u:
+            plays.append(json.loads(route.request.post_data or "{}"))
+            route.fulfill(status=204, body=""); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    page = open_page(browser, url + "?p=D7777777", 390, 844)
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.evaluate("localStorage.setItem('pe-howto', '1')")
+        page.goto(url + "?p=D7777777"); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1500)
+        first_hidden = not page.is_visible("#tipbar") and app(page, "G.chess.fen()") == fen
+        import datetime as _d
+        yr = _d.date.today().year
+        shown_title = page.inner_text("#gt .ht")
+        record(shown_title == "Fri 4 Dec" if yr == 2026 else shown_title == "Fri 4 Dec 2026", name + ": a daily title from this year is shown without its year (v6.4)", shown_title)
+        page.click('[data-sq="f7"]'); page.wait_for_timeout(200); page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)
+        for _ in range(20):
+            if plays: break
+            page.wait_for_timeout(300)
+        page.goto(url + "?p=D7777777"); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1500)
+        second_shown = page.is_visible("#tipbar")
+        page.click("#tip-b"); page.wait_for_timeout(300)
+        drawn = page.evaluate("() => [document.querySelectorAll('#tip-t svg rect').length >= 64, document.querySelectorAll('#tip-t svg line').length, document.querySelector('#tip-t b') ? document.querySelector('#tip-t b').textContent : '']")
+        page.screenshot(path=str(OUT / "daily-tip-board-phone.png"))
+        page.mouse.click(195, 120); page.wait_for_timeout(200)
+        remembered = "D7777777" in (page.evaluate("localStorage.getItem('pe-tip-open')") or "")
+        page.click('[data-sq="f7"]'); page.wait_for_timeout(200); page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)
+        for _ in range(20):
+            if len(plays) >= 2: break
+            page.wait_for_timeout(300)
+        got = [(x.get("p_position_id"), x.get("p_try"), x.get("p_result"), x.get("p_device"), x.get("p_platform")) for x in plays]
+        record(first_hidden and second_shown and drawn == [True, 1, "back rank"] and remembered
+               and got == [("D7777777", 1, "win", "computer", "website"), ("D7777777", 2, "win", "computer", "website")]
+               and not real_errors(page),
+               name + ": no tip on a daily position's first try, Show tip from the second; [board: current] drawn; opening it remembered for the day; signed-out games counted anonymously (v6.2)",
+               f"first hidden {first_hidden}, second shown {second_shown}, drawn {drawn}, remembered {remembered}, counted {got}, errors {real_errors(page)[:2]}")
+        # The 5 off: the game knows the tip was opened at this position today (js/screen.js plusRating uses it)
+        opened = page.evaluate("() => import('./js/train-core.js').then(m => [m.tipOpenedToday('D7777777'), m.tipOpenedToday('D1111111')])")
+        record(opened == [True, False], name + ": the tip counts as opened for the rest of the day at that position only (5 off the +rating)", str(opened))
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    page.close()
 
 def reports_page(browser, url):
     import json, datetime
@@ -1453,12 +1601,13 @@ def main():
         streak_from_start(browser, new_url)
         flip_no_jump(browser, new_url)
         clock_warnings(browser, new_url)
-        admin_calendar(browser, new_url)
+        admin_page(browser, new_url)
         delete_account(browser, new_url)
         profile_form(browser, new_url)
         reports_page(browser, new_url)
         layout_v512(browser, new_url)
         training(browser, new_url)
+        daily_tip_and_count(browser, new_url)
         sign_in_renews(browser, new_url)
         key_moments(browser, new_url)
         tablebase(browser, new_url)

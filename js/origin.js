@@ -18,7 +18,9 @@ const KINDS = {
   // four little boards: the tiles of My endgames
   pick:  {label: "Back to My endgames", icon: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>')},
   // the bar chart of the My games button on the start screen
-  games: {label: "Back to My games", icon: svg('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/>')}
+  games: {label: "Back to My games", icon: svg('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/>')},
+  // v6.4: the game opened from admin.html for Play and Solution: a back arrow (js/testmode.js)
+  admin: {label: "Back to admin", icon: svg('<path d="M15 5l-7 7 7 7"/>')}
 };
 
 // Set where the game comes from; url is the page to go back to (for "games")

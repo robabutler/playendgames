@@ -15,7 +15,7 @@ import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
 import { showTitle } from "./gametitle.js";   // v5.12
-import { strength, updateTip } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
+import { strength, updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -222,7 +222,8 @@ export function plusRating(a){
   // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
   const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - (G.bestUsed ? 10 : 0)
-          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar;
+          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar
+          - (tipOpenedToday() ? 5 : 0);   // v6.2: the tip was opened at this position today
   return Math.min(100, Math.max(0, p));
 }
 export function updatePlus(a){

@@ -72,6 +72,12 @@
     --green:#6CC593;--ongreen:#0B1419;--greentint:rgba(108,197,147,.10);
 }
 
+/* Admin (v6.2; here from v6.4): a sand background, warm near-black in dark mode, so it's obvious this is
+   admin. admin.html, and the game opened from it for Play and Solution (index.html in test mode) */
+:root.pe-admin{--bg:#F2ECE1}
+@media (prefers-color-scheme:dark){:root.pe-admin:not([data-theme="light"]){--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}}
+:root.pe-admin[data-theme="dark"]{--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}
+
 /* Board colour choices (Options > Board colours), set as <html data-board="…">.
    Slate blue is the default above; each option sets light and dark mode squares.
    Saved in this browser as "pe-board". */
@@ -174,13 +180,28 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
    tip needs, up to 70% of the screen; a longer tip scrolls inside the card. Tapping anywhere closes it. */
 #tipcard{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:rgba(27,39,51,.45);cursor:pointer}
 #tipcard[hidden]{display:none}
-#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:70vh;max-height:70dvh;padding:24px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:80vh;max-height:80dvh;padding:22px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
 #tipcard .tc-head{display:flex;align-items:center;gap:12px;flex:none}
 #tipcard .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
 #tipcard .tc-ic svg{width:24px;height:24px}
 #tipcard h2{margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif}
 #tip-t{margin:0;min-height:0;overflow-y:auto;font:500 1.1rem/1.5 Inter,system-ui,sans-serif;text-align:left;overscroll-behavior:contain}
-#tipcard .tc-close{flex:none;margin:0;padding-top:14px;border-top:1px solid var(--line);text-align:center;font:600 .875rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
+/* Richer tips (v6.1, js/tipfmt.js): paragraphs, a small board with arrows and shaded squares, and its key */
+.tf-p{margin:0}
+.tf-p+.tf-p,.tf-p+.tf-b,.tf-b+.tf-p,.tf-b+.tf-b{margin-top:.75em}
+.tf-b{margin:0}
+.tf-b svg{display:block;width:100%;max-width:300px;height:auto;margin:0 auto;border-radius:8px}
+.tf-k{list-style:none;margin:.7em 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font:500 .85rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
+.tf-k li{display:flex;align-items:center;gap:8px}
+.tf-sw{flex:none;width:22px;height:5px;border-radius:3px}
+.tf-sw.tf-sq{width:12px;height:12px;margin:0 5px;border:2px solid;border-radius:4px}   /* v6.3: solid, rounded, as the areas */
+.tf-sw.tf-sq.dot{border-style:dotted}
+.tf-co{font:700 .24px Inter,system-ui,sans-serif;pointer-events:none}   /* v6.3: coordinates on a tip's board */
+#tipcard .tc-close{flex:none;margin:0 0 0 auto;align-self:flex-start;text-align:right;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}   /* v6.4: top right, "Tap to close" */
+/* v6.4: a tip longer than the card fades at the bottom, with "More below", until scrolled to the end */
+#tip-t.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
+.tc-more{flex:none;margin:-8px 0 0;display:flex;align-items:center;justify-content:center;gap:4px;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
+.tc-more[hidden]{display:none}
 
 /* Rating pills: Best, Excellent, Good, Inaccuracy, Mistake, Blunder */
 .rt{display:inline-block;padding:3px 10px;border-radius:999px;color:#fff;font:700 .8rem/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -624,9 +645,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #edit .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
 /* On short screens the board and tray shrink so the Play button stays on screen */
 #edit .card{width:min(420px,100%,calc((100vh - 260px) / 1.3));width:min(420px,100%,calc((100svh - 260px) / 1.3));display:flex;flex-direction:column;align-items:center;gap:12px}
-/* Inside admin.html (v4.28) the game area is only the space under the admin bar, which shrank the
-   board to about half the screen; there the editor scrolls instead, with the board full width */
-html.pe-test #edit .card{width:min(420px,100%)}
 #edit h2{margin:0;font:800 2rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
 #ed-board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:3px;overflow:hidden;touch-action:manipulation}
 #ed-board button{position:relative;border:0;margin:0;padding:0;cursor:pointer}
