@@ -445,7 +445,7 @@ function drawEdit(){
       <span class="hint" id="tip-n"></span></div>
     <p class="tcheck" id="tip-c" aria-live="polite"></p>
     <div class="tlab">LIVE PREVIEW</div>
-    <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3></div><div class="tbody" id="tip-p"></div></div>
+    <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
     <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area), then Arrow, Dotted or Area.</p>
     <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
     <p class="msg" id="msg3" aria-live="polite"></p>
@@ -588,6 +588,13 @@ function tipDraw(){
   $("#tip-p").innerHTML = v.trim() ? tipHtml(v, liveFen()) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
   lines(c.lines || []);
   showPicks();
+  previewMore();
+}
+// v6.4: the preview is the game's tip card at this screen's size; "More below" and the fade as there
+function previewMore(){
+  const t = $("#tip-p"), m = $("#tip-pmore"); if (!t || !m) return;
+  const more = t.scrollHeight - t.clientHeight - t.scrollTop > 4;
+  t.classList.toggle("more", more); m.hidden = !more;
 }
 /* Line numbers and mistakes in red (v6.3). The box grows with the text (no scrolling inside it).
    A copy of the text sits behind it, wrapped the same way, one block per line: it gives each line
@@ -877,26 +884,25 @@ function openGame(type){
   const fen = liveFen();
   const pr = problem(boardFrom(fen));
   if (pr) { say(pr, "bad"); return; }
-  $("#game-s").textContent = (type === "pe-test-solution" ? "Solution: the engine plays both sides" : "Playing") + " · nothing is saved";
   $("#game-o").hidden = false;
   document.body.style.overflow = "hidden";
-  pending = {type, fen};
+  pending = {type, fen, tip: cur.tip || ""};   // v6.4: the tip as typed, shown from the first try
   if (!frame) {
     frame = document.createElement("iframe");
     frame.title = "Game (test mode)"; frame.src = "./?test";
     $("#game-o").appendChild(frame);
   } else if (ready) send();
-  $("#game-x").focus();
+  frame.focus();
 }
 function send(){ if (pending && frame && frame.contentWindow) { frame.contentWindow.postMessage(pending, location.origin); pending = null; } }
-function closeGame(){ const o = $("#game-o"); if (o && !o.hidden) { o.hidden = true; document.body.style.overflow = ""; } }
+function closeGame(){ const o = $("#game-o"); if (o && !o.hidden) { o.hidden = true; document.body.style.overflow = ""; const b = $("#t-play"); if (b) b.focus({preventScroll: true}); } }
 addEventListener("message", e => {
   if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin) return;
   const m = e.data || {};
   if (m.type === "pe-test-ready") { ready = true; send(); }
-  else if (m.type === "pe-test-error") $("#game-s").textContent = m.text || "That position can’t be played.";
+  else if (m.type === "pe-test-error") { closeGame(); say(m.text || "That position can’t be played.", "bad"); }
+  else if (m.type === "pe-test-close") closeGame();   // v6.4: the game's back arrow (where Home is)
 });
-$("#game-x").addEventListener("click", closeGame);
 
 /* ---------- the edit page's taps and typing (one set of listeners) ---------- */
 const ev = $("#edit-v");
@@ -975,6 +981,8 @@ ev.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeCal(); closeAsk(); }
 });
 ev.addEventListener("submit", e => { e.preventDefault(); save(); });
+ev.addEventListener("scroll", e => { if (e.target.id === "tip-p") previewMore(); }, true);   // v6.4
+addEventListener("resize", () => { if ($("#tip-p")) previewMore(); });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("#game-o").hidden) closeGame(); });
 addEventListener("beforeunload", e => { if (dirty && cur) { e.preventDefault(); e.returnValue = ""; } });
 

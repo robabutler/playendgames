@@ -116,8 +116,8 @@ def layout_v512(browser, url):
         gi = page.evaluate("""(() => { const g = document.querySelector('#gt .gi'), t = document.querySelector('#gt .ht');
             return [g.dataset.kind, getComputedStyle(g).color === getComputedStyle(t).color, Math.round(g.getBoundingClientRect().right) <= Math.round(t.getBoundingClientRect().left)]; })()""")
         record(gi == ["daily", True, True], name + ": today's position has the calendar before its title, in the title's colour (v5.13)", str(gi))
-        record(page.inner_text("#tipcard .tc-close") == "" or "Tap anywhere to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent"),
-               name + ": the tip card says Tap anywhere to close (v5.12)")
+        record("Tap to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent") and page.evaluate("!!document.querySelector('#tipcard .tc-head .tc-close')"),
+               name + ": the tip card says Tap to close, top right by the heading (v6.4; Tap anywhere to close at the bottom from v5.12)")
         record(not real_errors(page), name + ": no errors in the page", str(real_errors(page)[:2]))
         # v5.14: how long game history is kept, in the privacy policy and About's short version
         about = page.evaluate("document.querySelector('#about .ab-psum').textContent")
@@ -1006,13 +1006,18 @@ def admin_page(browser, base):
         page.click("#t-play")
         page.wait_for_function("() => { const f = document.querySelector('#game-o iframe'); return f && f.contentWindow.PE && f.contentWindow.PE.G.chess && f.contentWindow.PE.G.chess.fen() === '" + new_fen + "'; }", timeout=20000)
         g = page.frame_locator("#game-o iframe")
-        record(page.is_visible("#game-o"), name + ": Play opens the game over the page with the position")
-        page.click("#game-x"); page.wait_for_timeout(200)
+        look = g.locator("body").evaluate("""() => [getComputedStyle(document.body).backgroundColor, document.querySelector('#home').getAttribute('aria-label'),
+            !document.querySelector('#tipbar').hidden, document.querySelector('#tip-t').textContent.includes('pawns')]""")
+        bar = page.locator("#game-o .gbar").count()
+        record(page.is_visible("#game-o") and bar == 0 and look == ["rgb(242, 236, 225)", "Back to admin", True, True],
+               name + ": Play opens the game as players see it: no bar, the sand background, a back arrow for Home, Show tip from the first try with the tip as typed (v6.4)", f"bar {bar}, {look}")
+        g.locator("#home").click(); page.wait_for_timeout(300)
+        record(page.is_hidden("#game-o"), name + ": the back arrow returns to the position (v6.4)")
         page.click("#t-sol"); page.wait_for_timeout(4500)
         watching = g.locator("body").evaluate("() => PE.G.watch === true")
         plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
         record(watching and plies >= 2, name + ": Solution plays both sides", f"{plies} moves played in 4.5 s")
-        page.click("#game-x"); page.wait_for_timeout(200)
+        g.locator("#home").click(); page.wait_for_timeout(200)
         # Confirm, then Delete asks first and deletes
         page.click("#t-conf"); page.wait_for_timeout(600)
         filled = page.locator("#t-conf").evaluate("b => b.classList.contains('on')")
@@ -1206,7 +1211,7 @@ def training(browser, url):
         # tapping anywhere closes it and Show tip stays until the first move
         tip = page.inner_text("#tip-t") if page.is_visible("#tipcard") else "(no tip card)"
         card = page.evaluate("(() => { const r = document.querySelector('#tipcard .tc-in').getBoundingClientRect(); return [Math.round(r.bottom), Math.round(r.height)]; })()")
-        card_ok = card[0] > 844 * .8 and card[1] <= 844 * .7 + 1 and "Tap anywhere to close" in page.inner_text("#tipcard")
+        card_ok = card[0] > 844 * .8 and card[1] <= 844 * .8 + 1 and "Tap to close" in page.inner_text("#tipcard")   # v6.4: up to 80%
         page.screenshot(path=str(OUT / "training-tip-phone.png"))
         page.mouse.click(195, 120); page.wait_for_timeout(200)
         card_ok = card_ok and not page.is_visible("#tipcard") and page.is_visible("#tip-b")
@@ -1214,7 +1219,10 @@ def training(browser, url):
         page.evaluate("() => { document.querySelector('#tip-t').textContent = 'A long tip. '.repeat(150); }")
         page.click("#tip-b"); page.wait_for_timeout(200)
         long_h = page.evaluate("(() => { const t = document.querySelector('#tip-t'); return [Math.round(document.querySelector('#tipcard .tc-in').getBoundingClientRect().height), t.scrollHeight > t.clientHeight]; })()")
-        card_ok = card_ok and long_h[0] <= 844 * .7 + 1 and long_h[1]
+        more = page.evaluate("() => [!document.querySelector('#tip-more').hidden, document.querySelector('#tip-t').classList.contains('more')]")
+        page.evaluate("() => { const t = document.querySelector('#tip-t'); t.scrollTop = t.scrollHeight; t.dispatchEvent(new Event('scroll')); }"); page.wait_for_timeout(100)
+        end = page.evaluate("() => [document.querySelector('#tip-more').hidden, document.querySelector('#tip-t').classList.contains('more')]")
+        card_ok = card_ok and long_h[0] <= 844 * .8 + 1 and long_h[1] and more == [True, True] and end == [True, False]   # v6.4: More below, gone at the end
         page.mouse.click(195, 120); page.wait_for_timeout(200)
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200)
         page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)   # Qf8 mate
@@ -1258,6 +1266,10 @@ def daily_tip_and_count(browser, url):
         page.evaluate("localStorage.setItem('pe-howto', '1')")
         page.goto(url + "?p=D7777777"); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1500)
         first_hidden = not page.is_visible("#tipbar") and app(page, "G.chess.fen()") == fen
+        import datetime as _d
+        yr = _d.date.today().year
+        shown_title = page.inner_text("#gt .ht")
+        record(shown_title == "Fri 4 Dec" if yr == 2026 else shown_title == "Fri 4 Dec 2026", name + ": a daily title from this year is shown without its year (v6.4)", shown_title)
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200); page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)
         for _ in range(20):
             if plays: break

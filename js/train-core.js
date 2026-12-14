@@ -28,7 +28,7 @@ export const fromTile = () => !!G.fromRec && G.fromRec === key(G.fen0);
 // A daily position's tip only from the second try (the first try is played without it)
 const isDailyId = id => /^D\d{7}$/.test(id || "");
 const codeNow = () => G.idOf && G.fen0 ? G.idOf(G.fen0) : null;
-export const tipAllowed = () => !(isDailyId(codeNow()) && (G.attempt || 1) < 2);
+export const tipAllowed = () => PE_TEST || !(isDailyId(codeNow()) && (G.attempt || 1) < 2);   // v6.4: admin's Play: from the first try
 // Opening the tip costs 5 +rating for this game and every later game at the position today.
 // Kept in this browser for the day ("pe-tip-open": {day, ids}); signed in, also on the account
 // (results.tip_opened, set by record_try and read back by js/cloud.js syncTries)
@@ -36,7 +36,7 @@ const TIPS = "pe-tip-open";
 const localDay = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 function readTips(){ try { const t = JSON.parse(localStorage.getItem(TIPS) || "null"); if (t && t.day === localDay() && Array.isArray(t.ids)) return t; } catch (e) {} return {day: localDay(), ids: []}; }
 export function markTipOpened(id = codeNow()){
-  if (!id) return;
+  if (!id || PE_TEST) return;   // v6.4: nothing saved from admin's Play
   const t = readTips();
   if (!t.ids.includes(id)) { t.ids.push(id); try { localStorage.setItem(TIPS, JSON.stringify(t)); } catch (e) {} }
 }

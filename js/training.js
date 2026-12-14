@@ -56,7 +56,7 @@ export function refreshRecommended(then){
 /* ---------- tips ---------- */
 const BULB = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>';
 export async function fetchTip(){
-  G.tip = null; updateTip();
+  G.tip = PE_TEST ? (G.testTip || null) : null; updateTip();   // v6.4: admin's Play shows the tip as typed there (js/testmode.js)
   if (PE_TEST || !G.fen0 || typeof fetch === "undefined") return;
   const fen = G.fen0, ver = G.ver, id = G.idOf ? G.idOf(fen) : null;
   try {
@@ -89,7 +89,11 @@ export function initTraining(){
     card.querySelector(".tc-ic").innerHTML = BULB;
     // v5.10: the tip opens in a card near the bottom of the screen; tapping anywhere closes it
     const close = () => { if (card.hidden) return; card.hidden = true; b.focus({preventScroll: true}); };
-    b.addEventListener("click", () => { markTipOpened(); $("#tip-t").scrollTop = 0; card.hidden = false; card.focus({preventScroll: true}); });   // v6.2: 5 off the +rating today
+    b.addEventListener("click", () => { markTipOpened(); $("#tip-t").scrollTop = 0; card.hidden = false; moreBelow(); card.focus({preventScroll: true}); });   // v6.2: 5 off the +rating today
+    // v6.4: "More below" and the fade while there is more of the tip under the card's edge
+    const moreBelow = () => { const t = $("#tip-t"), more = t.scrollHeight - t.clientHeight - t.scrollTop > 4; t.classList.toggle("more", more); $("#tip-more").hidden = !more; };
+    $("#tip-t").addEventListener("scroll", moreBelow, {passive: true});
+    addEventListener("resize", () => { if (!card.hidden) moreBelow(); });
     card.tabIndex = -1;
     card.addEventListener("click", close);
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { e.stopPropagation(); close(); } }, true);

@@ -18,7 +18,7 @@
     images, chess.js, the tip format, and Stockfish only when it's asked to work something out
     (js/adminpage.js has the details).
 -->
-<html lang="en-GB">
+<html lang="en-GB" class="pe-admin">   <!-- the sand admin colours (style.css, v6.4) -->
 <head>
 <meta charset="utf-8">
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance from Settings -->
@@ -27,13 +27,10 @@
 <title>Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=6.3">
+<link rel="stylesheet" href="style.css?v=6.4">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
-/* v6.2: a sand background (warm near-black in dark mode), so it's obvious this is admin */
-:root{--bg:#F2ECE1}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}}
-:root[data-theme="dark"]{--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}
+/* v6.2: the sand background is html.pe-admin in style.css (from v6.4, so the game opened from here has it too) */
 .adm-tag{flex:none;font:700 .68rem/1 Inter,system-ui,sans-serif;letter-spacing:.1em;color:var(--onaccent);background:var(--accent);border-radius:6px;padding:5px 8px}
 .ad-hl{display:flex;align-items:center;gap:10px;min-width:0}
 .ad{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 32px);box-sizing:border-box}
@@ -190,12 +187,15 @@
 .tcheck{margin:-4px 0 0;font:600 .8rem/1.35 Inter,system-ui,sans-serif;color:var(--green)}
 .tcheck.bad{color:var(--err)}
 .tlab{font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
-.tprev{display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
-.tprev .tc-head{display:flex;align-items:center;gap:10px}
-.tprev .tc-ic{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
-.tprev .tc-ic svg{width:20px;height:20px}
-.tprev h3{margin:0;font:800 1.15rem Inter,system-ui,sans-serif}
-.tprev .tbody{font:500 1.05rem/1.5 Inter,system-ui,sans-serif}
+/* v6.4: the same size as the game's tip card on this screen (style.css #tipcard .tc-in), its text scrolling inside */
+.tprev{box-sizing:border-box;align-self:center;width:min(calc(100% + 30px),calc(var(--sq) * 8 + 32px));margin-inline:-15px !important;max-height:80vh;max-height:80dvh;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+.tprev .tc-head{display:flex;align-items:center;gap:12px;flex:none}
+.tprev .tc-close{margin-left:auto;align-self:flex-start;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
+.tprev .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
+.tprev .tc-ic svg{width:24px;height:24px}
+.tprev h3{margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif}
+.tprev .tbody{min-height:0;overflow-y:auto;overscroll-behavior:contain;font:500 1.1rem/1.5 Inter,system-ui,sans-serif}
+.tprev .tbody.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
 .tprev .empty{color:var(--muted);font-size:.9rem}
 /* the engine rating */
 .big{display:flex;align-items:baseline;gap:8px}
@@ -232,8 +232,6 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 .save .btn2.main{flex:1}
 /* Play and Solution: the game over the page */
 #game-o{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--bg)}
-#game-o .gbar{flex:none;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 8px;background:var(--panel);border-bottom:1px solid var(--line);font-weight:600;font-size:.9rem}
-#game-o .gbar span{flex:1;min-width:0;color:var(--muted)}
 #game-o iframe{flex:1;width:100%;border:0;display:block}
 [hidden]{display:none!important}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -242,12 +240,12 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/pieces.js": "./js/pieces.js?v=6.3",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.3",
-    "./js/dom.js": "./js/dom.js?v=6.3",
-    "./js/engine.js": "./js/engine.js?v=6.3",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.3",
-    "./js/kinds.js": "./js/kinds.js?v=6.3"
+    "./js/pieces.js": "./js/pieces.js?v=6.4",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.4",
+    "./js/dom.js": "./js/dom.js?v=6.4",
+    "./js/engine.js": "./js/engine.js?v=6.4",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.4",
+    "./js/kinds.js": "./js/kinds.js?v=6.4"
   }
 }
 </script>
@@ -288,11 +286,9 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 </main>
 
 <!-- Play and Solution: the real game in test mode, loaded the first time it's needed -->
-<div id="game-o" hidden role="dialog" aria-modal="true" aria-label="Test the position">
-  <div class="gbar"><span id="game-s">Testing: nothing is saved</span><button class="btn2" type="button" id="game-x">Back to the position</button></div>
-</div>
+<div id="game-o" hidden role="dialog" aria-modal="true" aria-label="Test the position (nothing is saved)"></div>   <!-- v6.4: no bar; the game's back arrow closes it -->
 
-<script src="chess.js?v=6.3"></script>
-<script type="module" src="./js/adminpage.js?v=6.3"></script>
+<script src="chess.js?v=6.4"></script>
+<script type="module" src="./js/adminpage.js?v=6.4"></script>
 </body>
 </html>
