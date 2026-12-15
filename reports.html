@@ -20,7 +20,7 @@
 <title>My games · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=6.4">
+<link rel="stylesheet" href="style.css?v=6.5">
 <style>
 /* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
 .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
@@ -86,11 +86,12 @@
 .bd i.hl.r-inacc::after{background:rgba(166,124,0,.5)}.bd i.hl.r-mist::after{background:rgba(200,98,26,.55)}.bd i.hl.r-blun::after{background:rgba(192,58,54,.55)}
 .bd img{position:absolute;inset:4%;width:92%;height:92%;z-index:1}
 .bd .c{position:absolute;font:700 9px Inter,system-ui,sans-serif;z-index:1}
-.ctr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px}
+.ctr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px;min-height:28px}   /* v6.5: the row keeps its height, so the moves and buttons never move */
 .ctr .cnt{font:700 .95rem Inter,system-ui,sans-serif}
 .ctr .cnt small{font-weight:500;color:var(--muted);font-size:.95rem}
-.ctr .ev{font:700 .8rem Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
-.ctr .ev:empty{display:none}
+.ctr .ev{box-sizing:border-box;height:28px;display:inline-flex;align-items:center;white-space:nowrap;font:700 .8rem/1 Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 10px}
+.ctr .ev:empty{visibility:hidden}   /* v6.5: hidden, not removed (display:none made the buttons jump when "Mate in …" came and went) */
+.ctr .cnt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mv{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;font:500 .88rem Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px 4px;align-items:center;margin-bottom:12px;scrollbar-width:none}   /* v5.12: less padding around the taller moves */
 .mv::-webkit-scrollbar{display:none}
 .mv b{color:var(--muted);font-weight:500;margin-left:6px;align-self:center}
@@ -243,7 +244,7 @@
   </section>
 </main>
 
-<script src="chess.js?v=6.4"></script>
-<script type="module" src="./js/reports.js?v=6.4"></script>
+<script src="chess.js?v=6.5"></script>
+<script type="module" src="./js/reports.js?v=6.5"></script>
 </body>
 </html>

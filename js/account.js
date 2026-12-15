@@ -71,7 +71,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); } catch (e) {} profDirty = false; profFetched = false; }
+function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); } catch (e) {} profDirty = false; profFetched = false; }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -173,6 +173,9 @@ export async function rest(path, {method = "GET", body, prefer} = {}){
 /* ---------- first name ---------- */
 const NAME = "pe-name", ASKED = "pe-name-asked";
 const ADMIN = "pe-admin";   // "1" when the account is an admin (from v3.12): shows the Admin page link
+const ATYPE = "pe-acct-type";   // the account type, free, pro or admin (v6.5: Show archive in My endgames)
+// Pro or admin (v6.5), as last fetched from the profile
+export const proOrAdmin = () => !!load() && ["pro", "admin"].includes(getLocal(ATYPE));
 const getLocal = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
 const setLocal = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
 const firstName = () => getLocal(NAME);
@@ -187,6 +190,7 @@ async function fetchName(){
     const r = (rows && rows[0]) || {};
     setLocal(NAME, r.first_name || "");
     setLocal(ADMIN, r.account_type === "admin" ? "1" : "");
+    setLocal(ATYPE, r.account_type || "");
     setLocal(PNAME, r.player_name || ""); setLocal(AVATAR, r.avatar || "");   // v4.24
     profFetched = true;
   } catch (e) {}
@@ -510,6 +514,7 @@ setTimeout(fromDeleteLink, 0);   // once every file has loaded (it opens Setting
   try {
     const rows = await rest("profiles?select=account_type");
     setLocal(ADMIN, rows && rows[0] && rows[0].account_type === "admin" ? "1" : "");
+    setLocal(ATYPE, (rows && rows[0] && rows[0].account_type) || "");
     show();
   } catch (e) {}
 })();   // in case the link opens in a tab that already has the page

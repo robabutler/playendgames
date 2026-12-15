@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=6.4" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=6.5" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -61,7 +61,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=6.4">
+<link rel="stylesheet" href="style.css?v=6.5">
 </head>
 
 <body>
@@ -209,6 +209,9 @@
     <h2 id="pick-t" class="hd"><span class="ht">My endgames</span></h2>
     <p class="pk-sub" id="pick-sub">Tap the board to play… tap the heart to remove</p>   <!-- or, with no favourites yet, how to add one (js/controls.js) -->
     <div id="pick-grid"></div>   <!-- filled in by js/controls.js: Set up a position, then your favourites -->
+    <!-- v6.5: Pro and admin only, the favourites they've removed (js/controls.js fillArchive) -->
+    <button type="button" class="pk-arch-b" id="pick-arch-b" aria-expanded="false" aria-controls="pick-arch" hidden>Show archive</button>
+    <section class="pk-arch" id="pick-arch" aria-labelledby="pick-arch-t" hidden><h3 id="pick-arch-t">Archive</h3><p class="pk-sub">Favourites you’ve removed. Tap the heart to bring one back.</p><div id="pick-arch-grid"></div></section>
   </div>
   <!-- v5.15: after a tile's heart is tapped, "Removed from My endgames" with Undo, for 5 seconds -->
   <div class="pick-undo" id="pick-undo" role="status" aria-live="polite"><span id="pick-undo-t"></span><button type="button" id="pick-undo-b">Undo</button></div>
@@ -235,20 +238,52 @@
   </button>
   <div class="card">
     <h2 id="ed-t" class="hd"><span class="ht">Set up a position</span></h2>
-    <p class="ed-sub">All positions are white to move.</p>
-    <!-- From v3.8: positions players set up may be picked as a daily position (see the privacy policy) -->
-    <p class="ed-note">Positions you set up and favourite may be chosen as a daily endgame, shown as “Set up by” your first name.</p>
-    <p id="ed-msg" aria-live="polite">Tap a piece below, then tap squares to place it.</p>
+    <p class="ed-sub">All positions are white to move. White and Black will be swapped for positions loaded with black to play.</p>
+    <!-- v6.5 (design D): Paste FEN at the top. Pasting loads it straight away; Load (or Enter) loads what's typed. -->
+    <div class="ed-fenrow">
+      <label for="ed-fen">Paste FEN:</label>
+      <input id="ed-fen" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="go" placeholder="e.g. 4k3/8/8/8/8/8/8/R3K3">
+      <button class="btn" id="ed-load" type="button">Load</button>
+    </div>
     <div id="ed-board" role="grid" aria-label="Board editor"></div>
     <div class="ed-tray" id="ed-tray" aria-label="Pieces"></div>
-    <button class="st-btn st-play" id="ed-play" type="button">Play</button>
-    <!-- The FEN box is editable. Paste a FEN (or type one and tap Load FEN) to put
-         that position on the board above; it always shows the board's current FEN otherwise. -->
-    <label class="ed-lbl" for="ed-fen">Paste a FEN to set up the board</label>
-    <div class="ed-row">
-      <input id="ed-fen" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="go" aria-label="FEN: paste one to set up the board">
-      <button class="btn" id="ed-load" type="button">Load FEN</button>
-      <button class="btn" id="ed-copy" type="button">Copy FEN</button>
+    <!-- v6.5: one thin line for hints and mistakes, only when there's something to say -->
+    <p id="ed-msg" aria-live="polite" hidden></p>
+    <!-- v6.5: the title and tip, kept with the position when you tap the heart (js/edtip.js) -->
+    <section class="ed-box" aria-labelledby="ed-title-l">
+      <label class="ed-hd" id="ed-title-l" for="ed-title">Title</label>
+      <input id="ed-title" maxlength="30" placeholder="Blank: made from the pieces" autocomplete="off">
+      <span class="ed-n" id="ed-title-n">0 of 30 characters</span>
+    </section>
+    <section class="ed-box" aria-labelledby="ed-tip-h">
+      <div class="ed-hr"><h3 class="ed-hd" id="ed-tip-h">Tip</h3><span>Shown before the first move</span></div>
+      <div class="tbar" role="toolbar" aria-label="Add to the tip">
+        <button type="button" class="b" data-ins="bold" aria-label="Bold" title="Bold: **words**">B</button>
+        <button type="button" data-ins="board" title="A board with this position’s pieces: [board: current]"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Board</button>
+        <button type="button" data-ins="arrow" title="An arrow"><i style="width:14px;height:4px;border-radius:2px;background:#2F7D4F"></i>Arrow</button>
+        <button type="button" data-ins="dotted" title="A dotted arrow"><i style="width:14px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#E08A00 0 3px,transparent 3px 6px)"></i>Dotted</button>
+        <button type="button" data-ins="square" title="A shaded area"><i style="width:12px;height:12px;box-sizing:border-box;border:1.5px solid #2F6FD6;background:rgba(47,111,214,.18);border-radius:4px"></i>Area</button>
+      </div>
+      <label class="sr-only" for="ed-tip">Tip text</label>
+      <div class="tbox"><div class="tgut" id="ed-tip-g" aria-hidden="true"></div><div class="tw"><div class="tmir" id="ed-tip-m" aria-hidden="true"></div><textarea id="ed-tip" rows="3" maxlength="1000" spellcheck="true" placeholder="Optional: shown behind Show tip, before the first move"></textarea></div></div>
+      <span class="ed-n" id="ed-tip-n">0 of 1000 characters</span>
+      <p class="tcheck" id="ed-tip-c" aria-live="polite"></p>
+      <div class="ed-hd">Live preview</div>
+      <div class="tprev"><div class="tc-head"><span class="tc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg></span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="ed-tip-p"></div><p class="tc-more" id="ed-tip-more" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
+    </section>
+    <!-- v6.5: Play, and the heart (add to favourites): an outline, filled once it's a favourite, greyed out until the position can be played -->
+    <div class="ed-act">
+      <button class="st-btn st-play" id="ed-play" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button>
+      <button class="ed-fav" id="ed-fav" type="button" aria-pressed="false" aria-label="Add to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
+    </div>
+    <p class="ed-favmsg" id="ed-favmsg" role="status" hidden></p>
+  </div>
+  <!-- v6.5: the first time the heart is tapped, a one-off note that favourites may become daily endgames -->
+  <div class="ed-dnote" id="ed-note" role="dialog" aria-modal="true" aria-labelledby="ed-note-h" hidden>
+    <div class="ed-dnote-in">
+      <h3 id="ed-note-h">Your favourites may become daily endgames</h3>
+      <p>Positions you set up and favourite may be chosen as a daily endgame for everyone, shown as “Set up by” your first name.</p>
+      <button class="st-btn st-play" id="ed-note-ok" type="button">OK</button>
     </div>
   </div>
 </div>
@@ -580,7 +615,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=6.4"></script>
+<script src="chess.js?v=6.5"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -589,7 +624,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "6.4" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "6.5" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -608,42 +643,43 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=6.4",
-    "./js/app.js": "./js/app.js?v=6.4",
-    "./js/dom.js": "./js/dom.js?v=6.4",
-    "./js/pieces.js": "./js/pieces.js?v=6.4",
-    "./js/positions.js": "./js/positions.js?v=6.4",
-    "./js/state.js": "./js/state.js?v=6.4",
-    "./js/screen.js": "./js/screen.js?v=6.4",
-    "./js/clock.js": "./js/clock.js?v=6.4",
-    "./js/moves.js": "./js/moves.js?v=6.4",
-    "./js/engine.js": "./js/engine.js?v=6.4",
-    "./js/analysis.js": "./js/analysis.js?v=6.4",
-    "./js/results.js": "./js/results.js?v=6.4",
-    "./js/storage.js": "./js/storage.js?v=6.4",
-    "./js/controls.js": "./js/controls.js?v=6.4",
-    "./js/startup.js": "./js/startup.js?v=6.4",
-    "./js/account.js": "./js/account.js?v=6.4",
-    "./js/cloud.js": "./js/cloud.js?v=6.4",
-    "./js/favourites.js": "./js/favourites.js?v=6.4",
-    "./js/testmode.js": "./js/testmode.js?v=6.4",
-    "./js/haptics.js": "./js/haptics.js?v=6.4",
-    "./js/shared.js": "./js/shared.js?v=6.4",
-    "./js/level.js": "./js/level.js?v=6.4",
-    "./js/gamelog.js": "./js/gamelog.js?v=6.4",
-    "./js/keymoments.js": "./js/keymoments.js?v=6.4",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.4",
-    "./js/par.js": "./js/par.js?v=6.4",
-    "./js/records.js": "./js/records.js?v=6.4",
-    "./js/training.js": "./js/training.js?v=6.4",
-    "./js/gametitle.js": "./js/gametitle.js?v=6.4",
-    "./js/kinds.js": "./js/kinds.js?v=6.4",
-    "./js/train-core.js": "./js/train-core.js?v=6.4",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.4",
-    "./js/origin.js": "./js/origin.js?v=6.4"
+    "./js/today.js": "./js/today.js?v=6.5",
+    "./js/app.js": "./js/app.js?v=6.5",
+    "./js/dom.js": "./js/dom.js?v=6.5",
+    "./js/pieces.js": "./js/pieces.js?v=6.5",
+    "./js/positions.js": "./js/positions.js?v=6.5",
+    "./js/state.js": "./js/state.js?v=6.5",
+    "./js/screen.js": "./js/screen.js?v=6.5",
+    "./js/clock.js": "./js/clock.js?v=6.5",
+    "./js/moves.js": "./js/moves.js?v=6.5",
+    "./js/engine.js": "./js/engine.js?v=6.5",
+    "./js/analysis.js": "./js/analysis.js?v=6.5",
+    "./js/results.js": "./js/results.js?v=6.5",
+    "./js/storage.js": "./js/storage.js?v=6.5",
+    "./js/controls.js": "./js/controls.js?v=6.5",
+    "./js/startup.js": "./js/startup.js?v=6.5",
+    "./js/account.js": "./js/account.js?v=6.5",
+    "./js/cloud.js": "./js/cloud.js?v=6.5",
+    "./js/favourites.js": "./js/favourites.js?v=6.5",
+    "./js/testmode.js": "./js/testmode.js?v=6.5",
+    "./js/haptics.js": "./js/haptics.js?v=6.5",
+    "./js/shared.js": "./js/shared.js?v=6.5",
+    "./js/level.js": "./js/level.js?v=6.5",
+    "./js/gamelog.js": "./js/gamelog.js?v=6.5",
+    "./js/keymoments.js": "./js/keymoments.js?v=6.5",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.5",
+    "./js/par.js": "./js/par.js?v=6.5",
+    "./js/records.js": "./js/records.js?v=6.5",
+    "./js/training.js": "./js/training.js?v=6.5",
+    "./js/gametitle.js": "./js/gametitle.js?v=6.5",
+    "./js/kinds.js": "./js/kinds.js?v=6.5",
+    "./js/train-core.js": "./js/train-core.js?v=6.5",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.5",
+    "./js/edtip.js": "./js/edtip.js?v=6.5",
+    "./js/origin.js": "./js/origin.js?v=6.5"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=6.4"></script>
+<script type="module" src="./js/main.js?v=6.5"></script>
 </body>
 </html>
