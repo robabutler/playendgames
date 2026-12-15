@@ -16,7 +16,11 @@
 <title>Privacy policy · playendgames+</title>
 <meta name="description" content="How playendgames+ uses and protects your information, in plain English.">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" id="touch-icon" href="apple-touch-icon.png">
+<!-- v6.7: the Home Screen icon says where it came from. The test copy (uat.playendgames.com or a
+     .pages.dev preview) uses one labelled "UAT";
+     the same files go live unchanged. -->
+<script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);if(uat)document.getElementById('touch-icon').href='apple-touch-icon-uat.png';}catch(e){}</script>
 <meta name="theme-color" content="#24507A">
 <style>
 /* Inter, from the site's fonts/ folder (same files as the main page) */

@@ -265,14 +265,15 @@ export function shareText(){
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
   /* Standard share text (v5.15, the default; Settings → Share text): a challenge, your ➕rating
-     (left out after a loss, and when there isn't one) and the link to the position:
-       Can you win this playendgames+ position?
+     (left out after a loss, and when there isn't one) and the full link to the position, with
+     https:// so every app makes it tappable (v6.7):
+       Can you win this position?
        My ➕rating 86 ❗
-       playendgames.com/?p=D2527276
+       https://playendgames.com/?p=D2527276
      Comprehensive is the full text below, as before. */
   if (shareStyle() !== "full") {
     const lost = G.timeUp || (c.in_checkmate() && c.turn() === me);
-    return ["Can you win this playendgames+ position?", lost || pr === null ? "" : "My ➕rating " + pr + flag, shareLink()].filter(Boolean).join(NL);
+    return ["Can you win this position?", lost || pr === null ? "" : "My ➕rating " + pr + flag, "https://" + shareLink()].filter(Boolean).join(NL);
   }
   return [
     shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)

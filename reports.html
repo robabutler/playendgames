@@ -19,8 +19,12 @@
 <meta name="robots" content="noindex, nofollow">
 <title>My games · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=6.6">
+<link rel="apple-touch-icon" id="touch-icon" href="apple-touch-icon.png">
+<!-- v6.7: the Home Screen icon says where it came from. The test copy (uat.playendgames.com or a
+     .pages.dev preview) uses one labelled "UAT";
+     the same files go live unchanged. -->
+<script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);if(uat)document.getElementById('touch-icon').href='apple-touch-icon-uat.png';}catch(e){}</script>
+<link rel="stylesheet" href="style.css?v=6.7">
 <style>
 /* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
 .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
@@ -209,7 +213,7 @@
   <section id="drill-v" aria-labelledby="dr-t" hidden>
     <div class="rp-top">
       <h2 class="gh" id="dr-t"><span class="dk" aria-hidden="true"></span><span class="ht"></span></h2>
-      <span class="tr"><button class="gear" type="button" id="dr-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg></button></span>
+      <span class="tr"><button class="gear" type="button" id="dr-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></span>
     </div>
     <p class="rp-sub dr-sub" id="dr-sub"></p>
     <div id="dr-body"></div>
@@ -223,7 +227,7 @@
       <!-- Favourite (v5.6): adds this position to My endgames, as the heart on the result screen -->
       <button class="gear fav" type="button" id="g-fav" aria-label="Add to favourites" aria-pressed="false" title="Add to favourites"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
       <p class="favmsg" id="g-favmsg" role="status" aria-live="polite" hidden></p>
-      <button class="gear" type="button" id="g-back" aria-label="Back to My games" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <button class="gear" type="button" id="g-back" aria-label="Back to My games" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       </span>
     </div>
     <div class="gi" id="g-info"></div>
@@ -244,7 +248,7 @@
   </section>
 </main>
 
-<script src="chess.js?v=6.6"></script>
-<script type="module" src="./js/reports.js?v=6.6"></script>
+<script src="chess.js?v=6.7"></script>
+<script type="module" src="./js/reports.js?v=6.7"></script>
 </body>
 </html>
