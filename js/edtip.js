@@ -3,6 +3,9 @@
    B / Board / Arrow / Dotted / Area buttons, the box with line numbers (a line with a mistake in red),
    the character count, the check line and the live preview of the game's tip card.
    The tip's format is js/tipfmt.js. fen() gives the position being set up, for [board: current].
+   From v6.6, as on admin.html: tap squares on a board in the preview (two for an arrow, one or two for
+   an area), then Arrow, Dotted or Area adds the code after that board's lines; and "How to write a
+   richer tip" under it (index.html). The preview is the game's tip card at its size on this screen.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
@@ -10,7 +13,7 @@ import { tipHtml, tipCheck } from "./tipfmt.js";
 
 export const TIP_MAX = 1000;   // positions.tip's limit, as on admin.html
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
-let fen = () => "";
+let fen = () => "", changed = () => {};
 
 // Redraw the count, the check, the line numbers and the preview
 export function tipDraw(){
@@ -21,8 +24,11 @@ export function tipDraw(){
   $("#ed-tip-c").classList.toggle("bad", !c.ok);
   $("#ed-tip-p").innerHTML = v.trim() ? tipHtml(v, fen()) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
   lines(c.lines || []);
+  showPicks();
   more();
+  changed();
 }
+export function clearPicks(){ picks = []; }
 // Is the tip fine to save? {ok, text}
 export function tipOk(){
   const v = ($("#ed-tip") || {}).value || "";
@@ -66,12 +72,62 @@ function insert(kind){
   t.focus();
   tipDraw();
 }
+/* Tap squares on the preview's boards (v6.6, as on admin.html v6.3) */
+let picks = [];   // squares tapped, in order: {board: which board in the preview (0 = the first), sq}
+function showPicks(){
+  const boards = document.querySelectorAll("#ed-tip-p .tf-b svg");
+  boards.forEach((svg, bi) => {
+    svg.querySelectorAll(".pick").forEach(x => x.remove());
+    for (const p of picks.filter(p => p.board === bi)) {
+      const r = svg.querySelector(`rect[data-sq="${p.sq}"]`); if (!r) continue;
+      const h = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      h.setAttribute("class", "pick"); for (const a of ["x", "y", "width", "height"]) h.setAttribute(a, r.getAttribute(a));
+      svg.insertBefore(h, r.nextSibling);
+    }
+  });
+  const hint = $("#ed-tip-pick");
+  if (hint) hint.hidden = !boards.length;
+}
+function pickSquare(svg, sq){
+  const board = [...document.querySelectorAll("#ed-tip-p .tf-b svg")].indexOf(svg);
+  if (picks.length && picks[0].board !== board) picks = [];
+  const i = picks.findIndex(p => p.sq === sq);
+  if (i >= 0) picks.splice(i, 1);
+  else { picks.push({board, sq}); if (picks.length > 2) picks.shift(); }
+  showPicks();
+}
+// Add the code for the picked squares after the lines of their board (before the next [board: …])
+function addPicked(kind){
+  const t = $("#ed-tip"), sqs = picks.map(p => p.sq), hint = $("#ed-tip-pick");
+  if (kind !== "square" && sqs.length < 2) { hint.textContent = "Tap a second square for the arrow."; return; }
+  const code = kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
+  const ls = t.value.split("\n"), boardsAt = ls.map((l, i) => /^\s*\[board\s*:/i.test(l) ? i : -1).filter(i => i >= 0);
+  const next = boardsAt[picks[0].board + 1];
+  let at = next === undefined ? ls.length : next;
+  while (at > 0 && !ls[at - 1].trim() && next !== undefined) at--;   // before the blank lines ahead of the next board
+  ls.splice(at, 0, code + " ");
+  if (ls.join("\n").length > TIP_MAX) return;
+  t.value = ls.join("\n").replace(/^\n/, "");
+  picks = [];
+  hint.textContent = "Added " + code + ". Type its line for the key after it.";
+  tipDraw();
+  const pos = t.value.split("\n").slice(0, at + 1).join("\n").length;
+  t.focus({preventScroll: true}); t.setSelectionRange(pos, pos);
+  setTimeout(() => { hint.textContent = "Tap two squares on the board above (one for an area), then Arrow, Dotted or Area."; }, 4000);
+}
 
-export function initTipBox(getFen){
+export function initTipBox(getFen, onChange){
   fen = getFen;
+  if (onChange) changed = onChange;
   $("#ed-tip").addEventListener("input", tipDraw);
   document.querySelector("#edit .tbar").addEventListener("click", e => {
-    const b = e.target.closest("button[data-ins]"); if (b) insert(b.dataset.ins);
+    const b = e.target.closest("button[data-ins]"); if (!b) return;
+    const k = b.dataset.ins;
+    if (picks.length && k !== "bold" && k !== "board") addPicked(k); else insert(k);
+  });
+  $("#ed-tip-p").addEventListener("click", e => {
+    const r = e.target.closest("rect[data-sq]");
+    if (r) pickSquare(r.ownerSVGElement, r.dataset.sq);
   });
   $("#ed-tip-p").addEventListener("scroll", more);
   addEventListener("resize", () => { if ($("#edit").classList.contains("show")) tipDraw(); });

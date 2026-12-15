@@ -642,7 +642,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 /* --- Board editor: tap a piece in the tray, then tap squares --- */
 #edit{position:fixed;inset:0;z-index:66;display:none;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 64px),9vh) 14px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 #edit.show{display:flex}
-#edit .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
+#edit .ab-x{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
 /* v6.5 (design D): one screen wide, scrolling down to the Title and Tip boxes, Play and the heart
    (before v6.5 the board and tray shrank on short screens so Play stayed on screen) */
 #edit .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -692,13 +692,15 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #edit .tmir,#edit .tw textarea{box-sizing:border-box;width:100%;margin:0;padding:10px 12px;border:0;font:500 16px/1.45 Inter,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 #edit .tmir{position:absolute;inset:0;color:transparent;pointer-events:none}
 #edit .tmir div.bad{background:color-mix(in srgb,var(--err) 16%,transparent);border-radius:3px}
-#edit .tw textarea{position:relative;display:block;min-height:0;background:transparent;color:var(--ink);border-radius:0;resize:none;overflow:hidden}
+#edit .tw textarea{position:relative;display:block;min-height:150px;background:transparent;color:var(--ink);border-radius:0;resize:none;overflow:hidden}
 #edit .tw textarea:focus{outline:none}
 #edit .tcheck{margin:-4px 0 0;font:600 .8rem/1.35 Inter,system-ui,sans-serif;color:var(--green)}
 #edit .tcheck:empty{display:none}
 #edit .tcheck.bad{color:var(--err)}
 /* the live preview: the game's tip card (style.css #tipcard .tc-in), reaching past the box's padding */
-#edit .tprev{box-sizing:border-box;align-self:center;width:calc(100% + 24px);margin:0 -12px;max-height:80vh;max-height:80dvh;display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+/* v6.6: the same size as the game's tip card on this screen (style.css #tipcard .tc-in): its width, and fixed at
+   its full height (80% of the screen), the text scrolling inside it */
+#edit .tprev{box-sizing:border-box;align-self:center;flex:none;width:min(calc(100vw - 32px),calc(var(--sq) * 8 + 32px));height:80vh;height:80dvh;display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
 #edit .tprev .tc-head{display:flex;align-items:center;gap:12px;flex:none}
 #edit .tprev .tc-close{margin-left:auto;align-self:flex-start;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
 #edit .tprev .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
@@ -793,3 +795,33 @@ html[data-flipin] body{transform:perspective(1400px) rotateY(90deg)}
 #pick-arch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 .pk.arch .mb{opacity:.8}
 .pk-none{margin:0;color:var(--muted);font-size:.9rem}
+/* v6.6: My endgames filters (level, category), Share top left of a tile and the level badge at the bottom */
+.pk-filt{align-self:stretch;display:flex;gap:10px;margin:-6px 0 14px}
+.pk-filt[hidden]{display:none}
+.pk-filt label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;text-align:left;font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pk-filt select{box-sizing:border-box;width:100%;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:500 16px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
+#pf-none{align-self:stretch;margin:14px 0 0;text-align:left}
+#pf-none[hidden]{display:none}
+.pk .fx.sh{margin:-2px 0 -2px -2px}
+.pk .pk-bot{display:flex;margin-top:auto}
+.pk .pk-bot:empty{display:none}
+/* v6.6 (Set up a position): tap squares on the preview's boards (as admin.html), Save, "How to write a richer tip" */
+#ed-tip-p svg image,#ed-tip-p svg line,#ed-tip-p .tf-co,#ed-tip-p svg rect:not([data-sq]){pointer-events:none}
+#ed-tip-p svg rect[data-sq]{cursor:pointer}
+#ed-tip-p svg .pick{fill:rgba(255,193,7,.55);stroke:#B98900;stroke-width:.05;pointer-events:none}
+#ed-tip-pick[hidden]{display:none}
+#edit .ed-save{align-self:stretch;width:auto;height:44px;margin-top:-2px}
+#edit .ed-save[hidden]{display:none}
+#edit .ed-save:disabled{opacity:.45;cursor:default}
+#edit details.more{font-size:.85rem;text-align:left}
+#edit details.more summary{cursor:pointer;font-weight:600;color:var(--accent);padding:4px 0}
+#edit details.more dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}
+#edit details.more dt{color:var(--muted);font-weight:600}
+#edit details.more dd{margin:0;overflow-wrap:anywhere}
+#edit details.more .cols-h{margin:12px 0 6px;font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#edit details.more .cols{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#edit details.more .cols li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#edit details.more .cols i{flex:none;width:22px;height:6px;border-radius:3px}
+#edit details.more .cols.ex li{gap:6px}
+#edit details.more code{font-size:.8rem;padding:1px 5px;border-radius:5px;background:var(--bg);overflow-wrap:anywhere}
+.ed-dnote-in .st-alt{align-self:stretch;width:auto}

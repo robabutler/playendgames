@@ -449,7 +449,7 @@ def position_card(browser, url):
         # v5.15 (board 14): the heart top right of each favourite's tile, the kind before the title (a
         # person for positions set up by a player), and the progress ring with "Played 6 · won 67%"
         tiles = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", """els => els.map(e => {
-            const fx = e.querySelector('.pk-top .fx'), r = e.getBoundingClientRect(), h = fx && fx.getBoundingClientRect();
+            const fx = e.querySelector('.pk-top .fx[data-unfav]'), r = e.getBoundingClientRect(), h = fx && fx.getBoundingClientRect();
             return [e.dataset.id, !!fx && r.right - h.right < 16 && h.top - r.top < 16, !!e.querySelector('.nm .ki svg[aria-label="Set up by a player"]'),
                     !e.querySelector('.nm .fh') && !e.querySelector('.tm.by'), e.querySelector('.tm.st') ? e.querySelector('.tm.st').innerText.trim() : '',
                     !!e.querySelector('.tm.st .prog'), getComputedStyle(fx, '::before').inset]; })""")
@@ -459,7 +459,7 @@ def position_card(browser, url):
                and [t[4] for t in tiles] == ["Played 6 · won 67%", "Played 1 · won 0%", "Not played yet"],
                "my endgames: heart top right, a person before your own positions' titles, progress and played/won under (v5.15)", f"{sub!r} {tiles}")
         n0 = len(sent)
-        page.click('#pick-grid .pk[data-id="U1234568"] .fx'); page.wait_for_timeout(700)
+        page.click('#pick-grid .pk[data-id="U1234568"] .fx[data-unfav]'); page.wait_for_timeout(700)
         gone = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 0 and page.is_visible("#pick")
         bar = page.evaluate("document.querySelector('#pick-undo').classList.contains('show')") and page.inner_text("#pick-undo-t") == "Removed from My endgames" and page.is_visible("#pick-undo-b")
         page.screenshot(path=str(OUT / "my-endgames-removed-phone.png"))
@@ -1688,6 +1688,114 @@ def v65_checks(browser, url):
     page.close()
 
 
+# v6.6: My endgames filters (level, category), Share top left and the level badge at the bottom of a
+# tile, the pencil opening Set up a position (Save), the back arrow scrolling with the page, the tip
+# preview at the tip card's size, tapping squares in the preview, "How to write a richer tip", and the
+# choice when the heart finds a position someone else saved.
+def v66_checks(browser, url):
+    import json
+    name = "v6.6"
+    page = open_page(browser, url, 390, 844)
+    sent = []
+    favs = [{"position_id": "U1234567", "created_at": "2026-12-01T10:00:00Z", "removed_at": None,
+             "positions": {"id": "U1234567", "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1", "title": "Rook mate", "is_mine": True, "difficulty": "beginner",
+                           "created_at": "2026-12-01T10:00:00Z", "endgame_category": "rook"}},
+            {"position_id": "U2345678", "created_at": "2026-12-02T10:00:00Z", "removed_at": None,
+             "positions": {"id": "U2345678", "fen": "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", "title": "Pawn ending", "is_mine": False, "difficulty": "master",
+                           "created_at": "2026-12-02T10:00:00Z", "endgame_category": "pawn"}}]
+    def supabase(route):
+        u, m = route.request.url, route.request.method
+        if "/rest/v1/favourites" in u:
+            if m == "DELETE": sent.append(("favourites DELETE", u.rsplit("=", 1)[1]))
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(favs) if m == "GET" else "[]")
+        elif "/rest/v1/profiles" in u:
+            route.fulfill(status=200, content_type="application/json", body='[{"account_type":"free","first_name":"Rob"}]')
+        elif "/rest/v1/rpc/favourite_position" in u:
+            sent.append(("favourite_position", route.request.post_data or ""))
+            if not any(f["position_id"] == "U9999999" for f in favs):
+                favs.insert(0, {"position_id": "U9999999", "created_at": "2026-12-15T07:00:00Z", "removed_at": None,
+                                "positions": {"id": "U9999999", "fen": "7k/8/8/8/8/8/8/1R2K3 w - - 0 1", "title": "Someone's rook", "is_mine": False,
+                                              "difficulty": None, "created_at": "2026-12-10T07:00:00Z", "endgame_category": "rook"}})
+            route.fulfill(status=200, content_type="application/json", body='[{"id":"U9999999","fen":"7k/8/8/8/8/8/8/1R2K3 w - - 0 1","title":"Someone\'s rook"}]')
+        elif "/rest/v1/rpc/" in u:
+            sent.append((u.rsplit("/", 1)[1].split("?")[0], route.request.post_data or ""))
+            route.fulfill(status=200, content_type="application/json", body="[]")
+        elif "/rest/v1/positions" in u and m == "PATCH":
+            sent.append(("positions PATCH", route.request.post_data or ""))
+            route.fulfill(status=200, content_type="application/json", body='[{"id":"U1234567","title":"Rook ladder"}]')
+        elif "/rest/v1/positions" in u and "select=tip" in u:
+            route.fulfill(status=200, content_type="application/json", body='[{"tip":"Cut off the king"}]')
+        else:
+            route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-ed-daily-note", "1"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        if page.is_visible("#howto"):
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        page.click("#st-alt"); page.wait_for_timeout(700)
+        ids = lambda: page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => e.dataset.id)")
+        shown = page.is_visible("#pick-filt"); both = ids()
+        page.select_option("#pf-level", "beginner"); page.wait_for_timeout(150); lv = ids()
+        page.select_option("#pf-level", ""); page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(150); ct = ids()
+        page.select_option("#pf-cat", "queen"); page.wait_for_timeout(150); none = (ids(), page.is_visible("#pf-none"))
+        kept = page.evaluate("localStorage.getItem('pe-pick-f')")
+        page.select_option("#pf-cat", ""); page.wait_for_timeout(150)
+        record(shown and sorted(both) == ["U1234567", "U2345678"] and lv == ["U1234567"] and ct == ["U2345678"] and none == ([], True) and "queen" in (kept or ""),
+               name + ": My endgames filters by level and category, remembered; a message when none match", f"{shown} {both} {lv} {ct} {none} {kept}")
+        lay = page.evaluate("""() => { const t = document.querySelector('#pick-grid .pk[data-id="U1234567"]'), r = t.getBoundingClientRect(),
+            sh = t.querySelector('.pk-top .fx[data-share]').getBoundingClientRect(), hv = t.querySelector('.pk-top .fx[data-unfav]').getBoundingClientRect(),
+            mb = t.querySelector('.mb').getBoundingClientRect(), lv = t.querySelector('.pk-bot .lvl');
+            return [sh.left - r.left < 16, r.right - hv.right < 16, !!lv && lv.getBoundingClientRect().top > mb.bottom, !t.querySelector('.pk-top .lvl')]; }""")
+        record(all(lay), name + ": a tile has Share top left, the heart top right and the level badge at the bottom", str(lay))
+        page.screenshot(path=str(OUT / "my-endgames-v66-phone.png"), full_page=True)
+        # the pencil opens Set up a position with the position, its title and tip; Save keeps a change
+        page.click('#pick-grid .pk[data-id="U1234567"] .pe'); page.wait_for_timeout(700)
+        opened = (page.is_visible("#edit"), app(page, "0") == 0, page.input_value("#ed-fen").startswith("8/8/8/4k3/8/8/8/R3K3"),
+                  page.input_value("#ed-title"), page.input_value("#ed-tip"), page.is_visible("#ed-save"), page.is_disabled("#ed-save"))
+        page.fill("#ed-title", "Rook ladder"); page.wait_for_timeout(100)
+        en = not page.is_disabled("#ed-save")
+        page.click("#ed-save"); page.wait_for_timeout(600)
+        patch = next((json.loads(c[1]) for c in sent if c[0] == "positions PATCH"), {})
+        record(opened[0] and opened[2] and opened[3] == "Rook mate" and opened[4] == "Cut off the king" and opened[5] and opened[6] and en
+               and patch.get("title") == "Rook ladder",
+               name + ": the pencil opens Set up a position with the position, its title and tip; Save keeps a change", f"{opened}, enabled {en}, patch {patch}")
+        # the back arrow scrolls away with the page; the preview is the tip card's size; richer tip help
+        page.evaluate("document.querySelector('#edit').scrollTop = 700"); page.wait_for_timeout(150)
+        arrow = page.evaluate("document.querySelector('#ed-x').getBoundingClientRect().bottom")
+        size = page.evaluate("""() => { const p = document.querySelector('#edit .tprev').getBoundingClientRect(),
+            d = document.createElement('div'); d.style.cssText = 'position:absolute;width:calc(var(--sq) * 8 + 32px)'; document.body.appendChild(d);
+            const w = d.getBoundingClientRect().width; d.remove();
+            return [Math.round(p.width), Math.round(p.height), Math.round(Math.min(innerWidth - 32, w)), Math.round(innerHeight * .8)]; }""")
+        help_ = page.locator("#edit details.more summary").inner_text().strip() if page.locator("#edit details.more summary").count() else ""
+        record(arrow < 0 and abs(size[0] - size[2]) <= 1 and abs(size[1] - size[3]) <= 1 and help_ == "How to write a richer tip",
+               name + ": the back arrow scrolls away; the preview is the tip card's size (80% high); How to write a richer tip", f"arrow bottom {arrow}, size {size}, help {help_!r}")
+        page.fill("#ed-tip", "[board: current]"); page.dispatch_event("#ed-tip", "input"); page.wait_for_timeout(200)
+        page.evaluate("""() => { const c = q => document.querySelector('#ed-tip-p rect[data-sq="' + q + '"]').dispatchEvent(new MouseEvent('click', {bubbles: true})); c('a1'); c('a7'); }""")
+        page.wait_for_timeout(100)
+        page.click('#edit .tbar [data-ins="arrow"]'); page.wait_for_timeout(200)
+        tip = page.input_value("#ed-tip")
+        record("[arrow: a1-a7 green]" in tip, name + ": tapping two squares on the preview's board, then Arrow, adds the arrow", repr(tip))
+        page.click("#ed-x"); page.wait_for_timeout(400)
+        # the heart finds the position already saved by another player: Amend takes it off again
+        page.click("#pick-edit"); page.wait_for_timeout(300)
+        page.fill("#ed-fen", "7k/8/8/8/8/8/8/1R2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
+        page.fill("#ed-title", "My rook"); page.wait_for_timeout(50)
+        page.click("#ed-fav"); page.wait_for_timeout(1200)
+        dlg = page.is_visible("#ed-exist") and "another player" in page.inner_text("#ed-ex-t")
+        page.click("#ed-ex-amend"); page.wait_for_timeout(800)
+        dels = [c for c in sent if c[0] == "favourites DELETE"]
+        record(dlg and dels == [("favourites DELETE", "eq.U9999999")] and page.input_value("#ed-title") == "My rook" and not page.is_visible("#ed-exist"),
+               name + ": the heart finds the position already saved: Load existing or Amend; Amend takes it off and keeps the typing", f"dialog {dlg}, calls {dels}")
+    except Exception as e:
+        record(False, name + ": stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -1723,6 +1831,7 @@ def main():
         tablebase(browser, new_url)
         stockfish_loads(browser, new_url)
         v65_checks(browser, new_url)
+        v66_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
