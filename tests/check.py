@@ -326,8 +326,8 @@ def play_throughs(browser, url):
               f'{page.inner_text("#endt")} / {page.inner_text("#endd")}')
         share = app(page, "shareText()")
         lines = share.split("\r\n")
-        check("share text: Standard by default (v5.15)", len(lines) in (2, 3) and lines[0] == "Can you win this playendgames+ position?"
-              and lines[-1].startswith("playendgames.com") and (len(lines) == 2 or lines[1].startswith("My ➕rating ")), share[:120])
+        check("share text: Standard by default (v5.15; v6.7 wording and https:// link)", len(lines) in (2, 3) and lines[0] == "Can you win this position?"
+              and lines[-1].startswith("https://playendgames.com") and (len(lines) == 2 or lines[1].startswith("My ➕rating ")), share[:120])
         lost = app(page, "(() => { G.timeUp = true; const t = shareText(); G.timeUp = false; return t; })()")
         check("share text: Standard leaves out the ➕rating after a loss (v5.15)", "rating" not in lost and len(lost.split("\r\n")) == 2, lost[:120])
         page.evaluate("localStorage.setItem('pe-share', 'full')")
@@ -1796,6 +1796,51 @@ def v66_checks(browser, url):
     page.close()
 
 
+def v67_checks(browser, url):
+    """v6.7: the player rating on the start screen (signed in), one back icon and one share icon,
+    the Home Screen icon by address, and the share preview tags."""
+    name = "v6.7"
+    page = open_page(browser, url, 390, 844)
+    prof = {"rating": 640, "rated_games": 3}
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/profiles" in u and "select=rating" in u:
+            route.fulfill(status=200, content_type="application/json", body='[{"rating":%d,"rated_games":%d}]' % (prof["rating"], prof["rated_games"]))
+        elif "/rest/v1/profiles" in u:
+            route.fulfill(status=200, content_type="application/json", body='[{"account_type":"free","first_name":"Rob"}]')
+        else:
+            route.fulfill(status=200, content_type="application/json", body="[]")
+    try:
+        out = page.is_visible("#st-rating")
+        page.route("**/*.supabase.co/**", supabase)
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(900)
+        if page.is_visible("#howto"):
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        first = page.inner_text("#st-rating") if page.is_visible("#st-rating") else ""
+        prof.update(rating=1350, rated_games=20)
+        page.evaluate("document.dispatchEvent(new Event('pe-signed-in'))"); page.wait_for_timeout(900)
+        later = page.inner_text("#st-rating") if page.is_visible("#st-rating") else ""
+        record(not out and first == "Rating 640? · Level 1.1" and later == "Rating 1350 · Level 3.5",
+               name + ": the start screen shows the rating and level signed in, with ? until 20 rated games", f"signed out shown {out}, {first!r}, {later!r}")
+        page.screenshot(path=str(OUT / "start-v67-rating-phone.png"))
+        icons = page.evaluate("""() => {
+            const back = document.querySelector('#ed-x path').getAttribute('d');
+            const arrows = [...document.querySelectorAll('path')].filter(p => p.getAttribute('d') === 'M19 12H5' && !p.closest('#slip-i1')).length;
+            return [back, arrows, document.getElementById('touch-icon').getAttribute('href'),
+                    document.querySelector('meta[property="og:image"]').content, document.querySelector('meta[property="og:title"]').content]; }""")
+        record(icons[0] == "M15 5l-7 7 7 7" and icons[1] == 0 and icons[2] == "apple-touch-icon.png"
+               and icons[3].endswith("/og-image-v4.png") and icons[4] == "playendgames+ master chess endgames",
+               name + ": back chevron, no ← arrows, the usual Home Screen icon off UAT, the new share preview", str(icons))
+    except Exception as e:
+        record(False, name + ": stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -1832,6 +1877,7 @@ def main():
         stockfish_loads(browser, new_url)
         v65_checks(browser, new_url)
         v66_checks(browser, new_url)
+        v67_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

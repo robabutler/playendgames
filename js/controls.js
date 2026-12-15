@@ -67,6 +67,7 @@ addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].for
 // "Position D1 · …" before v4.3)
 export function startMeta(){
   greeting();
+  ratingLine();
   const n = readAttempts(TODAY.fen);   // tries today at today's position
   $("#st-no").textContent = longDay(TODAY.day) + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
@@ -88,7 +89,16 @@ export function greeting(){
   } else if (name) el.textContent = "Hey " + name;
   el.hidden = !el.textContent;
 }
-document.addEventListener("pe-name", greeting);   // the name arrives or changes (js/account.js)
+document.addEventListener("pe-name", greeting);
+/* Player rating (v6.7), signed in only: "Rating 640? · Level 1.1". The level is (rating − 300) ÷ 300,
+   to one decimal; "?" after the rating until 20 rated games (provisional). From js/cloud.js (G.rating). */
+export function ratingLine(){
+  const el = $("#st-rating"), x = signedIn() ? G.rating : null;
+  if (!x) { el.hidden = true; el.textContent = ""; return; }
+  const lv = Math.max(0, (x.r - 300) / 300);
+  el.textContent = "Rating " + x.r + (x.n < 20 ? "?" : "") + " · Level " + (Math.round(lv * 10) / 10).toFixed(1);
+  el.hidden = false;
+}   // the name arrives or changes (js/account.js)
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
@@ -244,7 +254,8 @@ function playedLine(o){
   const says = o.tries === undefined ? "" : o.tries ? "Played " + o.tries + " · won " + Math.round(100 * (o.wins || 0) / o.tries) + "%" : "Not played yet";
   return `<span class="tm st">${progressRing(o.stage)}<span>${says}</span></span>`;
 }
-const SHARE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`;
+// v6.7: the result screen's Share icon (three connected dots), the one share icon everywhere
+const SHARE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg>`;
 /* v6.6: Share top left and the heart top right; the level badge at the bottom of the tile, after the
    progress line (before v6.6 the badge was top left) */
 function favTile(o){

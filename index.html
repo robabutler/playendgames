@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=6.6" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=6.7" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -39,19 +39,23 @@
      og:url and og:image need full web addresses: update them if the domain changes. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="playendgames+">
-<meta property="og:title" content="playendgames+ Practise chess endgames daily and from any position">
-<meta property="og:description" content="Play a daily endgame or load any position, play it out against the engine and get every move rated.">
+<meta property="og:title" content="playendgames+ master chess endgames">
+<meta property="og:description" content="A new 5 minute endgame every day, practice any position with spaced repetition learning">
 <meta property="og:url" content="https://playendgames.com/">
-<meta property="og:image" content="https://playendgames.com/og-image.png">
+<meta property="og:image" content="https://playendgames.com/og-image-v4.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="playendgames+ logo beside a king and pawn endgame">
+<meta property="og:image:alt" content="playendgames+ logo with the tagline Master the finish · daily">
 <!-- Share previews on X (Twitter) -->
 <meta name="twitter:card" content="summary_large_image">
 
 <!-- Icons: browser tab and iPhone home screen (files next to this page) -->
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" id="touch-icon" href="apple-touch-icon.png">
+<!-- v6.7: the Home Screen icon says where it came from. The test copy (uat.playendgames.com or a
+     .pages.dev preview) uses one labelled "UAT";
+     the same files go live unchanged. -->
+<script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);if(uat)document.getElementById('touch-icon').href='apple-touch-icon-uat.png';}catch(e){}</script>
 <!-- Colour of the browser bar on phones (dark blue accent) -->
 <meta name="theme-color" content="#24507A">
 
@@ -61,7 +65,7 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=6.6">
+<link rel="stylesheet" href="style.css?v=6.7">
 </head>
 
 <body>
@@ -85,7 +89,8 @@
     <button class="st-btn st-play" id="st-play" type="button">Today’s endgame</button>
     <button class="st-btn st-alt" id="st-alt" type="button"><svg class="bi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>My endgames</button>  <!-- v5.11: the 2×2 icon, as the game screen's My endgames button; opens the position picker (My endgames; "Choose endgame" before v3.8) -->
     <div class="st-meta">
-      <div id="st-hello" hidden></div>  <!-- "Hey Rob, you’re on a 4 day streak", "Hey Rob", or "You’re on a 4 day streak" (v4.4, js/controls.js) -->
+      <div id="st-hello" hidden></div>
+      <div id="st-rating" hidden></div>  <!-- v6.7: "Rating 640? · Level 1.1" signed in (profiles.rating, js/cloud.js); "?" until 20 rated games -->  <!-- "Hey Rob, you’re on a 4 day streak", "Hey Rob", or "You’re on a 4 day streak" (v4.4, js/controls.js) -->
       <div id="st-date" hidden></div>  <!-- the position's title, only when it has no level (the level badge was here in v4.3) -->
       <div id="st-by" hidden></div>   <!-- "Today’s endgame set up by Rob" (from v3.8; wording v4.11, positions.set_by_name), or the position's source when it has one (from v3.9, positions.source) -->
       <div id="st-no"></div>    <!-- today's day and tries, e.g. "Monday 7 December · Tried 3 times" ("Position D1 · …" before v4.3) -->
@@ -240,7 +245,7 @@
      ===================================================================== -->
 <div id="edit" role="dialog" aria-modal="true" aria-labelledby="ed-t">
   <button class="gear ab-x" id="ed-x" type="button" aria-label="Back to My endgames" title="Back">   <!-- back arrow: goes back one step -->
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
   <div class="card">
     <h2 id="ed-t" class="hd"><span class="ht">Set up a position</span></h2>
@@ -662,7 +667,7 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=6.6"></script>
+<script src="chess.js?v=6.7"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -671,7 +676,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "6.6" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "6.7" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -690,43 +695,43 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=6.6",
-    "./js/app.js": "./js/app.js?v=6.6",
-    "./js/dom.js": "./js/dom.js?v=6.6",
-    "./js/pieces.js": "./js/pieces.js?v=6.6",
-    "./js/positions.js": "./js/positions.js?v=6.6",
-    "./js/state.js": "./js/state.js?v=6.6",
-    "./js/screen.js": "./js/screen.js?v=6.6",
-    "./js/clock.js": "./js/clock.js?v=6.6",
-    "./js/moves.js": "./js/moves.js?v=6.6",
-    "./js/engine.js": "./js/engine.js?v=6.6",
-    "./js/analysis.js": "./js/analysis.js?v=6.6",
-    "./js/results.js": "./js/results.js?v=6.6",
-    "./js/storage.js": "./js/storage.js?v=6.6",
-    "./js/controls.js": "./js/controls.js?v=6.6",
-    "./js/startup.js": "./js/startup.js?v=6.6",
-    "./js/account.js": "./js/account.js?v=6.6",
-    "./js/cloud.js": "./js/cloud.js?v=6.6",
-    "./js/favourites.js": "./js/favourites.js?v=6.6",
-    "./js/testmode.js": "./js/testmode.js?v=6.6",
-    "./js/haptics.js": "./js/haptics.js?v=6.6",
-    "./js/shared.js": "./js/shared.js?v=6.6",
-    "./js/level.js": "./js/level.js?v=6.6",
-    "./js/gamelog.js": "./js/gamelog.js?v=6.6",
-    "./js/keymoments.js": "./js/keymoments.js?v=6.6",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.6",
-    "./js/par.js": "./js/par.js?v=6.6",
-    "./js/records.js": "./js/records.js?v=6.6",
-    "./js/training.js": "./js/training.js?v=6.6",
-    "./js/gametitle.js": "./js/gametitle.js?v=6.6",
-    "./js/kinds.js": "./js/kinds.js?v=6.6",
-    "./js/train-core.js": "./js/train-core.js?v=6.6",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.6",
-    "./js/edtip.js": "./js/edtip.js?v=6.6",
-    "./js/origin.js": "./js/origin.js?v=6.6"
+    "./js/today.js": "./js/today.js?v=6.7",
+    "./js/app.js": "./js/app.js?v=6.7",
+    "./js/dom.js": "./js/dom.js?v=6.7",
+    "./js/pieces.js": "./js/pieces.js?v=6.7",
+    "./js/positions.js": "./js/positions.js?v=6.7",
+    "./js/state.js": "./js/state.js?v=6.7",
+    "./js/screen.js": "./js/screen.js?v=6.7",
+    "./js/clock.js": "./js/clock.js?v=6.7",
+    "./js/moves.js": "./js/moves.js?v=6.7",
+    "./js/engine.js": "./js/engine.js?v=6.7",
+    "./js/analysis.js": "./js/analysis.js?v=6.7",
+    "./js/results.js": "./js/results.js?v=6.7",
+    "./js/storage.js": "./js/storage.js?v=6.7",
+    "./js/controls.js": "./js/controls.js?v=6.7",
+    "./js/startup.js": "./js/startup.js?v=6.7",
+    "./js/account.js": "./js/account.js?v=6.7",
+    "./js/cloud.js": "./js/cloud.js?v=6.7",
+    "./js/favourites.js": "./js/favourites.js?v=6.7",
+    "./js/testmode.js": "./js/testmode.js?v=6.7",
+    "./js/haptics.js": "./js/haptics.js?v=6.7",
+    "./js/shared.js": "./js/shared.js?v=6.7",
+    "./js/level.js": "./js/level.js?v=6.7",
+    "./js/gamelog.js": "./js/gamelog.js?v=6.7",
+    "./js/keymoments.js": "./js/keymoments.js?v=6.7",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.7",
+    "./js/par.js": "./js/par.js?v=6.7",
+    "./js/records.js": "./js/records.js?v=6.7",
+    "./js/training.js": "./js/training.js?v=6.7",
+    "./js/gametitle.js": "./js/gametitle.js?v=6.7",
+    "./js/kinds.js": "./js/kinds.js?v=6.7",
+    "./js/train-core.js": "./js/train-core.js?v=6.7",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.7",
+    "./js/edtip.js": "./js/edtip.js?v=6.7",
+    "./js/origin.js": "./js/origin.js?v=6.7"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=6.6"></script>
+<script type="module" src="./js/main.js?v=6.7"></script>
 </body>
 </html>
