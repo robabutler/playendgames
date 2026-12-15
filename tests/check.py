@@ -360,8 +360,9 @@ def play_throughs(browser, url):
         page.fill("#ed-fen", "8/8/8/4k3/8/8/4P3/4K3 b - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
         msg = page.inner_text("#ed-msg")
         page.click("#ed-play"); page.wait_for_timeout(600)
-        check("Set up a position with a pasted FEN", "Changed to White to move" in msg
-              and app(page, "G.chess.fen()") == "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1" and not page.is_visible("#edit"), msg)
+        # v6.5: a Black-to-move FEN has White and Black swapped (before v6.5 only the side to move changed)
+        check("Set up a position with a pasted Black-to-move FEN: White and Black swapped (v6.5)", "swapped" in msg
+              and app(page, "G.chess.fen()") == "4k3/4p3/8/8/4K3/8/8/8 w - - 0 1" and not page.is_visible("#edit"), msg)
     except Exception as e:
         record(False, "play: stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page)
@@ -464,9 +465,10 @@ def position_card(browser, url):
         page.screenshot(path=str(OUT / "my-endgames-removed-phone.png"))
         page.click("#pick-undo-b"); page.wait_for_timeout(900)
         back = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 1 and not page.evaluate("document.querySelector('#pick-undo').classList.contains('show')")
-        calls = [x for x in sent[n0:] if x[0].startswith("favourites")]
-        record(gone and bar and back and calls[:2] == [("favourites DELETE", "eq.U1234568"), ("favourites POST", '{"position_id":"U1234568"}')],
-               "my endgames: the heart removes a tile, with Undo to put it back (v5.15)", f"gone {gone}, bar {bar}, back {back}, calls {calls}")
+        calls = [x for x in sent[n0:] if x[0].startswith("favourites") or x[0] == "set_favourite"]
+        # v6.5: through set_favourite, which keeps a removed favourite in the archive
+        record(gone and bar and back and [(c[0], json.loads(c[1])) for c in calls[:2]] == [("set_favourite", {"p_id": "U1234568", "p_on": False}), ("set_favourite", {"p_id": "U1234568", "p_on": True})],
+               "my endgames: the heart removes a tile, with Undo to put it back (v5.15; set_favourite from v6.5)", f"gone {gone}, bar {bar}, back {back}, calls {calls}")
         # v5.11: the heading top-left, level with Home, one line, the same size as My games; the start
         # screen's My endgames button has the 2×2 icon before its words
         head = page.evaluate("""(() => { const h = document.querySelector('#pick-t'), x = document.querySelector('#pick-x').getBoundingClientRect(),
@@ -1578,6 +1580,114 @@ def own_files_only(browser, url):
     page.close()
 
 
+# v6.5: Set up a position (design D): one screen wide, Paste FEN at the top, the board and tray, one
+# message line, the Title and Tip boxes (live preview), then Play and the heart (greyed out until the
+# position can be played, outline, filled once a favourite; a one-off note the first time it's
+# tapped). The favourites archive (Show archive, Pro and admin) and the steady replay buttons on
+# My games' game card.
+def v65_checks(browser, url):
+    import json
+    name = "v6.5"
+    page = open_page(browser, url, 390, 844)
+    sent = []
+    favs = [{"position_id": "U1234567", "created_at": "2026-12-01T10:00:00Z", "removed_at": None,
+             "positions": {"id": "U1234567", "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1", "title": "Rook mate", "is_mine": True, "difficulty": "beginner", "created_at": "2026-12-01T10:00:00Z"}},
+            {"position_id": "U7654321", "created_at": "2026-12-02T10:00:00Z", "removed_at": "2026-12-14T09:00:00Z",
+             "positions": {"id": "U7654321", "fen": "8/8/8/4k3/8/8/8/Q3K3 w - - 0 1", "title": "Queen mate", "is_mine": False, "difficulty": "beginner", "created_at": "2026-12-02T10:00:00Z"}}]
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/favourites" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(favs))
+        elif "/rest/v1/profiles" in u:
+            route.fulfill(status=200, content_type="application/json", body='[{"account_type":"pro","first_name":"Rob"}]')
+        elif "/rest/v1/rpc/favourite_position" in u:
+            sent.append(("favourite_position", route.request.post_data or ""))
+            if not any(f["position_id"] == "U5555555" for f in favs):
+                favs.insert(0, {"position_id": "U5555555", "created_at": "2026-12-15T07:00:00Z", "removed_at": None,
+                                "positions": {"id": "U5555555", "fen": "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1", "title": "Queen v king", "is_mine": True, "difficulty": None, "created_at": "2026-12-15T07:00:00Z"}})
+            route.fulfill(status=200, content_type="application/json", body='[{"id":"U5555555","fen":"7k/8/8/8/8/8/8/1Q2K3 w - - 0 1","title":"Queen v king"}]')
+        elif "/rest/v1/rpc/" in u:
+            sent.append((u.rsplit("/", 1)[1].split("?")[0], route.request.post_data or ""))
+            route.fulfill(status=200, content_type="application/json", body="[]")
+        elif "/rest/v1/positions" in u and route.request.method == "PATCH":
+            sent.append(("positions PATCH", route.request.post_data or ""))
+            route.fulfill(status=200, content_type="application/json", body='[{"id":"U5555555","title":"My queen"}]')
+        else:
+            route.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-acct-type", "pro"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        if page.is_visible("#howto"):
+            page.click("#howto-close"); page.wait_for_timeout(200)
+        page.click("#st-alt"); page.wait_for_timeout(600)
+        page.click("#pick-edit"); page.wait_for_timeout(300)
+        order = page.evaluate("""() => ['.ed-sub', '.ed-fenrow', '#ed-board', '#ed-tray', '#ed-title', '#ed-tip', '#ed-tip-p', '#ed-play', '#ed-fav']
+            .map(q => document.querySelector(q).getBoundingClientRect().top)""")
+        wide = page.evaluate("() => document.querySelector('#edit').scrollWidth <= document.querySelector('#edit').clientWidth + 1")
+        gone = page.locator("#ed-copy").count() == 0 and page.locator("#edit .ed-note").count() == 0
+        grey = page.evaluate("document.querySelector('#ed-fav').classList.contains('off')")
+        hint = page.inner_text("#ed-msg")
+        record(order == sorted(order) and wide and gone and grey and hint == "Tap a piece, then the squares",
+               name + ": Set up a position: intro, Paste FEN, board, tray, Title, Tip with live preview, Play and the heart; one screen wide; no Copy FEN or daily note; heart greyed out on an empty board",
+               f"order {[round(x) for x in order]}, wide {wide}, gone {gone}, grey {grey}, hint {hint!r}")
+        page.screenshot(path=str(OUT / "set-up-v65-phone.png"), full_page=True)
+        page.fill("#ed-fen", "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
+        outline = not page.evaluate("document.querySelector('#ed-fav').classList.contains('off') || document.querySelector('#ed-fav').classList.contains('on')")
+        page.fill("#ed-title", "My queen")
+        page.fill("#ed-tip", "Use your **king**.\n[board: current]\n[arrow: b1-b7 green] Cut off the king")
+        page.dispatch_event("#ed-tip", "input"); page.wait_for_timeout(200)
+        prev = page.evaluate("[!!document.querySelector('#ed-tip-p b'), !!document.querySelector('#ed-tip-p .tf-b svg'), document.querySelectorAll('#ed-tip-g div').length, document.querySelector('#ed-tip-n').textContent]")
+        record(outline and prev[0] and prev[1] and prev[2] == 3 and prev[3].endswith("of 1000 characters"),
+               name + ": a playable position has an outline heart; the tip box numbers its lines and the preview draws bold and the board", f"outline {outline}, preview {prev}")
+        page.click("#ed-fav"); page.wait_for_timeout(300)
+        note = page.is_visible("#ed-note")
+        page.click("#ed-note-ok"); page.wait_for_timeout(1200)
+        filled = page.evaluate("document.querySelector('#ed-fav').classList.contains('on')")
+        calls = [c[0] for c in sent]
+        patch = next((json.loads(c[1]) for c in sent if c[0] == "positions PATCH"), {})
+        page.click("#ed-x"); page.wait_for_timeout(300); page.click("#st-alt") if not page.is_visible("#pick") else None
+        page.wait_for_timeout(300)
+        record(note and filled and "favourite_position" in calls and patch.get("title") == "My queen" and "king" in (patch.get("tip") or ""),
+               name + ": the first heart tap shows the daily endgame note once; the heart adds it with the title and tip, then is filled",
+               f"note {note}, filled {filled}, calls {calls}, patch {patch}")
+    except Exception as e:
+        record(False, name + ": Set up a position stopped with an error", str(e).splitlines()[0][:200])
+    try:
+        page.evaluate("PE.G && 0")
+        if not page.is_visible("#pick"):
+            page.goto(url); page.wait_for_timeout(900); page.click("#st-alt"); page.wait_for_timeout(600)
+        b = page.is_visible("#pick-arch-b")
+        page.click("#pick-arch-b"); page.wait_for_timeout(600)
+        tiles = page.eval_on_selector_all("#pick-arch-grid .pk", "els => els.map(e => [e.dataset.id, e.querySelector('.tm').innerText])")
+        cur = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => e.dataset.id)")
+        n0 = len(sent)
+        page.click('#pick-arch-grid .pk[data-id="U7654321"] .fx'); page.wait_for_timeout(600)
+        back = [(c[0], json.loads(c[1])) for c in sent[n0:] if c[0] == "set_favourite"]
+        record(b and tiles and tiles[0][0] == "U7654321" and "Added 2 Dec 2026" in tiles[0][1] and "Removed 14 Dec 2026" in tiles[0][1]
+               and "U7654321" not in cur and back == [("set_favourite", {"p_id": "U7654321", "p_on": True})],
+               name + ": Show archive (Pro) lists removed favourites with added and removed dates, not among the current ones; the heart brings one back",
+               f"link {b}, archive {tiles}, current {cur}, calls {back}")
+        page.screenshot(path=str(OUT / "my-endgames-archive-phone.png"), full_page=True)
+    except Exception as e:
+        record(False, name + ": the archive stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    page.close()
+    # The replay row on My games keeps its height with and without "Mate in …"
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.goto(url.rsplit("/", 1)[0] + "/reports.html"); page.wait_for_timeout(500)
+        h = page.evaluate("""() => { const c = document.querySelector('.ctr'), e = document.querySelector('#g-ev'), g = document.querySelector('#game-v');
+            if (g) g.hidden = false; e.textContent = ''; const a = c.getBoundingClientRect().height; e.textContent = 'Mate in 1'; const b = c.getBoundingClientRect().height; return [a, b]; }""")
+        record(h[0] == h[1] and h[0] > 0, name + ": My games: the move row keeps its height with and without Mate in …, so the replay buttons never move", str(h))
+    except Exception as e:
+        record(False, name + ": replay row stopped with an error", str(e).splitlines()[0][:200])
+    page.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -1612,6 +1722,7 @@ def main():
         key_moments(browser, new_url)
         tablebase(browser, new_url)
         stockfish_loads(browser, new_url)
+        v65_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

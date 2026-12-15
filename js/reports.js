@@ -353,8 +353,12 @@ function openGame(key){
 let favIds = null;   // codes of your favourites (null until known)
 const favCode = () => cur.g && /^[DUT]\d{7}$/.test(cur.g.id) ? cur.g.id : null;
 async function loadFavs(){
-  try { favIds = new Set(((await rest("favourites?select=position_id")) || []).map(r => r.position_id)); }
-  catch (e) { favIds = null; }
+  // v6.5: current favourites only (removed ones are kept in the archive, removed_at filled in)
+  try { favIds = new Set(((await rest("favourites?select=position_id&removed_at=is.null")) || []).map(r => r.position_id)); }
+  catch (e) {
+    try { favIds = e.status === 400 ? new Set(((await rest("favourites?select=position_id")) || []).map(r => r.position_id)) : null; }
+    catch (e2) { favIds = null; }
+  }
   drawHeart();
 }
 function drawHeart(){
@@ -379,8 +383,13 @@ async function toggleFav(){
   if (was) favIds.delete(id); else favIds.add(id);
   drawHeart();
   try {
-    if (was) await rest("favourites?position_id=eq." + encodeURIComponent(id), {method: "DELETE"});
-    else await rest("favourites", {method: "POST", body: {position_id: id}});
+    // v6.5: set_favourite keeps a removed favourite in the archive and brings it back with its added date
+    try { await rest("rpc/set_favourite", {method: "POST", body: {p_id: id, p_on: !was}}); }
+    catch (e0) {
+      if (e0.status !== 404) throw e0;
+      if (was) await rest("favourites?position_id=eq." + encodeURIComponent(id), {method: "DELETE"});
+      else await rest("favourites", {method: "POST", body: {position_id: id}});
+    }
     favNote(was ? "Removed from favourites" : "Added to My endgames");
   } catch (e) {
     if (was) favIds.add(id); else if (e.status !== 409) favIds.delete(id);   // 409: already a favourite

@@ -15,10 +15,11 @@ import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js"
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
-import { favourites, refreshFavourites, renameFavourite, setFavourite, stageOf } from "./favourites.js";
+import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile } from "./training.js";   // v5.5
-import { rest, signedIn } from "./account.js";
+import { rest, signedIn, proOrAdmin } from "./account.js";
+import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
 /* =====================================================================
    10. BUTTONS AND CONTROLS
@@ -301,6 +302,42 @@ export function fillPick(){
   $("#pick-sub").textContent = favs.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
     + (rec ? recTile(rec) : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
+  fillArchive();
+}
+/* Show archive (v6.5, Pro and admin): at the end of My endgames, the favourites you've removed, newest
+   removed first, each with the dates it was added and removed. The tile plays it; the outline heart
+   brings it back to your favourites (with its first added date; for Free accounts it would count
+   towards the 10). */
+let archOpen = false;
+const shortDate = t => t ? new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "–";
+const HEART_O = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6h2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>`;
+function archTile(o){
+  return `<button class="pk arch" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">`
+    + `<span class="pk-top">${tileBadge(o.level, o.added)}<span class="fx" role="button" tabindex="0" data-refav="${esc(o.id)}" aria-label="Bring ${esc(o.title)} back to My endgames" title="Bring back to My endgames">${HEART_O}</span></span>`
+    + miniBoard(o.fen)
+    + `<span class="nm"><span class="ki">${kindSvg(kindOf(o.id))}</span>${esc(o.title)}</span>`
+    + `<span class="tm">Added ${esc(shortDate(o.added))}<br>Removed ${esc(shortDate(o.removed))}</span></button>`;
+}
+function fillArchive(){
+  const b = $("#pick-arch-b"), box = $("#pick-arch"), list = archive();
+  if (!b || !box) return;
+  b.hidden = !proOrAdmin();
+  if (b.hidden) archOpen = false;
+  b.textContent = archOpen ? "Hide archive" : "Show archive";
+  b.setAttribute("aria-expanded", archOpen ? "true" : "false");
+  box.hidden = !archOpen;
+  if (archOpen) $("#pick-arch-grid").innerHTML = list.length ? list.map(archTile).join("") : `<p class="pk-none">No removed favourites yet.</p>`;
+}
+async function reFavourite(id){
+  const o = archive().find(x => x.id === id); if (!o) return;
+  try { await setFavourite({id: o.id, fen: o.fen, title: o.title, mine: o.mine, level: o.level}, true); fillPick(); }
+  catch (e) {
+    fillPick();
+    const bar = $("#pick-undo");
+    $("#pick-undo-t").textContent = /favourites_limit/.test(e.message) ? (e.details || "You’ve reached the most favourites for a Free account.") : "Couldn’t bring it back. Check you’re online and try again.";
+    $("#pick-undo-b").hidden = true; bar.classList.add("show");
+    clearTimeout(undoT); undoT = setTimeout(() => bar.classList.remove("show"), UNDO_MS);
+  }
 }
 // Order of the tiles (v4.14): by difficulty, Beginner, Intermediate, Master, Grandmaster, then
 // positions not rated yet; newest favourite first within each. (v4.6–v4.13: by progress.)
@@ -348,6 +385,16 @@ export function openPick(){
   refreshRecommended(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); });
   if (!pickReady) {
     pickReady = true;
+    $("#pick-arch-b").addEventListener("click", () => { archOpen = !archOpen; fillArchive(); if (archOpen) refreshFavourites().then(fillArchive); });
+    $("#pick-arch-grid").addEventListener("click", e => {
+      const fx = e.target.closest(".fx");
+      if (fx) { e.preventDefault(); reFavourite(fx.dataset.refav); return; }
+      const b = e.target.closest(".pk"); if (b) playTile(b);
+    });
+    $("#pick-arch-grid").addEventListener("keydown", e => {
+      const fx = e.target.closest(".fx");
+      if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); reFavourite(fx.dataset.refav); }
+    });
     g.addEventListener("click", e => {
       const pe = e.target.closest(".pe");
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
@@ -364,8 +411,8 @@ export function openPick(){
     });
   }
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
-  const before = JSON.stringify(favourites());
-  refreshFavourites().then(() => { if ($("#pick").classList.contains("show") && !g.querySelector(".editing") && JSON.stringify(favourites()) !== before) fillPick(); });
+  const before = JSON.stringify([favourites(), archive()]);
+  refreshFavourites().then(() => { if ($("#pick").classList.contains("show") && !g.querySelector(".editing") && JSON.stringify([favourites(), archive()]) !== before) fillPick(); });
   G.pickFrom = document.activeElement;
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
@@ -396,7 +443,10 @@ export function closePick(){
 const E = {b: {}, sel: null, flip: false};
 export const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
 export const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
-function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t; m.classList.toggle("bad", !!bad); }
+// v6.5: one thin line under the tray, shown only when there's something to say
+function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t || ""; m.hidden = !t; m.classList.toggle("bad", !!bad); }
+const HINT = "Tap a piece, then the squares";
+const placeMsg = () => !E.sel ? HINT : E.sel === "x" ? "Tap pieces on the board to remove them" : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]];
 function edFen(){
   let rows = [];
   for (let r = 8; r >= 1; r--) {
@@ -439,44 +489,75 @@ function edRender(){
       + (k === "x" ? `<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H8.5L3.5 15a2 2 0 0 1 0-2.8l9-9a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 18.3"/><path d="M7 9.5l7.5 7.5"/></svg>` : `<img src="${PIMG[k]}" alt="">`)
       + `</button>`).join("");
   const fen = edFen(), pr = edProblem(fen);
-  $("#ed-fen").value = fen;
+  $("#ed-fen").value = fen;   // the board as a FEN (it can be copied from here; Copy FEN was removed in v6.5)
   $("#ed-play").disabled = !!pr;
   $("#ed-play").style.opacity = pr ? ".45" : "";
+  edHeart(pr);
+  edKnown(fen);
+  tipDraw();   // [board: current] follows the pieces
   return pr;
 }
+/* The heart (v6.5): an outline until the position is one of your favourites, then filled, as on the
+   game screen; greyed out while the position can't be played (e.g. a king missing). */
+function edHeart(pr){
+  const b = $("#ed-fav"); if (!b) return;
+  const fen = edFen(), on = !pr && !!favouriteOf(fen);
+  b.classList.toggle("on", on);
+  b.classList.toggle("off", !!pr);
+  b.setAttribute("aria-disabled", pr ? "true" : "false");
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.setAttribute("aria-label", on ? "Remove from favourites" : "Add to favourites");
+  b.title = pr ? "Set up a position that can be played first" : on ? "Remove from favourites" : "Add to favourites";
+}
+/* A position that's already one of your own favourites: fill in its title and tip, if the boxes are empty */
+let knownId = null;
+function edKnown(fen){
+  const f = favouriteOf(fen), id = f && f.mine && /^U/.test(f.id) ? f.id : null;
+  if (id === knownId) return;
+  knownId = id;
+  if (!id) return;
+  if (!$("#ed-title").value && f.title && f.title !== "Favourite") { $("#ed-title").value = f.title.slice(0, 30); titleCount(); }
+  rest("positions?id=eq." + encodeURIComponent(id) + "&select=tip").then(r => {
+    if (knownId === id && Array.isArray(r) && r[0] && r[0].tip && !$("#ed-tip").value) { $("#ed-tip").value = r[0].tip; tipDraw(); }
+  }).catch(() => {});
+}
+const titleCount = () => { $("#ed-title-n").textContent = $("#ed-title").value.length + " of 30 characters"; };
 function openEditor(){
   G.edFrom = document.activeElement;
   E.b = {}; E.sel = null;   // Always start with an empty board
+  $("#ed-title").value = ""; $("#ed-tip").value = ""; knownId = null; titleCount(); $("#ed-favmsg").hidden = true;
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
   edRender();
-  if (!E.sel) edMsg("Tap a piece below, then tap squares to place it.");
+  edMsg(HINT);
   $("#ed-x").focus({preventScroll: true});
 }
 export function closeEditor(){ $("#edit").classList.remove("show"); if (G.edFrom) G.edFrom.focus(); }
 $("#ed-x").addEventListener("click", closeEditor);
 $("#ed-tray").addEventListener("click", e => {
-  if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared."); return; }
+  if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared"); return; }
   const b = e.target.closest("button[data-k]"); if (!b) return;
   E.sel = E.sel === b.dataset.k ? null : b.dataset.k;
   edRender();
-  edMsg(!E.sel ? "Tap a piece below, then tap squares to place it." : E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + ".");
+  edMsg(placeMsg());
 });
 $("#ed-board").addEventListener("click", e => {
   const b = e.target.closest("button[data-sq]"); if (!b) return;
   const sq = b.dataset.sq;
-  if (!E.sel) { if (E.b[sq]) { delete E.b[sq]; edRender(); } else edMsg("Tap a piece below first."); return; }   // no tray choice: tapping a piece removes it
+  if (!E.sel) { if (E.b[sq]) { delete E.b[sq]; edRender(); } else edMsg(HINT); return; }   // no tray choice: tapping a piece removes it
   if (E.sel === "x" || E.b[sq] === E.sel) delete E.b[sq];                      // eraser, or tap the same piece again: remove
-  else if (E.sel[1] === "p" && (sq[1] === "1" || sq[1] === "8")) { edMsg("Pawns can't go on the first or last rank.", true); return; }
+  else if (E.sel[1] === "p" && (sq[1] === "1" || sq[1] === "8")) { edMsg("Pawns can't go on the first or last rank", true); return; }
   else {
     if (E.sel[1] === "k") for (const s2 in E.b) if (E.b[s2] === E.sel) delete E.b[s2];   // one king per side: move it
     E.b[sq] = E.sel;
   }
   const pr = edRender();
-  edMsg(pr && Object.keys(E.b).length > 1 ? pr : (E.sel === "x" ? "Tap pieces on the board to remove them." : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]] + "."), !!pr && Object.keys(E.b).length > 1);
+  edMsg(pr && Object.keys(E.b).length > 1 ? pr : placeMsg(), !!pr && Object.keys(E.b).length > 1);
 });
 /* Paste a FEN onto the editor board. Accepts a full FEN or just the piece placement.
    The pieces go on the board so they can be checked or changed before Play; positions are
-   always White to move, so a Black-to-move FEN is switched to White (with a note). */
+   always White to move, so from v6.5 a Black-to-move FEN has White and Black swapped (the board
+   turned round, the colours changed), so Black's side becomes White's (before v6.5 only the side
+   to move was changed). */
 function edLoadFen(raw){
   let f = String(raw || "").trim().replace(/\s+/g, " ");
   if (!f) { edMsg("Paste a FEN first.", true); return; }
@@ -488,37 +569,97 @@ function edLoadFen(raw){
   else if (parts.length === 5) f += " 1";
   const v = new Chess().validate_fen(f);
   if (!v.valid) { edMsg("That FEN isn’t valid. Check it and try again.", true); return; }
-  const b = {}, rows = f.split(" ")[0].split("/");
+  const b = {}, rows = f.split(" ")[0].split("/"), black = f.split(" ")[1] === "b";
   rows.forEach((row, i) => {
     let fi = 0;
     for (const ch of row) {
       if (/\d/.test(ch)) { fi += +ch; continue; }
-      b["abcdefgh"[fi] + (8 - i)] = (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase();
+      const white = ch === ch.toUpperCase();
+      if (black) b["abcdefgh"[fi] + (i + 1)] = (white ? "b" : "w") + ch.toLowerCase();   // swapped: rank 8 becomes rank 1
+      else b["abcdefgh"[fi] + (8 - i)] = (white ? "w" : "b") + ch.toLowerCase();
       fi++;
     }
   });
   E.b = b; E.sel = null;
+  $("#ed-fen").blur();
   const pr = edRender();
-  const black = f.split(" ")[1] === "b", note = black ? " Changed to White to move." : "";
-  if (pr) edMsg(pr + note, true);
-  else edMsg("Position loaded." + note + " Tap Play, or change the pieces first.");
+  if (pr) edMsg(pr, true);
+  else edMsg(black ? "Loaded, with White and Black swapped" : "Loaded: tap Play, or change the pieces");
 }
 $("#ed-load").addEventListener("click", () => edLoadFen($("#ed-fen").value));
 $("#ed-fen").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); edLoadFen($("#ed-fen").value); } });
 $("#ed-fen").addEventListener("paste", () => setTimeout(() => edLoadFen($("#ed-fen").value), 0));   // load as soon as it's pasted
 $("#ed-fen").addEventListener("focus", () => $("#ed-fen").select());   // tap the box to replace what's there
-$("#ed-copy").addEventListener("click", async () => {
-  const el = $("#ed-fen");
-  try { await navigator.clipboard.writeText(el.value); $("#ed-copy").textContent = "Copied"; } catch (err) { el.select(); $("#ed-copy").textContent = "Select and copy"; }
-  setTimeout(() => $("#ed-copy").textContent = "Copy FEN", 1500);
-});
+
 $("#ed-play").addEventListener("click", () => {
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edMsg(pr, true); return; }
+  saveTitleTip(fen).catch(() => {});   // a favourite of your own: keep any change to its title and tip
   setOrigin("pick");   // Set up a position is opened from My endgames (v5.8)
   loadFen(fen);
   if (!G.err) toBoard(); else edMsg(G.err, true);
 });
+/* The heart on Set up a position (v6.5). The first time it's ever tapped, a one-off note says favourites
+   may be chosen as a daily endgame (before v6.5 that was a line at the top of the page). Then it adds
+   the position to your favourites (the database finds or makes its code, js/favourites.js
+   favouriteFen), with the title and tip typed above when it's your own position; tapped again it
+   takes it off (kept in the archive). */
+const NOTE_SEEN = "pe-ed-daily-note";
+let edBusy = false;
+function edFavMsg(t){
+  const m = $("#ed-favmsg"); m.textContent = t; m.hidden = !t;
+  clearTimeout(edFavMsg.t); if (t) edFavMsg.t = setTimeout(() => { m.hidden = true; }, 4000);
+}
+// Save the title and tip typed above on a favourite of your own (U code). Resolves true if saved.
+async function saveTitleTip(fen){
+  const f = favouriteOf(fen), title = $("#ed-title").value.trim(), tip = $("#ed-tip").value.trim();
+  if (!f || !f.mine || !/^U/.test(f.id) || (!title && !tip) || !tipOk().ok) return false;
+  await renameFavourite(f.id, title, tip);
+  return true;
+}
+async function edFav(){
+  const fen = edFen(), pr = edProblem(fen);
+  if (pr) { edMsg(pr, true); return; }
+  if (!signedIn()) { edFavMsg("Sign in to keep favourites: Settings, at the top."); return; }
+  if (edBusy) return;
+  let seen = ""; try { seen = localStorage.getItem(NOTE_SEEN) || ""; } catch (e) {}
+  if (!seen) {
+    try { localStorage.setItem(NOTE_SEEN, "1"); } catch (e) {}
+    $("#ed-note").hidden = false; $("#ed-note-ok").focus();
+    return;   // OK on the note carries on
+  }
+  const was = favouriteOf(fen);
+  if (!was) { const t = tipOk(); if (!t.ok) { edFavMsg(t.text); $("#ed-tip").focus(); return; } }
+  edBusy = true;
+  $("#ed-fav").classList.toggle("on", !was);   // shown straight away
+  try {
+    if (was) { await setFavourite(was, false); edFavMsg("Removed from favourites"); }
+    else {
+      const p = await favouriteFen(fen);
+      let note = "Added to My endgames";
+      if ($("#ed-title").value.trim() || $("#ed-tip").value.trim()) {
+        const f = favouriteOf(fen);
+        if (f && f.mine && /^U/.test(f.id)) { try { await saveTitleTip(fen); } catch (e) { note = "Added to My endgames, but the title and tip couldn’t be saved. Try again."; } }
+        else note = "Added to My endgames. Its title and tip were set by whoever first saved it" + (p && p.title ? ": " + p.title : "") + ".";
+      }
+      knownId = null;
+      edFavMsg(note);
+    }
+  } catch (e) {
+    if (/favourites_limit/.test(e.message)) edFavMsg(e.details || "You’ve reached the most favourites for a Free account.");
+    else if (/invalid_fen/.test(e.message)) edFavMsg(e.details || "That position can’t be saved.");
+    else edFavMsg("Couldn’t update favourites. Check you’re online and try again.");
+  } finally {
+    edBusy = false;
+    edHeart(edProblem(edFen()));
+  }
+}
+$("#ed-fav").addEventListener("click", edFav);
+$("#ed-note-ok").addEventListener("click", () => { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); });
+$("#ed-note").addEventListener("click", e => { if (e.target.id === "ed-note") { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); } });
+$("#ed-title").addEventListener("input", titleCount);
+initTipBox(() => edFen());
+
 /* The corner buttons on Settings, My endgames and About are Home buttons: they close
    every screen opened from the start screen (How to play, About, Settings, the editor, My endgames)
    and show the start screen. Set up a position has a back arrow instead (back to My endgames);
