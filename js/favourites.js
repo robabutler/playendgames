@@ -108,7 +108,7 @@ export async function refreshFavourites(){
   try {
     const ask = (cols, rm) => rest("favourites?select=position_id,created_at" + (rm ? ",removed_at" : "") + ",positions(" + cols + ")&order=created_at.desc");
     let rows;
-    try { rows = await ask("id,fen,title,is_mine,difficulty,created_at", true); }   // removed_at from v6.5 (the archive)
+    try { rows = await ask("id,fen,title,is_mine,difficulty,created_at,endgame_category", true); }   // removed_at from v6.5 (the archive); endgame_category from v6.6 (the filters)
     catch (e) {
       if (e.status !== 400) throw e;
       try { rows = await ask("id,fen,title,is_mine,difficulty,created_at"); }   // difficulty and created_at for the tiles' level badges (v4.5)
@@ -138,7 +138,7 @@ export async function refreshFavourites(){
     } catch (e) {}
     favs = rows.map(r => ({id: r.positions.id, fen: r.positions.fen,
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine,
-      level: r.positions.difficulty || null, made: r.positions.created_at || null,
+      level: r.positions.difficulty || null, made: r.positions.created_at || null, cat: r.positions.endgame_category || null,
       stage: prog ? stageOf(prog[r.positions.id]) : undefined,
       // games played and won there (v5.15, the tile's "Played 3 · won 67%"); undefined if not known
       tries: prog ? (prog[r.positions.id] || {}).tries || 0 : undefined, wins: prog ? (prog[r.positions.id] || {}).wins || 0 : undefined,

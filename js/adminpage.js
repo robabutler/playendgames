@@ -36,7 +36,12 @@ const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
 const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
 const STORE = "pe-auth";
 const FILTERS = "pe-admin-f";
-const TIP_MAX = 1000;   // positions.tip's limit (280 before v6.1)
+const TIP_MAX = 1000;
+const TITLE_MAX = 30;   // v6.6: a typed title up to 30 characters everywhere (60 before); one made from the pieces can be longer
+function titleCount(){
+  const t = document.querySelector('#fm [name="title"]'), n = $("#title-n"); if (!t || !n) return;
+  n.textContent = t.value.length + " of " + TITLE_MAX + " characters" + (t.value.length > TITLE_MAX ? " (made from the pieces: change it or leave it)" : "");
+}   // positions.tip's limit (280 before v6.1)
 const START_FEN = "4k3/8/8/8/8/8/8/4K3 w - - 0 1";   // a new position starts with the two kings
 const STILL_WIN_CP = 150;   // as js/analysis.js: over +1.5 is winning
 
@@ -403,7 +408,8 @@ function drawEdit(){
   <form id="fm" novalidate>
   <section class="card" aria-labelledby="h-det">
     <h2 id="h-det">Details</h2>
-    <label class="f">Title<input name="title" maxlength="60" value="${esc(p.title)}" placeholder="${kind === "training" ? "e.g. Lucena position" : "Blank: made from the pieces"}">
+    <label class="f">Title<input name="title" maxlength="${TITLE_MAX}" value="${esc(p.title)}" placeholder="${kind === "training" ? "e.g. Lucena position" : "Blank: made from the pieces"}">
+      <span class="hint" id="title-n"></span>
       <span class="hint">${kind === "training" ? "The game shows a target before training titles." : "Once it has a date, the title is set from it, e.g. “Fri 11 Dec 2026”."}</span></label>
     <div class="f">Type
       <div class="seg2" role="group" aria-label="Type" id="ed-kind">
@@ -507,6 +513,7 @@ function drawEdit(){
   document.title = (p.new ? "New position" : p.id) + " · Admin · playendgames+";
   if (kind === "daily") dateText();
   tipDraw();
+  titleCount();
 }
 
 /* the engine rating (position_ratings) */
@@ -966,7 +973,7 @@ ev.addEventListener("input", e => {
   if (["title", "set_by_name", "theme", "start_eval", "source", "tip", "notes", "training_course"].includes(t.name)) {
     cur[t.name] = t.value; dirty = true;
     if (t.name === "tip") tipDraw();
-    if (t.name === "title") $("#ed-title").textContent = heading();
+    if (t.name === "title") { $("#ed-title").textContent = heading(); titleCount(); }
   }
 });
 ev.addEventListener("change", e => { if (e.target.id === "ed-fen") pasteFen(e.target.value); });
