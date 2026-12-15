@@ -162,6 +162,7 @@ async function send(t){
   list.push(t);
   writeUnsent([]);
   const keep = [];
+  let sent = false;   // v6.7: a try was saved, so the rating may have moved
   for (const item of list) {
     try {
       if (item.fn) await rest("rpc/" + item.fn, {method: "POST", body: item.body});
@@ -177,6 +178,7 @@ async function send(t){
           try {
             await rest("rpc/record_try", {method: "POST", body});
             if (isTrainingId(body.p_position_id)) refreshRecommended();   // its due day moved on: the next one for the tile (v5.5)
+            sent = true;
             break;
           }
           catch (e) {
@@ -191,6 +193,7 @@ async function send(t){
     }
   }
   if (keep.length) writeUnsent(readUnsent().concat(keep));
+  if (sent) syncRating();
 }
 function readUnsent(){
   try { const a = JSON.parse(localStorage.getItem(UNSENT) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -239,6 +242,20 @@ export async function syncAccount(){
     if (typeof p.daily_wins === "number" && (!G.dw || p.daily_wins >= G.dw.n)) G.dw = {n: p.daily_wins, last: p.daily_wins_last_day};
     if (!$("#start").classList.contains("gone")) startMeta();   // the greeting's streak
   } catch (e) {}   // offline: this browser's streak is shown, and no badge
+  syncRating();
+}
+/* ---------- player rating (v6.7) ---------- */
+// profiles.rating and rated_games (G.rating: shown on the start screen). The database works it out
+// when a try is saved (record_try), so it's fetched again after each try is sent. Fetched on its own,
+// so a database without it doesn't stop the streak above.
+export async function syncRating(){
+  if (PE_TEST || !signedIn()) { G.rating = null; return; }
+  try {
+    const r = await rest("profiles?select=rating,rated_games");
+    const p = r && r[0];
+    G.rating = p && typeof p.rating === "number" ? {r: p.rating, n: p.rated_games || 0} : null;
+  } catch (e) { return; }   // offline: keep what's shown
+  if (!$("#start").classList.contains("gone")) startMeta();
 }
 // A new account takes over this browser's streak (from v4.10): once, on the first sign-in of an
 // account made in the last day, if the streak is still going (played today or yesterday) and
@@ -249,7 +266,7 @@ async function adoptStreak(){
   try { await rest("rpc/adopt_streak", {method: "POST", body: {p_n: r.n, p_last: r.last}}); } catch (e) {}
 }
 document.addEventListener("pe-signed-in", () => { G.acct = null; G.dw = null; adoptStreak().then(syncAccount); });
-document.addEventListener("pe-signed-out", () => { G.acct = null; G.dw = null; if (!$("#start").classList.contains("gone")) startMeta(); });
+document.addEventListener("pe-signed-out", () => { G.acct = null; G.dw = null; G.rating = null; if (!$("#start").classList.contains("gone")) startMeta(); });
 // Set-up: called by js/app.js after initFavourites (which sets G.onLoad)
 export function initCloud(){
   const before = G.onLoad;

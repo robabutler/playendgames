@@ -347,6 +347,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* The start-screen description is hidden on screen but kept for search engines and screen readers */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #st-no{color:var(--muted)}
+#st-rating{font-weight:600}   /* v6.7: the player rating, under the greeting */
 /* Level badge (v4.3): result screen (#end-lvl); also the start screen in v4.3 only */
 .lvl{display:inline-block;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
   padding:6px 11px 5px;border-radius:999px;margin:0 0 8px}
