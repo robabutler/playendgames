@@ -673,15 +673,19 @@ def streak_screen(browser, url):
     t = datetime.date.today(); y = (t - datetime.timedelta(days=1)).isoformat()
     row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t.isoformat(),
            "set_by_name": None, "source": None, "difficulty": "grandmaster"}
-    def run(name, streak, wins, checks):
+    def run(name, streak, wins, checks, rating=None):   # rating (v6.10): {"r": before, "after": after a save, "n": rated games}
         ctx = browser.new_context(viewport={"width": 390, "height": 844})
         page = ctx.new_page(); page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         ctx.route("**/stockfish-*", lambda route: route.abort())
         def supabase(route):
             u = route.request.url
+            if rating and "/rpc/record_try" in u: rating["r"] = rating["after"]   # the database moves the rating as it saves
             body = (json.dumps([row]) if "/rest/v1/positions" in u and "daily_date=not.is.null" in u
-                    else json.dumps([wins]) if "/rest/v1/profiles" in u and "daily_wins" in u else "[]")
+                    else json.dumps([wins]) if "/rest/v1/profiles" in u and "daily_wins" in u
+                    else json.dumps([{"rating": rating["r"], "rated_games": rating["n"]}]) if rating and "/rest/v1/profiles" in u and "rating" in u
+                    else json.dumps([{"change": 5}, {"change": rating["after"] - rating["before"]}]) if rating and "/rest/v1/rating_games" in u
+                    else "[]")
             route.fulfill(status=200, content_type="application/json", body=body)
         ctx.route("**/*.supabase.co/**", supabase)
         ctx.add_init_script('if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps(streak)) + '); '
@@ -707,7 +711,7 @@ def streak_screen(browser, url):
                "streak: streak and daily wins up: the number grows, the last segment fills (v4.9)", f"shown {shown}, bump {bump}, new segments {fresh}")
         page.wait_for_timeout(1400)
         badge = page.text_content("#stk-svg text") if page.query_selector("#stk-svg text") else ""
-        record(badge == "10" and page.inner_text("#stk-bl") == "New badge! 10 daily wins",
+        record(badge == "10" and page.inner_text("#stk-bl") == "New badge! 10 daily games won",
                "streak: then the new 10+ badge pops in (v4.9)", f"badge {badge!r}, line {page.inner_text('#stk-bl')!r}")
         page.screenshot(path=str(OUT / "streak-new-badge-phone.png"))
         page.wait_for_timeout(2600)
@@ -740,7 +744,7 @@ def streak_screen(browser, url):
         shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4"
         bump = page.evaluate("document.querySelector('#streak').classList.contains('bump')")
         fresh = page.eval_on_selector_all("#stk-svg .seg-new", "els => els.length")
-        record(shown and not bump and fresh == 1 and page.inner_text("#stk-bl") == "9 daily wins · 1 more to 10+",
+        record(shown and not bump and fresh == 1 and page.inner_text("#stk-bl") == "9 daily games won",
                "streak: daily wins up on its own: the screen shows again, the next segment fills (v4.9)",
                f"shown {shown}, bump {bump}, new segments {fresh}, line {page.inner_text('#stk-bl')!r}")
         page.screenshot(path=str(OUT / "streak-wins-only-phone.png"))
@@ -751,6 +755,31 @@ def streak_screen(browser, url):
         record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: nothing new today: straight to the result",
                f"end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
     run("streak screen (nothing new)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, neither)
+
+    # v6.10: nothing new but the rating moves (a first try today at Master strength): the streak screen
+    # comes in with the three cards, the rating counting from 1,300 to 1,313, and today's change
+    def rating_only(page):
+        page.wait_for_function("document.querySelector('#streak').classList.contains('show')", timeout=6000)
+        page.wait_for_timeout(2200)
+        label = page.inner_text("#stk-rl").strip(); num = page.inner_text("#stk-rn").strip(); day = page.inner_text("#stk-rd").strip()
+        grew = page.evaluate("document.querySelector('#streak').classList.contains('rbump')")
+        cards = page.eval_on_selector_all("#streak .stk-c:not([hidden])", "els => els.map(e => Math.round(e.getBoundingClientRect().height))")
+        record(page.is_visible("#stk-rc") and label == "Rating" and num == "1,313" and day == "+18 increase today" and grew
+               and len(cards) == 3 and len(set(cards)) == 1 and not page.is_visible("#end"),
+               "streak: the rating moving brings the streak screen in, counting to the new rating, three cards the same size (v6.10)",
+               f"label {label!r}, rating {num!r}, today {day!r}, grew {grew}, cards {cards}")
+        page.screenshot(path=str(OUT / "streak-rating-phone.png"))
+    run("streak screen (rating only)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, rating_only,
+        {"r": 1300, "before": 1300, "after": 1313, "n": 25})
+    # provisional: the first 20 rated games
+    def provisional(page):
+        page.wait_for_function("document.querySelector('#streak').classList.contains('show')", timeout=6000)
+        page.wait_for_timeout(2200)
+        label = page.inner_text("#stk-rl").strip(); day = page.inner_text("#stk-rd").strip()
+        record(label == "Rating (provisional)" and page.inner_text("#stk-rn").strip() == "620" and day == "−15 decrease today",
+               "streak: a provisional rating says so, and a fall today shows as a decrease (v6.10)", f"label {label!r}, today {day!r}")
+    run("streak screen (provisional rating)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, provisional,
+        {"r": 640, "before": 640, "after": 620, "n": 3})
 
     # v4.10: signed in, the account's streak is shown (9 on the account, 2 in this browser); a win
     # takes it to 10; and a sign-in hands this browser's streak to adopt_streak

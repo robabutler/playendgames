@@ -13,7 +13,8 @@ import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
-import { saveTry } from "./cloud.js";
+import { ratingAfter, ratingToday, saveTry } from "./cloud.js";
+import { signedIn } from "./account.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
 import { updateMoments } from "./keymoments.js";
@@ -46,7 +47,11 @@ export function showEnd(c){
   const was = readStreak();
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
+  const rWas = signedIn() && G.rating ? {...G.rating} : null;   // v6.10: the rating before this game
   saveTry(false);                // to the account, if signed in (js/cloud.js)
+  // v6.10: a game that may move the rating (the first try at this position today, at Master strength;
+  // the database decides the rest): its new rating, once the game is saved (ratingAfter, js/cloud.js)
+  const rateP = rWas && G.attempt === 1 && strength() === "2200" ? ratingAfter(rWas).catch(() => null) : null;
   const sr = readStreak();
   // The streak went up today (v4.9): played yesterday too, so the streak screen spins in first.
   // From 2 days, as the start screen's greeting; once a day (recordPlay only counts the first game)
@@ -93,8 +98,19 @@ export function showEnd(c){
   const wonDaily = t === "Win" && G.fen0 === TODAY.fen && TODAY.saved;
   let winsUp = false;
   if (G.dw && wonDaily && G.dw.last !== TODAY.day) { G.dw = {n: G.dw.n + 1, last: TODAY.day}; winsUp = true; }
-  const o = {streak: sr.n, streakUp: !!up, dw: G.dw, winsUp};
-  G.endT = setTimeout(() => { if (G.chess.game_over() && !holdEnd()) { if (up || winsUp) showStreak(o, toRes); else flip(toRes); } }, 900);
+  const o = {streak: sr.n, streakUp: !!up, dw: G.dw, winsUp, rateP};
+  // v6.10: the streak screen also comes in when the rating moves. The game has to be saved first
+  // (after its +score is worked out), so with nothing else new it waits up to RATE_WAIT_MS for the
+  // new rating; if the streak screen is up already, the rating card catches up when it comes
+  const v = G.ver;
+  G.endT = setTimeout(async () => {
+    if (!G.chess.game_over() || holdEnd()) return;
+    if (up || winsUp) { showStreak(o, toRes); return; }
+    if (!rateP) { flip(toRes); return; }
+    const rc = await Promise.race([rateP, new Promise(r => setTimeout(() => r(null), RATE_WAIT_MS))]);
+    if (G.ver !== v || !G.chess.game_over() || box.classList.contains("show") || $("#streak").classList.contains("show")) return;   // left meanwhile
+    if (rc) showStreak({...o, rc}, toRes); else flip(toRes);
+  }, 900);
 }
 
 /* =====================================================================
@@ -106,6 +122,8 @@ export function showEnd(c){
    It stays until you tap anywhere (or press a key), then spins round to the result screen.
    ===================================================================== */
 const NEW_BADGE_MS = 1700;       // a win that reaches a badge: the ring fills, then the new badge pops in
+const RATE_WAIT_MS = 2500;       // v6.10: the longest the final position waits for a new rating (after the usual 900 ms)
+const COUNT_MS = 800;            // v6.10: the rating counting to the new one
 
 /* Daily wins badge (v4.9): daily positions won on their day, like parkrun's milestones, so it
    never goes back to 0. Badges at 5, 10, 25, then every 25 (50, 75, 100 …): a shield with the +
@@ -147,40 +165,81 @@ export function badgeSvg(got, total, done, fresh){
 // The badge for w daily wins; up: this game added the last one (its segment fills in)
 function drawBadge(w, up){
   const b = $("#stk-badge"), svg = $("#stk-svg"), {got, next} = milestones(w);
-  const wl = w === 1 ? "1 daily win" : w + " daily wins";
-  const line = got && got === w && up ? "New badge! " + wl : wl + " · " + (next - w) + " more to " + next + "+";
-  const now = () => svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(got, next - got, w - got, -1)}</svg>`;
+  // v6.10: "11 daily games won" (the "· 14 more to 25+" is only read out, in the card's label)
+  const wl = w === 1 ? "1 daily game won" : w + " daily games won";
+  const line = got && got === w && up ? "New badge! " + wl : wl;
+  const more = (next - w) + " more to " + next + "+";
+  const now = () => svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(got, next - got, w - got, -1)}</svg>`;
   b.classList.remove("pop");
   if (up && got === w) {
     // Reached a badge: the last segment of the old ring fills in, then the new badge pops in
     const before = milestones(w - 1).got;
-    svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
+    svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
     const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     $("#stk-bl").textContent = wl;   // "New badge!" comes with the badge
     const show = () => { now(); $("#stk-bl").textContent = line; void b.offsetWidth; b.classList.add("pop"); };
     if (still) show(); else setTimeout(show, NEW_BADGE_MS);
-    b.setAttribute("aria-label", got + "+ badge. " + line);
+    b.setAttribute("aria-label", got + "+ badge. " + line + ". " + more);
     b.hidden = false;
     return;
   } else if (up) {
-    svg.innerHTML = `<svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
+    svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
   } else now();
   $("#stk-bl").textContent = line;
-  b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line);
+  b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line + ". " + more);
   b.hidden = false;
 }
 /* o.home (v5.15): opened from the start screen's "10 day" link, so a tap anywhere flips back to the
    start screen (toRes) and the button says so */
+/* v6.10: the rating card. "Rating (provisional)" for the first 20 rated games; the rating with a comma
+   (1,313); today's change under it ("+8 increase today"). o.rc {from, to}: this game moved it, so it
+   counts from the old rating to the new one, growing for a moment; o.rateP: this game may still move
+   it once it's saved (the streak screen came in for the streak or a daily win), so the card catches up */
+const fmt = n => Number(n).toLocaleString("en-GB");
+function rateLabel(n){ $("#stk-rl").textContent = n < 20 ? "Rating (provisional)" : "Rating"; }
+function rateDay(t){
+  const d = $("#stk-rd");
+  d.textContent = t > 0 ? "+" + t + " increase today" : t < 0 ? "−" + (-t) + " decrease today" : "";
+  d.classList.toggle("down", t < 0);
+}
+function countTo(from, to){
+  const el = $("#stk-rn"), s = $("#streak");
+  const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) { el.textContent = fmt(to); return; }
+  s.classList.remove("rbump"); void s.offsetWidth; s.classList.add("rbump");
+  const t0 = performance.now() + 500;   // with the grow (style.css: 0.5 s in)
+  (function f(now){
+    if (!s.classList.contains("show")) { el.textContent = fmt(to); return; }
+    const k = Math.min(1, Math.max(0, (now - t0) / COUNT_MS)), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(Math.round(from + (to - from) * e));
+    if (k < 1) requestAnimationFrame(f);
+  })(performance.now());
+}
+function drawRating(o){
+  const c = $("#stk-rc"), x = signedIn() ? G.rating : null;
+  c.hidden = !x && !o.rc;
+  if (c.hidden) return "";
+  const now = o.rc || {from: x.r, to: x.r, n: x.n};
+  rateLabel(now.n);
+  $("#stk-rn").textContent = fmt(now.from);
+  rateDay(0);
+  const today = () => ratingToday().then(t => { if (t !== null && $("#streak").classList.contains("show")) rateDay(t); });
+  if (o.rc) { setTimeout(() => countTo(o.rc.from, o.rc.to), 0); today(); }
+  else if (o.rateP) o.rateP.then(rc => {
+    if (rc && $("#streak").classList.contains("show")) { rateLabel(rc.n); countTo(rc.from, rc.to); }
+    today();
+  });
+  else today();
+  return ". Rating " + fmt(now.to) + (now.n < 20 ? ", provisional" : "");
+}
 export function showStreak(o, toRes){
-  const s = $("#streak"), many = o.streak >= 2 || o.again;   // opened again from the result screen: "You're on a 1 day streak" too
+  const s = $("#streak");
   $("#stk-x").textContent = o.home ? "Tap to go back" : "Tap to see your result";
   s.classList.toggle("home", !!o.home);   // above the start screen
   $("#stk-n").textContent = o.streak;
-  $("#stk-streak").hidden = !many;   // a 1-day streak: just "Today's endgame won" above the badge
-  $("#stk-won").hidden = many;
-  $("#stk-t").textContent = many ? "You’re on a " + o.streak + " day streak" : "Today’s endgame won";
+  $("#stk-streak").hidden = false;   // v6.10: always the streak card (a 1-day streak too)
   $("#stk-badge").hidden = true;
-  s.classList.remove("bump");
+  s.classList.remove("bump", "rbump");
   let done = false;
   const go = () => {
     if (done || G.flipping) return; done = true;   // not while it's still spinning in
@@ -190,7 +249,9 @@ export function showStreak(o, toRes){
   flip(() => {
     s.classList.add("show");
     if (o.dw) drawBadge(o.dw.n, o.winsUp);
-    void s.offsetWidth; s.classList.toggle("bump", o.streakUp && many);   // the streak number grows for a moment
+    const rl = drawRating(o);
+    $("#stk-t").textContent = "You’re on a " + o.streak + " day streak" + rl;   // for screen readers
+    void s.offsetWidth; s.classList.toggle("bump", !!o.streakUp);   // the streak number grows for a moment
     s.focus();
   });
   document.addEventListener("click", go, true); addEventListener("keydown", go, true);   // a tap anywhere on the page
