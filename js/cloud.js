@@ -257,6 +257,24 @@ export async function syncRating(){
   } catch (e) { return; }   // offline: keep what's shown
   if (!$("#start").classList.contains("gone")) startMeta();
 }
+// v6.10: today's rating change for the streak screen ("+8 increase today"): the rated games since
+// midnight on this device's clock (rating_games, the player's own rows). Null when it can't be told.
+export async function ratingToday(){
+  if (PE_TEST || !signedIn()) return null;
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  try {
+    const r = await rest("rating_games?select=change&played_at=gte." + encodeURIComponent(d.toISOString()));
+    return (r || []).reduce((s, x) => s + (x.change || 0), 0);
+  } catch (e) { return null; }
+}
+// v6.10: after a game that may be rated (js/results.js): once it's saved, the rating again, and how it
+// moved: {from, to, n}, or null if it didn't move (or couldn't be told)
+export async function ratingAfter(was){
+  await settled(WAIT_MS + 5000);
+  await syncRating();
+  if (!was || !G.rating || G.rating.r === was.r) return null;
+  return {from: was.r, to: G.rating.r, n: G.rating.n};
+}
 // A new account takes over this browser's streak (from v4.10): once, on the first sign-in of an
 // account made in the last day, if the streak is still going (played today or yesterday) and
 // longer than the account's. The database checks all of that (adopt_streak).
