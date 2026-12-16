@@ -328,8 +328,10 @@ function ownTile(){
 /* Filters (v6.6): level and category (the endgame type, positions.endgame_category), remembered on
    this device ("pe-pick-f"). They apply to your favourites, not to Set up a position or Recommended. */
 const PF = "pe-pick-f";
-export const CATS = [["pawn", "Pawn"], ["rook", "Rook"], ["minor_piece", "Minor piece"], ["queen", "Queen"], ["mixed_piece", "Mixed"]];
-function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "{}"); return {level: f.level || "", cat: f.cat || ""}; } catch (e) { return {level: "", cat: ""}; } }
+// v6.8: five categories, every position in one: Pawn, Rook, Minor piece, Rook & minor (rooks with bishops or
+// knights), Queen (any queen). Mixed is gone; a filter saved as Mixed falls back to All categories.
+export const CATS = [["pawn", "Pawn"], ["rook", "Rook"], ["minor_piece", "Minor piece"], ["rook_minor", "Rook & minor"], ["queen", "Queen"]];
+function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "{}"); return {level: f.level || "", cat: CATS.some(([k]) => k === f.cat) ? f.cat : ""}; } catch (e) { return {level: "", cat: ""}; } }
 function setPickFilters(f){ try { if (f.level || f.cat) localStorage.setItem(PF, JSON.stringify(f)); else localStorage.removeItem(PF); } catch (e) {} }
 const levelKey = o => LEVEL_ORDER.includes(o.level) ? o.level : "none";
 export function fillPick(){
