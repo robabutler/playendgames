@@ -744,22 +744,28 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}   /* the logo at the same place as on the result screen (v4.13) */
 #streak .lg-tag{margin-bottom:26px}   /* the logo and its line as on the result screen (v4.14) */
 #streak .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-#streak .stk-streak[hidden],#streak .stk-won[hidden],#streak .stk-badge[hidden]{display:none}
-#streak .stk-a,#streak .stk-b{margin:0;font:400 1.5rem/1.2 Inter,system-ui,sans-serif}
-#streak .stk-n{margin:2px 0;font:800 min(8.25rem,34vw)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em;color:var(--accent)}
-#streak .stk-won{margin:0;font:800 1.9rem/1.2 Inter,system-ui,sans-serif;letter-spacing:-.02em}
-#streak .stk-badge{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:26px}
-#streak #stk-svg{display:block;width:132px;height:132px}
-#streak .stk-badge p{margin:0;font:600 1rem/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
+#streak .stk-c[hidden]{display:none}
+/* v6.10: three cards of the same size (the tallest sets them all), like the design canvas's option D */
+#streak .stk-cards{display:grid;grid-auto-rows:1fr;gap:12px;width:100%}
+#streak .stk-c{box-sizing:border-box;min-height:188px;padding:14px 12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#streak .stk-a,#streak .stk-b,#streak .stk-badge p{margin:0;font:400 1.375rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}   /* the three cards' words alike (v6.10) */
+#streak .stk-a{margin-bottom:4px}
+#streak .stk-b{margin-top:6px}
+#streak .stk-n{margin:0;font:800 min(7rem,26vw)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em;color:var(--accent)}   /* v6.10: smaller, so "1,313" fits a phone's card */
+#streak .stk-rd{margin:6px 0 0;min-height:1.2em;font:600 1rem/1.2 Inter,system-ui,sans-serif;color:var(--green)}   /* "+8 increase today" */
+#streak .stk-rd.down{color:var(--muted)}
+#streak.rbump .stk-rn{animation:stk-bump .7s ease-in-out .5s both}   /* the rating grows for a moment as it counts to the new one */
+#streak .stk-badge{gap:6px}
+#streak #stk-svg{display:block;width:140px;height:140px}
 #streak .stk-tap{margin:22px 0 0;font:400 .85rem/1 Inter,system-ui,sans-serif;color:var(--muted)}
 /* The streak number grows for a moment; the new segment round the ring fills in; a new badge pops in */
-#streak.bump .stk-n{animation:stk-bump .7s ease-in-out .5s both}
+#streak.bump .stk-streak .stk-n{animation:stk-bump .7s ease-in-out .5s both}
 #streak .seg-new{stroke-dasharray:1;stroke-dashoffset:1;animation:stk-seg .6s ease-out .9s forwards}
 #streak .stk-badge.pop #stk-svg{animation:stk-pop .55s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes stk-bump{0%,100%{transform:scale(1)}45%{transform:scale(1.28)}}
 @keyframes stk-seg{to{stroke-dashoffset:0}}
 @keyframes stk-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
-@media (prefers-reduced-motion:reduce){#streak.bump .stk-n,#streak .stk-badge.pop #stk-svg{animation:none}#streak .seg-new{animation:none;stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){#streak.bump .stk-n,#streak.rbump .stk-rn,#streak .stk-badge.pop #stk-svg{animation:none}#streak .seg-new{animation:none;stroke-dashoffset:0}}
 
 /* v4.26 (kept last so it wins): every box you type in, and every drop-down, uses 16px text.
    Below 16px, Safari on an iPhone zooms the page in when the box is tapped, which makes the
@@ -785,6 +791,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #streak .stk-tap{border:0;background:none;padding:10px 12px;cursor:pointer}
 /* The result screen (v5.12): no logo, so it no longer slides under the heart and Home on a tall result */
 #end,#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 80px),10vh)}
+#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 24px),calc(50vh - 330px))}   /* v6.10: the three cards in the middle of the screen */
 /* v6.5: Show archive at the end of My endgames (Pro and admin): the favourites you've removed */
 .pk-arch-b{align-self:center;margin:20px 0 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .pk-arch{width:100%;margin-top:8px;text-align:left}
