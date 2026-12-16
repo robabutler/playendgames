@@ -29,7 +29,7 @@ export const fromTile = () => !!G.fromRec && G.fromRec === key(G.fen0);
 const isDailyId = id => /^D\d{7}$/.test(id || "");
 const codeNow = () => G.idOf && G.fen0 ? G.idOf(G.fen0) : null;
 export const tipAllowed = () => PE_TEST || !(isDailyId(codeNow()) && (G.attempt || 1) < 2);   // v6.4: admin's Play: from the first try
-// Opening the tip costs 5 +rating for this game and every later game at the position today.
+// Opening the tip costs 5 +score for this game and every later game at the position today.
 // Kept in this browser for the day ("pe-tip-open": {day, ids}); signed in, also on the account
 // (results.tip_opened, set by record_try and read back by js/cloud.js syncTries)
 const TIPS = "pe-tip-open";

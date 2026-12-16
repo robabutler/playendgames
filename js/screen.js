@@ -190,7 +190,7 @@ export function updateAcc(){
   updatePlus(a);
 }
 
-/* +rating: overall score for the game, a number from 0 to 100 (shown without a % sign).
+/* +score: overall score for the game, a number from 0 to 100 (shown without a % sign).
    Starts from Accuracy, then:
      opponent level   +10 Grandmaster · 0 Master · −10 Intermediate · −20 Beginner (PLUS_LEVEL)
      result           0 win · −20 draw · −40 loss (a loss on time is a loss)
@@ -201,7 +201,7 @@ export function updateAcc(){
                       a 5-minute clock game has no time penalty)
      earlier tries    −1 for each earlier try at today's position (none on the 1st try)
    Never below 0 or above 100. The result only counts once the game is over.
-   The day's score is the best +rating of any try at today's position (see saveDayBest). */
+   The day's score is the best +score of any try at today's position (see saveDayBest). */
 export const PLUS_LEVEL = {"full": 10, "2200": 0, "1700": -10, "1200": -20};   // by Opponent strength value
 export const PLUS_RESULT = {win: 0, draw: -20, loss: -40};
 // Result of a finished game from your side ("win", "draw" or "loss"), or null while it's still going
@@ -232,14 +232,14 @@ export function updatePlus(a){
   // "!!" for 90 or more, "!" for 80 or more (from v3.15): as ‼️ and ❗ in the share text
   const r = p === null ? null : Math.round(p), mark = r === null ? "" : r >= 90 ? "!!" : r >= 80 ? "!" : "";
   $("#plusf").textContent = mark; $("#plusf").hidden = !mark;
-  $(".plus").setAttribute("aria-label", "Plus rating " + $("#plusn").textContent + (mark === "!!" ? ", brilliant" : mark ? ", excellent" : ""));
+  $(".plus").setAttribute("aria-label", "Plus score " + $("#plusn").textContent + (mark === "!!" ? ", brilliant" : mark ? ", excellent" : ""));
   if (p !== null && G.endShown && !G.watch) saveDayBest(p);
   showDayBest();
 }
 
-/* Day's score: the best +rating of any try at this position today, kept in this browser
+/* Day's score: the best +score of any try at this position today, kept in this browser
    ("pe-day-best", per position from v3.14: today's position and any other).
-   Shown on the result screen under +rating from the 2nd try. */
+   Shown on the result screen under +score from the 2nd try. */
 export function saveDayBest(p){
   const best = readDayBest();
   if (best === null || Math.round(p) > best) writeDayBest(Math.round(p));

@@ -3,8 +3,8 @@
    on the result screen goes back there instead of always to the start screen:
      - "home"  Today's endgame, a shared link, or the page just opened → the start screen (house)
      - "pick"  a tile in My endgames (the Recommended tile too) or Set up a position → My endgames
-     - "games" "Play again" on a game in My games (reports.html) → back to that report, with the
-               card for the latest game at the position open
+     - "games" "Play again" on a game in My games → back to My games, with the card for the
+               latest game at the position open (from v6.9 on this page: js/rpnav.js showGames)
    The button keeps its size and place (other screens line up with it); only its icon, label
    and tooltip change. The going back itself is in js/controls.js (goBack).
    One of the app's script files (modules): it only uses js/dom.js and js/state.js. */
@@ -23,11 +23,11 @@ const KINDS = {
   admin: {label: "Back to admin", icon: svg('<path d="M15 5l-7 7 7 7"/>')}
 };
 
-// Set where the game comes from; url is the page to go back to (for "games")
-export function setOrigin(kind, url){
+// Set where the game comes from; key is the game in My games to go back to (for "games")
+export function setOrigin(kind, key){
   if (!KINDS[kind]) kind = "home";
   G.origin = kind;
-  G.backUrl = kind === "games" ? url || "reports.html" : null;
+  G.backKey = kind === "games" ? key || "" : null;   // v6.9: the game's key (was a page address, reports.html?g=…)
   const k = KINDS[kind];
   ["#home", "#end-home"].forEach(s => {
     const b = $(s); if (!b) return;

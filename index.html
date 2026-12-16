@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=6.8" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=6.9" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -60,12 +60,12 @@
 <meta name="theme-color" content="#24507A">
 
 <!-- Apply the saved board colours before the page draws (no flash of the default) -->
-<script>try{if(sessionStorage.getItem("pe-flip-in")){sessionStorage.removeItem("pe-flip-in");var f=document.documentElement;f.dataset.flipin="1";setTimeout(function(){delete f.dataset.flipin},3000)}}catch(e){}</script>   <!-- v5.12: Home on the report pages: the start screen turns in (js/startup.js) -->
 <script>try{if(/[?&]from=games(&|$)/.test(location.search)&&/[?&](p|fen)=/.test(location.search)){var d=document.documentElement;d.dataset.direct="1";setTimeout(function(){delete d.dataset.direct},6000)}}catch(e){}</script>   <!-- v5.11: Play again in My games: nothing shows until the game board is ready, so the start screen doesn't flash up (js/shared.js) -->
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=6.8">
+<link rel="stylesheet" href="style.css?v=6.9">
+<link rel="stylesheet" href="reports.css?v=6.9">
 </head>
 
 <body>
@@ -78,8 +78,9 @@
   <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
   </button>
-  <!-- My games (v4.32): opens reports.html. From v5.10 top-right, with the account button top-left -->
-  <a class="gear rep" id="st-rep" href="reports.html" aria-label="My games" title="My games">
+  <!-- My games (v4.32): from v5.10 top-right, with the account button top-left. From v6.9 it opens the My games
+       screen on this page (#reports, js/rpnav.js) instead of reports.html -->
+  <a class="gear rep" id="st-rep" href="#my-games" aria-label="My games" title="My games">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg>
   </a>
   <div class="st-in">
@@ -139,9 +140,9 @@
     <div class="info">
       <!-- Today's level badge, e.g. "Grandmaster" (result screen only; above the result before v4.4) -->
       <span id="end-lvl" class="lvl" hidden></span>
-      <!-- +rating: overall score (shown on the result screen only) -->
-      <div class="plus" role="img" aria-label="Plus rating"><span class="lb"><span class="pl">+</span>rating</span><span id="plusn">–</span><span id="plusf" hidden></span></div>   <!-- plusf: "!!" from 90, "!" from 80, as ‼️ and ❗ in the share text (v3.15) -->
-      <!-- Best +rating of any try at today's position today (result screen only, from the 2nd try) -->
+      <!-- +score: overall score (shown on the result screen only) -->
+      <div class="plus" role="img" aria-label="Plus score"><span class="lb"><span class="pl">+</span>score</span><span id="plusn">–</span><span id="plusf" hidden></span></div>   <!-- plusf: "!!" from 90, "!" from 80, as ‼️ and ❗ in the share text (v3.15) -->
+      <!-- Best +score of any try at today's position today (result screen only, from the 2nd try) -->
       <div class="dbest" id="dbest" hidden></div>
       <div class="irow">
         <div class="wc" role="img" aria-label="Moves by White"><span class="lb">Moves</span><span id="wcn">–</span><span id="wcp" hidden></span></div>   <!-- wcp: "17 · par 14" under the move score, result screen after a win (v4.21) -->
@@ -463,7 +464,7 @@
         <label for="clockset">Time
           <select id="clockset"><option value="on" selected>With 5 minute clock</option><option value="off">No clock</option></select>
         </label>
-        <!-- Share text (v5.15): Standard (a challenge, your ➕rating and the link) or Comprehensive
+        <!-- Share text (v5.15): Standard (a challenge, your ➕score and the link) or Comprehensive
              (everything: day and level, result, accuracy, time, tries and a square per move).
              Saved in this browser as "pe-share" ("full" for Comprehensive). -->
         <label for="sharetxt">Share text
@@ -656,7 +657,7 @@ Full licence text: https://openfontlicense.org</pre>
       <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out, you lose. Prefer no clock? Change Time in Settings.</dd></div>
       <div><dt>Move ratings</dt><dd>Every move you make is rated Best, Excellent, Good, Inaccuracy, Mistake or Blunder. The squares under the board show them as ✅ 🟩 🟨 🟥.</dd></div>
       <div><dt>Oops and takebacks</dt><dd>After an inaccuracy, mistake or blunder, a box tells you how the game now stands. Take the move back (3 takebacks a game) or play on.</dd></div>
-      <div><dt>Your score</dt><dd><b>+rating</b> is a score out of 100. It starts from your accuracy, plus 10 against Grandmaster (less 10 against Intermediate, 20 against Beginner). It’s less 20 for a draw, 40 for a loss, 5 for each takeback, 10 if Show White’s best move is on, 1 for each move over par in a win, and 1 for each earlier try at today’s endgame. Restart a game while you’re still level or ahead and it counts as a draw; behind, as a loss. Your best try counts as your score for the day.</dd></div>
+      <div><dt>Your score</dt><dd><b>+score</b> is your score for a game, out of 100. It starts from your accuracy, plus 10 against Grandmaster (less 10 against Intermediate, 20 against Beginner). It’s less 20 for a draw, 40 for a loss, 5 for each takeback, 10 if Show White’s best move is on, 1 for each move over par in a win, and 1 for each earlier try at today’s endgame. Restart a game while you’re still level or ahead and it counts as a draw; behind, as a loss. Your best try counts as your score for the day.</dd></div>
       <div><dt>Every day</dt><dd>Play daily to build a streak and share your result with friends. In My endgames you can set up your own positions, and keep any you ♥ to play again.</dd></div>
     </dl>
     <div class="row">
@@ -667,7 +668,100 @@ Full licence text: https://openfontlicense.org</pre>
 
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
-<script src="chess.js?v=6.8"></script>
+<!-- My games and My level (v6.9): until v6.8 a page of their own (reports.html); now a screen over the
+     start screen, opened by the bar chart button top right (#my-games in the address; a game #g=…, a level
+     #lv=…). js/rpnav.js opens and closes it with the card turn; js/reports.js draws it (loaded the first time). -->
+<div id="reports" role="dialog" aria-label="My games" hidden>
+<!-- The result icons: a filled trophy (won), ½ (drawn, written as text), the king knocked over (lost) -->
+<svg width="0" height="0" style="position:absolute" class="rp-icons" aria-hidden="true">
+  <symbol id="i-win" viewBox="0 0 24 24"><path fill="currentColor" d="M7 3h10v1.2h2.6a1 1 0 0 1 1 1.1c-.3 3-2 5-4.3 5.5A5.5 5.5 0 0 1 13 14.4V17h2.2a1 1 0 0 1 1 1v1.2H7.8V18a1 1 0 0 1 1-1H11v-2.6a5.5 5.5 0 0 1-3.3-3.6C5.4 10.3 3.7 8.3 3.4 5.3a1 1 0 0 1 1-1.1H7zM5.5 6.2c.3 1.6 1.1 2.7 2.1 3.1A9 9 0 0 1 7 6.2zm13 0H17a9 9 0 0 1-.6 3.1c1-.4 1.8-1.5 2.1-3.1zM6.5 20.2h11a.8.8 0 0 1 0 1.6h-11a.8.8 0 0 1 0-1.6z"/></symbol>
+  <symbol id="i-loss" viewBox="-1 -3 47 51"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="rotate(90 22.5 22.5) translate(0 -1)"><path d="M22.5 12V0.5M17 5h11" fill="none" stroke-width="4.2"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="currentColor"/><path d="M12.5 37c5.5 3.5 14.5 3.5 20 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7" fill="currentColor"/><path d="M12.5 30.5c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0" fill="none" stroke="var(--panel)" stroke-width="1.6"/></g></symbol>
+</svg>
+<div class="rp">
+  <!-- The list of games -->
+  <section id="list-v" aria-labelledby="rp-t">
+    <div class="rp-top">
+      <!-- Which report (v4.35): My games (the list) or My level (a table by level); same period filters -->
+      <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="games">My games</option><option value="level">My level</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
+      <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
+    </div>
+    <p class="rp-note" id="rp-out" hidden>Sign in to see your games. <a class="rp-link" href="./">Sign in on playendgames+</a></p>
+    <div id="rp-in" hidden>
+      <div class="seg" role="group" aria-label="Period">
+        <button type="button" data-span="day" aria-pressed="true">Today</button>
+        <button type="button" data-span="week" aria-pressed="false">Week</button>
+        <button type="button" data-span="month" aria-pressed="false">Month</button>
+        <button type="button" data-span="all" aria-pressed="false">All</button>
+      </div>
+      <div class="dstep" id="dstep">
+        <button type="button" id="d-prev" aria-label="Earlier">‹</button>
+        <span id="d-label" aria-live="polite"></span>
+        <button type="button" id="d-next" aria-label="Later">›</button>
+      </div>
+      <p class="rp-sub" id="rp-sub"></p>
+      <div id="games-r">
+      <div class="sum">
+        <div class="chip"><span class="ic win"><svg aria-hidden="true"><use href="#i-win"/></svg></span><div class="n" id="n-win">0</div><div class="l">Won</div></div>
+        <div class="chip"><span class="ic draw"><span class="half" aria-hidden="true">½</span></span><div class="n" id="n-draw">0</div><div class="l">Drawn</div></div>
+        <div class="chip"><span class="ic loss"><svg aria-hidden="true"><use href="#i-loss"/></svg></span><div class="n" id="n-loss">0</div><div class="l">Lost</div></div>
+      </div>
+      <div class="list" id="rp-list"></div>
+      </div>
+      <!-- My level (v4.35): played, won and % won for each level in the period -->
+      <div id="level-r" hidden>
+        <table class="lt" aria-label="Games by level">
+          <thead><tr><th scope="col">Level</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Endgames</span></th></tr></thead>
+          <tbody id="lt-body"></tbody>
+          <tfoot id="lt-foot"></tfoot>
+        </table>
+        <p class="lt-note">Draws and resignations count as played, not won.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- My level, one level or one endgame (v5.14): the + on a level opens the endgames played at that
+       level (#lv=beginner), with Played, Won and % won; the + on an endgame opens its games (#lv=beginner&e=…)
+       in My games' format. Same period as the report (js/reports.js drawDrill) -->
+  <section id="drill-v" aria-labelledby="dr-t" hidden>
+    <div class="rp-top">
+      <h2 class="gh" id="dr-t"><span class="dk" aria-hidden="true"></span><span class="ht"></span></h2>
+      <span class="tr"><button class="gear" type="button" id="dr-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></span>
+    </div>
+    <p class="rp-sub dr-sub" id="dr-sub"></p>
+    <div id="dr-body"></div>
+  </section>
+
+  <!-- One game: its board, step through it, or play it again -->
+  <section id="game-v" aria-labelledby="g-t" hidden>
+    <div class="rp-top">
+      <h2 class="gh" id="g-t"></h2>   <!-- v5.11: top-left, level with the heart and back buttons -->
+      <span class="tr">
+      <!-- Favourite (v5.6): adds this position to My endgames, as the heart on the result screen -->
+      <button class="gear fav" type="button" id="g-fav" aria-label="Add to favourites" aria-pressed="false" title="Add to favourites"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
+      <p class="favmsg" id="g-favmsg" role="status" aria-live="polite" hidden></p>
+      <button class="gear" type="button" id="g-back" aria-label="Back to My games" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      </span>
+    </div>
+    <div class="gi" id="g-info"></div>
+    <div class="bd" id="g-board" role="img"></div>
+    <div class="ctr"><span class="cnt" id="g-cnt"></span><span class="ev" id="g-ev"></span></div>
+    <div class="mv" id="g-moves" aria-label="Moves"></div>
+    <div class="steps">
+      <button type="button" id="s-start" aria-label="Start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button>
+      <button type="button" id="s-back" aria-label="Back one move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" id="s-play" class="pl" aria-label="Play through"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="s-play-i" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+      <button type="button" id="s-fwd" aria-label="Forward one move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button" id="s-end" aria-label="End"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>
+    </div>
+    <a class="go" id="g-again" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>Play again</a>
+    <!-- Every time you've played this position, newest first (v5.6); the one showing is marked -->
+    <h3 class="hh" id="g-hh">Your games at this position</h3>
+    <div class="list" id="g-hist"></div>
+  </section>
+</div>
+</div>
+
+<script src="chess.js?v=6.9"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -676,7 +770,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "6.8" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "6.9" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -695,43 +789,45 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=6.8",
-    "./js/app.js": "./js/app.js?v=6.8",
-    "./js/dom.js": "./js/dom.js?v=6.8",
-    "./js/pieces.js": "./js/pieces.js?v=6.8",
-    "./js/positions.js": "./js/positions.js?v=6.8",
-    "./js/state.js": "./js/state.js?v=6.8",
-    "./js/screen.js": "./js/screen.js?v=6.8",
-    "./js/clock.js": "./js/clock.js?v=6.8",
-    "./js/moves.js": "./js/moves.js?v=6.8",
-    "./js/engine.js": "./js/engine.js?v=6.8",
-    "./js/analysis.js": "./js/analysis.js?v=6.8",
-    "./js/results.js": "./js/results.js?v=6.8",
-    "./js/storage.js": "./js/storage.js?v=6.8",
-    "./js/controls.js": "./js/controls.js?v=6.8",
-    "./js/startup.js": "./js/startup.js?v=6.8",
-    "./js/account.js": "./js/account.js?v=6.8",
-    "./js/cloud.js": "./js/cloud.js?v=6.8",
-    "./js/favourites.js": "./js/favourites.js?v=6.8",
-    "./js/testmode.js": "./js/testmode.js?v=6.8",
-    "./js/haptics.js": "./js/haptics.js?v=6.8",
-    "./js/shared.js": "./js/shared.js?v=6.8",
-    "./js/level.js": "./js/level.js?v=6.8",
-    "./js/gamelog.js": "./js/gamelog.js?v=6.8",
-    "./js/keymoments.js": "./js/keymoments.js?v=6.8",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.8",
-    "./js/par.js": "./js/par.js?v=6.8",
-    "./js/records.js": "./js/records.js?v=6.8",
-    "./js/training.js": "./js/training.js?v=6.8",
-    "./js/gametitle.js": "./js/gametitle.js?v=6.8",
-    "./js/kinds.js": "./js/kinds.js?v=6.8",
-    "./js/train-core.js": "./js/train-core.js?v=6.8",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.8",
-    "./js/edtip.js": "./js/edtip.js?v=6.8",
-    "./js/origin.js": "./js/origin.js?v=6.8"
+    "./js/today.js": "./js/today.js?v=6.9",
+    "./js/app.js": "./js/app.js?v=6.9",
+    "./js/dom.js": "./js/dom.js?v=6.9",
+    "./js/pieces.js": "./js/pieces.js?v=6.9",
+    "./js/positions.js": "./js/positions.js?v=6.9",
+    "./js/state.js": "./js/state.js?v=6.9",
+    "./js/screen.js": "./js/screen.js?v=6.9",
+    "./js/clock.js": "./js/clock.js?v=6.9",
+    "./js/moves.js": "./js/moves.js?v=6.9",
+    "./js/engine.js": "./js/engine.js?v=6.9",
+    "./js/analysis.js": "./js/analysis.js?v=6.9",
+    "./js/results.js": "./js/results.js?v=6.9",
+    "./js/storage.js": "./js/storage.js?v=6.9",
+    "./js/controls.js": "./js/controls.js?v=6.9",
+    "./js/startup.js": "./js/startup.js?v=6.9",
+    "./js/account.js": "./js/account.js?v=6.9",
+    "./js/cloud.js": "./js/cloud.js?v=6.9",
+    "./js/favourites.js": "./js/favourites.js?v=6.9",
+    "./js/testmode.js": "./js/testmode.js?v=6.9",
+    "./js/haptics.js": "./js/haptics.js?v=6.9",
+    "./js/shared.js": "./js/shared.js?v=6.9",
+    "./js/level.js": "./js/level.js?v=6.9",
+    "./js/gamelog.js": "./js/gamelog.js?v=6.9",
+    "./js/keymoments.js": "./js/keymoments.js?v=6.9",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.9",
+    "./js/par.js": "./js/par.js?v=6.9",
+    "./js/records.js": "./js/records.js?v=6.9",
+    "./js/training.js": "./js/training.js?v=6.9",
+    "./js/gametitle.js": "./js/gametitle.js?v=6.9",
+    "./js/kinds.js": "./js/kinds.js?v=6.9",
+    "./js/train-core.js": "./js/train-core.js?v=6.9",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.9",
+    "./js/edtip.js": "./js/edtip.js?v=6.9",
+    "./js/origin.js": "./js/origin.js?v=6.9",
+    "./js/rpnav.js": "./js/rpnav.js?v=6.9",
+    "./js/reports.js": "./js/reports.js?v=6.9"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=6.8"></script>
+<script type="module" src="./js/main.js?v=6.9"></script>
 </body>
 </html>

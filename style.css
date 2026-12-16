@@ -357,7 +357,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 .lvl-master{background:var(--lv3);color:var(--lv3ink)}
 .lvl-grandmaster{background:var(--lv4);color:var(--lv4ink)}
 #end .lvl{margin:4px 0 2px}
-/* From v4.4 the result screen's badge sits at the top of the box, above +rating; never on the game screen */
+/* From v4.4 the result screen's badge sits at the top of the box, above +score; never on the game screen */
 .info > #end-lvl{display:none}
 #endbox .info > #end-lvl:not([hidden]){display:table;margin:2px auto 8px}
 /* From v4.13 the badge and "Today’s best" sit in the Show more part, above the move ratings:
@@ -441,15 +441,15 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #endbox .info{width:100%}
 #endbox .ev{display:none}                              /* evaluation repeats the result, so hidden here */
 #endbox .irow{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}   /* Moves, Accuracy and Time lined up at the top, whatever is under each (v5.2) */
-/* +rating: overall game score, first row of the result box. Result screen only. */
+/* +score: overall game score, first row of the result box. Result screen only. */
 /* Label and number on one line, in the same styles as the Accuracy label and figure */
 .plus{display:none;justify-content:center;align-items:baseline;gap:8px;width:100%;padding:6px 0;white-space:nowrap}
-.plus .lb{font:700 1.6rem/1 Inter,system-ui,sans-serif;color:var(--ink)}   /* "+rating" in the same font as the score */
+.plus .lb{font:700 1.6rem/1 Inter,system-ui,sans-serif;color:var(--ink)}   /* "+score" in the same font as the score */
 .plus .pl{color:var(--accent);font-weight:800}
 #plusn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 #endbox .plus{display:flex}
-#plusf{margin-left:-6px;font:800 1.6rem/1 Inter,system-ui,sans-serif;color:var(--accent)}   /* !! or ! after the +rating (v3.15) */
-/* "Today's best 92" under +rating on the result screen (from the 2nd try at today's position) */
+#plusf{margin-left:-6px;font:800 1.6rem/1 Inter,system-ui,sans-serif;color:var(--accent)}   /* !! or ! after the +score (v3.15) */
+/* "Today's best 92" under +score on the result screen (from the 2nd try at today's position) */
 .dbest{display:none}
 #endbox .dbest:not([hidden]){display:block;margin:-4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
 #end #ends{display:none}  /* time line: used by Share, not shown */
@@ -785,8 +785,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #streak .stk-tap{border:0;background:none;padding:10px 12px;cursor:pointer}
 /* The result screen (v5.12): no logo, so it no longer slides under the heart and Home on a tall result */
 #end,#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 80px),10vh)}
-/* v5.12: arriving from Home on a report page, the start screen waits turned away, then turns in (js/startup.js) */
-html[data-flipin] body{transform:perspective(1400px) rotateY(90deg)}
 /* v6.5: Show archive at the end of My endgames (Pro and admin): the favourites you've removed */
 .pk-arch-b{align-self:center;margin:20px 0 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .pk-arch{width:100%;margin-top:8px;text-align:left}
