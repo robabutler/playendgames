@@ -98,7 +98,9 @@ const when = t => t ? new Date(t).toLocaleString("en-GB", {day: "numeric", month
 const key = f => String(f || "").split(" ").slice(0, 4).join(" ");
 const LEVELS = {beginner: "Beginner", intermediate: "Intermediate", master: "Master", grandmaster: "Grandmaster"};
 const levelOf = n => n <= 2 ? "beginner" : n <= 4 ? "intermediate" : n <= 6 ? "master" : "grandmaster";
-const CATS = {pawn: "King and pawn", rook: "Rook endings", queen: "Queen endings", minor_piece: "Minor pieces", mixed_piece: "Mixed pieces"};
+// v6.8: five categories (private.fen_endgame_category): pawns only; rooks only; bishops and knights only;
+// rooks with minor pieces; anything with a queen
+const CATS = {pawn: "King and pawn", rook: "Rook endings", minor_piece: "Minor pieces", rook_minor: "Rook and minor", queen: "Queen endings"};
 const MEASURES = [["length", "Length"], ["margin", "Margin"], ["narrow", "Narrow path"], ["material", "Material"], ["forgiveness", "Forgiveness"]];
 const nm = k => String(k).replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 const val = v => v == null ? "–" : typeof v === "object" ? JSON.stringify(v) : typeof v === "boolean" ? (v ? "yes" : "no") : String(v);
@@ -116,6 +118,11 @@ const stats = new Map();   // position ID → admin_position_stats(), for the Pl
 
 const kindOf = p => p.new ? p.kind : /^T/.test(p.id) ? "training" : "daily";
 const isUsed = p => !p.new && kindOf(p) === "daily" && !!p.daily_date && p.daily_date <= today;
+/* v6.8: the 2026 back-catalogue, daily positions dated before the site's first daily day (4 December 2026),
+   filled by the nightly gap filler. Their date and pieces are fixed like a used day's, but they were never
+   anyone's daily position, so they can still be confirmed or deleted (nobody played → the database allows it). */
+const SITE_START = "2026-12-04";
+const isBack = p => !p.new && kindOf(p) === "daily" && !!p.daily_date && p.daily_date < SITE_START;
 function facts(p){
   const kind = kindOf(p), r = ratings.get(p.id), rated = !!r && key(r.fen) === key(p.fen);
   const n = rated ? +r.overall_difficulty : null;
@@ -124,7 +131,7 @@ function facts(p){
   const fails = rated ? Object.entries(r.checks || {}).filter(([, o]) => o && o.level === "fail").map(([k]) => nm(k)) : [];
   const warn = fails.length ? (fails.length === 1 ? "Check failed: " + fails[0] : fails.length + " checks failed")
              : r && !rated ? "Rated on other pieces" : "";
-  const status = isUsed(p) ? "used" : (p.status || "confirmed");
+  const status = isUsed(p) && !isBack(p) ? "used" : (p.status || "confirmed");
   const name = kind === "training" ? (p.title || p.id) : p.daily_date ? nice(p.daily_date) : "No date";
   return {kind, n, level, theme, warn, status, name};
 }
@@ -356,7 +363,7 @@ const TRAY = ["wk", "wq", "wr", "wb", "wn", "wp", "x", "bk", "bq", "br", "bb", "
 
 function statusPill(){
   if (cur.new) return `<span class="pill green">New</span>`;
-  if (isUsed(cur)) return `<span class="pill none">${cur.daily_date === today ? "Today" : "Used"}</span>`;
+  if (isUsed(cur) && !isBack(cur)) return `<span class="pill none">${cur.daily_date === today ? "Today" : "Used"}</span>`;
   return cur.status === "provisional" ? `<span class="pill">Provisional</span>` : `<span class="pill solid">Confirmed</span>`;
 }
 function heading(){
@@ -396,11 +403,11 @@ function drawEdit(){
   </div>`}
 
   <div class="acts" role="toolbar" aria-label="This position">
-    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || used ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : "Confirm"}</button>
+    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || (used && !isBack(p)) ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : "Confirm"}</button>
     <button type="button" id="t-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button>
     <button type="button" id="t-sol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>Solution</button>
     <button type="button" id="t-rate" disabled title="Coming later in v6. Until then positions are rated overnight."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Rate now</button>
-    <button type="button" id="t-del" class="del"${p.new || used ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
+    <button type="button" id="t-del" class="del"${p.new || (used && !isBack(p)) ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
   </div>
   <div class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="btn2 yes" type="button" id="ask-yes"></button><button class="btn2" type="button" id="ask-no">Cancel</button></div>
   <p class="msg" id="msg" aria-live="polite"></p>
