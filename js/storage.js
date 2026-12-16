@@ -23,7 +23,7 @@ export function readLocalStreak(){
      no code, by its FEN without the move counters ("fen:…"). Once a position gets a code (e.g.
      favourited part-way through the day), tries under both names are added together.
    - "pe-tries" {day, by: {position: n}}: games finished or left part-way today.
-   - "pe-day-best" {day, by: {position: score}}: the best +rating today.
+   - "pe-day-best" {day, by: {position: score}}: the best +score today.
    Both reset each day. Signed in, the database count is fetched when a game starts and the
    higher of the two is used (js/cloud.js), so the count matches across devices. */
 const fenKey = f => String(f || "").trim().split(/\s+/).slice(0, 4).join(" ");
@@ -65,7 +65,7 @@ export function triesAtLeast(fen, n){
   writeMap("pe-tries", r);
   return true;
 }
-// The best +rating today at the position being played (or null)
+// The best +score today at the position being played (or null)
 export function readDayBest(){
   const by = readMap("pe-day-best").by;
   const v = names().map(k => by[k]).filter(x => typeof x === "number");

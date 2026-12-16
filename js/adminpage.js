@@ -577,7 +577,7 @@ function playedHtml(){
         <div><b>${i.games || 0}</b><span>Games</span></div>
         <div><b>${pct(i.wins || 0, i.games || 0)}</b><span>Won</span></div>
         <div><b>${pct(i.first_won || 0, i.rows || 0)}</b><span>Won 1st try</span></div>
-        <div><b>${i.avg_best == null ? "–" : Math.round(i.avg_best)}</b><span>Avg best +rating</span></div>
+        <div><b>${i.avg_best == null ? "–" : Math.round(i.avg_best)}</b><span>Avg best +score</span></div>
         <div><b>${i.tip_opened || 0}</b><span>Opened the tip</span></div>
       </div>
       <p class="pl-o"><b>Signed out:</b> ${o.games || 0} games, ${o.devices || 0} devices, ${o.wins || 0} wins${dev ? " · " + dev : ""}${plat ? " · " + plat : ""}</p>`;

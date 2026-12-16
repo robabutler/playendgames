@@ -38,7 +38,7 @@ const STORE = "pe-favs", ARCH = "pe-favs-arch";
 let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}], newest first (mine: you set it up;
                           // level: positions.difficulty, null until rated; made: positions.created_at;
                           // stage: 0 New … 4 Mastered, see stageOf, undefined if not known;
-                          // best: your best +rating there on any day or strength, null if never played (v4.21);
+                          // best: your best +score there on any day or strength, null if never played (v4.21);
                           // tries, wins: games played and won there (v5.15))
 let arch = readLocal(ARCH);   // removed favourites, newest removed first: [{id, fen, title, mine, level, added, removed}] (v6.5)
 let busy = false;
@@ -129,7 +129,7 @@ export async function refreshFavourites(){
     let prog = null;
     try { prog = {}; ((await rest("rpc/my_progress", {method: "POST", body: {}})) || []).forEach(x => prog[x.position_id] = x); }
     catch (e) { prog = null; }
-    // Your best +rating at each position (v4.21), for the Recommended tile in My endgames
+    // Your best +score at each position (v4.21), for the Recommended tile in My endgames
     const best = {};
     try {
       ((await rest("results?select=position_id,best_score")) || []).forEach(x => {

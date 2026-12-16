@@ -327,9 +327,9 @@ def play_throughs(browser, url):
         share = app(page, "shareText()")
         lines = share.split("\r\n")
         check("share text: Standard by default (v5.15; v6.7 wording and https:// link)", len(lines) in (2, 3) and lines[0] == "Can you win this position?"
-              and lines[-1].startswith("https://playendgames.com") and (len(lines) == 2 or lines[1].startswith("My ➕rating ")), share[:120])
+              and lines[-1].startswith("https://playendgames.com") and (len(lines) == 2 or lines[1].startswith("My ➕score ")), share[:120])
         lost = app(page, "(() => { G.timeUp = true; const t = shareText(); G.timeUp = false; return t; })()")
-        check("share text: Standard leaves out the ➕rating after a loss (v5.15)", "rating" not in lost and len(lost.split("\r\n")) == 2, lost[:120])
+        check("share text: Standard leaves out the ➕score after a loss (v5.15)", "score" not in lost and len(lost.split("\r\n")) == 2, lost[:120])
         page.evaluate("localStorage.setItem('pe-share', 'full')")
         share = app(page, "shareText()")
         check("share text: Comprehensive", share.startswith("playendgames.com") and "checkmate" in share and "🎯 accuracy" in share, share[:80])
@@ -546,7 +546,7 @@ def position_card(browser, url):
 # shows its level badge (not its title) and the week strip with today ringed; the result screen
 # shows the badge, and the share text says "📅 Sunday · Grandmaster".
 # v5.8: "Play again" in My games opens the game with from=games; its corner button shows the
-# My games icon and goes back to reports.html with the game's key (the report opens its card)
+# My games icon and goes back to My games (from v6.9 on the same page, #reports, with the card turn)
 def back_to_games(browser, url):
     page = open_page(browser, url + "?fen=8/8/8/4k3/8/8/4P3/4K3_w&from=games&g=U1234567.2026-12-12.1600.1", 390, 844)
     try:
@@ -555,8 +555,9 @@ def back_to_games(browser, url):
         label = page.get_attribute("#home", "aria-label")
         clean = "from=" not in page.url and "fen=" not in page.url
         page.click("#home"); page.wait_for_timeout(1500)
-        record(label == "Back to My games" and clean and "reports.html?g=U1234567.2026-12-12.1600.1" in page.url,
-               "back: a game from My games goes back to My games (v5.8)", f"label {label}, address cleaned {clean}, went to {page.url}")
+        inpage = page.is_visible("#reports") and page.url.endswith("#my-games") and "reports.html" not in page.url
+        record(label == "Back to My games" and clean and inpage,
+               "back: a game from My games goes back to My games, on the same page (v5.8, v6.9)", f"label {label}, address cleaned {clean}, went to {page.url}, shown {inpage}")
     except Exception as e:
         record(False, "back: stopped with an error", str(e).splitlines()[0][:200])
     page.close()
@@ -1233,7 +1234,7 @@ def training(browser, url):
             if sent: break
             page.wait_for_timeout(500)
         got = [(x.get("p_position_id"), x.get("p_strength"), x.get("p_result"), x.get("p_from_rec")) for x in sent]
-        record(tile == ("Training: Queen test", "Due today · best +rating 71") and straight and tipbar and tip == "Mate on the back rank" and card_ok and not after
+        record(tile == ("Training: Queen test", "Due today · best +score 71") and straight and tipbar and tip == "Mate on the back rank" and card_ok and not after
                and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
                name + ": the tile shows the position due and goes straight to the game (v5.9); a large Show tip before the first move opens the tip card (up to 70% high, scrolls, tap anywhere to close; v5.10); saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
                f"tile {tile}, straight {straight}, tip shown {tipbar} {tipw} {tip!r}, card {card_ok} {card} {long_h}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
@@ -1246,7 +1247,7 @@ def training(browser, url):
 
 def daily_tip_and_count(browser, url):
     """v6.2: a daily position's tip only from the second try; opening it is remembered for the day
-    (5 off the +rating); [board: current] draws the position; signed-out games are counted
+    (5 off the +score); [board: current] draws the position; signed-out games are counted
     anonymously (record_anon_play: position, day, try, result, device, platform)."""
     name = "daily tip and signed-out count"
     import json
@@ -1295,14 +1296,15 @@ def daily_tip_and_count(browser, url):
                f"first hidden {first_hidden}, second shown {second_shown}, drawn {drawn}, remembered {remembered}, counted {got}, errors {real_errors(page)[:2]}")
         # The 5 off: the game knows the tip was opened at this position today (js/screen.js plusRating uses it)
         opened = page.evaluate("() => import('./js/train-core.js').then(m => [m.tipOpenedToday('D7777777'), m.tipOpenedToday('D1111111')])")
-        record(opened == [True, False], name + ": the tip counts as opened for the rest of the day at that position only (5 off the +rating)", str(opened))
+        record(opened == [True, False], name + ": the tip counts as opened for the rest of the day at that position only (5 off the +score)", str(opened))
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     page.close()
 
 def reports_page(browser, url):
     import json, datetime
-    page_url = url.rsplit("/", 1)[0] + "/reports.html"
+    base = url.rsplit("/", 1)[0] + "/"
+    page_url = base + "reports.html"   # v6.9: sends you to ./#my-games, My games on the main page
     name = "my games"
     day = datetime.datetime.utcnow().strftime("%Y-%m-%d")
     games = [
@@ -1317,21 +1319,44 @@ def reports_page(browser, url):
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
-    page.route("**/*.supabase.co/**", lambda r: r.fulfill(status=200, content_type="application/json", body=rows))
+    # v6.9: My games is on the main page, so the rest of the app asks the database too: today's
+    # position is left out (the built-in one), anything else but the games answers empty
+    def sb(r):
+        u = r.request.url
+        if "/rest/v1/positions" in u: r.abort()
+        elif "/rest/v1/results" in u and "games" in u: r.fulfill(status=200, content_type="application/json", body=rows)
+        elif "/rest/v1/favourites" in u and r.request.method == "GET": r.fulfill(status=200, content_type="application/json", body='[{"position_id": "D5412935"}]')
+        else: r.fulfill(status=200, content_type="application/json", body="[]")
+    page.route("**/*.supabase.co/**", sb)
+    page.route("**/stockfish-*", lambda r: r.abort())
+    # Count the card turns: the page (body) turning is the main page's flip (js/state.js)
+    page.add_init_script("""try { localStorage.setItem('pe-howto', '1'); } catch (e) {}
+        const _an = Element.prototype.animate; window.__turns = [];
+        Element.prototype.animate = function(k, o) { window.__turns.push(this.tagName + (this.id ? '#' + this.id : '') + (this.className && typeof this.className === 'string' ? '.' + this.className.split(' ')[0] : '')); return _an.call(this, k, o); };""")
+    turns = lambda: page.evaluate("window.__turns.splice(0)")
     try:
-        page.goto(page_url); page.wait_for_timeout(600)
+        page.goto(page_url); page.wait_for_timeout(1500)
+        redirected = page.url == base + "#my-games" and page.is_visible("#reports")
         out = page.is_visible("#rp-out") and not page.is_visible("#rp-in")
+        record(redirected and out, name + ": reports.html opens My games on the main page; signed out it asks to sign in (v6.9)", f"at {page.url}, shown {redirected}, signed out {out}")
         page.evaluate("""() => localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
             expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}))""")
-        page.reload(); page.wait_for_timeout(900)
+        # v6.9: from the start screen's button, My games turns in on the same page (no new page)
+        page.goto(base); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        page.evaluate("window.__same = 1"); turns()
+        page.click("#st-rep"); page.wait_for_timeout(1200)
+        same = page.evaluate("window.__same === 1")
+        t_in = turns()
+        record(same and page.url == base + "#my-games" and page.is_visible("#reports") and "BODY" in t_in,
+               name + ": the start screen's My games button turns to My games on the same page (v6.9)", f"same page {same}, at {page.url}, turns {t_in}")
         counts = [page.inner_text(s) for s in ("#n-win", "#n-draw", "#n-loss")]
         pluses = page.eval_on_selector_all("#rp-list .row .pr", "els => els.map(e => e.textContent)")
         hows = page.eval_on_selector_all("#rp-list .row .meta", "els => els.map(e => e.textContent)")
         page.screenshot(path=str(OUT / "my-games-phone.png"), full_page=True)
         record(out and counts == ["1", "1", "1"] and pluses == ["+0", "+99", "+23"] and "MASTER" in hows[0].upper() and "Resigned" in hows[0],
-               name + ": lists today's games, newest first, with counts, levels and +rating (resignation +0)", f"signed out {out}, counts {counts}, +rating {pluses}, {hows}")
+               name + ": lists today's games, newest first, with counts, levels and +score (resignation +0)", f"signed out {out}, counts {counts}, +score {pluses}, {hows}")
         info = page.locator("#rp-list .row .inf circle[fill]").count()   # v5.10: a solid blue circle with a white +
-        no_logo = page.locator(".rp .logo").count() == 0   # v5.10: no logo on the report pages
+        no_logo = page.locator("#reports .logo").count() == 0   # v5.10: no logo on the report pages
         page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(1000)   # the card turns on a phone (v5.3)
         start = page.inner_text("#g-cnt"); pieces = page.locator("#g-board img").count()
         # v5.3: under the game, every game at the position (newest first, this one marked); the heart
@@ -1381,6 +1406,7 @@ def reports_page(browser, url):
         page.screenshot(path=str(OUT / "my-level-phone.png"), full_page=True)
         page.reload(); page.wait_for_timeout(900)
         kept = page.input_value("#rp-rep") == "level" and page.is_visible("#level-r")
+        page.evaluate("window.__same = 1")   # the reload was a new page; from here it should stay this one
         record(hidden_list and kept and "MASTER|3|1|33%" in [t.upper() for t in table] and "BEGINNER|0|0|–" in [t.upper() for t in table]
                and table[-1] == "Total|3|1|33%",
                name + ": My level shows played, won and % won by level, and is remembered (v4.35)", f"{table}, list hidden {hidden_list}, kept {kept}")
@@ -1416,14 +1442,32 @@ def reports_page(browser, url):
                name + ": My level's + opens a level's endgames, then an endgame's games, then a game; back arrows step back (v5.14)",
                f"+ {plus}, ends {ends}, head {head}, rows {nrows}, counts {counts}, game {to_game}, back {back1} {back2} {back3}")
         page.select_option("#rp-rep", "games")
-        # v5.8: back from a game played with "Play again": ?g= opens the card of the latest game at
-        # that position (try 3 here), and its back arrow goes to the list, staying on the page
-        page.goto(page_url + "?g=D5412935." + day + ".2200.1"); page.wait_for_timeout(1200)
-        card = page.is_visible("#game-v") and page.url.endswith("reports.html#g=D5412935." + day + ".2200.3")
+        # v6.9: Home turns back to the start screen on the same page, past every step in My games
+        turns()
+        page.click("#rp-home"); page.wait_for_timeout(1200)
+        home = page.is_visible("#start") and not page.is_visible("#reports") and page.url == base and page.evaluate("window.__same === 1")
+        t_out = turns()
+        record(home and "BODY" in t_out, name + ": Home turns back to the start screen on the same page (v6.9)", f"home {home} at {page.url}, turns {t_out}")
+        # The phone's Back: from a game to the list, then to the start screen
+        page.click("#st-rep"); page.wait_for_timeout(1200)
+        page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(1000)
+        page.go_back(); page.wait_for_timeout(1000)
+        b1 = page.is_visible("#list-v") and not page.is_visible("#game-v") and page.url.endswith("#my-games")
+        page.go_back(); page.wait_for_timeout(1200)
+        b2 = page.is_visible("#start") and not page.is_visible("#reports") and page.evaluate("window.__same === 1")
+        record(b1 and b2, name + ": the phone's Back goes from a game to the list, then to the start screen (v6.9)", f"list {b1}, start {b2} at {page.url}")
+        # v5.8: back from a game played with "Play again": My games opens at the card of the latest game
+        # at that position (try 3 here), and its back arrow goes to the list; from v6.9 on the same page
+        page.goto(base + "?fen=8/4r1k1/8/1K6/3P4/8/8/R7_w&from=games&g=D5412935." + day + ".2200.1"); page.wait_for_timeout(2500)
+        if page.is_visible("#howto"): page.click("#howto-close"); page.wait_for_timeout(300)
+        page.click("#home"); page.wait_for_timeout(2500)
+        card = page.is_visible("#game-v") and page.url.endswith("#g=D5412935." + day + ".2200.3")
         page.click("#g-back"); page.wait_for_timeout(1000)
-        listed = page.is_visible("#list-v") and "reports.html" in page.url and "?g=" not in page.url
-        record(card and listed, name + ": back from Play again opens the latest game's card, and its back arrow goes to the list (v5.8)",
-               f"card {card} at {page.url}, list {listed}")
+        listed = page.is_visible("#list-v") and page.url.endswith("#my-games")
+        page.click("#rp-home"); page.wait_for_timeout(1200)
+        start_after = page.is_visible("#start") and not page.is_visible("#reports") and not page.is_visible("#end")
+        record(card and listed and start_after, name + ": back from Play again opens the latest game's card, its back arrow goes to the list, Home to the start screen (v5.8, v6.9)",
+               f"card {card}, list {listed} at {page.url}, start {start_after}")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -1679,8 +1723,9 @@ def v65_checks(browser, url):
     # The replay row on My games keeps its height with and without "Mate in …"
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
-        page.goto(url.rsplit("/", 1)[0] + "/reports.html"); page.wait_for_timeout(500)
-        h = page.evaluate("""() => { const c = document.querySelector('.ctr'), e = document.querySelector('#g-ev'), g = document.querySelector('#game-v');
+        page.add_init_script("try { localStorage.setItem('pe-howto', '1'); } catch (e) {}")
+        page.goto(url.rsplit("/", 1)[0] + "/reports.html"); page.wait_for_timeout(1500)   # v6.9: sends you to ./#my-games
+        h = page.evaluate("""() => { const c = document.querySelector('#reports .ctr'), e = document.querySelector('#g-ev'), g = document.querySelector('#game-v');
             if (g) g.hidden = false; e.textContent = ''; const a = c.getBoundingClientRect().height; e.textContent = 'Mate in 1'; const b = c.getBoundingClientRect().height; return [a, b]; }""")
         record(h[0] == h[1] and h[0] > 0, name + ": My games: the move row keeps its height with and without Mate in …, so the replay buttons never move", str(h))
     except Exception as e:

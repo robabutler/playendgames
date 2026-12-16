@@ -16,6 +16,7 @@ import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's ti
 import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
+import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile } from "./training.js";   // v5.5
@@ -44,12 +45,17 @@ $("#end-home").addEventListener("click", goBack);
 let leaving = false;
 function goBack(){
   const to = origin();
-  if (to === "games") {   // another page: wait for the try to be saved first (at most 8 seconds)
+  if (to === "games") {   // My games: wait for the try to be saved first (at most 8 seconds), so it's in the list
     if (leaving) return;
     leaving = true;
     ["#home", "#end-home"].forEach(s => $(s).disabled = true);
-    const url = G.backUrl || "reports.html";
-    settled().then(() => location.assign(url));
+    // v6.9: My games is on this page (js/rpnav.js), so it turns in like the other screens; the start
+    // screen goes underneath, so Home in My games comes back to it
+    settled().then(() => showGames(G.backKey, () => {
+      $("#end").classList.remove("show");
+      setOrigin("home");
+      startMeta(); $("#start").classList.remove("gone");
+    })).finally(() => { leaving = false; ["#home", "#end-home"].forEach(s => $(s).disabled = false); });
     return;
   }
   flip(() => {
