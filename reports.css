@@ -1,0 +1,138 @@
+/* playendgames+ — reports.css (v6.9): My games and My level, inside the main page (index.html)
+   Until v6.8 these were a page of their own (reports.html), so going there and back loaded a new
+   page and the card turn came in two halves. From v6.9 they are a screen over the start screen,
+   #reports, and turn like the game's other screens (js/state.js flip). The styles are the old
+   page's, each starting "#reports " so its short class names (.row, .list, .chip…) can't reach
+   anything else on the page. */
+#reports{position:fixed;inset:0;bottom:auto;height:100vh;height:100dvh;z-index:66;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);color:var(--ink);text-align:left}   /* height: the screen's, not the page's under it (after a card turn the page can be shorter) */
+
+/* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
+#reports .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
+#reports .rp-top{display:flex;justify-content:flex-end;align-items:center;min-height:44px}   /* v5.10: no logo, the corner buttons on the right as on the other screens */
+#reports .rp h2{font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:22px 0 4px}   /* v5.11: line height 1.3, so the tails of y and g aren't cut off */
+#reports .rp-top h2{margin:0;min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* level with the corner buttons; v5.11: always one line, "…" if there isn't room */
+#reports .rp-top{gap:12px}
+#reports #list-v .rp-top,#reports #game-v .rp-top,#reports #drill-v .rp-top{justify-content:space-between}
+#reports .rp-top .tr{flex:none}
+#reports .rp-note{color:var(--muted);margin:16px 0}
+#reports .rp-link{display:inline-block;margin-top:4px;color:var(--accent);font-weight:600}
+/* Today / Week / Month / All */
+#reports .seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;margin:14px 0 10px}
+#reports .seg button{border:0;background:none;font:600 .9rem Inter,system-ui,sans-serif;color:var(--muted);padding:9px 0;border-radius:9px;cursor:pointer}
+#reports .seg button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
+#reports .dstep{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#reports .dstep span{font:700 1rem Inter,system-ui,sans-serif;text-align:center}
+#reports .dstep button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 1.3rem/1 Inter,system-ui,sans-serif;cursor:pointer}
+#reports .dstep button:disabled{opacity:.35;cursor:default}
+#reports .dstep[hidden]{display:none}
+#reports .rp-sub{text-align:center;color:var(--muted);font-size:.95rem;margin:4px 0 14px}
+/* won / drawn / lost */
+#reports .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+#reports .chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 4px 8px;text-align:center}
+#reports .chip .n{font:800 1.35rem/1 Inter,system-ui,sans-serif;margin-top:6px}
+#reports .chip .l{font-size:.75rem;color:var(--muted);margin-top:3px}
+#reports .ic{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
+#reports .ic svg{width:24px;height:24px}
+#reports .ic .half{font:800 17px/1 Inter,system-ui,sans-serif}
+#reports .chip .ic{width:42px;height:42px}
+#reports .chip .ic svg{width:28px;height:28px}
+#reports .chip .ic .half{font-size:21px}
+#reports .win{background:rgba(46,125,79,.12);color:#2E7D4F}
+#reports .draw{background:rgba(234,186,0,.22);color:#9A7400}
+#reports .loss{background:rgba(179,38,30,.11);color:#B3261E}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #reports .win{color:#7BD3A0}:root:not([data-theme="light"]) #reports .draw{color:#E8C547}:root:not([data-theme="light"]) #reports .loss{color:#FF8A80}}
+:root[data-theme="dark"] #reports .win{color:#7BD3A0}:root[data-theme="dark"] #reports .draw{color:#E8C547}:root[data-theme="dark"] #reports .loss{color:#FF8A80}
+/* the list */
+#reports .list{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#reports .row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+#reports .row:first-child{border-top:0}
+#reports .row:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#reports .mid{flex:1;min-width:0}
+#reports .nm{font-weight:600;font-size:.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reports .meta{display:flex;align-items:center;white-space:nowrap;overflow:hidden;font-size:.8rem;color:var(--muted);margin-top:3px}
+#reports .meta .lvl{font-size:10px;padding:4px 7px;border-radius:6px;margin-right:6px}
+#reports .pr{font:800 1.05rem/1 Inter,system-ui,sans-serif;min-width:42px;text-align:right}
+#reports .empty{padding:22px 16px;text-align:center;color:var(--muted)}
+/* one game */
+#reports .gh{font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:0}   /* v5.11: the same size as My games, level with the corner buttons */
+#reports .gi{margin-top:6px}
+#reports .gi{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:.88rem;color:var(--muted)}
+#reports .gi .lvl{font-size:10px;padding:4px 7px;border-radius:6px}
+#reports .gi .res{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+#reports .gi .res svg{width:18px;height:18px}
+#reports .gi .res.win,#reports .gi .res.draw,#reports .gi .res.loss{background:none}
+#reports .bd{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;margin:14px 0 10px;user-select:none}
+#reports .bd i{position:relative;display:block;background:var(--light)}
+#reports .bd i.d{background:var(--dark)}
+#reports .bd i.hl::after{content:"";position:absolute;inset:0;background:rgba(240,200,60,.42)}
+/* v5.11: your move's squares in its rating's colour (the game screen's rating pills); Black's replies keep the yellow */
+#reports .bd i.hl.r-best::after{background:rgba(23,138,106,.55)}#reports .bd i.hl.r-exc::after{background:rgba(58,154,58,.55)}#reports .bd i.hl.r-good::after{background:rgba(91,124,153,.6)}
+#reports .bd i.hl.r-inacc::after{background:rgba(166,124,0,.5)}#reports .bd i.hl.r-mist::after{background:rgba(200,98,26,.55)}#reports .bd i.hl.r-blun::after{background:rgba(192,58,54,.55)}
+#reports .bd img{position:absolute;inset:4%;width:92%;height:92%;z-index:1}
+#reports .bd .c{position:absolute;font:700 9px Inter,system-ui,sans-serif;z-index:1}
+#reports .ctr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px;min-height:28px}   /* v6.5: the row keeps its height, so the moves and buttons never move */
+#reports .ctr .cnt{font:700 .95rem Inter,system-ui,sans-serif}
+#reports .ctr .cnt small{font-weight:500;color:var(--muted);font-size:.95rem}
+#reports .ctr .ev{box-sizing:border-box;height:28px;display:inline-flex;align-items:center;white-space:nowrap;font:700 .8rem/1 Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 10px}
+#reports .ctr .ev:empty{visibility:hidden}   /* v6.5: hidden, not removed (display:none made the buttons jump when "Mate in …" came and went) */
+#reports .ctr .cnt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reports .mv{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;font:500 .88rem Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px 4px;align-items:center;margin-bottom:12px;scrollbar-width:none}   /* v5.12: less padding around the taller moves */
+#reports .mv::-webkit-scrollbar{display:none}
+#reports .mv b{color:var(--muted);font-weight:500;margin-left:6px;align-self:center}
+#reports .mv button{flex:none;min-height:44px;min-width:40px;border:0;background:none;color:var(--ink);font:inherit;padding:0 8px;border-radius:8px;cursor:pointer}   /* v5.12: 44px tall, easier to tap */
+#reports .mv button[aria-current="true"]{background:var(--accent);color:var(--onaccent);font-weight:700}
+/* v5.11: your moves in their rating's colour: tinted, and filled when showing */
+#reports .mv button.r-best{--rc:#178A6A}#reports .mv button.r-exc{--rc:#3A9A3A}#reports .mv button.r-good{--rc:#5B7C99}#reports .mv button.r-inacc{--rc:#A67C00}#reports .mv button.r-mist{--rc:#C8621A}#reports .mv button.r-blun{--rc:#C03A36}
+#reports .mv button[class*="r-"]{color:var(--rc);font-weight:700;background:color-mix(in srgb,var(--rc) 14%,transparent)}
+#reports .mv button[class*="r-"][aria-current="true"]{background:var(--rc);color:#fff}
+#reports .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 12px}
+#reports .steps button{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+#reports .steps button:disabled{opacity:.4;cursor:default}
+#reports .steps button svg{width:22px;height:22px}
+#reports .steps .pl{border-color:var(--accent);color:var(--accent)}
+#reports .go{box-sizing:border-box;width:min(230px,100%);height:48px;margin:0 auto;border:1.5px solid var(--accent);border-radius:999px;background:var(--accent);color:var(--onaccent);font:600 1.05rem/1 Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}   /* v5.11: Play again, the size of the start screen's buttons */
+#reports .go svg{width:20px;height:20px}
+/* Report picker (v4.35): the heading is a drop-down */
+#reports .rsel{position:relative;display:inline-flex;align-items:center}
+#reports .rsel select{appearance:none;-webkit-appearance:none;border:0;background:none;color:var(--ink);font:inherit;line-height:1.3;letter-spacing:inherit;height:auto;padding:2px 34px 4px 0;margin:0;cursor:pointer;border-radius:8px;max-width:100%;text-overflow:ellipsis}   /* v5.11: room under the line for y and g */
+#reports .rsel select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#reports .rsel .chev{position:absolute;right:4px;top:50%;width:22px;height:22px;margin-top:-10px;color:var(--accent);pointer-events:none}
+/* My level table */
+#reports .lt{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.95rem}
+#reports .lt th,#reports .lt td{padding:12px 12px;text-align:right;border-top:1px solid var(--line)}
+#reports .lt th:first-child,#reports .lt td:first-child{text-align:left}
+#reports .lt thead th{border-top:0;font:600 .75rem Inter,system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:10px;padding-bottom:10px}
+#reports .lt td{font-variant-numeric:tabular-nums;font-weight:600}
+#reports .lt td .lvl{font-size:10px;padding:5px 8px 4px;border-radius:6px;margin:0}
+#reports .lt td.pc{font-weight:800}
+#reports .lt td.none{color:var(--muted);font-weight:500}
+#reports .lt tfoot td{font-weight:800;background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#reports .lt-note{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 0}
+/* v5.14: a blue + at the end of each level with games (and each endgame), opening the next list; the whole row taps */
+#reports .lt th.go-c,#reports .lt td.go-c{width:28px;padding-left:4px;text-align:right}
+#reports .lt tr.lt-go{cursor:pointer}
+#reports .lt tr.lt-go:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#reports .lt td.go-c button{display:grid;place-items:center;width:28px;height:28px;margin:-6px 0 -6px auto;padding:0;border:0;background:none;cursor:pointer}
+#reports .lt td.go-c .inf{width:26px;height:26px;margin:0}
+#reports .lt td.en{max-width:0;width:100%}
+#reports .lt td.en .enm{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600}
+#reports .lt td.en .enm span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#reports .lt td.en svg{flex:none;width:18px;height:18px}
+#reports .dr-sub{text-align:left;margin:4px 0 14px}
+#reports #dr-t{display:flex;align-items:center;gap:8px}
+#reports #dr-t .dk{display:grid;flex:none}
+#reports #dr-t .dk:empty{display:none}
+#reports #dr-t .dk svg{width:26px;height:26px}
+#reports #dr-t .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#reports #drill-v .sum{margin-bottom:12px}
+#reports #dr-body .lt th:not(:first-child),#reports #dr-body .lt td:not(:first-child){padding-left:5px;padding-right:5px}   /* more room for the endgame's name */
+#reports #dr-body .lt td:first-child,#reports #dr-body .lt th:first-child{padding-right:4px}
+#reports #dr-body .lt td.pl{color:var(--muted);font-weight:500}   /* v5.15: games played, a plain grey number beside the bold % won */
+#reports .lt thead th{white-space:nowrap}
+/* v5.6: the "more" mark at the end of each game, the history under a game, the heart */
+#reports .inf{flex:none;width:26px;height:26px;margin-left:-2px}   /* v5.10: blue circle with a white + */
+#reports .row[aria-current="true"]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#reports .hh{font:700 1rem Inter,system-ui,sans-serif;margin:26px 0 10px}
+#reports .rp-top .tr{position:relative;display:flex;gap:8px}
+#reports .rp-top .favmsg{width:max-content;max-width:min(300px,80vw)}
+#reports [hidden]{display:none!important}

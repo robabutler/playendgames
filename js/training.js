@@ -37,7 +37,7 @@ export function recommendedTile(stageOf){
   return {id: r.id, fen: r.fen, title: r.title, level: r.difficulty, made: null, theme: r.theme,
           stage: stageOf ? stageOf({tries: r.tries, wins: r.wins, wins_in_row: r.wins_in_row}) : undefined,
           line: r.is_new ? "New: " + (r.theme || "training") : days > 0 ? "Due " + days + (days === 1 ? " day" : " days") + " ago"
-                : typeof r.best === "number" ? "Due today · best +rating " + Math.round(r.best) : "Due today"};
+                : typeof r.best === "number" ? "Due today · best +score " + Math.round(r.best) : "Due today"};
 }
 // Ask the database which training position is due (after each game and when My endgames opens)
 export function refreshRecommended(then){
@@ -89,7 +89,7 @@ export function initTraining(){
     card.querySelector(".tc-ic").innerHTML = BULB;
     // v5.10: the tip opens in a card near the bottom of the screen; tapping anywhere closes it
     const close = () => { if (card.hidden) return; card.hidden = true; b.focus({preventScroll: true}); };
-    b.addEventListener("click", () => { markTipOpened(); $("#tip-t").scrollTop = 0; card.hidden = false; moreBelow(); card.focus({preventScroll: true}); });   // v6.2: 5 off the +rating today
+    b.addEventListener("click", () => { markTipOpened(); $("#tip-t").scrollTop = 0; card.hidden = false; moreBelow(); card.focus({preventScroll: true}); });   // v6.2: 5 off the +score today
     // v6.4: "More below" and the fade while there is more of the tip under the card's edge
     const moreBelow = () => { const t = $("#tip-t"), more = t.scrollHeight - t.clientHeight - t.scrollTop > 4; t.classList.toggle("more", more); $("#tip-more").hidden = !more; };
     $("#tip-t").addEventListener("scroll", moreBelow, {passive: true});

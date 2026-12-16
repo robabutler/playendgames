@@ -12,11 +12,11 @@
      the streak going (record_play). The built-in fallback position and admin.html's test
      mode save nothing.
    - When a game starts, the number of tries today at that position is fetched (syncTries),
-     so the restart badge, "2nd try" and the +rating match across devices.
-   - A finished game waits for its +rating, which comes once Stockfish has rated every move
+     so the restart badge, "2nd try" and the +score match across devices.
+   - A finished game waits for its +score, which comes once Stockfish has rated every move
      (usually within a second or two). If the player starts another game first, it is saved
      without one, as 0.
-   - A game left part-way counts as resigned: a loss with a +rating of 0, as in the
+   - A game left part-way counts as resigned: a loss with a +score of 0, as in the
      streak and tries count in this browser.
    - If saving fails because the player is offline, the try is kept in this browser
      ("pe-unsent", at most 20) and sent with the next one. The database only accepts tries
@@ -29,7 +29,7 @@
    - Every try also sends the whole game as PGN (p_game, from v4.16: js/gamelog.js), taken-back
      moves, evaluations, clock times and move ratings included, kept in results.games.
    - From v6.2 every try also sends whether the position's tip was opened today (p_tip_opened,
-     results.tip_opened), and syncTries reads it back, so the 5 off the +rating follows the player
+     results.tip_opened), and syncTries reads it back, so the 5 off the +score follows the player
      to their other devices that day.
    - Signed out: the streak and tries stay in this browser. From v6.2 each finished or left game
      at a position with a code is also counted anonymously (record_anon_play, the anon_plays table):
@@ -63,7 +63,7 @@ function levelOrAhead(){
 }
 
 const UNSENT = "pe-unsent";
-const WAIT_MS = 20000;   // longest wait for a finished game's +rating
+const WAIT_MS = 20000;   // longest wait for a finished game's +score
 
 // Call when a try ends: resigned = true for a game left part-way
 export function saveTry(resigned){
@@ -88,7 +88,7 @@ export function saveTry(resigned){
   };
   if (resigned) {
     // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
-    // (0.00 or above, the latest one known): a draw, with no +rating. Behind, or not known yet: a loss.
+    // (0.00 or above, the latest one known): a draw, with no +score. Behind, or not known yet: a loss.
     if (levelOrAhead()) { track(send({...base, p_result: "draw", p_score: 0, p_accuracy: null, p_resigned: false, p_game: gameRecord("draw")})); return; }
     track(send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)})); return;
   }
@@ -101,7 +101,7 @@ export function saveTry(resigned){
              : Math.max(0, Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));   // whole seconds, as the Time figure shows them (v5.3; rounded before)
   const started = Date.now();
   const early = gameRecord(false);   // in case another game starts before the analysis is done
-  let done; track(new Promise(r => done = r));   // still to be sent while the +rating is worked out (v5.8)
+  let done; track(new Promise(r => done = r));   // still to be sent while the +score is worked out (v5.8)
   (function wait(){
     const same = G.ver === ver;
     const a = same ? whiteAccuracy() : null;
@@ -205,7 +205,7 @@ function writeUnsent(a){
 /* ---------- tries today from the database (from v3.14) ---------- */
 // When a game starts: fetch the tries today at this position (all opponent strengths) and,
 // if there are more than this browser knows about, use that number: for the restart badge,
-// which try this game is (and so its +rating), and the start screen.
+// which try this game is (and so its +score), and the start screen.
 export async function syncTries(){
   if (PE_TEST || !signedIn() || !G.fen0) return;
   const id = gameId();

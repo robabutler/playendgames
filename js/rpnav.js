@@ -1,0 +1,93 @@
+/* playendgames+ – js/rpnav.js (from v6.9)
+   Opens and closes My games (#reports in index.html) on this page. Until v6.8 My games was a
+   page of its own (reports.html), so going there and back loaded a new page and the card turn
+   came in two halves. Now it turns like the game's other screens (js/state.js flip).
+   - The address says what's showing, so the phone's Back works as before:
+       #my-games       the list (or My level)
+       #lv=…           a level's endgames, or one endgame's games
+       #g=<key>        one game
+     Anything else (no #) is the start screen.
+   - Each step into My games is a new history entry carrying {rp: n}, n steps deep, so Home can go
+     back past all of them at once (history.go(-n)) and the phone's Back after it doesn't reopen them.
+   - js/reports.js draws My games; it is only loaded the first time My games opens. Each time it
+     opens, it fetches your games again (you may have played since).
+   - reports.html still works for old links and Home Screen bookmarks: it sends you to ./#my-games.
+   One of the app's script files (modules): uses js/dom.js and js/state.js. */
+
+import { $ } from "./dom.js";
+import { flip } from "./state.js";
+
+export const isRp = h => /^#(my-games$|g=|lv=)/.test(h || "");
+const el = () => $("#reports");
+export const reportsOpen = () => !el().hidden;
+const depth = () => (history.state && +history.state.rp) || 0;
+let mod = null;
+const load = () => mod || (mod = import("./reports.js"));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// Open My games. turn: with the card turn; before: run as the screens swap (from a game: show the
+// start screen underneath, so closing My games lands there); key: open at the latest game at the
+// same position as this game ("Play again" then the game's corner button)
+async function open({turn = true, before, key} = {}){
+  let m;
+  try { m = await load(); } catch (e) { mod = null; return; }   // couldn't load (offline): stay put, try again next time
+  const ready = m.refresh();
+  if (turn) await Promise.race([ready, wait(700)]);   // turn once the games are in, if they're quick
+  const swap = () => {
+    if (before) before();
+    el().hidden = false; el().scrollTop = 0;
+    m.route(true);
+  };
+  turn ? flip(swap) : swap();
+  await ready;
+  if (key != null) {
+    const to = m.latestAt(key);
+    if (to) { try { history.pushState({rp: depth() + 1}, "", "#g=" + encodeURIComponent(to)); } catch (e) {} }
+  }
+  if (!el().hidden) m.route(true);   // now the games are in (no turn: the screen was already showing)
+}
+function close(){
+  flip(() => {
+    if (mod) mod.then(m => m.leave()).catch(() => {});
+    el().hidden = true;
+    const b = $("#st-rep"); if (b) b.focus({preventScroll: true});
+  });
+}
+
+// Home in My games: back to the start screen, past every step taken in My games
+export function goHome(){
+  const n = depth();
+  if (n > 0 && isRp(location.hash)) { history.go(-n); return; }   // the hash change closes it
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  close();
+}
+
+// From a game started with "Play again" in My games (js/controls.js goBack): back into My games
+export function showGames(key, before){
+  try { history.pushState({rp: depth() + 1}, "", "#my-games"); } catch (e) {}
+  return open({before, key: key || null});
+}
+
+export function initReportsNav(){
+  // The bar chart button on the start screen
+  $("#st-rep").addEventListener("click", e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab: the link as it is
+    e.preventDefault();
+    if (reportsOpen()) return;
+    try { history.pushState({rp: 1}, "", "#my-games"); } catch (x) {}
+    open();
+  });
+  // Sign in (signed out in My games): back to the start screen, then the account box
+  $("#rp-out a").addEventListener("click", e => { e.preventDefault(); goHome(); setTimeout(() => $("#acct").click(), 700); });
+  $("#rp-home").addEventListener("click", e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); goHome();
+  });
+  // Back and forward (and a typed address)
+  addEventListener("hashchange", () => {
+    if (isRp(location.hash)) { if (reportsOpen()) load().then(m => m.route()); else open(); }
+    else if (reportsOpen()) close();
+  });
+  // Opened at My games (reports.html sends you here, or the page was reloaded there)
+  if (isRp(location.hash)) open({turn: false});
+}

@@ -101,7 +101,7 @@ async function openLink(){
   direct = params.get("from") === "games";
   const rawFen = params.get("fen");
   // v5.8: "Play again" in My games adds from=games and the game's key, to go back there
-  if (params.get("from") === "games") setOrigin("games", "reports.html" + (params.get("g") ? "?g=" + encodeURIComponent(params.get("g")) : ""));
+  if (params.get("from") === "games") setOrigin("games", params.get("g") || "");
   params.delete("p"); params.delete("fen"); params.delete("from"); params.delete("g");
   try { history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash); } catch (e) {}
   if (rawFen !== null && !id) {   // a position shared by its FEN (from v3.18)

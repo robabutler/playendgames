@@ -71,7 +71,7 @@ export function showEnd(c){
     d = c.in_stalemate() ? "Stalemate" : c.insufficient_material() ? "Insufficient material" : c.in_threefold_repetition() ? "Threefold repetition" : "Fifty-move rule";
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
-  setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +rating, for today's position (v4.3; moved in v4.4)
+  setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +score, for today's position (v4.3; moved in v4.4)
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
   updateMoments();   // Key moments in Show insights (v4.16); filled in further as the analysis comes in
   setMore(false);    // the result screen always opens with the insights folded (v4.18)
@@ -241,7 +241,7 @@ export function watchStep(v){
 // Text for "Share result". Comprehensive (Settings → Share text, v5.15; Standard is just above the return)
 /* Example:
      playendgames.com
-     ➕rating 72              (a score out of 100: ‼️ added at 90 or more, ❗ at 80 or more)
+     ➕score 72              (a score out of 100: ‼️ added at 90 or more, ❗ at 80 or more)
      position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
      🎯 accuracy 100%
      ⏱️ time 0:10
@@ -264,22 +264,22 @@ export function shareText(){
   const pr = p === null ? null : Math.round(p);
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
-  /* Standard share text (v5.15, the default; Settings → Share text): a challenge, your ➕rating
+  /* Standard share text (v5.15, the default; Settings → Share text): a challenge, your ➕score
      (left out after a loss, and when there isn't one) and the full link to the position, with
      https:// so every app makes it tappable (v6.7):
        Can you win this position?
-       My ➕rating 86 ❗
+       My ➕score 86 ❗
        https://playendgames.com/?p=D2527276
      Comprehensive is the full text below, as before. */
   if (shareStyle() !== "full") {
     const lost = G.timeUp || (c.in_checkmate() && c.turn() === me);
-    return ["Can you win this position?", lost || pr === null ? "" : "My ➕rating " + pr + flag, "https://" + shareLink()].filter(Boolean).join(NL);
+    return ["Can you win this position?", lost || pr === null ? "" : "My ➕score " + pr + flag, "https://" + shareLink()].filter(Boolean).join(NL);
   }
   return [
     shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
     // From v4.3, today's position: its day and level, e.g. "📅 Sunday · Grandmaster"
     dailyLevel() ? "📅 " + weekdayName(TODAY.day) + " · " + levelName(dailyLevel()) : "",
-    "➕rating " + (pr === null ? "–" : pr) + flag,
+    "➕score " + (pr === null ? "–" : pr) + flag,
     // The position played (from v3.14: a favourite's own code, not always today's)
     ((G.idOf && G.idOf(G.fen0)) ? "position " + G.idOf(G.fen0) : G.fen0 === TODAY.fen ? "position " + POSITION_ID : "own position") + (res ? " " + res : ""),
     "🎯 accuracy " + (ar === null ? "–" : ar + "%"),

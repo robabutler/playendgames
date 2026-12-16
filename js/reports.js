@@ -1,12 +1,12 @@
 /* =====================================================================
-   playendgames+ — js/reports.js (from v4.30): My games (reports.html)
+   playendgames+ — js/reports.js (from v4.30): My games (reports.html until v6.8; from v6.9 #reports in index.html)
    =====================================================================
    - Reads the signed-in player's results (row-level security only returns their own) with
      each try's saved game (results.games, from v4.16: {try, played_at, result, termination,
      pgn}). Games from before then weren't saved, so they don't show.
    - The list: Today / Week (Monday to Sunday) / Month / All, with ‹ › to step back and
      forward (not past today). Times are this device's. Won, drawn and lost counts; a
-     resignation is a loss and shows +0 (the game gives no +rating for resigning).
+     resignation is a loss and shows +0 (the game gives no +score for resigning).
    - A game: its board at the start; step through it with the buttons, the arrow keys or the
      moves; ▶ plays it through (a move every 0.9 s). The verdict after each move comes from the
      saved game ([%eval], White's view). "Play again from the start" opens the position in the
@@ -17,10 +17,12 @@
      the game's screens turn); under "Play again" it lists every game at that position, newest first;
      and the heart top right adds the position to your favourites (My endgames).
    - #g=<key> in the address is the game being looked at, so the phone's Back returns to the list.
-   This page doesn't load the game's code (js/main.js), only the pieces (js/pieces.js) and
-   chess.js, so its sign-in handling is a small copy of js/account.js's session() and rest().
+   - From v6.9 My games is a screen on the main page (#reports in index.html), not a page of its
+     own: js/rpnav.js opens and closes it, and loads this file the first time. Each step in it is a
+     history entry carrying {rp: n} (n steps deep), so Home can go straight back to the start screen.
+     It still keeps its own small copy of js/account.js's session() and rest().
    ===================================================================== */
-import { PIMG } from "./pieces.js?v=5.7";
+import { PIMG } from "./pieces.js";
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
@@ -204,9 +206,9 @@ const plusText = p => p === null ? "–" : "+" + p;
 
 // v5.10: a solid blue circle with a white + (the playendgames+ plus) in place of the ⓘ; the whole row opens the game
 const INFO = '<svg class="inf" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--accent)"/><path d="M12 6.5v11M6.5 12h11" stroke="var(--onaccent)" stroke-width="2.8" stroke-linecap="round"/></svg>';
-// One game in a list: icon, name, level, (day,) time, how it ended, +rating and the + mark (v5.3; a blue + from v5.10)
+// One game in a list: icon, name, level, (day,) time, how it ended, +score and the + mark (v5.3; a blue + from v5.10)
 function rowHtml(g, withDay, current){
-  return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +rating " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
+  return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
     + `<span class="ic ${g.kind}">${ICON[g.kind]}</span>`
     + `<span class="mid"><span class="nm" style="display:block">${esc(g.title)}</span>`
     + `<span class="meta">${lvlPill(g.level)}${withDay ? esc(DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()]) + " · " : ""}${hhmm(g.at)} · ${esc(g.how)}</span></span>`
@@ -221,7 +223,7 @@ function drawList(){
   $("#d-next").disabled = view.back === 0;
   const oldest = games.length ? games[games.length - 1].at : new Date();
   $("#d-prev").disabled = !p.f || p.f <= dayStart(oldest);
-  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === view.span ? "true" : "false"));
+  document.querySelectorAll("#reports .seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === view.span ? "true" : "false"));
   const ends = new Set(shown.map(g => g.id));
   $("#rp-sub").textContent = shown.length === 1 ? "1 game · 1 endgame" : shown.length + " games · " + ends.size + (ends.size === 1 ? " endgame" : " endgames");
   $("#rp-rep").value = view.rep;
@@ -348,7 +350,7 @@ function openGame(key){
   $("#g-hist").innerHTML = same.map(x => rowHtml(x, true, x.key === g.key)).join("");
   drawHeart();
   $("#list-v").hidden = true; $("#game-v").hidden = false;
-  window.scrollTo(0, 0);
+  $("#reports").scrollTop = 0;
   show(0);
 }
 
@@ -406,38 +408,21 @@ async function toggleFav(){
 const FLIP_MS = 320, FLIP_MAX_W = 600;
 let flipping = false;
 function flip(swap){
-  const m = $("main.rp");
+  const m = $("#reports .rp");
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const phone = window.matchMedia && matchMedia("(max-width: " + FLIP_MAX_W + "px)").matches;
   if (still || !phone || flipping || !m.animate) { swap(); return; }
   flipping = true;
-  m.style.transformOrigin = "50% " + (window.scrollY + window.innerHeight / 2) + "px";
+  m.style.transformOrigin = "50% " + ($("#reports").scrollTop + window.innerHeight / 2) + "px";
   const turn = (a, z, ease) => m.animate([{transform: "perspective(1400px) rotateY(" + a + "deg)"},
                                           {transform: "perspective(1400px) rotateY(" + z + "deg)"}],
                                          {duration: FLIP_MS, easing: ease, fill: "forwards"}).finished;
   turn(0, -90, "ease-in")
-    .then(() => { swap(); m.style.transformOrigin = "50% " + (window.scrollY + window.innerHeight / 2) + "px"; return new Promise(r => requestAnimationFrame(() => r())); })
+    .then(() => { swap(); m.style.transformOrigin = "50% " + ($("#reports").scrollTop + window.innerHeight / 2) + "px"; return new Promise(r => requestAnimationFrame(() => r())); })
     .then(() => turn(90, 0, "ease-out"))
     .catch(() => {})
     .then(() => { m.getAnimations().forEach(a => a.cancel()); m.style.transformOrigin = ""; flipping = false; });
 }
-// v5.12: Home turns the card over to the start screen. The start screen is another page, so the turn is
-// in two halves: this page turns away, then the start screen turns in as it opens (index.html, js/startup.js)
-function flipHome(e){
-  const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const phone = window.matchMedia && matchMedia("(max-width: " + FLIP_MAX_W + "px)").matches;
-  const m = $("main.rp"), href = e.currentTarget.getAttribute("href");
-  if (still || !phone || flipping || !m.animate || e.metaKey || e.ctrlKey || e.shiftKey) return;   // the link as it is
-  e.preventDefault();
-  flipping = true;
-  m.style.transformOrigin = "50% " + (window.scrollY + window.innerHeight / 2) + "px";
-  m.animate([{transform: "perspective(1400px) rotateY(0deg)"}, {transform: "perspective(1400px) rotateY(-90deg)"}],
-            {duration: FLIP_MS, easing: "ease-in", fill: "forwards"}).finished
-    .catch(() => {})
-    .then(() => { try { sessionStorage.setItem("pe-flip-in", "1"); } catch (x) {} location.href = href; });
-}
-// Back from the start screen with the browser's back button: the page may come back as it was left, turned away
-window.addEventListener("pageshow", () => { const m = $("main.rp"); if (m) { m.getAnimations().forEach(a => a.cancel()); m.style.transformOrigin = ""; } flipping = false; });
 /* ---------- one level, one endgame (v5.14) ---------- */
 // The same position: its code, or its starting position for one with no code (as backFromGame)
 const posKey = x => x.id && /^[DUT]\d{7}$/.test(x.id) ? x.id : (x.fen || "").split(" ").slice(0, 2).join(" ");
@@ -491,9 +476,9 @@ function closeGame(){
   $("#game-v").hidden = true; $("#drill-v").hidden = true; $("#list-v").hidden = false;
 }
 const viewNow = () => !$("#game-v").hidden ? "game" : !$("#drill-v").hidden ? "drill:" + ($("#drill-v").dataset.at || "") : "list";
-function route(){
+export function route(first){
   const m = /^#g=(.+)$/.exec(location.hash), d = /^#lv=([a-z]+)(?:&e=(.+))?$/.exec(location.hash);
-  const to = m ? "game" : d ? "drill:" + location.hash : "list";
+  const to = m ? "game" : d ? "drill:" + location.hash : "list";   // #my-games: the list
   const go = () => {
     if (m) { $("#drill-v").hidden = true; openGame(decodeURIComponent(m[1])); return; }
     if (d) {   // v5.14: a level's endgames, or an endgame's games
@@ -501,18 +486,23 @@ function route(){
       $("#game-v").hidden = true; $("#list-v").hidden = true; $("#drill-v").hidden = false;
       $("#drill-v").dataset.at = location.hash;
       drawDrill(d[1], d[2] === undefined ? null : decodeURIComponent(d[2]));
-      window.scrollTo(0, 0);
+      $("#reports").scrollTop = 0;
       return;
     }
     closeGame();
   };
-  if (to !== viewNow() && routed) flip(go); else go();   // each change of screen turns the card (v5.3; the level lists from v5.14)
-  routed = true;
+  if (to !== viewNow() && !first) flip(go); else go();   // each change of screen turns the card (v5.3; the level lists from v5.14)
 }
-let routed = false;   // the first route (opening the page at a game) doesn't turn
+// v6.9: a step in My games is a new history entry, one deeper ({rp: n}; js/rpnav.js); replace: instead of this one
+const depth = () => (history.state && +history.state.rp) || 0;
+function goTo(hash, replace){
+  try { replace ? history.replaceState({rp: Math.max(1, depth())}, "", hash) : history.pushState({rp: depth() + 1}, "", hash); }
+  catch (e) { location.hash = hash; return; }
+  route();
+}
 
 /* ---------- set-up ---------- */
-document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; drawList(); }));
+document.querySelectorAll("#reports .seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; drawList(); }));
 $("#rp-rep").addEventListener("change", e => {
   view.rep = e.target.value === "level" ? "level" : "games";
   try { localStorage.setItem("pe-report", view.rep); } catch (e2) {}
@@ -522,23 +512,23 @@ $("#d-prev").addEventListener("click", () => { view.back++; drawList(); });
 $("#d-next").addEventListener("click", () => { view.back = Math.max(0, view.back - 1); drawList(); });
 $("#rp-list").addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b) return;
-  location.hash = "g=" + encodeURIComponent(b.dataset.key);
+  goTo("#g=" + encodeURIComponent(b.dataset.key));
 });
 // v5.14: a level's row (or its +) opens its endgames; an endgame's opens its games; a game opens it
-$("#level-r").addEventListener("click", e => { const r = e.target.closest("tr.lt-go"); if (r) location.hash = r.dataset.href.slice(1); });
+$("#level-r").addEventListener("click", e => { const r = e.target.closest("tr.lt-go"); if (r) goTo(r.dataset.href); });
 $("#dr-body").addEventListener("click", e => {
-  const r = e.target.closest("tr.lt-go"); if (r) { location.hash = r.dataset.href.slice(1); return; }
-  const b = e.target.closest(".row"); if (b) location.hash = "g=" + encodeURIComponent(b.dataset.key);
+  const r = e.target.closest("tr.lt-go"); if (r) { goTo(r.dataset.href); return; }
+  const b = e.target.closest(".row"); if (b) goTo("#g=" + encodeURIComponent(b.dataset.key));
 });
-$("#dr-back").addEventListener("click", () => { if (/^#lv=/.test(location.hash) && history.length > 1) history.back(); else location.hash = ""; });
+// Back: one step back in the history when it came from a step in My games, otherwise up to the list
+$("#dr-back").addEventListener("click", () => { if (/^#lv=/.test(location.hash) && depth() > 1) history.back(); else goTo("#my-games", true); });
 // Another game at the same position, from the list under a game (v5.3): replaces the one showing
 $("#g-hist").addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b || b.getAttribute("aria-current") === "true") return;
-  location.replace("#g=" + encodeURIComponent(b.dataset.key));
+  goTo("#g=" + encodeURIComponent(b.dataset.key), true);
 });
 $("#g-fav").addEventListener("click", toggleFav);
-$("#rp-home").addEventListener("click", flipHome);   // v5.12
-$("#g-back").addEventListener("click", () => { if (/^#g=/.test(location.hash)) history.back(); else closeGame(); });
+$("#g-back").addEventListener("click", () => { if (/^#g=/.test(location.hash) && depth() > 1) history.back(); else goTo("#my-games", true); });
 $("#g-moves").addEventListener("click", e => { const b = e.target.closest("button[data-ply]"); if (b) { stop(); show(+b.dataset.ply); } });
 $("#s-start").addEventListener("click", () => { stop(); show(0); });
 $("#s-back").addEventListener("click", () => { stop(); show(cur.ply - 1); });
@@ -546,45 +536,41 @@ $("#s-fwd").addEventListener("click", () => { stop(); show(cur.ply + 1); });
 $("#s-end").addEventListener("click", () => { stop(); show(cur.line.length); });
 $("#s-play").addEventListener("click", play);
 document.addEventListener("keydown", e => {
-  if ($("#game-v").hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+  if ($("#reports").hidden || $("#game-v").hidden || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === "ArrowLeft") { stop(); show(cur.ply - 1); e.preventDefault(); }
   else if (e.key === "ArrowRight") { stop(); show(cur.ply + 1); e.preventDefault(); }
 });
-window.addEventListener("hashchange", route);
 
-/* Back from a game started with "Play again" (v5.8): reports.html?g=<key> opens the card for the
-   latest game at the same position (usually the one just played), as if it had been tapped in
-   the list, so the card's back arrow goes to the list rather than back to the game. */
-function backFromGame(){
-  const params = new URLSearchParams(location.search), k = params.get("g");
-  if (k === null) return;
-  params.delete("g");
+/* Back from a game started with "Play again" (v5.8): My games opens at the latest game at the same
+   position as the one played again (usually the one just played), as if it had been tapped in the
+   list, so the card's back arrow goes to the list (js/rpnav.js showGames). */
+export function latestAt(k){
   const g = games.find(x => x.key === k);
+  if (!g) return null;
   let to = g;
-  if (g) {
-    const pos = x => x.id && /^[DUT]\d{7}$/.test(x.id) ? x.id : (x.fen || "").split(" ").slice(0, 2).join(" ");
-    for (const x of games) if (pos(x) === pos(g) && +new Date(x.at) > +new Date(to.at)) to = x;
-  }
-  try {
-    history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : ""));
-    if (to) history.pushState(null, "", "#g=" + encodeURIComponent(to.key));
-  } catch (e) {}
+  for (const x of games) if (posKey(x) === posKey(g) && +new Date(x.at) > +new Date(to.at)) to = x;
+  return to.key;
 }
 
-(async function start(){
-  if (!load()) { $("#rp-out").hidden = false; return; }
-  $("#rp-in").hidden = false;
-  $("#rp-list").innerHTML = `<p class="empty">Loading your games…</p>`;
+// Leaving My games: stop a game playing through
+export function leave(){ stop(); }
+
+// v6.9: each time My games opens (js/rpnav.js) your games are fetched again: you may have played since
+let loading = null;
+export function refresh(){ return loading || (loading = fetchAll().finally(() => { loading = null; })); }
+async function fetchAll(){
+  if (!load()) { $("#rp-in").hidden = true; $("#rp-out").hidden = false; games = []; return; }
+  $("#rp-out").hidden = true; $("#rp-in").hidden = false;
+  if (!games.length) $("#rp-list").innerHTML = `<p class="empty">Loading your games…</p>`;
   try {
     games = await fetchGames();
   } catch (e) {
     if (e.status === 401) { $("#rp-in").hidden = true; $("#rp-out").hidden = false; return; }
-    $("#rp-list").innerHTML = `<p class="empty">Couldn’t load your games. Check you’re online and try again.</p>`;
+    if (!games.length) $("#rp-list").innerHTML = `<p class="empty">Couldn’t load your games. Check you’re online and try again.</p>`;
     return;
   }
   drawList();
-  backFromGame();
-  route();
   loadFavs();
+  fitPicker();
   if (document.fonts) document.fonts.ready.then(fitPicker);   // again once Inter has loaded
-})();
+}

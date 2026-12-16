@@ -1,254 +1,27 @@
 <!DOCTYPE html>
 <!--
-  playendgames+ — reports.html (from v4.30): My games
-  Every game the signed-in player has played (from v4.16, when full games started being saved),
-  newest first, for Today / Week / Month / All with arrows to step back and forward.
-  - Counts of games won, drawn and lost (a resignation counts as a loss, and shows +0).
-  - Each game: the result icon, the endgame's name, its level, when it was played, how it ended
-    and its +rating.
-  - Tapping a game opens its board at the starting position: step through it, play it through,
-    or "Play again" ("Play again from the start" before v5.11), which opens the position in the game (index.html).
-  Signed out: a note and a link to sign in on the main page. The page reads the player's own
-  results from the database (row-level security only returns their own); see js/reports.js.
+  playendgames+ — reports.html
+  From v4.30 to v6.8 My games was this page of its own. From v6.9 it is a screen on the main page
+  (#reports in index.html, js/rpnav.js and js/reports.js), so going there and back turns like the
+  game's other screens instead of loading a new page. This page stays for old links and Home
+  Screen bookmarks: it sends you to My games on the main page (reports.html?g=<key> to that game).
 -->
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance from Settings -->
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>My games · playendgames+</title>
-<link rel="icon" type="image/png" href="favicon.png">
-<link rel="apple-touch-icon" id="touch-icon" href="apple-touch-icon.png">
-<!-- v6.7: the Home Screen icon says where it came from. The test copy (uat.playendgames.com or a
-     .pages.dev preview) uses one labelled "UAT";
-     the same files go live unchanged. -->
-<script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);if(uat)document.getElementById('touch-icon').href='apple-touch-icon-uat.png';}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=6.8.1">
-<style>
-/* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
-.rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
-.rp-top{display:flex;justify-content:flex-end;align-items:center;min-height:44px}   /* v5.10: no logo, the corner buttons on the right as on the other screens */
-.rp h2{font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:22px 0 4px}   /* v5.11: line height 1.3, so the tails of y and g aren't cut off */
-.rp-top h2{margin:0;min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* level with the corner buttons; v5.11: always one line, "…" if there isn't room */
-.rp-top{gap:12px}
-#list-v .rp-top,#game-v .rp-top,#drill-v .rp-top{justify-content:space-between}
-.rp-top .tr{flex:none}
-.rp-note{color:var(--muted);margin:16px 0}
-.rp-link{display:inline-block;margin-top:4px;color:var(--accent);font-weight:600}
-/* Today / Week / Month / All */
-.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;margin:14px 0 10px}
-.seg button{border:0;background:none;font:600 .9rem Inter,system-ui,sans-serif;color:var(--muted);padding:9px 0;border-radius:9px;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
-.dstep{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dstep span{font:700 1rem Inter,system-ui,sans-serif;text-align:center}
-.dstep button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 1.3rem/1 Inter,system-ui,sans-serif;cursor:pointer}
-.dstep button:disabled{opacity:.35;cursor:default}
-.dstep[hidden]{display:none}
-.rp-sub{text-align:center;color:var(--muted);font-size:.95rem;margin:4px 0 14px}
-/* won / drawn / lost */
-.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
-.chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 4px 8px;text-align:center}
-.chip .n{font:800 1.35rem/1 Inter,system-ui,sans-serif;margin-top:6px}
-.chip .l{font-size:.75rem;color:var(--muted);margin-top:3px}
-.ic{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
-.ic svg{width:24px;height:24px}
-.ic .half{font:800 17px/1 Inter,system-ui,sans-serif}
-.chip .ic{width:42px;height:42px}
-.chip .ic svg{width:28px;height:28px}
-.chip .ic .half{font-size:21px}
-.win{background:rgba(46,125,79,.12);color:#2E7D4F}
-.draw{background:rgba(234,186,0,.22);color:#9A7400}
-.loss{background:rgba(179,38,30,.11);color:#B3261E}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .win{color:#7BD3A0}:root:not([data-theme="light"]) .draw{color:#E8C547}:root:not([data-theme="light"]) .loss{color:#FF8A80}}
-:root[data-theme="dark"] .win{color:#7BD3A0}:root[data-theme="dark"] .draw{color:#E8C547}:root[data-theme="dark"] .loss{color:#FF8A80}
-/* the list */
-.list{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
-.row:first-child{border-top:0}
-.row:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.mid{flex:1;min-width:0}
-.nm{font-weight:600;font-size:.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meta{display:flex;align-items:center;white-space:nowrap;overflow:hidden;font-size:.8rem;color:var(--muted);margin-top:3px}
-.meta .lvl{font-size:10px;padding:4px 7px;border-radius:6px;margin-right:6px}
-.pr{font:800 1.05rem/1 Inter,system-ui,sans-serif;min-width:42px;text-align:right}
-.empty{padding:22px 16px;text-align:center;color:var(--muted)}
-/* one game */
-.gh{font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:0}   /* v5.11: the same size as My games, level with the corner buttons */
-.gi{margin-top:6px}
-.gi{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:.88rem;color:var(--muted)}
-.gi .lvl{font-size:10px;padding:4px 7px;border-radius:6px}
-.gi .res{display:inline-flex;align-items:center;gap:6px;font-weight:700}
-.gi .res svg{width:18px;height:18px}
-.gi .res.win,.gi .res.draw,.gi .res.loss{background:none}
-.bd{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;margin:14px 0 10px;user-select:none}
-.bd i{position:relative;display:block;background:var(--light)}
-.bd i.d{background:var(--dark)}
-.bd i.hl::after{content:"";position:absolute;inset:0;background:rgba(240,200,60,.42)}
-/* v5.11: your move's squares in its rating's colour (the game screen's rating pills); Black's replies keep the yellow */
-.bd i.hl.r-best::after{background:rgba(23,138,106,.55)}.bd i.hl.r-exc::after{background:rgba(58,154,58,.55)}.bd i.hl.r-good::after{background:rgba(91,124,153,.6)}
-.bd i.hl.r-inacc::after{background:rgba(166,124,0,.5)}.bd i.hl.r-mist::after{background:rgba(200,98,26,.55)}.bd i.hl.r-blun::after{background:rgba(192,58,54,.55)}
-.bd img{position:absolute;inset:4%;width:92%;height:92%;z-index:1}
-.bd .c{position:absolute;font:700 9px Inter,system-ui,sans-serif;z-index:1}
-.ctr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px;min-height:28px}   /* v6.5: the row keeps its height, so the moves and buttons never move */
-.ctr .cnt{font:700 .95rem Inter,system-ui,sans-serif}
-.ctr .cnt small{font-weight:500;color:var(--muted);font-size:.95rem}
-.ctr .ev{box-sizing:border-box;height:28px;display:inline-flex;align-items:center;white-space:nowrap;font:700 .8rem/1 Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 10px}
-.ctr .ev:empty{visibility:hidden}   /* v6.5: hidden, not removed (display:none made the buttons jump when "Mate in …" came and went) */
-.ctr .cnt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mv{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;font:500 .88rem Inter,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px 4px;align-items:center;margin-bottom:12px;scrollbar-width:none}   /* v5.12: less padding around the taller moves */
-.mv::-webkit-scrollbar{display:none}
-.mv b{color:var(--muted);font-weight:500;margin-left:6px;align-self:center}
-.mv button{flex:none;min-height:44px;min-width:40px;border:0;background:none;color:var(--ink);font:inherit;padding:0 8px;border-radius:8px;cursor:pointer}   /* v5.12: 44px tall, easier to tap */
-.mv button[aria-current="true"]{background:var(--accent);color:var(--onaccent);font-weight:700}
-/* v5.11: your moves in their rating's colour: tinted, and filled when showing */
-.mv button.r-best{--rc:#178A6A}.mv button.r-exc{--rc:#3A9A3A}.mv button.r-good{--rc:#5B7C99}.mv button.r-inacc{--rc:#A67C00}.mv button.r-mist{--rc:#C8621A}.mv button.r-blun{--rc:#C03A36}
-.mv button[class*="r-"]{color:var(--rc);font-weight:700;background:color-mix(in srgb,var(--rc) 14%,transparent)}
-.mv button[class*="r-"][aria-current="true"]{background:var(--rc);color:#fff}
-.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 12px}
-.steps button{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}
-.steps button:disabled{opacity:.4;cursor:default}
-.steps button svg{width:22px;height:22px}
-.steps .pl{border-color:var(--accent);color:var(--accent)}
-.go{box-sizing:border-box;width:min(230px,100%);height:48px;margin:0 auto;border:1.5px solid var(--accent);border-radius:999px;background:var(--accent);color:var(--onaccent);font:600 1.05rem/1 Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}   /* v5.11: Play again, the size of the start screen's buttons */
-.go svg{width:20px;height:20px}
-/* Report picker (v4.35): the heading is a drop-down */
-.rsel{position:relative;display:inline-flex;align-items:center}
-.rsel select{appearance:none;-webkit-appearance:none;border:0;background:none;color:var(--ink);font:inherit;line-height:1.3;letter-spacing:inherit;height:auto;padding:2px 34px 4px 0;margin:0;cursor:pointer;border-radius:8px;max-width:100%;text-overflow:ellipsis}   /* v5.11: room under the line for y and g */
-.rsel select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.rsel .chev{position:absolute;right:4px;top:50%;width:22px;height:22px;margin-top:-10px;color:var(--accent);pointer-events:none}
-/* My level table */
-.lt{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.95rem}
-.lt th,.lt td{padding:12px 12px;text-align:right;border-top:1px solid var(--line)}
-.lt th:first-child,.lt td:first-child{text-align:left}
-.lt thead th{border-top:0;font:600 .75rem Inter,system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:10px;padding-bottom:10px}
-.lt td{font-variant-numeric:tabular-nums;font-weight:600}
-.lt td .lvl{font-size:10px;padding:5px 8px 4px;border-radius:6px;margin:0}
-.lt td.pc{font-weight:800}
-.lt td.none{color:var(--muted);font-weight:500}
-.lt tfoot td{font-weight:800;background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.lt-note{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 0}
-/* v5.14: a blue + at the end of each level with games (and each endgame), opening the next list; the whole row taps */
-.lt th.go-c,.lt td.go-c{width:28px;padding-left:4px;text-align:right}
-.lt tr.lt-go{cursor:pointer}
-.lt tr.lt-go:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.lt td.go-c button{display:grid;place-items:center;width:28px;height:28px;margin:-6px 0 -6px auto;padding:0;border:0;background:none;cursor:pointer}
-.lt td.go-c .inf{width:26px;height:26px;margin:0}
-.lt td.en{max-width:0;width:100%}
-.lt td.en .enm{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600}
-.lt td.en .enm span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.lt td.en svg{flex:none;width:18px;height:18px}
-.dr-sub{text-align:left;margin:4px 0 14px}
-#dr-t{display:flex;align-items:center;gap:8px}
-#dr-t .dk{display:grid;flex:none}
-#dr-t .dk:empty{display:none}
-#dr-t .dk svg{width:26px;height:26px}
-#dr-t .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#drill-v .sum{margin-bottom:12px}
-#dr-body .lt th:not(:first-child),#dr-body .lt td:not(:first-child){padding-left:5px;padding-right:5px}   /* more room for the endgame's name */
-#dr-body .lt td:first-child,#dr-body .lt th:first-child{padding-right:4px}
-#dr-body .lt td.pl{color:var(--muted);font-weight:500}   /* v5.15: games played, a plain grey number beside the bold % won */
-.lt thead th{white-space:nowrap}
-/* v5.6: the "more" mark at the end of each game, the history under a game, the heart */
-.inf{flex:none;width:26px;height:26px;margin-left:-2px}   /* v5.10: blue circle with a white + */
-.row[aria-current="true"]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
-.hh{font:700 1rem Inter,system-ui,sans-serif;margin:26px 0 10px}
-.rp-top .tr{position:relative;display:flex;gap:8px}
-.rp-top .favmsg{width:max-content;max-width:min(300px,80vw)}
-[hidden]{display:none!important}
-</style>
+<script>
+(function(){
+  var g = null;
+  try { g = new URLSearchParams(location.search).get("g"); } catch (e) {}
+  var h = location.hash && /^#(g=|lv=)/.test(location.hash) ? location.hash : g ? "#g=" + encodeURIComponent(g) : "#my-games";
+  location.replace("./" + h);
+})();
+</script>
+<meta http-equiv="refresh" content="0; url=./#my-games">
 </head>
 <body>
-<!-- The result icons: a filled trophy (won), ½ (drawn, written as text), the king knocked over (lost) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-win" viewBox="0 0 24 24"><path fill="currentColor" d="M7 3h10v1.2h2.6a1 1 0 0 1 1 1.1c-.3 3-2 5-4.3 5.5A5.5 5.5 0 0 1 13 14.4V17h2.2a1 1 0 0 1 1 1v1.2H7.8V18a1 1 0 0 1 1-1H11v-2.6a5.5 5.5 0 0 1-3.3-3.6C5.4 10.3 3.7 8.3 3.4 5.3a1 1 0 0 1 1-1.1H7zM5.5 6.2c.3 1.6 1.1 2.7 2.1 3.1A9 9 0 0 1 7 6.2zm13 0H17a9 9 0 0 1-.6 3.1c1-.4 1.8-1.5 2.1-3.1zM6.5 20.2h11a.8.8 0 0 1 0 1.6h-11a.8.8 0 0 1 0-1.6z"/></symbol>
-  <symbol id="i-loss" viewBox="-1 -3 47 51"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="rotate(90 22.5 22.5) translate(0 -1)"><path d="M22.5 12V0.5M17 5h11" fill="none" stroke-width="4.2"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="currentColor"/><path d="M12.5 37c5.5 3.5 14.5 3.5 20 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7" fill="currentColor"/><path d="M12.5 30.5c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0" fill="none" stroke="var(--panel)" stroke-width="1.6"/></g></symbol>
-</svg>
-
-<main class="rp">
-  <!-- The list of games -->
-  <section id="list-v" aria-labelledby="rp-t">
-    <div class="rp-top">
-      <!-- Which report (v4.35): My games (the list) or My level (a table by level); same period filters -->
-      <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="games">My games</option><option value="level">My level</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
-      <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
-    </div>
-    <p class="rp-note" id="rp-out" hidden>Sign in to see your games. <a class="rp-link" href="./">Sign in on playendgames+</a></p>
-    <div id="rp-in" hidden>
-      <div class="seg" role="group" aria-label="Period">
-        <button type="button" data-span="day" aria-pressed="true">Today</button>
-        <button type="button" data-span="week" aria-pressed="false">Week</button>
-        <button type="button" data-span="month" aria-pressed="false">Month</button>
-        <button type="button" data-span="all" aria-pressed="false">All</button>
-      </div>
-      <div class="dstep" id="dstep">
-        <button type="button" id="d-prev" aria-label="Earlier">‹</button>
-        <span id="d-label" aria-live="polite"></span>
-        <button type="button" id="d-next" aria-label="Later">›</button>
-      </div>
-      <p class="rp-sub" id="rp-sub"></p>
-      <div id="games-r">
-      <div class="sum">
-        <div class="chip"><span class="ic win"><svg aria-hidden="true"><use href="#i-win"/></svg></span><div class="n" id="n-win">0</div><div class="l">Won</div></div>
-        <div class="chip"><span class="ic draw"><span class="half" aria-hidden="true">½</span></span><div class="n" id="n-draw">0</div><div class="l">Drawn</div></div>
-        <div class="chip"><span class="ic loss"><svg aria-hidden="true"><use href="#i-loss"/></svg></span><div class="n" id="n-loss">0</div><div class="l">Lost</div></div>
-      </div>
-      <div class="list" id="rp-list"></div>
-      </div>
-      <!-- My level (v4.35): played, won and % won for each level in the period -->
-      <div id="level-r" hidden>
-        <table class="lt" aria-label="Games by level">
-          <thead><tr><th scope="col">Level</th><th scope="col">Played</th><th scope="col">Won</th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Endgames</span></th></tr></thead>
-          <tbody id="lt-body"></tbody>
-          <tfoot id="lt-foot"></tfoot>
-        </table>
-        <p class="lt-note">Draws and resignations count as played, not won.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- My level, one level or one endgame (v5.14): the + on a level opens the endgames played at that
-       level (#lv=beginner), with Played, Won and % won; the + on an endgame opens its games (#lv=beginner&e=…)
-       in My games' format. Same period as the report (js/reports.js drawDrill) -->
-  <section id="drill-v" aria-labelledby="dr-t" hidden>
-    <div class="rp-top">
-      <h2 class="gh" id="dr-t"><span class="dk" aria-hidden="true"></span><span class="ht"></span></h2>
-      <span class="tr"><button class="gear" type="button" id="dr-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></span>
-    </div>
-    <p class="rp-sub dr-sub" id="dr-sub"></p>
-    <div id="dr-body"></div>
-  </section>
-
-  <!-- One game: its board, step through it, or play it again -->
-  <section id="game-v" aria-labelledby="g-t" hidden>
-    <div class="rp-top">
-      <h2 class="gh" id="g-t"></h2>   <!-- v5.11: top-left, level with the heart and back buttons -->
-      <span class="tr">
-      <!-- Favourite (v5.6): adds this position to My endgames, as the heart on the result screen -->
-      <button class="gear fav" type="button" id="g-fav" aria-label="Add to favourites" aria-pressed="false" title="Add to favourites"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
-      <p class="favmsg" id="g-favmsg" role="status" aria-live="polite" hidden></p>
-      <button class="gear" type="button" id="g-back" aria-label="Back to My games" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      </span>
-    </div>
-    <div class="gi" id="g-info"></div>
-    <div class="bd" id="g-board" role="img"></div>
-    <div class="ctr"><span class="cnt" id="g-cnt"></span><span class="ev" id="g-ev"></span></div>
-    <div class="mv" id="g-moves" aria-label="Moves"></div>
-    <div class="steps">
-      <button type="button" id="s-start" aria-label="Start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button>
-      <button type="button" id="s-back" aria-label="Back one move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button type="button" id="s-play" class="pl" aria-label="Play through"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="s-play-i" d="M8 5.5v13l10.5-6.5z"/></svg></button>
-      <button type="button" id="s-fwd" aria-label="Forward one move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-      <button type="button" id="s-end" aria-label="End"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>
-    </div>
-    <a class="go" id="g-again" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>Play again</a>
-    <!-- Every time you've played this position, newest first (v5.6); the one showing is marked -->
-    <h3 class="hh" id="g-hh">Your games at this position</h3>
-    <div class="list" id="g-hist"></div>
-  </section>
-</main>
-
-<script src="chess.js?v=6.8.1"></script>
-<script type="module" src="./js/reports.js?v=6.8.1"></script>
+<p><a href="./#my-games">My games</a></p>
 </body>
 </html>

@@ -29,19 +29,6 @@ import { showRecords } from "./records.js";
   if (by) { $("#st-by").textContent = by; $("#st-by").hidden = false; }
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v2.5" or "About v2.5 (UAT)"
   startMeta();
-  // v5.12: from Home on a report page the start screen turns in, the second half of the card flip
-  // that page began (index.html sets data-flipin before the page draws)
-  if (document.documentElement.dataset.flipin) {
-    const b = document.body, h = window.innerHeight;
-    requestAnimationFrame(() => {
-      if (!b.animate) { delete document.documentElement.dataset.flipin; return; }
-      b.style.height = b.style.minHeight = h + "px"; b.style.overflow = "hidden"; b.style.transformOrigin = "50% " + h / 2 + "px";   // as js/state.js flip
-      const a = b.animate([{transform: "perspective(1400px) rotateY(90deg)"}, {transform: "perspective(1400px) rotateY(0deg)"}],
-                          {duration: 320, easing: "ease-out", fill: "forwards"});
-      delete document.documentElement.dataset.flipin;
-      a.finished.catch(() => {}).then(() => { a.cancel(); b.style.height = b.style.minHeight = b.style.overflow = b.style.transformOrigin = ""; });
-    });
-  }
   const close = () => flip(() => $("#start").classList.add("gone"));
   // Account button: opens Settings, with the Account box (sign in) at the top
   $("#acct").addEventListener("click", openSettings);
