@@ -24,8 +24,11 @@ import { PIMG } from "./pieces.js?v=5.7";
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
-const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
-const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
+/* v6.8.1: the test copy (uat.playendgames.com, or a .pages.dev preview) has its own database,
+   playendgames-uat, so testing never touches live players' data. Same rule as UAT in index.html. */
+const SB_UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
+const SB_URL = SB_UAT ? "https://abcuuwnytjmciszicwhh.supabase.co" : "https://xsxnqamuvterdsabmdyt.supabase.co";
+const SB_KEY = SB_UAT ? "sb_publishable_-nOICM6Vh1ELQPmS_zJFnA_yYjlFjm0" : "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
 const STORE = "pe-auth";
 const PLAY_MS = 900;   // a move every 0.9 s when playing through
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

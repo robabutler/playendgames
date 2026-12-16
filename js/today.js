@@ -21,8 +21,11 @@
    If the database has no position for today, or can't be reached within WAIT_MS, the
    built-in position below is played and tries aren't saved to the account. */
 
-export const SB_URL = "https://xsxnqamuvterdsabmdyt.supabase.co";
-export const SB_KEY = "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js (also used by js/shared.js)
+/* v6.8.1: the test copy (uat.playendgames.com, or a .pages.dev preview) has its own database,
+   playendgames-uat, so testing never touches live players' data. Same rule as UAT in index.html. */
+const SB_UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
+export const SB_URL = SB_UAT ? "https://abcuuwnytjmciszicwhh.supabase.co" : "https://xsxnqamuvterdsabmdyt.supabase.co";
+export const SB_KEY = SB_UAT ? "sb_publishable_-nOICM6Vh1ELQPmS_zJFnA_yYjlFjm0" : "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js (also used by js/shared.js)
 const WAIT_MS = 4000;
 
 export const today = {
