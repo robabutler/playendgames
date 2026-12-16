@@ -1841,6 +1841,74 @@ def v67_checks(browser, url):
     page.close()
 
 
+def v68_checks(browser, base):
+    """v6.8: the five categories in My endgames' filter (Mixed gone, a saved Mixed filter falls back to
+    All categories); the admin page lets a 2026 back-catalogue position (dated before 4 December 2026) be
+    confirmed and deleted, while a used day stays locked."""
+    import json
+    name = "v6.8"
+    page = open_page(browser, base, 390, 844)
+    try:
+        opts = page.locator("#pf-cat option").evaluate_all("els => els.map(e => e.value)")
+        page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: '', cat: 'mixed_piece'}))")
+        fell = page.evaluate("""async () => { const m = await import('./js/controls.js'); m.fillPick(); return document.querySelector('#pf-cat').value; }""")
+        record(opts == ["", "pawn", "rook", "minor_piece", "rook_minor", "queen"] and fell == "",
+               name + ": My endgames categories are Pawn, Rook, Minor piece, Rook & minor, Queen; a saved Mixed filter falls back to All", f"{opts}, after Mixed {fell!r}")
+    except Exception as e:
+        record(False, name + ": categories stopped with an error", str(e).splitlines()[0][:200])
+    page.close()
+
+    row = {"id": "D2000001", "fen": "8/5k2/8/3K4/8/8/4P3/8 w - - 0 1", "title": "Mon 2 Mar 2026", "difficulty": "beginner",
+           "daily_date": "2026-03-02", "start_eval": None, "source": "Lichess 2100 vs 2050", "notes": "", "set_by_name": None, "material": "KP v K",
+           "endgame_category": "pawn", "based_on": None, "created_by": None, "created_at": "2026-12-17T02:30:00Z",
+           "status": "provisional", "num": None, "fen_key": None, "is_daily": True, "theme": None, "tip": None, "training_course": None}
+    pos = [row, dict(row, id="D2000002", title="Fri 4 Dec 2026", daily_date="2026-12-04", status="confirmed", endgame_category="rook_minor",
+                     fen="8/5k2/8/3K4/8/8/R1b5/8 w - - 0 1")]
+    calls = []
+    def supabase(route):
+        u = route.request.url
+        for f in ("admin_confirm_position", "admin_delete_position"):
+            if "/rest/v1/rpc/" + f in u:
+                calls.append(f)
+                pid = json.loads(route.request.post_data or "{}").get("p_id")
+                if f == "admin_confirm_position":
+                    r = next(x for x in pos if x["id"] == pid); r["status"] = "confirmed"
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(r)); return
+                pos[:] = [x for x in pos if x["id"] != pid]
+                route.fulfill(status=204, body=""); return
+        body = ('[{"account_type":"admin"}]' if "/rest/v1/profiles" in u and "account_type" in u
+                else json.dumps(pos) if "/rest/v1/positions" in u and "or=" in u else "[]")
+        route.fulfill(status=200, content_type="application/json", body=body)
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page(); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/tablebase.lichess.ovh/**", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", supabase)
+    ctx.add_init_script("""localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+        expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+        localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1");""")
+    try:
+        page.goto(base + "admin.html")
+        page.wait_for_selector("#grid .ad-t[data-id]", timeout=15000)
+        page.select_option("#f-status", "provisional"); page.wait_for_timeout(100)
+        prov = page.locator("#grid .ad-t[data-id]").evaluate_all("els => els.map(e => e.dataset.id)")
+        page.select_option("#f-status", "all"); page.wait_for_timeout(100)
+        page.click('#grid .ad-t[data-id="D2000002"]'); page.wait_for_timeout(500)
+        used = (page.is_disabled("#t-conf"), page.is_disabled("#t-del"))
+        page.evaluate("location.hash = ''"); page.wait_for_timeout(300)
+        page.click('#grid .ad-t[data-id="D2000001"]'); page.wait_for_timeout(500)
+        back = (page.is_disabled("#t-conf"), page.is_disabled("#t-del"), page.locator(".ad-hr .pill").first.inner_text().strip())
+        page.click("#t-conf"); page.wait_for_timeout(500)
+        record(prov == ["D2000001"] and used == (True, True) and back[:2] == (False, False) and back[2].lower() == "provisional" and calls == ["admin_confirm_position"],
+               name + ": admin: a 2026 back-catalogue position is Provisional and can be confirmed or deleted; a used day stays locked",
+               f"provisional {prov}, used day disabled {used}, back-catalogue {back}, calls {calls}")
+    except Exception as e:
+        record(False, name + ": admin stopped with an error", str(e).splitlines()[0][:200])
+    record(not errors, name + ": no errors on the admin page", "; ".join(errors[:3]))
+    ctx.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -1878,6 +1946,7 @@ def main():
         v65_checks(browser, new_url)
         v66_checks(browser, new_url)
         v67_checks(browser, new_url)
+        v68_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
