@@ -106,11 +106,13 @@ def layout_v512(browser, url):
         record(sh0 == "standard" and sh1 == "full" and sh2 is None, name + ": Settings: Share text is Standard by default, Comprehensive remembered on this device (v5.15)", f"{sh0} {sh1} {sh2}")
         page.click("#set-x"); page.wait_for_timeout(900)
         page.click("#st-play"); page.wait_for_timeout(1500)
-        top = page.evaluate("""(() => { const t = document.querySelector('#gt'), r = t.getBoundingClientRect(), rs = document.querySelector('#rs').getBoundingClientRect(),
-            h = document.querySelector('#home').getBoundingClientRect(), f = document.querySelector('#fav');
-            return [t.textContent.trim().length > 0, Math.round(r.left) < Math.round(rs.left), rs.left < h.left, Math.abs((r.top + r.bottom) / 2 - (rs.top + rs.bottom) / 2) < 4,
-                    getComputedStyle(t.querySelector('.ht')).whiteSpace, !f || f.offsetParent === null || !!f.closest('#endbox, .end-fav')]; })()""")
-        record(top == [True, True, True, True, "nowrap", True], name + ": game screen: the title top-left, Restart then Home on the right, no heart (v5.12)", f"{top} {page.inner_text('#gt')!r}")
+        top = page.evaluate("""(() => { const t = document.querySelector('#gt'), r = t.getBoundingClientRect(),
+            h = document.querySelector('#home').getBoundingClientRect(), f = document.querySelector('#fav'), fr = f.getBoundingClientRect();
+            const shown = f.offsetParent !== null;
+            return [t.textContent.trim().length > 0, Math.round(r.left) < Math.round(h.left), Math.abs((r.top + r.bottom) / 2 - (h.top + h.bottom) / 2) < 4,
+                    getComputedStyle(t.querySelector('.ht')).whiteSpace, !document.querySelector('#rs'),
+                    !shown || (!!f.closest('.topbar') && fr.right <= h.left && Math.abs(fr.top - h.top) < 4)]; })()""")
+        record(top == [True, True, True, "nowrap", True, True], name + ": game screen: the title top-left, the heart (when shown) then Home on the right, no Restart (v6.12)", f"{top} {page.inner_text('#gt')!r}")
         pill = page.evaluate("(() => { const z = document.querySelector('#tally .rt.zero'); return z ? getComputedStyle(z).color : ''; })()")
         record(pill not in ("", "rgb(255, 255, 255)"), name + ": rating pills at 0 have dark text (v5.12)", pill)
         gi = page.evaluate("""(() => { const g = document.querySelector('#gt .gi'), t = document.querySelector('#gt .ht');
@@ -265,11 +267,16 @@ def play_throughs(browser, url):
         if page.is_visible("#slip"):
             play_on(); page.wait_for_timeout(300)
         check("a move is played and counted", page.inner_text("#wcn") == "1", f'Moves {page.inner_text("#wcn")}')
-        page.click("#rs"); page.wait_for_timeout(200)
-        check("Restart asks first", page.is_visible("#rsc"))
-        page.click("#rsc-y"); page.wait_for_timeout(400)
-        check("Restart starts again and counts a try",
-              page.inner_text("#wcn") == "0" and page.inner_text("#rsn") == "1")
+        # v6.12: your last move in its rating's colour, kept after Black replies
+        mine = page.evaluate("[...document.querySelectorAll('#board .sq.mine')].map(b => [b.dataset.sq, [...b.classList].some(c => c.startsWith('r-'))])")
+        check("your last move's squares take its rating's colour after Black replies (v6.12)",
+              sorted(x[0] for x in mine) == ["f4", "g3"] and all(x[1] for x in mine), str(mine))
+        check("no try on the status line on the 1st try (v6.12)", not page.inner_text("#status").startswith("Try "), page.inner_text("#status"))
+        # v6.12: no Restart; Home part-way counts a try, and the next game's status line says "Try 2: Your move"
+        page.click("#home"); page.wait_for_timeout(1200)
+        page.click("#st-play"); page.wait_for_timeout(1200)
+        check("Home part-way counts a try: Try 2 on the status line (v6.12)",
+              page.inner_text("#wcn") == "0" and page.inner_text("#status").startswith("Try 2: Your move"), page.inner_text("#status"))
 
         # My endgames (Choose endgame before v3.8): Set up a position comes first, and there are
         # no built-in boards any more (signed out, so no favourites either)
@@ -609,9 +616,9 @@ def level_badges(browser, url):
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
         # v6.11: Watch a solution for today's endgame too (hidden v4.18–v6.10), saying what it costs;
         # once watched, the next try loses 10 +score and the game just played keeps its own
-        cost = page.inner_text("#endwatch-c").strip() if page.is_visible("#endwatch-c") else ""
-        record(page.is_visible("#endwatch") and cost == "· −10 +score today",
-               "result: Watch a solution for today's endgame, with its cost (v6.11)", f"shown {page.is_visible('#endwatch')}, cost {cost!r}")
+        wt = page.inner_text("#endwatch").strip() if page.is_visible("#endwatch") else ""
+        record(wt == "Watch a solution",
+               "result: Watch a solution for today's endgame, just those words (v6.12; with its cost v6.11)", repr(wt))
         before = app(page, "PE.plusRating(90)")
         page.evaluate("PE.solutionCost.mark()")
         record(app(page, "PE.plusRating(90)") == before and app(page, "PE.solutionCost.seen()"),

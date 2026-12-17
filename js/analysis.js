@@ -4,7 +4,7 @@
 
 import { $ } from "./dom.js";
 import { G, over } from "./state.js";
-import { updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./screen.js";
+import { paintMine, updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./screen.js";
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { updateMoments } from "./keymoments.js";
@@ -46,7 +46,7 @@ export function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); updateMoments(); }   // key moments: v4.16
+export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); updateMoments(); paintMine(); }   // key moments: v4.16; your move's colour: v6.12
 
 /* =====================================================================
    7a. OOPS BOX  

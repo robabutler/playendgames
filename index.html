@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=6.11" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=6.12" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=6.11">
-<link rel="stylesheet" href="reports.css?v=6.11">
+<link rel="stylesheet" href="style.css?v=6.12">
+<link rel="stylesheet" href="reports.css?v=6.12">
 </head>
 
 <body>
@@ -120,14 +120,10 @@
       <!-- v5.12: the position's title top-left, as the other screens' headings (js/gametitle.js) -->
       <h2 class="gt" id="gt"><span class="gi"></span><span class="ht"></span></h2>   <!-- v5.13: the kind's icon, then the title -->
       <span class="tb-r">
-        <!-- Restart: asks first, then starts this position again (counts as a try once a move is played) -->
-        <button class="gear" id="rs" type="button" aria-label="Restart this position" title="Restart">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
-          <span class="ub" id="rsn" hidden>0</span>   <!-- Completed tries at today's position -->
-        </button>
+        <!-- v6.12: no Restart button (Home starts a position again; the try is on the status line) -->
         <!-- Favourite (from v3.6): adds this position to your favourites, shown in My endgames.
              Only shown for positions with a code in the database (see js/favourites.js). From v5.12 only
-             on the result screen (js/startup.js moves it there): hidden in the game screen's top bar -->
+             on the result screen (js/startup.js moves it there); from v6.12 in the game screen's top bar again, in Restart's place -->
         <button class="gear fav" id="fav" type="button" aria-label="Add to favourites" aria-pressed="false" title="Add to favourites" hidden>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg>
         </button>
@@ -514,7 +510,7 @@
       <!-- The engine at full strength plays both sides from the start position to the end.
            Shown or hidden by watchAvailable() (always shown). v6.11: for today's position it costs
            10 off the +score of later tries today, which the line inside it says (until watched). -->
-      <button class="st-share st-watch" id="endwatch" type="button">Watch a solution<span class="st-cost" id="endwatch-c" hidden> · −10 +score today</span></button>
+      <button class="st-share st-watch" id="endwatch" type="button">Watch a solution</button>   <!-- v6.12: no " · −10 +score today" after it (the cost still applies) -->
     </div>
 
   </div>
@@ -770,7 +766,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=6.11"></script>
+<script src="chess.js?v=6.12"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -779,7 +775,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "6.11" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "6.12" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -798,45 +794,45 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=6.11",
-    "./js/app.js": "./js/app.js?v=6.11",
-    "./js/dom.js": "./js/dom.js?v=6.11",
-    "./js/pieces.js": "./js/pieces.js?v=6.11",
-    "./js/positions.js": "./js/positions.js?v=6.11",
-    "./js/state.js": "./js/state.js?v=6.11",
-    "./js/screen.js": "./js/screen.js?v=6.11",
-    "./js/clock.js": "./js/clock.js?v=6.11",
-    "./js/moves.js": "./js/moves.js?v=6.11",
-    "./js/engine.js": "./js/engine.js?v=6.11",
-    "./js/analysis.js": "./js/analysis.js?v=6.11",
-    "./js/results.js": "./js/results.js?v=6.11",
-    "./js/storage.js": "./js/storage.js?v=6.11",
-    "./js/controls.js": "./js/controls.js?v=6.11",
-    "./js/startup.js": "./js/startup.js?v=6.11",
-    "./js/account.js": "./js/account.js?v=6.11",
-    "./js/cloud.js": "./js/cloud.js?v=6.11",
-    "./js/favourites.js": "./js/favourites.js?v=6.11",
-    "./js/testmode.js": "./js/testmode.js?v=6.11",
-    "./js/haptics.js": "./js/haptics.js?v=6.11",
-    "./js/shared.js": "./js/shared.js?v=6.11",
-    "./js/level.js": "./js/level.js?v=6.11",
-    "./js/gamelog.js": "./js/gamelog.js?v=6.11",
-    "./js/keymoments.js": "./js/keymoments.js?v=6.11",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.11",
-    "./js/par.js": "./js/par.js?v=6.11",
-    "./js/records.js": "./js/records.js?v=6.11",
-    "./js/training.js": "./js/training.js?v=6.11",
-    "./js/gametitle.js": "./js/gametitle.js?v=6.11",
-    "./js/kinds.js": "./js/kinds.js?v=6.11",
-    "./js/train-core.js": "./js/train-core.js?v=6.11",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.11",
-    "./js/edtip.js": "./js/edtip.js?v=6.11",
-    "./js/origin.js": "./js/origin.js?v=6.11",
-    "./js/rpnav.js": "./js/rpnav.js?v=6.11",
-    "./js/reports.js": "./js/reports.js?v=6.11"
+    "./js/today.js": "./js/today.js?v=6.12",
+    "./js/app.js": "./js/app.js?v=6.12",
+    "./js/dom.js": "./js/dom.js?v=6.12",
+    "./js/pieces.js": "./js/pieces.js?v=6.12",
+    "./js/positions.js": "./js/positions.js?v=6.12",
+    "./js/state.js": "./js/state.js?v=6.12",
+    "./js/screen.js": "./js/screen.js?v=6.12",
+    "./js/clock.js": "./js/clock.js?v=6.12",
+    "./js/moves.js": "./js/moves.js?v=6.12",
+    "./js/engine.js": "./js/engine.js?v=6.12",
+    "./js/analysis.js": "./js/analysis.js?v=6.12",
+    "./js/results.js": "./js/results.js?v=6.12",
+    "./js/storage.js": "./js/storage.js?v=6.12",
+    "./js/controls.js": "./js/controls.js?v=6.12",
+    "./js/startup.js": "./js/startup.js?v=6.12",
+    "./js/account.js": "./js/account.js?v=6.12",
+    "./js/cloud.js": "./js/cloud.js?v=6.12",
+    "./js/favourites.js": "./js/favourites.js?v=6.12",
+    "./js/testmode.js": "./js/testmode.js?v=6.12",
+    "./js/haptics.js": "./js/haptics.js?v=6.12",
+    "./js/shared.js": "./js/shared.js?v=6.12",
+    "./js/level.js": "./js/level.js?v=6.12",
+    "./js/gamelog.js": "./js/gamelog.js?v=6.12",
+    "./js/keymoments.js": "./js/keymoments.js?v=6.12",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.12",
+    "./js/par.js": "./js/par.js?v=6.12",
+    "./js/records.js": "./js/records.js?v=6.12",
+    "./js/training.js": "./js/training.js?v=6.12",
+    "./js/gametitle.js": "./js/gametitle.js?v=6.12",
+    "./js/kinds.js": "./js/kinds.js?v=6.12",
+    "./js/train-core.js": "./js/train-core.js?v=6.12",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.12",
+    "./js/edtip.js": "./js/edtip.js?v=6.12",
+    "./js/origin.js": "./js/origin.js?v=6.12",
+    "./js/rpnav.js": "./js/rpnav.js?v=6.12",
+    "./js/reports.js": "./js/reports.js?v=6.12"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=6.11"></script>
+<script type="module" src="./js/main.js?v=6.12"></script>
 </body>
 </html>

@@ -78,7 +78,6 @@ export function showEnd(c){
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +score, for today's position (v4.3; moved in v4.4)
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
-  $("#endwatch-c").hidden = !watchCosts();   // v6.11: " · −10 +score today" for today's position (until watched)
   updateMoments();   // Key moments in Show insights (v4.16); filled in further as the analysis comes in
   setMore(false);    // the result screen always opens with the insights folded (v4.18)
   moveList();        // the move score in place of the move count, after a win with a par (v4.21)
