@@ -2,7 +2,7 @@
    End of game, Watch a solution and the share text.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { strength } from "./train-core.js";
+import { strength, solutionWatchedToday, SOLUTION_COST } from "./train-core.js";
 import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -13,7 +13,7 @@ import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
-import { ratingAfter, ratingToday, saveTry } from "./cloud.js";
+import { ratingAfter, saveTry, solutionWatched } from "./cloud.js";
 import { signedIn } from "./account.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
@@ -78,6 +78,7 @@ export function showEnd(c){
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +score, for today's position (v4.3; moved in v4.4)
   $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
+  $("#endwatch-c").hidden = !watchCosts();   // v6.11: " · −10 +score today" for today's position (until watched)
   updateMoments();   // Key moments in Show insights (v4.16); filled in further as the analysis comes in
   setMore(false);    // the result screen always opens with the insights folded (v4.18)
   moveList();        // the move score in place of the move count, after a win with a par (v4.21)
@@ -165,7 +166,8 @@ export function badgeSvg(got, total, done, fresh){
 // The badge for w daily wins; up: this game added the last one (its segment fills in)
 function drawBadge(w, up){
   const b = $("#stk-badge"), svg = $("#stk-svg"), {got, next} = milestones(w);
-  // v6.10: "11 daily games won" (the "· 14 more to 25+" is only read out, in the card's label)
+  // v6.10: "11 daily games won" (the "· 14 more to 25+" is only read out, in the card's label).
+  // v6.11: the whole line is only read out (no line under the badge)
   const wl = w === 1 ? "1 daily game won" : w + " daily games won";
   const line = got && got === w && up ? "New badge! " + wl : wl;
   const more = (next - w) + " more to " + next + "+";
@@ -176,8 +178,7 @@ function drawBadge(w, up){
     const before = milestones(w - 1).got;
     svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
     const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    $("#stk-bl").textContent = wl;   // "New badge!" comes with the badge
-    const show = () => { now(); $("#stk-bl").textContent = line; void b.offsetWidth; b.classList.add("pop"); };
+    const show = () => { now(); void b.offsetWidth; b.classList.add("pop"); };
     if (still) show(); else setTimeout(show, NEW_BADGE_MS);
     b.setAttribute("aria-label", got + "+ badge. " + line + ". " + more);
     b.hidden = false;
@@ -185,23 +186,17 @@ function drawBadge(w, up){
   } else if (up) {
     svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
   } else now();
-  $("#stk-bl").textContent = line;
   b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line + ". " + more);
   b.hidden = false;
 }
 /* o.home (v5.15): opened from the start screen's "10 day" link, so a tap anywhere flips back to the
    start screen (toRes) and the button says so */
-/* v6.10: the rating card. "Rating (provisional)" for the first 20 rated games; the rating with a comma
-   (1,313); today's change under it ("+8 increase today"). o.rc {from, to}: this game moved it, so it
+/* v6.10: the rating card. v6.11: "Your rating is" ("Your provisional rating is" for the first 20 rated
+   games) over the rating with a comma (1,313); today's change is no longer shown. o.rc {from, to}: this game moved it, so it
    counts from the old rating to the new one, growing for a moment; o.rateP: this game may still move
    it once it's saved (the streak screen came in for the streak or a daily win), so the card catches up */
 const fmt = n => Number(n).toLocaleString("en-GB");
-function rateLabel(n){ $("#stk-rl").textContent = n < 20 ? "Rating (provisional)" : "Rating"; }
-function rateDay(t){
-  const d = $("#stk-rd");
-  d.textContent = t > 0 ? "+" + t + " increase today" : t < 0 ? "−" + (-t) + " decrease today" : "";
-  d.classList.toggle("down", t < 0);
-}
+function rateLabel(n){ $("#stk-rl").textContent = n < 20 ? "Your provisional rating is" : "Your rating is"; }
 function countTo(from, to){
   const el = $("#stk-rn"), s = $("#streak");
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -222,14 +217,10 @@ function drawRating(o){
   const now = o.rc || {from: x.r, to: x.r, n: x.n};
   rateLabel(now.n);
   $("#stk-rn").textContent = fmt(now.from);
-  rateDay(0);
-  const today = () => ratingToday().then(t => { if (t !== null && $("#streak").classList.contains("show")) rateDay(t); });
-  if (o.rc) { setTimeout(() => countTo(o.rc.from, o.rc.to), 0); today(); }
+  if (o.rc) setTimeout(() => countTo(o.rc.from, o.rc.to), 0);
   else if (o.rateP) o.rateP.then(rc => {
     if (rc && $("#streak").classList.contains("show")) { rateLabel(rc.n); countTo(rc.from, rc.to); }
-    today();
   });
-  else today();
   return ". Rating " + fmt(now.to) + (now.n < 20 ? ", provisional" : "");
 }
 export function showStreak(o, toRes){
@@ -264,13 +255,19 @@ export function showStreak(o, toRes){
    until mate or a draw. You can't move meanwhile; it doesn't count as a
    try and doesn't touch the streak. Restart, Home or Today's endgame
    stop it.
-   watchAvailable() decides whether the link is shown. From v4.18 it is hidden for today's
-   endgame (so the day's solution isn't one tap away), and shown for every other position.
+   watchAvailable() decides whether the link is shown. From v4.18 to v6.10 it was hidden for today's
+   endgame (so the day's solution wasn't one tap away). From v6.11 it shows for every position, but
+   for today's it costs 10 off the +score of every later try at it that day (the game just played
+   keeps its +score; the rating isn't touched, as only the day's first try counts towards it).
    ===================================================================== */
 export const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
-export function watchAvailable(){ return G.fen0 !== TODAY.fen; }
+export function watchAvailable(){ return true; }
+const isToday = () => !!TODAY.fen && G.fen0 === TODAY.fen;
+// The cost line shows for today's position until its solution has been watched (it's paid once a day)
+export function watchCosts(){ return isToday() && !solutionWatchedToday(); }
 
 export function watchSolution(){
+  if (isToday()) solutionWatched();   // v6.11: −10 +score in later tries today (js/cloud.js)
   flip(() => {
     $("#end").classList.remove("show");
     loadFen(G.fen0 || TODAY.fen);

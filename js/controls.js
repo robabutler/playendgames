@@ -8,7 +8,7 @@ import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { render } from "./screen.js";
-import { click, undo } from "./moves.js";
+import { click, undo, playHeld } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
@@ -112,10 +112,12 @@ $("#slip-b").addEventListener("click", () => {
   if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }   // a held-back result still counts as a try
   loadFen(G.fen0 || TODAY.fen);
 });
-// "Play on": close the box and carry on from here (if the game is already over, show the result)
+// "Play on": close the box and carry on from here (if the game is already over, show the result).
+// v6.11: Black then plays the reply it was holding (its arrow goes)
 $("#slip-on").addEventListener("click", () => {
   G.slipOff = myLastPly();
   updateSlip();
+  if (G.held) { playHeld(); return; }
   if (over() && !G.endShown) showEnd(G.chess);
 });
 

@@ -7,7 +7,7 @@ import { $ } from "./dom.js";
 import { G, legal, over } from "./state.js";
 import { render } from "./screen.js";
 import { Engine } from "./engine.js";
-import { analyse } from "./analysis.js";
+import { analyse, rateAt, OOPS } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
 import { enginePlay } from "./tablebase.js";
 
@@ -71,7 +71,7 @@ export function play(m){
   const wait = mv && mv.color === "w" && showBest() ? findBest(before, mv, ply) : null;
   if (wait) G.bestUsed = true;   // the best move is shown for this move: +score loses 10
   render();
-  if (!over()) engineMove(wait);
+  if (!over()) engineMove(wait, G.fens.length - 1);   // v6.11: Black waits until this move is rated
 }
 
 /* =====================================================================
@@ -102,6 +102,7 @@ export function findBest(fen, played, ply){
 export function undo(){
   if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // No takeback once time is up
   G.undos--; G.ver++; G.forceEnd = false; G.slipOff = null;
+  G.held = null;   // v6.11: a held reply goes with it (only your move is on the board to take back)
   const plies = G.chess.history().length;
   G.chess.undo();
   if (G.chess.turn() !== G.human && G.chess.history().length) G.chess.undo();
@@ -115,26 +116,49 @@ export function undo(){
 
 // Engine plays its move (a short minimum pause so "Thinking…" shows).
 // "wait" (optional) holds the reply back, e.g. while White's best move is on show.
-export function engineMove(wait){
+// k (v6.11): the ply of the White move just played. Black's reply also waits until that move has
+// been rated; if it's an inaccuracy, mistake or blunder, Black doesn't play: the reply is held
+// (G.held) and shown as an arrow while the Oops box is up. Takeback takes back your move only;
+// Play on plays the held reply (playHeld).
+export function engineMove(wait, k){
   G.busy = true; render();
   const v = G.ver, fen = G.chess.fen();
+  const rated = k ? Promise.all([analyse(G.fens[k - 1]), analyse(G.fens[k])]).catch(() => null) : null;
   // Master and Grandmaster with 7 or fewer pieces: the tablebase's best move (v4.20, js/tablebase.js)
-  Promise.all([enginePlay(fen, opponentElo()), new Promise(r => setTimeout(r, 350)), wait]).then(([uci]) => {
+  Promise.all([enginePlay(fen, opponentElo()), new Promise(r => setTimeout(r, 350)), wait, rated]).then(([uci]) => {
     if (G.ver !== v || G.chess.fen() !== fen) return;   // game was reset or undone meanwhile
     const m = uci ? uciMove(G.chess, uci) : null;
-    if (m) {
-      const mv = G.chess.move({from:m.from, to:m.to, promotion:m.promotion});
-      G.fens.push(G.chess.fen());
-      logMove(mv, fen, G.chess.fen());   // the game record (v4.16)
-      G.last = [m.from, m.to];
+    const r = k && m ? rateAt(k) : null;
+    if (r && OOPS[r.cls] && !G.timeUp) {   // a slip: Black waits, its move shown as an arrow (v6.11)
+      G.held = {from: m.from, to: m.to, promotion: m.promotion, fen, k, v};
+      G.busy = false; G.sel = null;
+      render();
+      return;
     }
-    G.busy = false; G.sel = null;   // White's best move stays shown until White moves again
-    // A piece picked for a premove but with no square yet: keep it picked as a normal selection,
-    // so the next tap plays the move
-    if (!G.pre && G.preSel) { const pc = G.chess.get(G.preSel); if (pc && pc.color === G.chess.turn()) G.sel = G.preSel; G.preSel = null; }
-    render();
-    if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, 60);   // play a waiting premove
+    reply(m, fen, v);
   });
+}
+// Play on in the Oops box (v6.11): Black plays the reply it was holding
+export function playHeld(){
+  const h = G.held;
+  G.held = null;
+  if (!h || G.ver !== h.v || G.chess.fen() !== h.fen) { render(); return; }
+  reply(h, h.fen, h.v);
+}
+// Black's move m (or none) on the board, then any waiting premove
+function reply(m, fen, v){
+  if (m) {
+    const mv = G.chess.move({from:m.from, to:m.to, promotion:m.promotion});
+    G.fens.push(G.chess.fen());
+    logMove(mv, fen, G.chess.fen());   // the game record (v4.16)
+    G.last = [m.from, m.to];
+  }
+  G.busy = false; G.sel = null;   // White's best move stays shown until White moves again
+  // A piece picked for a premove but with no square yet: keep it picked as a normal selection,
+  // so the next tap plays the move
+  if (!G.pre && G.preSel) { const pc = G.chess.get(G.preSel); if (pc && pc.color === G.chess.turn()) G.sel = G.preSel; G.preSel = null; }
+  render();
+  if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, 60);   // play a waiting premove
 }
 
 // Opponent strength in Elo, from the Settings screen (Master 2200 is the default)

@@ -51,19 +51,21 @@ export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); 
 /* =====================================================================
    7a. OOPS BOX  
    When one of your moves is rated Inaccuracy, Mistake or Blunder, the box
-   covers the info panel at the top once Black has replied (straight away
-   if the game ended on your move, or when you play both sides), and the
-   clock is paused while it shows.
+   covers the info panel at the top and the clock is paused while it shows.
+   From v6.11 Black doesn't reply first: its move is held (G.held, js/moves.js)
+   and drawn as an arrow on the board, so you see what your move allows. The
+   box shows straight away if the game ended on your move.
      Line 1: "Oops… that’s an inaccuracy / a mistake / a blunder"
-     Line 2: from the evaluation after Black's reply, from your side:
+     Line 2: from the evaluation after your move (the same as after Black's
+             best reply), from your side:
              over +1.5 still winning · under −1.0 lost · otherwise a likely draw
-   Takeback (with the count left) takes your move and Black's reply back;
+   Takeback (with the count left) takes your move back (Black hasn't moved);
    Restart (start over) replaces it when no takebacks are left. Play on
-   closes the box. It also goes away once you make another move.
+   closes the box and Black plays the held move.
    ===================================================================== */
 export const OOPS = {inacc: "an inaccuracy", mist: "a mistake", blun: "a blunder"};
-export const STILL_WIN_CP = 150;   // over +1.5 after Black's reply: still winning
-export const LOST_CP = -100;       // under −1.0 after Black's reply: lost
+export const STILL_WIN_CP = 150;   // over +1.5 after your move: still winning
+export const LOST_CP = -100;       // under −1.0 after your move: lost
 
 // Ply reached by your most recent move (0 if you haven't moved yet)
 export function myLastPly(){
@@ -81,7 +83,7 @@ export function oops(){
   if (!k || G.slipOff === k) return null;
   const r = rateAt(k);
   if (!r || !OOPS[r.cls]) return null;
-  if (k === L && !over()) return null;   // wait for Black's reply
+  if (k === L && !over() && !(G.held && G.held.k === k)) return null;   // Black still deciding its reply (v6.11)
   const a = anAt(L);
   if (!a) return null;                              // reply still being analysed
   const me = G.fens[k - 1].split(" ")[1];           // the side that made the move

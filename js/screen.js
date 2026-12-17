@@ -15,7 +15,7 @@ import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
 import { showTitle } from "./gametitle.js";   // v5.12
-import { strength, updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
+import { strength, updateTip, tipOpenedToday, SOLUTION_COST } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -59,7 +59,7 @@ export function render(){
         + `</button>`;
     }
   }
-  $("#board").innerHTML = html;
+  $("#board").innerHTML = html + heldArrow();
 
   updateStatus();
 
@@ -75,6 +75,19 @@ export function render(){
   moveList();
   updateRow();
   updateSlip();
+}
+
+// v6.11: Black's held reply (js/moves.js) as an arrow over the board while the Oops box shows,
+// drawn like the tip boards' arrows (js/tipfmt.js) in the accent colour
+function heldArrow(){
+  const h = G.held;
+  if (!h) return "";
+  const xy = sq => [sq.charCodeAt(0) - 97 + .5, 8 - +sq[1] + .5];
+  const [ax, ay] = xy(h.from), [bx, by] = xy(h.to), len = Math.hypot(bx - ax, by - ay);
+  const ex = bx - (bx - ax) / len * .32, ey = by - (by - ay) / len * .32;   // the head ends inside the square
+  return `<svg class="held-ar" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="held-mk" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>`
+    + `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="var(--panel)" stroke-width=".27" stroke-linecap="round" opacity=".55"/>`   // a pale edge, so it shows on dark squares
+    + `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="var(--accent)" stroke-width=".17" stroke-linecap="round" opacity=".9" marker-end="url(#held-mk)"/></svg>`;
 }
 
 // Move-rating squares under the status line (updated as each move's rating arrives)
@@ -99,6 +112,7 @@ export function updateStatus(){
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = "Your move" + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
+  else if (G.held) s = "Black’s reply is shown with an arrow";   // v6.11: held while the Oops box shows
   // While watching the solution, say so; at the end, show the result
   if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
   if (G.pre) s += " Premove set.";
@@ -223,7 +237,8 @@ export function plusRating(a){
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
   const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - (G.bestUsed ? 10 : 0)
           - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar
-          - (tipOpenedToday() ? 5 : 0);   // v6.2: the tip was opened at this position today
+          - (tipOpenedToday() ? 5 : 0)   // v6.2: the tip was opened at this position today
+          - (G.solPen ? SOLUTION_COST : 0);   // v6.11: today's solution was watched before this game
   return Math.min(100, Math.max(0, p));
 }
 export function updatePlus(a){

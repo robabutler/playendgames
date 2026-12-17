@@ -349,10 +349,22 @@ def play_throughs(browser, url):
         mate_in_one(page)
         mv("a1", "a2"); page.wait_for_timeout(4000)
         shown = page.is_visible("#slip") and "blunder" in page.inner_text("#slip-h")
+        # v6.11: Black hasn't replied: its move is an arrow over the board
+        held = app(page, "G.chess.history().length") == 1 and page.is_visible("#board .held-ar")
         if shown:
             page.click("#slip-b"); page.wait_for_timeout(1500)
         check("Oops box after a blunder, and its takeback", shown and page.inner_text("#wcn") == "0"
               and page.get_attribute('[data-sq="a1"]', "aria-label") == "a1 white rook")
+        check("v6.11: Black's reply held as an arrow, and Takeback takes back only your move", held
+              and app(page, "G.chess.history().length") == 0 and app(page, "G.undos") == 2 and not page.is_visible("#board .held-ar"),
+              f"held {held}, moves {app(page, 'G.chess.history().length')}, takebacks left {app(page, 'G.undos')}")
+        mv("a1", "a2"); page.wait_for_timeout(4000)
+        again = page.is_visible("#slip") and page.is_visible("#board .held-ar")
+        if again:
+            page.click("#slip-on"); page.wait_for_timeout(1200)
+        check("v6.11: Play on: the arrow goes and Black plays its move", again and app(page, "G.chess.history().length") == 2
+              and not page.is_visible("#board .held-ar") and not page.is_visible("#slip"),
+              f"box {again}, moves {app(page, 'G.chess.history().length')}")
 
         # Set up a position: a pasted Black-to-move FEN is switched to White, then played
         page.click("#home"); page.wait_for_timeout(400)   # back to My endgames (v5.8)
@@ -595,8 +607,15 @@ def level_badges(browser, url):
         page.screenshot(path=str(OUT / "level-start-phone.png"))
         page.click("#st-play"); page.wait_for_timeout(500)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
-        # v4.18: no Watch a solution for today's endgame
-        record(not page.is_visible("#endwatch"), "result: no Watch a solution for today's endgame (v4.18)")
+        # v6.11: Watch a solution for today's endgame too (hidden v4.18–v6.10), saying what it costs;
+        # once watched, the next try loses 10 +score and the game just played keeps its own
+        cost = page.inner_text("#endwatch-c").strip() if page.is_visible("#endwatch-c") else ""
+        record(page.is_visible("#endwatch") and cost == "· −10 +score today",
+               "result: Watch a solution for today's endgame, with its cost (v6.11)", f"shown {page.is_visible('#endwatch')}, cost {cost!r}")
+        before = app(page, "PE.plusRating(90)")
+        page.evaluate("PE.solutionCost.mark()")
+        record(app(page, "PE.plusRating(90)") == before and app(page, "PE.solutionCost.seen()"),
+               "result: watching today's solution leaves the game just played as it was (v6.11)", f"{before}")
         # v4.13: the badge is in the Show insights part (Show more before v4.18; hidden while folded), below the figures
         folded_hidden = not page.is_visible("#endbox #end-lvl")
         if page.inner_text("#more-lb").strip() == "Show insights": page.click("#more-tog"); page.wait_for_timeout(200)
@@ -711,8 +730,9 @@ def streak_screen(browser, url):
                "streak: streak and daily wins up: the number grows, the last segment fills (v4.9)", f"shown {shown}, bump {bump}, new segments {fresh}")
         page.wait_for_timeout(1400)
         badge = page.text_content("#stk-svg text") if page.query_selector("#stk-svg text") else ""
-        record(badge == "10" and page.inner_text("#stk-bl") == "New badge! 10 daily games won",
-               "streak: then the new 10+ badge pops in (v4.9)", f"badge {badge!r}, line {page.inner_text('#stk-bl')!r}")
+        bl = page.get_attribute("#stk-badge", "aria-label") or ""
+        record(badge == "10" and "New badge! 10 daily games won" in bl and not page.query_selector("#stk-bl"),
+               "streak: then the new 10+ badge pops in, its line only read out (v4.9, v6.11)", f"badge {badge!r}, label {bl!r}")
         page.screenshot(path=str(OUT / "streak-new-badge-phone.png"))
         page.wait_for_timeout(2600)
         stays = page.is_visible("#streak") and not page.is_visible("#end")
@@ -744,9 +764,10 @@ def streak_screen(browser, url):
         shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4"
         bump = page.evaluate("document.querySelector('#streak').classList.contains('bump')")
         fresh = page.eval_on_selector_all("#stk-svg .seg-new", "els => els.length")
-        record(shown and not bump and fresh == 1 and page.inner_text("#stk-bl") == "9 daily games won",
+        bl = page.get_attribute("#stk-badge", "aria-label") or ""
+        record(shown and not bump and fresh == 1 and "9 daily games won" in bl,
                "streak: daily wins up on its own: the screen shows again, the next segment fills (v4.9)",
-               f"shown {shown}, bump {bump}, new segments {fresh}, line {page.inner_text('#stk-bl')!r}")
+               f"shown {shown}, bump {bump}, new segments {fresh}, label {bl!r}")
         page.screenshot(path=str(OUT / "streak-wins-only-phone.png"))
     run("streak screen (daily wins only)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 8, "daily_wins_last_day": y}, wins_only)
 
@@ -761,13 +782,16 @@ def streak_screen(browser, url):
     def rating_only(page):
         page.wait_for_function("document.querySelector('#streak').classList.contains('show')", timeout=6000)
         page.wait_for_timeout(2200)
-        label = page.inner_text("#stk-rl").strip(); num = page.inner_text("#stk-rn").strip(); day = page.inner_text("#stk-rd").strip()
+        label = page.inner_text("#stk-rl").strip(); num = page.inner_text("#stk-rn").strip()
         grew = page.evaluate("document.querySelector('#streak').classList.contains('rbump')")
-        cards = page.eval_on_selector_all("#streak .stk-c:not([hidden])", "els => els.map(e => Math.round(e.getBoundingClientRect().height))")
-        record(page.is_visible("#stk-rc") and label == "Rating" and num == "1,313" and day == "+18 increase today" and grew
-               and len(cards) == 3 and len(set(cards)) == 1 and not page.is_visible("#end"),
-               "streak: the rating moving brings the streak screen in, counting to the new rating, three cards the same size (v6.10)",
-               f"label {label!r}, rating {num!r}, today {day!r}, grew {grew}, cards {cards}")
+        cards = page.eval_on_selector_all("#streak .stk-c:not([hidden])", """els => els.map(e => { const r = e.getBoundingClientRect();
+                                            return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; })""")
+        gaps = [cards[i + 1][2] - cards[i][2] - cards[i][1] for i in range(len(cards) - 1)]
+        record(page.is_visible("#stk-rc") and label == "Your rating is" and num == "1,313" and grew
+               and page.inner_text("#stk-streak").split("\n")[0].strip() == "Your current streak is"
+               and len(cards) == 3 and len({(w, h) for w, h, _ in cards}) == 1 and len(set(gaps)) == 1 and not page.is_visible("#end"),
+               "streak: the rating moving brings the streak screen in, counting to the new rating, three cards the same size, even gaps (v6.10, v6.11)",
+               f"label {label!r}, rating {num!r}, grew {grew}, cards {cards}, gaps {gaps}")
         page.screenshot(path=str(OUT / "streak-rating-phone.png"))
     run("streak screen (rating only)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, rating_only,
         {"r": 1300, "before": 1300, "after": 1313, "n": 25})
@@ -775,9 +799,9 @@ def streak_screen(browser, url):
     def provisional(page):
         page.wait_for_function("document.querySelector('#streak').classList.contains('show')", timeout=6000)
         page.wait_for_timeout(2200)
-        label = page.inner_text("#stk-rl").strip(); day = page.inner_text("#stk-rd").strip()
-        record(label == "Rating (provisional)" and page.inner_text("#stk-rn").strip() == "620" and day == "−15 decrease today",
-               "streak: a provisional rating says so, and a fall today shows as a decrease (v6.10)", f"label {label!r}, today {day!r}")
+        label = page.inner_text("#stk-rl").strip()
+        record(label == "Your provisional rating is" and page.inner_text("#stk-rn").strip() == "620",
+               "streak: a provisional rating says so (v6.10, v6.11)", f"label {label!r}")
     run("streak screen (provisional rating)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, provisional,
         {"r": 640, "before": 640, "after": 620, "n": 3})
 
@@ -1549,7 +1573,8 @@ def key_moments(browser, url):
             page.click("#slip-b"); page.wait_for_timeout(1500)
         mv("a1", "a8"); page.wait_for_timeout(3000)
         log = app(page, "G.log.map(e => e.san + (e.taken ? '*' : ''))")
-        record(len(log) == 3 and log[0] == "Ra2*" and log[1].endswith("*") and log[2] == "Ra8#",
+        # v6.11: Black didn't reply to the slip (its move was held), so only Ra2 was taken back
+        record(len(log) == 2 and log[0] == "Ra2*" and log[1] == "Ra8#",
                "play: the game record keeps taken-back moves (v4.16)", str(log))
         pgn = page.evaluate("PE.gamePgn(false, {})")
         record('[Result "1-0"]' in pgn and '[Termination "Checkmate"]' in pgn and "(1. Ra2" in pgn
