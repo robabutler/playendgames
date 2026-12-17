@@ -260,6 +260,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .sq.last::before,.sq.lastb::before,.sq.sel::before,.sq.chk::before{content:"";position:absolute;inset:0}
 .sq.last::before{background:var(--last)}   /* White's last move, hint, or White's best move */
 .sq.lastb::before{background:var(--lastb)} /* Black's last move */
+/* v6.12: your last move in its rating's colour (the same as My games' game review, reports.css), kept after Black replies */
+.sq.last.r-best::before{background:rgba(23,138,106,.55)}.sq.last.r-exc::before{background:rgba(58,154,58,.55)}.sq.last.r-good::before{background:rgba(91,124,153,.6)}
+.sq.last.r-inacc::before{background:rgba(166,124,0,.5)}.sq.last.r-mist::before{background:rgba(200,98,26,.55)}.sq.last.r-blun::before{background:rgba(192,58,54,.55)}
 .sq.sel::before{background:var(--sel)}     /* selected piece */
 .sq.pre::before,.sq.presel::before{content:"";position:absolute;inset:0;background:var(--pre)}   /* premove (set, or piece picked for one) */
 .sq.chk::before{background:radial-gradient(circle,var(--check),transparent 75%)}  /* king in check */
@@ -292,7 +295,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .topbar .gt .gi{flex:none;display:grid;width:26px;height:26px;color:var(--ink)}   /* v5.13: daily, training or your own, in the title's colour */
 .topbar .gt .gi:empty{display:none}
 .topbar .gt .gi svg{width:26px;height:26px}
-.topbar .tb-r .fav{display:none}   /* v5.12: the heart only on the result screen (it moves there) */
 .topbar .gear{border-color:var(--accent);color:var(--accent)}
 .topbar .tb-r{display:flex;gap:8px}   /* favourite heart and Home together on the right (v3.6) */
 .gear.fav[hidden]{display:none}   /* no heart for positions without a code */
@@ -305,7 +307,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .pk .nm .fh{color:var(--accent);margin-right:4px}   /* heart before a favourite's name in Choose endgame */
 .gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}   /* v5.12: every corner button with the blue outline, as the game screen's */
 .gear:disabled{opacity:.4;cursor:default}
-#rs{position:relative}
 /* small blue badge: tries so far, on the Restart button */
 .ub{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 11px/17px Inter,system-ui,sans-serif;text-align:center;pointer-events:none}
 
@@ -464,8 +465,6 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .st-btn .bi,.st-btn .shi{width:22px;height:22px;flex:none}
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
-#end .st-watch .st-cost{color:var(--muted);font-weight:400}   /* v6.11: " · −10 +score today" for today's position */
-#end .st-watch .st-cost[hidden]{display:none}
 /* Account nudge after sharing, signed out (v3.18) */
 #end .end-nudge{width:min(340px,100%);box-sizing:border-box;margin:2px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center}
 #end .end-nudge[hidden]{display:none}

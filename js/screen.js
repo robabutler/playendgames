@@ -37,6 +37,7 @@ export function render(){
   // Build the 64 squares, top-left (a8) first
   const preOn = !c.game_over() && c.turn() !== G.human;   // premove shading only while the engine is to move
   const targets = G.sel ? legal(G.sel) : (preOn && G.preSel) ? preTargets(G.preSel) : [];
+  const {mine, theirs} = lastMoves();
   let html = "";
   for (let ri = 0; ri < 8; ri++) {
     for (let fi = 0; fi < 8; fi++) {
@@ -44,7 +45,11 @@ export function render(){
       const sq = files[file] + rank, p = c.get(sq);
       const cls = ["sq", (file + rank) % 2 === 1 ? "d" : "l"];             // light or dark square
       if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
-      if (G.last && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push(c.turn() === "w" ? "lastb" : "last");   // Black's move in pale yellow, White's in yellow   // White's own move is hidden while its best move is shown
+      // v6.12: Black's last move in pale yellow; your last move in its rating's colour (yellow until the
+      // rating arrives, then paintMine() recolours it), kept after Black replies, until your next move.
+      // Hidden while your best move is shown; where the two moves share a square, Black's shows
+      if (theirs && (theirs.from === sq || theirs.to === sq)) cls.push("lastb");
+      else if (mine && !G.best && (mine.from === sq || mine.to === sq)) cls.push("last", "mine", ...(mine.r ? ["r-" + mine.r.cls] : []));
       if (G.best && (G.best.from === sq || G.best.to === sq)) cls.push("last"); // White's best move, shown instead of the move played
       if (G.sel === sq) cls.push("sel");
       if (preOn && (G.preSel === sq || (G.pre && (G.pre.from === sq || G.pre.to === sq)))) cls.push(G.pre ? "pre" : "presel");   // premove
@@ -77,8 +82,30 @@ export function render(){
   updateSlip();
 }
 
+// v6.12: the last move on each side ({from, to}; yours also with k, its ply, and r, its rating once
+// known): Black's only when it is the latest move, yours until your next move
+function lastMoves(){
+  const h = G.chess.history({verbose: true});
+  let mine = null, theirs = null;
+  for (let i = h.length - 1; i >= 0 && !mine; i--) {
+    if (h[i].color === G.human) mine = {from: h[i].from, to: h[i].to, k: i + 1, r: rateAt(i + 1)};
+    else if (i === h.length - 1) theirs = {from: h[i].from, to: h[i].to};
+  }
+  return {mine, theirs};
+}
+// v6.12: recolour your last move's squares when its rating arrives (js/analysis.js onAnalysis)
+export function paintMine(){
+  const sqs = document.querySelectorAll("#board .sq.mine");
+  if (!sqs.length) return;
+  const {mine} = lastMoves(), cls = mine && mine.r ? "r-" + mine.r.cls : "";
+  sqs.forEach(b => {
+    [...b.classList].filter(x => x.startsWith("r-") && x !== cls).forEach(x => b.classList.remove(x));
+    if (cls) b.classList.add(cls);
+  });
+}
+
 // v6.11: Black's held reply (js/moves.js) as an arrow over the board while the Oops box shows,
-// drawn like the tip boards' arrows (js/tipfmt.js) in the accent colour
+// drawn like the tip boards' arrows (js/tipfmt.js) in the accent colour (v6.12: no pale edge under it)
 function heldArrow(){
   const h = G.held;
   if (!h) return "";
@@ -86,7 +113,6 @@ function heldArrow(){
   const [ax, ay] = xy(h.from), [bx, by] = xy(h.to), len = Math.hypot(bx - ax, by - ay);
   const ex = bx - (bx - ax) / len * .32, ey = by - (by - ay) / len * .32;   // the head ends inside the square
   return `<svg class="held-ar" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="held-mk" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>`
-    + `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="var(--panel)" stroke-width=".27" stroke-linecap="round" opacity=".55"/>`   // a pale edge, so it shows on dark squares
     + `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="var(--accent)" stroke-width=".17" stroke-linecap="round" opacity=".9" marker-end="url(#held-mk)"/></svg>`;
 }
 
@@ -116,6 +142,9 @@ export function updateStatus(){
   // While watching the solution, say so; at the end, show the result
   if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
   if (G.pre) s += " Premove set.";
+  // v6.12: "Try 4: Your move" – the try this game is (tries already made + 1), from the 2nd try (when the
+  // Restart badge used to show); worked out before the first move, then kept for the game
+  if (!c.history().length && !G.endShown) G.tryNo = readAttempts() + 1;
   // While White's best move is shown, say what it was (or that you found it)
   if (G.best && !c.game_over()) {
     let b;
@@ -128,7 +157,7 @@ export function updateStatus(){
     }
     s = b + " " + s;
   }
-  $("#status").textContent = s;
+  $("#status").textContent = (G.tryNo > 1 ? "Try " + G.tryNo + ": " : "") + s;
 }
 
 // "Moves" stat: number of moves White has made (0 before the first move). From v4.21, on the result
@@ -306,11 +335,6 @@ export function updateEval(){
   $("#evn").textContent = txt;
 }
 
-// Restart button badge: tries so far today at the position being played (from v3.14; before
-// that, today's position whatever was being played)
-export function updateUndo(){
-  // Restart badge: completed tries, shown from 1
-  const tries = readAttempts();
-  $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
-  $("#rs").setAttribute("aria-label", "Restart this position" + (tries ? " (" + tries + (tries === 1 ? " try" : " tries") + " so far)" : ""));
-}
+// The Restart button and its tries badge (v3.14–v6.11) are gone from v6.12: the try is on the status
+// line ("Try 4: Your move", updateStatus()), and Home starts a position again. Kept so callers still work
+export function updateUndo(){}

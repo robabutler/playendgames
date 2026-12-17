@@ -129,11 +129,7 @@ export function restartGame(){
   loadFen(G.fen0 || TODAY.fen);
 }
 export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
-$("#rs").addEventListener("click", () => {
-  if (!G.chess.history().length || G.watch) { restartGame(); return; }   // nothing played yet, or watching the solution: just start again
-  $("#slip").hidden = true;
-  G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
-});
+// v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
 $("#rsc-y").addEventListener("click", restartGame);
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 
