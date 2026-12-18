@@ -89,16 +89,17 @@ export function updateHeart(){
   b.title = on ? "Remove from favourites" : "Add to favourites";
 }
 
-/* Progress at a position (v4.6), from your tries:
-   0 New – not played · 1 Started – played once, not won · 2 Learning – played more than once, never won
-   3 Winning – won at least once · 4 Mastered – won MASTERED_RUN tries in a row (a loss, draw, resign or a
-   game left part-way starts the run again, so Mastered slips back to Winning) */
+/* Progress at a position (v4.6; rules from v6.17, Rob 18 December 2026), from your tries:
+   0 New – not played · 1 Started – played once · 2 Learning – played more than once
+   3 Winning – played 3 times or more and won at least once · 4 Mastered – won MASTERED_RUN tries in a row,
+   and stays Mastered after that (the database reports a mastered position with at least 3 wins in a row,
+   position_progress.mastered_on) */
 export const MASTERED_RUN = 3;
 export const STAGES = ["New", "Started", "Learning", "Winning", "Mastered"];
 export function stageOf(p){
   if (!p || !p.tries) return 0;
   if (p.wins_in_row >= MASTERED_RUN) return 4;
-  if (p.wins > 0) return 3;
+  if (p.tries >= 3 && p.wins > 0) return 3;
   return p.tries > 1 ? 2 : 1;
 }
 

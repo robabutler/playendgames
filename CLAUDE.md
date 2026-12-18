@@ -65,7 +65,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
-- js/favourites.js – hearts, My endgames tiles, archive. js/records.js – Best / Fastest on the result.
+- js/favourites.js – hearts, My endgames tiles, archive, stageOf() (stage rules from v6.17; Mastered stays: mastered_on). js/records.js – Best / Fastest on the result.
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – title and #setby.
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.

@@ -3,7 +3,7 @@
    One of the app's script files (modules): what it uses from the others is listed below.
 
    - Every player is on a course: the one they chose (profiles.training_course), or King and pawn
-     beginner. The database decides (my_courses(): Live courses, every one for admins; and which is yours).
+     beginner. The database decides (my_courses(): Live courses only, admins too from v6.17; and which is yours).
    - The Recommended tile in My endgames shows your course under the position: its name, a stage bar
      and "12 mastered of 60" (courseLine). Tapping it opens My course.
    - My course (#course): the course name, "Change course ›", a Your progress box (the stage bar and
@@ -120,7 +120,7 @@ function drawCourse(c, list){
       return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${progressRing(s)}<span class="crs-tt">${esc(r.title || r.id)}</span>`
         + `<span class="crs-g">${r.tries ? r.tries : "–"}</span><span class="crs-w">${r.tries ? Math.round(100 * (r.wins || 0) / r.tries) + "%" : "–"}</span>`
         + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}: more information">${PLUS}</button></div>`
-        + (open ? `<div class="crs-det"><span>${esc(["New, not played yet", "Started, played once, not won yet", "Learning, not won yet", "Winning, won but not every time", "Mastered"][s])}${r.theme ? " · " + esc(r.theme) : ""}</span>`
+        + (open ? `<div class="crs-det"><span>${esc(["New, not played yet", "Started, played once", "Learning, played more than once", "Winning, won at least once in three or more games", "Mastered"][s])}${r.theme ? " · " + esc(r.theme) : ""}</span>`
           + `<button type="button" class="crs-play" data-play="${esc(r.fen)}">Play</button></div>` : "")
         + `</div>`;
     }).join("")
@@ -151,7 +151,7 @@ function drawCourses(msg){
     const on = data.current === c.id;
     return `<button type="button" class="crs-card${on ? " on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${on}"${signedIn() ? "" : " disabled"}>`
       + `<span class="cc-top"><span class="cc-n">${esc(c.name)}</span>${on ? `<span class="cc-doing">Doing</span>` : ""}</span>`
-      + `<span class="cc-sub">${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span>${c.status === "development" ? `<span class="cc-dev">In development</span>` : ""}</span>`
+      + `<span class="cc-sub">${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span></span>`
       + (c.description ? `<span class="cc-d">${esc(c.description)}</span>` : "")
       + stageBar(c.stages, c.positions)
       + `<span class="cc-key">${BAR.map(([i, nm], j) => c.stages[j] ? `<span><i class="cs${i}"></i>${nm} <b>${c.stages[j]}</b></span>` : "").join("")}</span>`
