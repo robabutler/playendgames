@@ -2166,6 +2166,87 @@ def v615_checks(browser, base):
     ctx.close()
 
 
+# v6.16: courses for players. The Recommended tile stays when today's are done, with the course line;
+# My course (progress box, positions in course order, Show all, + for more and Play); Change course
+# (set_my_course); the course card on the result screen.
+def v616_checks(browser, base):
+    import json
+    name = "v6.16"
+    st = {"current": "kp-beginner", "picked": []}
+    rows = [{"id": "T10000%02d" % i, "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1" if i else "8/8/8/8/8/8/4k3/K3R3 w - - 0 1",
+             "title": "Position %d" % (i + 1), "theme": "King and pawn: opposition", "difficulty": "beginner",
+             "tries": 3 if i < 2 else (1 if i == 2 else 0), "wins": 3 if i < 2 else 0, "wins_in_row": 3 if i < 2 else 0} for i in range(14)]
+    def courses():
+        kp = {"id": "kp-beginner", "name": "King and pawn beginner", "description": "Opposition and key squares.", "status": "live",
+              "level": "beginner", "positions": 14, "stages": [2, 0, 0, 1, 11]}
+        re = {"id": "rook-endings", "name": "Rook endings", "description": "Lucena and Philidor.", "status": "live",
+              "level": "intermediate", "positions": 3, "stages": [0, 0, 0, 0, 3]}
+        return {"current": st["current"], "courses": [kp, re]}
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/my_recommended" in u: route.fulfill(status=200, content_type="application/json", body="[]"); return
+        if "/rest/v1/rpc/my_courses" in u: route.fulfill(status=200, content_type="application/json", body=json.dumps(courses())); return
+        if "/rest/v1/rpc/my_course_positions" in u:
+            c = json.loads(route.request.post_data or "{}").get("p_course")
+            body = rows if c == "kp-beginner" else [dict(rows[5], id="T2000001", title="Lucena")]
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(body)); return
+        if "/rest/v1/rpc/set_my_course" in u:
+            c = json.loads(route.request.post_data or "{}").get("p_course"); st["picked"].append(c); st["current"] = c
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(c)); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    page = open_page(browser, base, 390, 844); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
+        page.click("#st-alt"); page.wait_for_selector("#pick-grid .rec-done .crs-l", timeout=8000)
+        done = page.inner_text("#pick-grid .rec-done")
+        page.screenshot(path=str(OUT / "v6.16-tile-done.png"))
+        record("All today’s recommended positions completed" in done and "King and pawn beginner" in done and "2 mastered of 14" in done,
+               name + ": the Recommended tile stays when today's are done, with the course line", done.replace("\n", " | ")[:160])
+        page.click("#pick-grid .rec-done .crs-l"); page.wait_for_selector("#course.show .crs-row", timeout=8000)
+        first = page.inner_text("#crs-name"), page.locator("#course .crs-row").count(), page.inner_text("#crs-meta"), page.inner_text("#crs-prog")
+        page.screenshot(path=str(OUT / "v6.16-my-course.png"))
+        page.click("#crs-all"); page.wait_for_timeout(100)
+        n_all = page.locator("#course .crs-row").count()
+        record(first[0] == "King and pawn beginner" and first[1] == 12 and n_all == 14 and "14 positions" in first[2] and "7 games" in first[2]
+               and "2 mastered of 14" in first[3],
+               name + ": My course: the course, its progress, the first 12 positions, then Show all", f"{first[:3]} all {n_all}")
+        page.click('#course [data-row="T1000000"]'); page.wait_for_timeout(100)
+        det = page.inner_text("#course .crs-r.open .crs-det") if page.locator("#course .crs-r.open").count() else ""
+        page.click("#crs-chg"); page.wait_for_selector("#courses.show .crs-card", timeout=5000)
+        cards = page.locator("#courses .crs-card").count(); doing = page.inner_text("#courses .crs-card.on .cc-n")
+        page.screenshot(path=str(OUT / "v6.16-change-course.png"))
+        page.click('#courses [data-pick="rook-endings"]'); page.wait_for_timeout(500)
+        now = page.inner_text("#courses .crs-card.on .cc-n")
+        page.click("#crss-done"); page.wait_for_timeout(800)
+        after = page.inner_text("#crs-name")
+        record("Mastered" in det and "Play" in det and cards == 2 and doing == "King and pawn beginner" and st["picked"] == ["rook-endings"]
+               and now == "Rook endings" and after == "Rook endings",
+               name + ": + shows the stage and Play; Change course saves the new course and My course follows it",
+               f"det {det!r}, cards {cards}, {doing} → {now}, picked {st['picked']}, after {after}")
+        page.click('#course [data-row="T2000001"]'); page.wait_for_timeout(100)
+        page.click("#course .crs-play"); page.wait_for_timeout(1500)
+        played = not page.is_visible("#course") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == rows[5]["fen"]
+        record(played, name + ": Play on My course starts the position", "")
+        # the result screen's course card, after a game at a position in your course
+        st["current"] = "kp-beginner"
+        card = page.evaluate("""async () => {
+            const S = await import("./js/state.js"), C = await import("./js/courses.js");
+            S.G.fen0 = "8/8/8/8/8/8/4k3/K3R3 w - - 0 1"; S.G.idOf = () => "T1000000";
+            const b = document.querySelector("#end-course"); await C.endCourseCard();
+            return [b.hidden, b.textContent]; }""")
+        record(card[0] is False and "King and pawn beginner" in card[1] and "2 mastered of 14" in card[1],
+               name + ": the result screen's course card after a game in your course", str(card)[:160])
+    except Exception as e:
+        record(False, name + ": stopped with an error", str(e).splitlines()[0][:200])
+    record(not errors, name + ": no errors", "; ".join(errors[:3]))
+    page.context.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -2205,6 +2286,7 @@ def main():
         v67_checks(browser, new_url)
         v68_checks(browser, new_url)
         v615_checks(browser, new_url)
+        v616_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

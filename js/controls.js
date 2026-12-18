@@ -19,7 +19,8 @@ import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
-import { recommendedTile, refreshRecommended, playingFromTile } from "./training.js";   // v5.5
+import { recommendedTile, refreshRecommended, playingFromTile, recDone } from "./training.js";   // v5.5
+import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses } from "./courses.js";   // v6.16
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
@@ -198,6 +199,7 @@ $("#endwatch").addEventListener("click", watchSolution);
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (escCourses()) return;   // v6.16: Change course and My course sit on top
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
@@ -321,7 +323,16 @@ function recTile(o){
   return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
     + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
-    + `<span class="tm">${esc(o.line || "")}</span></button>`;
+    + `<span class="tm">${esc(o.line || "")}</span>${courseLine()}</button>`;
+}
+/* v6.16: today's recommended positions all played (or none due): the tile stays, with a tick and
+   "All today’s recommended positions completed" in place of the board, and the course line. Tapping it
+   opens My course (nothing to play). */
+function doneTile(){
+  return `<button class="pk rec rec-done" type="button" data-done="1"><span class="rec-l">Recommended</span>`
+    + `<span class="rd-b"><span class="rd-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`
+    + `<span class="rd-m">All today’s recommended positions completed</span></span>`
+    + `<span class="tm">Back tomorrow for the next ones</span>${courseLine()}</button>`;
 }
 /* Set up a position tile (v4.31, from the 12 December mock-ups): first in My endgames, the same
    shape as the other tiles. A "Create" pill, a faded board with a few faint pieces and a green +
@@ -351,7 +362,7 @@ export function fillPick(){
   $("#pf-none").hidden = !(all.length && !favs.length);
   $("#pick-sub").textContent = favs.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
-    + (rec ? recTile(rec) : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
+    + (rec ? recTile(rec) : recDone() ? doneTile() : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
   fillArchive();
 }
 /* Show archive (v6.5, Pro and admin): at the end of My endgames, the favourites you've removed, newest
@@ -406,6 +417,7 @@ export function openPick(){
   fillPick();
   // The tile's training position may have changed since the last game (v5.5): ask, then redraw
   refreshRecommended(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); });
+  refreshCourses(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); });   // v6.16: the course line
   if (!pickReady) {
     pickReady = true;
     const onFilt = () => { setPickFilters({level: $("#pf-level").value, cat: $("#pf-cat").value}); fillPick(); };
@@ -421,6 +433,7 @@ export function openPick(){
       if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); reFavourite(fx.dataset.refav); }
     });
     g.addEventListener("click", e => {
+      if (e.target.closest("[data-course]") || e.target.closest("[data-done]")) { e.preventDefault(); openCourse(); return; }   // v6.16
       const pe = e.target.closest(".pe");
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
       const fx = e.target.closest(".fx");   // the heart (v5.15), Share (v6.6)
@@ -430,6 +443,7 @@ export function openPick(){
       playTile(b);   // straight to the game (training positions from v5.9, every tile from v5.10)
     });
     g.addEventListener("keydown", e => {   // the pencil and the heart from the keyboard
+      if (e.target.closest("[data-course]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); openCourse(); return; }   // v6.16
       const pe = e.target.closest(".pe"), fx = e.target.closest(".fx");
       if (pe && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); editTitle(pe.dataset.edit); }
       if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); }
@@ -453,6 +467,16 @@ function playTile(b){
   toBoard();
   window.scrollTo(0, 0);
 }
+// v6.16: Play on My course (opened from My endgames or the result screen) starts the position; back goes to My endgames
+onPlay(fen => {
+  G.fromRec = null; setOrigin("pick");
+  $("#end").classList.remove("show");
+  loadFen(fen);
+  if (G.err) return;
+  toBoard(); window.scrollTo(0, 0);
+});
+// v6.16: a new course chosen: the Recommended tile follows it
+onCourseChange(() => refreshRecommended(() => refreshCourses(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); })));
 export function closePick(){
   clearTimeout(undoT); $("#pick-undo").classList.remove("show");
   const go = () => { $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); };
