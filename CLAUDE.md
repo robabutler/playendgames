@@ -24,7 +24,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - "Workers Builds" checks on PR branches always fail (only uat and main deploy): ignore them; the
   `checks` run must pass.
 - Version bump: every `?v=X.Y"` and `APP_VERSION = "X.Y"` in index.html and admin.html
-  (`sed -i 's/?v=6\.12"/?v=6.13"/g; s/"6\.12" + (UAT/"6.13" + (UAT/' index.html admin.html`).
+  (`sed -i 's/?v=6\.13"/?v=6.14"/g; s/"6\.13" + (UAT/"6.14" + (UAT/' index.html admin.html`).
 - Database changes: a new file supabase/migrations/YYYYMMDD_vX.Y_name.sql. Only add things, so the
   version on live keeps working; the app falls back when a new parameter or column isn't there yet
   (see the drop list in js/cloud.js send()). record_try is changed by editing its definition with
@@ -47,7 +47,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/analysis.js – analysis, move ratings (rateAt, rateLoss), resultWorse(), and the two boxes (oops():
   "oops" when the result got worse, "better" otherwise; updateSlip()).
 - js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
-  line ("Try N: …"), readouts, plusRating() (+score).
+  line ("First try today: …" / "Try N (won n): …" and the Hint pill: useHint(), hintOn()), readouts,
+  plusRating() (+score).
 - js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating(),
   Watch a solution, the share text.
 - js/controls.js – buttons and screens (Oops box buttons, Home and its "Leave this game?" box #rsc, Settings,
@@ -57,7 +58,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off), solution watched (10 off, v6.11).
 - js/training.js – training positions, the Recommended tile, the tip card.
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
-- js/storage.js – this browser's streak, tries and day's best. js/clock.js – the clock and pauses.
+- js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.

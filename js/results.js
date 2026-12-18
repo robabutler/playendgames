@@ -7,12 +7,12 @@ import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
-import { moveList, plusRating, render, updateStatus, whiteAccuracy } from "./screen.js";
+import { gameResult, moveList, plusRating, render, updateStatus, whiteAccuracy } from "./screen.js";
 import { tick } from "./clock.js";
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
-import { ordinal, readStreak, recordAttempt, recordPlay } from "./storage.js";
+import { ordinal, readStreak, recordAttempt, recordPlay, recordWin } from "./storage.js";
 import { ratingAfter, saveTry, solutionWatched } from "./cloud.js";
 import { signedIn } from "./account.js";
 import { shareLink } from "./shared.js";
@@ -47,6 +47,7 @@ export function showEnd(c){
   const was = readStreak();
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
+  if (gameResult() === "win") recordWin();   // v6.14: "Try 3 (won 1)" on the status line
   const rWas = signedIn() && G.rating ? {...G.rating} : null;   // v6.10: the rating before this game
   saveTry(false);                // to the account, if signed in (js/cloud.js)
   // v6.10: a game that may move the rating (the first try at this position today, at Master strength;

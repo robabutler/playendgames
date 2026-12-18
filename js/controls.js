@@ -2,18 +2,18 @@
    Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { longDay, progressRing, tileBadge } from "./level.js";
+import { progressRing, tileBadge } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
-import { render } from "./screen.js";
+import { render, useHint } from "./screen.js";
 import { click, undo, playHeld } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
-import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
+import { dayKey, readStreak, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
@@ -80,12 +80,12 @@ addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].for
 
 // Start screen: "Monday 7 December · Tried 3 times" (today's day and tries at today's position;
 // "Position D1 · …" before v4.3)
+// v6.14: the start screen is simpler: the greeting only (the rating line, "set up by" and the day and
+// tries lines went; the rating is on the streak screen, the rest on the game screen)
 export function startMeta(){
   greeting();
-  ratingLine();
-  const n = readAttempts(TODAY.fen);   // tries today at today's position
-  $("#st-no").textContent = longDay(TODAY.day) + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
+export function ratingLine(){}   // v6.14: no rating line on the start screen (kept so callers still work)
 // Greeting line (v4.4): "Hey Rob, you’re on a 4 day streak", just "Hey Rob" with no streak, or
 // "You’re on a 4 day streak" when not signed in. The streak only counts from 2 days and while
 // still alive (played today or yesterday). The name comes from js/account.js (data-name).
@@ -105,15 +105,7 @@ export function greeting(){
   el.hidden = !el.textContent;
 }
 document.addEventListener("pe-name", greeting);
-/* Player rating (v6.7), signed in only: "Rating 640? · Level 1.1". The level is (rating − 300) ÷ 300,
-   to one decimal; "?" after the rating until 20 rated games (provisional). From js/cloud.js (G.rating). */
-export function ratingLine(){
-  const el = $("#st-rating"), x = signedIn() ? G.rating : null;
-  if (!x) { el.hidden = true; el.textContent = ""; return; }
-  const lv = Math.max(0, (x.r - 300) / 300);
-  el.textContent = "Rating " + x.r + (x.n < 20 ? "?" : "") + " · Level " + (Math.round(lv * 10) / 10).toFixed(1);
-  el.hidden = false;
-}   // the name arrives or changes (js/account.js)
+   // the name arrives or changes (js/account.js)
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
@@ -123,6 +115,8 @@ $("#slip-b").addEventListener("click", () => {
 });
 // "Play on": close the box and carry on from here (if the game is already over, show the result).
 // v6.11: Black then plays the reply it was holding (its arrow goes)
+// v6.14: the Hint pill on the status line (js/screen.js useHint)
+$("#status").addEventListener("click", e => { if (e.target.closest("#hint")) useHint(); });
 $("#slip-on").addEventListener("click", () => {
   G.slipOff = myLastPly();
   updateSlip();

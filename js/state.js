@@ -106,6 +106,7 @@ export function loadFen(raw){
   G.chess = c; G.sel = null; G.last = null; G.busy = false; G.pre = null; G.preSel = null;
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3;
+  G.hints = 3; G.hintsUsed = 0; G.hintAt = null;   // v6.14: 3 hints a game, 5 off the +score each; hintAt: the ply the hint is for
   G.ver = (G.ver || 0) + 1;
   G.watch = false;   // Any reload ends "Watch solution"
   G.timeUp = false;  // A fresh game has a full clock

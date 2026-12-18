@@ -39,9 +39,9 @@
 import { $ } from "./dom.js";
 import { TODAY } from "./positions.js";
 import { G } from "./state.js";
-import { gameResult, plusRating, whiteAccuracy, updateUndo } from "./screen.js";
+import { gameResult, plusRating, whiteAccuracy, updateUndo, updateStatus } from "./screen.js";
 import { rest, signedIn } from "./account.js";
-import { dayKey, readAttempts, readLocalStreak, triesAtLeast } from "./storage.js";
+import { dayKey, readAttempts, readLocalStreak, triesAtLeast, winsAtLeast } from "./storage.js";
 import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
@@ -216,8 +216,10 @@ export async function syncTries(){
     const q = "&position_id=eq." + encodeURIComponent(id) + "&day=eq." + dayFor(id);
     // v6.2: whether the tip was opened today too (a database from before v6.2 has no tip_opened)
     // v6.11: and whether today's solution was watched (a database from before v6.11 has no solution_watched)
-    const rows = await rest("results?select=tries,tip_opened,solution_watched" + q)
+    const rows = await rest("results?select=tries,wins,tip_opened,solution_watched" + q)
       .catch(() => rest("results?select=tries,tip_opened" + q)).catch(() => rest("results?select=tries" + q));
+    const w = (rows || []).reduce((s, r) => s + (r.wins || 0), 0);   // v6.14: wins today, for the status line
+    if (winsAtLeast(fen, w) && G.ver === ver) updateStatus();
     if ((rows || []).some(r => r.tip_opened)) markTipOpened(id);
     if ((rows || []).some(r => r.solution_watched)) {
       markSolutionWatched(id);
@@ -226,7 +228,7 @@ export async function syncTries(){
     const n = (rows || []).reduce((s, r) => s + (r.tries || 0), 0);
     if (!triesAtLeast(fen, n)) return;
     if (G.ver === ver && G.chess && !G.chess.history().length && !G.endShown) G.attempt = readAttempts() + 1;
-    updateUndo(); updateTip();   // v6.2: a daily position's tip shows from the second try
+    updateUndo(); updateTip(); updateStatus();   // v6.2: a daily position's tip shows from the second try
     if (!$("#start").classList.contains("gone")) startMeta();
   } catch (e) {}   // offline: this browser's count is used
 }

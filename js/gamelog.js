@@ -149,6 +149,7 @@ export function gamePgn(resigned, extra){
     ["PlusRating", x.plus == null ? "" : String(Math.round(x.plus))],
     ["Accuracy", x.accuracy == null ? "" : String(Math.round(x.accuracy))],
     ["Takebacks", String(Math.max(0, 3 - (G.undos == null ? 3 : G.undos)))],
+    ["Hints", String(G.hintsUsed || 0)],   // v6.14
     ["Moves", String(main.filter(e => e.color === G.human).length)],
     ["Par", G.par ? String(G.par) : ""],   // v4.21
     ["MoveScore", x.moveScore == null ? "" : String(x.moveScore)],
