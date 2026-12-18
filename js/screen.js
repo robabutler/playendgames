@@ -4,13 +4,13 @@
 
 import { $ } from "./dom.js";
 import { NAMES, PIMG } from "./pieces.js";
-import { G, legal } from "./state.js";
+import { G, legal, over } from "./state.js";
 import { tick } from "./clock.js";
 import { preTargets } from "./moves.js";
 import { anAt, bestBefore, oops, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
 import { moveRow, showEnd } from "./results.js";
 import { TODAY } from "./positions.js";
-import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
+import { readAttempts, readDayBest, readWins, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
@@ -109,7 +109,10 @@ export function paintMine(){
 const AR_ORANGE = "#E08A00", AR_GREEN = "#2F7D4F";   // js/tipfmt.js COLOURS
 function slipArrow(){
   const o = G.watch ? null : oops();
-  if (!o) return "";
+  if (!o) {   // v6.14: a hint's arrow, green as "There was better…"
+    const m = hintOn() ? bestBefore(G.fens.length) : null;
+    return m ? arrowSvg(m.from, m.to, AR_GREEN, "hint") : "";
+  }
   const mv = o.kind === "oops" ? G.held : bestBefore(o.k);
   return mv ? arrowSvg(mv.from, mv.to, o.kind === "oops" ? AR_ORANGE : AR_GREEN, o.kind) : "";
 }
@@ -148,8 +151,41 @@ export function updateStatus(){
   if (G.pre) s += " Premove set.";
   // v6.12: "Try 4: Your move" – the try this game is (tries already made + 1), from the 2nd try (when the
   // Restart badge used to show); worked out before the first move, then kept for the game
-  if (!c.history().length && !G.endShown) G.tryNo = readAttempts() + 1;
-  $("#status").textContent = (G.tryNo > 1 ? "Try " + G.tryNo + ": " : "") + s;
+  if (!c.history().length && !G.endShown) { G.tryNo = readAttempts() + 1; G.wonToday = readWins(); }
+  // v6.14: on every game: "First try today: Your move", "Try 4: Your move" or "Try 4 (won 1): Your move"
+  const pre = !G.tryNo ? "" : G.tryNo === 1 ? "First try today: " : "Try " + G.tryNo + (G.wonToday ? " (won " + G.wonToday + ")" : "") + ": ";
+  const st = $("#status");
+  st.textContent = pre + s;
+  // v6.14: the Hint pill after "Your move", on your turn only
+  const on = hintOn();
+  if (on || (hintFree() && G.hints > 0)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = "hint"; b.className = "hint" + (on ? " on" : "");
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`
+      + "Hint (" + G.hints + " left)";
+    b.setAttribute("aria-label", on ? "Hint shown: your best move is the green arrow (" + G.hints + " left)" : "Hint: show your best move as an arrow, 5 off the +score (" + G.hints + " left)");
+    st.append(" ", b);
+  }
+}
+// v6.14: a hint can be asked for on your turn, with nothing else on show
+export function hintFree(){
+  const c = G.chess;
+  return !!c && !over() && c.turn() === G.human && !G.busy && !G.held && !G.watch && !G.confirming && !G.timeUp && !G.endShown;
+}
+// A hint is showing for the position on the board (until you move or take back)
+export function hintOn(){ return G.hintAt !== null && G.hintAt === G.fens.length && hintFree(); }
+// Tapped: 5 off the +score, the best move as a green arrow (now, or once the analysis is in)
+export function useHint(){
+  if (hintOn() || !hintFree() || !(G.hints > 0)) return;
+  G.hints--; G.hintsUsed = (G.hintsUsed || 0) + 1; G.hintAt = G.fens.length;
+  render();
+}
+// Redraw just the arrow when the analysis arrives (js/analysis.js)
+export function refreshArrow(){
+  const bd = $("#board"); if (!bd) return;
+  const old = bd.querySelector(".held-ar"), html = slipArrow();
+  if (old) old.remove();
+  if (html) bd.insertAdjacentHTML("beforeend", html);
 }
 
 // "Moves" stat: number of moves White has made (0 before the first move). From v4.21, on the result
@@ -256,7 +292,7 @@ export function plusRating(a){
   const res = gameResult();
   // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
-  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed
+  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - 5 * (G.hintsUsed || 0)   // v6.14: 5 off for each hint
           - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar
           - (tipOpenedToday() ? 5 : 0)   // v6.2: the tip was opened at this position today
           - (G.solPen ? SOLUTION_COST : 0);   // v6.11: today's solution was watched before this game

@@ -26,7 +26,7 @@ import { showRecords } from "./records.js";
   // The next line: the position's source when it has one (from v3.9, e.g. "From a game
   // Kasparov won"), otherwise "Today’s endgame set up by Rob" when the database names who set it up (v3.8; wording v4.11)
   const by = POSITION_SOURCE || (POSITION_SET_BY ? "Today’s endgame set up by " + POSITION_SET_BY : "");
-  if (by) { $("#st-by").textContent = by; $("#st-by").hidden = false; }
+  // v6.14: no longer on the start screen (on the game screen under the board since v6.13, js/gametitle.js)
   $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v2.5" or "About v2.5 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));

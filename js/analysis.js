@@ -4,7 +4,7 @@
 
 import { $ } from "./dom.js";
 import { G, over } from "./state.js";
-import { paintMine, updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./screen.js";
+import { paintMine, refreshArrow, updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./screen.js";
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { updateMoments } from "./keymoments.js";
@@ -46,7 +46,7 @@ export function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); updateRow(); updateSlip(); updateMoments(); paintMine(); }   // key moments: v4.16; your move's colour: v6.12
+export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); updateRow(); updateSlip(); updateMoments(); paintMine(); refreshArrow(); }   // key moments: v4.16; your move's colour: v6.12
 
 /* =====================================================================
    7a. OOPS BOX AND "THERE WAS BETTER…" (v6.13)
@@ -98,7 +98,8 @@ export function oops(){
   if (!k || G.slipOff === k || !G.held || G.held.k !== k) return null;
   const r = rateAt(k);
   if (!r || !OOPS[r.cls]) return null;
-  return {kind: resultWorse(k) ? "oops" : "better", k};
+  const worse = resultWorse(k);
+  return {kind: worse ? "oops" : "better", k, lost: worse && resultOf(anAt(k)) === 2};   // v6.14: lost after your move (Black, to move, is winning)
 }
 
 // Hold back the result screen while a box is up
@@ -121,10 +122,10 @@ export function updateSlip(){
   box.dataset.kind = o ? o.kind : "";
   if (!o) return;
   const better = o.kind === "better";
-  $("#slip-h").textContent = better ? "There was better…" : "Oops… game paused";
+  $("#slip-h").textContent = better ? "There was better…" : o.lost ? "Oops loss…" : "Oops draw…";   // v6.14
   $("#slip-s").textContent = "Take a moment to review";
   $("#slip-b").hidden = better;
-  $("#slip-on").hidden = !better;
+  $("#slip-on").hidden = false;   // v6.14: Play on back in the Oops box, beside Takeback
   const tb = G.undos > 0;
   $("#slip-l").textContent = tb ? "Takeback (" + G.undos + " left)" : "Restart";
   $("#slip-i1").style.display = tb ? "" : "none";

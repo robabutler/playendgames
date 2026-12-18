@@ -70,7 +70,7 @@ function note(text){
     el = document.createElement("div");
     el.id = "st-shared"; el.setAttribute("role", "status");
     el.style.cssText = "color:var(--muted);font-size:.9rem;margin-top:4px";
-    $("#st-no").after(el);
+    $("#st-hello").after(el);   // v6.14: #st-no went
   }
   el.textContent = text;
 }

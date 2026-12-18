@@ -279,7 +279,15 @@ def play_throughs(browser, url):
         mine = page.evaluate("[...document.querySelectorAll('#board .sq.mine')].map(b => [b.dataset.sq, [...b.classList].some(c => c.startsWith('r-'))])")
         check("your last move's squares take its rating's colour after Black replies (v6.12)",
               sorted(x[0] for x in mine) == ["f4", "g3"] and all(x[1] for x in mine), str(mine))
-        check("no try on the status line on the 1st try (v6.12)", not page.inner_text("#status").startswith("Try "), page.inner_text("#status"))
+        check("v6.14: First try today on the status line", page.inner_text("#status").startswith("First try today: Your move"), page.inner_text("#status"))
+        # v6.14: the Hint pill: the best move as a green arrow, 5 off the +score, 3 a game
+        before = app(page, "PE.plusRating(90)")
+        pill = page.is_visible("#hint") and "3 left" in page.inner_text("#hint")
+        page.click("#hint"); page.wait_for_timeout(2500)
+        arrow = page.is_visible('#board .held-ar[data-kind="hint"]')
+        after = app(page, "PE.plusRating(90)")
+        check("v6.14: Hint pill after Your move; tapped, a green arrow, 2 left and 5 off the +score",
+              pill and arrow and "2 left" in page.inner_text("#hint") and before - after == 5, f"pill {pill}, arrow {arrow}, {page.inner_text('#status')!r}, +score {before} → {after}")
         # v6.12: no Restart; Home part-way counts a try, and the next game's status line says "Try 2: Your move"
         page.click("#home"); page.wait_for_timeout(300)
         asked = page.is_visible("#rsc") and page.inner_text("#rsc .sl-h") == "Leave this game?"
@@ -368,13 +376,13 @@ def play_throughs(browser, url):
         # Oops box and takeback (v6.13: only when the result gets worse): Ra5?? loses the rook
         mate_in_one(page, MATE_IN_ONE_N)
         mv("a1", "a5"); page.wait_for_timeout(4000)
-        shown = page.is_visible("#slip") and page.inner_text("#slip-h") == "Oops… game paused" and page.inner_text("#slip-s") == "Take a moment to review"
+        shown = page.is_visible("#slip") and page.inner_text("#slip-h") == "Oops loss…" and page.inner_text("#slip-s") == "Take a moment to review"
         buttons = [page.is_visible("#slip-b"), page.is_visible("#slip-on")]
         # Black hasn't replied: its move is an orange arrow over the board
         held = app(page, "G.chess.history().length") == 1 and page.is_visible('#board .held-ar[data-kind="oops"]')
         if shown:
             page.click("#slip-b"); page.wait_for_timeout(1500)
-        check("v6.13: Oops box when the result gets worse: new wording, Takeback only (no Play on)", shown and buttons == [True, False], f"{shown} {buttons}")
+        check("v6.14: Oops box when the result gets worse: Oops loss…, Takeback and Play on", shown and buttons == [True, True], f"{shown} {buttons} {page.inner_text('#slip-h')!r}")
         check("Oops box takeback takes back only your move; Black's reply was held as an orange arrow", held
               and app(page, "G.chess.history().length") == 0 and app(page, "G.undos") == 2 and not page.is_visible("#board .held-ar"),
               f"held {held}, moves {app(page, 'G.chess.history().length')}, takebacks left {app(page, 'G.undos')}")
@@ -635,9 +643,8 @@ def level_badges(browser, url):
                and "wk-beginner" in bars[0] and "wk-grandmaster" in bars[6],
                "level: the week strip shows Monday to Sunday with today ringed", str(bars))
         record("Beginner Monday · Grandmaster Sunday" in page.inner_text("#st-week"), "level: week strip caption (v4.11)", page.inner_text("#st-week")[-60:])
-        record(page.inner_text("#st-by").strip() == "Today’s endgame set up by Rob", "start: set-up line wording (v4.11)", page.inner_text("#st-by"))
-        record(page.inner_text("#st-no").startswith(day_name + " "), "level: the start screen says the day",
-               page.inner_text("#st-no"))
+        record(page.evaluate("!document.querySelector('#st-by') && !document.querySelector('#st-no') && !document.querySelector('#st-rating')"),
+               "start: no set-up, day and tries, or rating lines (v6.14)")
         page.screenshot(path=str(OUT / "level-start-phone.png"))
         page.click("#st-play"); page.wait_for_timeout(1500)
         sb = page.evaluate("""(() => { const b = document.querySelector('#setby'), st = document.querySelector('#status');
@@ -1633,6 +1640,7 @@ def key_moments(browser, url):
         record(not page.is_visible("#km"), "play: Key moments hidden while Show insights is folded (v4.16)")
         page.click("#endagain"); page.wait_for_timeout(1200)
         record(not page.is_visible("#km") and app(page, "G.log.length") == 0, "play: no key moments on the game screen (v4.16)")
+        record(page.inner_text("#status").startswith("Try 2 (won 1): Your move"), "play: the status line counts today's wins: Try 2 (won 1) (v6.14)", page.inner_text("#status"))
     except Exception as e:
         record(False, "play: key moments stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page)
@@ -1959,8 +1967,8 @@ def v67_checks(browser, url):
         prof.update(rating=1350, rated_games=20)
         page.evaluate("document.dispatchEvent(new Event('pe-signed-in'))"); page.wait_for_timeout(900)
         later = page.inner_text("#st-rating") if page.is_visible("#st-rating") else ""
-        record(not out and first == "Rating 640? · Level 1.1" and later == "Rating 1350 · Level 3.5",
-               name + ": the start screen shows the rating and level signed in, with ? until 20 rated games", f"signed out shown {out}, {first!r}, {later!r}")
+        record(not out and first == "" and later == "",
+               name + ": no rating line on the start screen, signed in or out (v6.14; the streak screen has it)", f"signed out shown {out}, {first!r}, {later!r}")
         page.screenshot(path=str(OUT / "start-v67-rating-phone.png"))
         icons = page.evaluate("""() => {
             const back = document.querySelector('#ed-x path').getAttribute('d');

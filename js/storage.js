@@ -56,6 +56,25 @@ export function recordAttempt(){
   writeMap("pe-tries", r);
   return readAttempts();
 }
+// v6.14: wins today at a position ("pe-wins" {day, by}, beside "pe-tries"), for the status line
+export function readWins(fen){
+  const by = readMap("pe-wins").by;
+  return names(fen).reduce((n, k) => n + (by[k] || 0), 0);
+}
+export function recordWin(){
+  if (PE_TEST) return;
+  const r = readMap("pe-wins"), k = posKey();
+  r.by[k] = (r.by[k] || 0) + 1;
+  writeMap("pe-wins", r);
+}
+// The account says there have been n wins today at this position (js/cloud.js): use it if it's more
+export function winsAtLeast(fen, n){
+  if (PE_TEST || !(n > readWins(fen))) return false;
+  const r = readMap("pe-wins"), k = posKey(fen), other = readWins(fen) - (r.by[k] || 0);
+  r.by[k] = n - other;
+  writeMap("pe-wins", r);
+  return true;
+}
 // The database says there have been n tries today at this position (js/cloud.js): use it
 // if it's more than this browser knows about
 export function triesAtLeast(fen, n){
