@@ -28,6 +28,7 @@ import { initPar } from "./par.js";   // par and the move score on the result sc
 import { initRecords } from "./records.js";   // Best / Fastest on the result screen (from v5.1)
 import { markSolutionWatched, solutionWatchedToday } from "./train-core.js";   // v6.11
 import { initTraining } from "./training.js";   // training positions, the Recommended tile, tips (from v5.5)
+import { initCourses } from "./courses.js";   // v6.16: courses for players (My course, Change course)
 import "./keymoments.js";   // key moments on the result screen (from v4.16)
 import { initReportsNav } from "./rpnav.js";   // My games on this page (from v6.9; js/reports.js loads when it first opens)
 
@@ -41,6 +42,7 @@ window.PE = { G, TODAY, Engine, shareText, gamePgn, plusRating,
 
 initFavourites();
 initTraining(); // training positions, the Recommended tile and tips (js/training.js, from v5.5)
+initCourses();  // v6.16: My course and Change course (js/courses.js)
 initCloud();   // tries today from the database, per position (js/cloud.js, from v3.14)
 initPar();     // par for the move score (js/par.js, from v4.21)
 initRecords(); // your records at the position (js/records.js, from v5.1)

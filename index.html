@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=6.14" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=6.17" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=6.14">
-<link rel="stylesheet" href="reports.css?v=6.14">
+<link rel="stylesheet" href="style.css?v=6.17">
+<link rel="stylesheet" href="reports.css?v=6.17">
 </head>
 
 <body>
@@ -497,6 +497,7 @@
     <div id="endbox"></div> <!-- the info panel is moved in here -->
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
     <p id="ende"></p>       <!-- streak line (no full stop) -->
+    <button class="end-course crs-l" id="end-course" type="button" hidden></button>   <!-- v6.16: your course after a training game in it (js/courses.js) -->
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result"><svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg>Share</button>  <!-- main action: the share icon then "Share" (icon first from v5.11) -->
       <!-- After sharing, signed out (from v3.18): a nudge to create an account. At most once a day
@@ -522,6 +523,32 @@
      STREAK SCREEN (from v4.9): spins in before the result screen when a game puts the
      streak up, then spins round to the result (js/results.js, showStreak). Tap to go on.
      ===================================================================== -->
+<!-- v6.16: My course (the course you're doing: progress, then its positions) and Change course, over My
+     endgames or the result screen (js/courses.js) -->
+<div id="course" class="crs-scr" role="dialog" aria-modal="true" aria-labelledby="crs-name">
+  <button class="gear ab-x" id="crs-x" type="button" aria-label="Back" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 class="hd"><span class="ht" id="crs-name">My course</span></h2>
+    <div class="crs-sub"><span id="crs-meta"></span><button class="crs-chg" id="crs-chg" type="button">Change course ›</button></div>
+    <section class="crs-box" id="crs-prog" aria-label="Your progress"></section>
+    <section class="crs-box crs-tab" id="crs-tab" aria-label="Positions in this course"></section>
+  </div>
+</div>
+<div id="courses" class="crs-scr" role="dialog" aria-modal="true" aria-labelledby="crss-t">
+  <button class="gear ab-x" id="crss-x" type="button" aria-label="Close" title="Close">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="card">
+    <h2 class="hd" id="crss-t"><span class="ht">Choose a course</span></h2>
+    <p class="crs-intro">Your Recommended game comes from the course you’re doing. Switch any time: your progress on each course is kept.</p>
+    <p class="crs-note" id="crss-msg" aria-live="polite"></p>
+    <div id="crss-list"></div>
+    <button class="st-btn st-play" id="crss-done" type="button">Done</button>
+  </div>
+</div>
+
 <div id="streak" role="dialog" aria-modal="true" aria-labelledby="stk-t" tabindex="-1">
   <div class="card">
     <h2 class="sr" id="stk-t"></h2>   <!-- "You're on a 7 day streak", for screen readers -->
@@ -768,7 +795,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=6.14"></script>
+<script src="chess.js?v=6.17"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -777,7 +804,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "6.14" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "6.17" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -796,45 +823,46 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=6.14",
-    "./js/app.js": "./js/app.js?v=6.14",
-    "./js/dom.js": "./js/dom.js?v=6.14",
-    "./js/pieces.js": "./js/pieces.js?v=6.14",
-    "./js/positions.js": "./js/positions.js?v=6.14",
-    "./js/state.js": "./js/state.js?v=6.14",
-    "./js/screen.js": "./js/screen.js?v=6.14",
-    "./js/clock.js": "./js/clock.js?v=6.14",
-    "./js/moves.js": "./js/moves.js?v=6.14",
-    "./js/engine.js": "./js/engine.js?v=6.14",
-    "./js/analysis.js": "./js/analysis.js?v=6.14",
-    "./js/results.js": "./js/results.js?v=6.14",
-    "./js/storage.js": "./js/storage.js?v=6.14",
-    "./js/controls.js": "./js/controls.js?v=6.14",
-    "./js/startup.js": "./js/startup.js?v=6.14",
-    "./js/account.js": "./js/account.js?v=6.14",
-    "./js/cloud.js": "./js/cloud.js?v=6.14",
-    "./js/favourites.js": "./js/favourites.js?v=6.14",
-    "./js/testmode.js": "./js/testmode.js?v=6.14",
-    "./js/haptics.js": "./js/haptics.js?v=6.14",
-    "./js/shared.js": "./js/shared.js?v=6.14",
-    "./js/level.js": "./js/level.js?v=6.14",
-    "./js/gamelog.js": "./js/gamelog.js?v=6.14",
-    "./js/keymoments.js": "./js/keymoments.js?v=6.14",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.14",
-    "./js/par.js": "./js/par.js?v=6.14",
-    "./js/records.js": "./js/records.js?v=6.14",
-    "./js/training.js": "./js/training.js?v=6.14",
-    "./js/gametitle.js": "./js/gametitle.js?v=6.14",
-    "./js/kinds.js": "./js/kinds.js?v=6.14",
-    "./js/train-core.js": "./js/train-core.js?v=6.14",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.14",
-    "./js/edtip.js": "./js/edtip.js?v=6.14",
-    "./js/origin.js": "./js/origin.js?v=6.14",
-    "./js/rpnav.js": "./js/rpnav.js?v=6.14",
-    "./js/reports.js": "./js/reports.js?v=6.14"
+    "./js/today.js": "./js/today.js?v=6.17",
+    "./js/app.js": "./js/app.js?v=6.17",
+    "./js/dom.js": "./js/dom.js?v=6.17",
+    "./js/pieces.js": "./js/pieces.js?v=6.17",
+    "./js/positions.js": "./js/positions.js?v=6.17",
+    "./js/state.js": "./js/state.js?v=6.17",
+    "./js/screen.js": "./js/screen.js?v=6.17",
+    "./js/clock.js": "./js/clock.js?v=6.17",
+    "./js/moves.js": "./js/moves.js?v=6.17",
+    "./js/engine.js": "./js/engine.js?v=6.17",
+    "./js/analysis.js": "./js/analysis.js?v=6.17",
+    "./js/results.js": "./js/results.js?v=6.17",
+    "./js/storage.js": "./js/storage.js?v=6.17",
+    "./js/controls.js": "./js/controls.js?v=6.17",
+    "./js/startup.js": "./js/startup.js?v=6.17",
+    "./js/account.js": "./js/account.js?v=6.17",
+    "./js/cloud.js": "./js/cloud.js?v=6.17",
+    "./js/favourites.js": "./js/favourites.js?v=6.17",
+    "./js/testmode.js": "./js/testmode.js?v=6.17",
+    "./js/haptics.js": "./js/haptics.js?v=6.17",
+    "./js/shared.js": "./js/shared.js?v=6.17",
+    "./js/level.js": "./js/level.js?v=6.17",
+    "./js/gamelog.js": "./js/gamelog.js?v=6.17",
+    "./js/keymoments.js": "./js/keymoments.js?v=6.17",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.17",
+    "./js/par.js": "./js/par.js?v=6.17",
+    "./js/records.js": "./js/records.js?v=6.17",
+    "./js/training.js": "./js/training.js?v=6.17",
+    "./js/courses.js": "./js/courses.js?v=6.17",
+    "./js/gametitle.js": "./js/gametitle.js?v=6.17",
+    "./js/kinds.js": "./js/kinds.js?v=6.17",
+    "./js/train-core.js": "./js/train-core.js?v=6.17",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.17",
+    "./js/edtip.js": "./js/edtip.js?v=6.17",
+    "./js/origin.js": "./js/origin.js?v=6.17",
+    "./js/rpnav.js": "./js/rpnav.js?v=6.17",
+    "./js/reports.js": "./js/reports.js?v=6.17"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=6.14"></script>
+<script type="module" src="./js/main.js?v=6.17"></script>
 </body>
 </html>

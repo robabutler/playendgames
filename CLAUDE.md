@@ -39,7 +39,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - index.html – every screen's markup (game, result #end, streak #streak, start, Settings, My endgames,
   Set up a position #edit, About, How to play, My games #reports); version numbers at the bottom.
 - style.css – all styles (streak screen ~#streak, result screen #end, board #board). reports.css: My games.
-- admin.html + js/adminpage.js – the admin page (list, position page, calendar, tips, play stats).
+- admin.html + js/adminpage.js – the admin page (list, position page, calendar, tips, play stats; v6.15: the Courses
+  box openCourses() with Live / In development, and Copy as training / daily openCopy(), found by fen_key twinOf()).
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
 - js/moves.js – your moves, premoves, takeback undo(), Black's reply engineMove() (held after a slip
@@ -56,16 +57,18 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/cloud.js – saving tries (saveTry → record_try), syncTries, streak/daily wins/rating from the
   account, solutionWatched() (v6.11).
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off), solution watched (10 off, v6.11).
-- js/training.js – training positions, the Recommended tile, the tip card.
+- js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone()), the tip card.
+- js/courses.js – v6.16: courses for players: the tile's course line, My course #course, Change course #courses,
+  the result screen's course card (my_courses, my_course_positions, set_my_course in the database).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
-- js/favourites.js – hearts, My endgames tiles, archive. js/records.js – Best / Fastest on the result.
+- js/favourites.js – hearts, My endgames tiles, archive, stageOf() (stage rules from v6.17; Mastered stays: mastered_on). js/records.js – Best / Fastest on the result.
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – title and #setby.
-- js/tipfmt.js – richer tips (boards, arrows, squares). js/edtip.js – Tip box on Set up a position.
+- js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
 - js/reports.js + js/rpnav.js – My games. js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - supabase/migrations/ – every database change, by date and version.

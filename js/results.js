@@ -14,6 +14,7 @@ import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay, recordWin } from "./storage.js";
 import { ratingAfter, saveTry, solutionWatched } from "./cloud.js";
+import { endCourseCard } from "./courses.js";   // v6.16
 import { signedIn } from "./account.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
@@ -50,6 +51,7 @@ export function showEnd(c){
   if (gameResult() === "win") recordWin();   // v6.14: "Try 3 (won 1)" on the status line
   const rWas = signedIn() && G.rating ? {...G.rating} : null;   // v6.10: the rating before this game
   saveTry(false);                // to the account, if signed in (js/cloud.js)
+  endCourseCard();               // v6.16: after a training game in your course, the course card
   // v6.10: a game that may move the rating (the first try at this position today, at Master strength;
   // the database decides the rest): its new rating, once the game is saved (ratingAfter, js/cloud.js)
   const rateP = rWas && G.attempt === 1 && strength() === "2200" ? ratingAfter(rWas).catch(() => null) : null;

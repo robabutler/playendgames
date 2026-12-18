@@ -79,11 +79,11 @@ async function session(force){
     return n;
   } catch (e) { return s; }
 }
-async function rest(path, {method = "GET", body} = {}){
+async function rest(path, {method = "GET", body, prefer} = {}){
   let s = await session();
   if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
   const ask = t => fetch(SB_URL + "/rest/v1/" + path, {method, body: body ? JSON.stringify(body) : undefined,
-    headers: Object.assign({apikey: SB_KEY, Authorization: "Bearer " + t}, body ? {"Content-Type": "application/json"} : {})});
+    headers: Object.assign({apikey: SB_KEY, Authorization: "Bearer " + t}, body ? {"Content-Type": "application/json"} : {}, prefer ? {Prefer: prefer} : {})});
   let r = await ask(s.access_token);
   if (r.status === 401) { const n = await session(true); if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; } r = await ask(n.access_token); }
   let data = null;
@@ -110,13 +110,15 @@ const val = v => v == null ? "–" : typeof v === "object" ? JSON.stringify(v) :
 const TICK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`;
 const WARN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.1"/></svg>`;
 const BULB = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>`;
+const COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>`;
+const XICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const LOCK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 
 /* ---------- the data ---------- */
 let all = [];   // positions (D and T), as from the database
 const ratings = new Map();   // position ID → {overall_difficulty, checks, fen} (for the tiles)
 const fullRatings = new Map();
-let courses = [];   // training_courses rows {id, name, description}, by name (v6.2)
+let courses = [];   // training_courses rows {id, name, description, status}, by name (v6.2; status Live / In development from v6.15)
 const stats = new Map();   // position ID → admin_position_stats(), for the Played box (v6.2)   // position ID → its whole position_ratings row, or null (for the edit page)
 
 const kindOf = p => p.new ? p.kind : /^T/.test(p.id) ? "training" : "daily";
@@ -126,6 +128,14 @@ const isUsed = p => !p.new && kindOf(p) === "daily" && !!p.daily_date && p.daily
    anyone's daily position, so they can still be confirmed or deleted (nobody played → the database allows it). */
 const SITE_START = "2026-12-04";
 const isBack = p => !p.new && kindOf(p) === "daily" && !!p.daily_date && p.daily_date < SITE_START;
+// v6.15: a course's name as the pick-lists show it
+const courseLabel = c => c.name + (c.status === "development" ? " (in development)" : "");
+const usedBy = id => all.filter(x => x.training_course === id).length;
+function courseOptions(sel){
+  return `<option value="">No course</option>` + courses.map(c => `<option value="${esc(c.id)}"${sel === c.id ? " selected" : ""}>${esc(courseLabel(c))}</option>`).join("");
+}
+// v6.15: the same pieces as the other type (D ↔ T), found by the pieces (fen_key)
+const twinOf = p => p.new ? null : all.find(x => x.id !== p.id && kindOf(x) !== kindOf(p) && key(x.fen) === key(p.fen)) || null;
 function facts(p){
   const kind = kindOf(p), r = ratings.get(p.id), rated = !!r && key(r.fen) === key(p.fen);
   const n = rated ? +r.overall_difficulty : null;
@@ -157,7 +167,8 @@ async function boot(){
     const [rows, rs, cs] = await Promise.all([
       rest("positions?select=*&or=(id.like.D*,id.like.T*)&order=daily_date.asc.nullslast,created_at.asc"),
       rest("position_ratings?select=position_id,overall_difficulty,checks,fen").catch(() => []),
-      rest("training_courses?select=id,name,description&order=name").catch(() => [])   // v6.2; none before the v6.2 database change
+      rest("training_courses?select=id,name,description,status&order=name")   // v6.15: status; without it before the v6.15 database change
+        .catch(() => rest("training_courses?select=id,name,description&order=name")).catch(() => [])
     ]);
     courses = cs || [];
     all = rows || [];
@@ -192,7 +203,7 @@ function themes(){
   if (!st.some(([v]) => v === F.status)) F.status = "all";
   const c = $("#f-course");
   c.innerHTML = F.type === "daily" ? `<option value="all">–</option>`
-    : `<option value="all">All</option>` + courses.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("") + `<option value="none">No course</option>`;
+    : `<option value="all">All</option>` + courses.map(x => `<option value="${esc(x.id)}">${esc(courseLabel(x))}</option>`).join("") + `<option value="none">No course</option>`;
   c.disabled = F.type === "daily";   // daily positions have no course
   if (F.type === "daily" || (F.course !== "none" && F.course !== "all" && !courses.some(x => x.id === F.course))) F.course = "all";
 }
@@ -284,9 +295,11 @@ let cur = null;   // the position being edited: a copy of its row (with what's t
 let E = {on: false, b: {}, sel: "wk", msg: "", bad: false};   // the pieces editor
 let dirty = false;
 
+let flash = "";   // v6.15: said once on the next position page opened (after Copy as …)
 function openEdit(p){
   cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = ""; picks = [];
   showEdit();
+  if (flash) { say(flash, "good"); flash = ""; }
   loadRating(p.id); loadStats(p.id);
 }
 function openNew(kind){
@@ -381,7 +394,7 @@ function drawEdit(){
   const levelLine = p.new ? "Rated overnight once saved" : rated ? "From the engine rating, " + r.overall_difficulty + " of 7"
     : r ? "Rated on other pieces: re-rated overnight" : "Not rated yet: rated overnight";
   const trainingThemes = [...new Set(all.filter(x => /^T/.test(x.id) && x.theme).map(x => x.theme))].sort();
-  const sel = E.sel;
+  const sel = E.sel, twin = twinOf(p);
   $("#edit-v").innerHTML = `
   <div class="ad-eh">
     <button class="gear" type="button" id="ed-back" aria-label="Back to the positions" title="Back to the positions"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -421,11 +434,15 @@ function drawEdit(){
     <label class="f">Title<input name="title" maxlength="${TITLE_MAX}" value="${esc(p.title)}" placeholder="${kind === "training" ? "e.g. Lucena position" : "Blank: made from the pieces"}">
       <span class="hint" id="title-n"></span>
       <span class="hint">${kind === "training" ? "The game shows a target before training titles." : "Once it has a date, the title is set from it, e.g. “Fri 11 Dec 2026”."}</span></label>
-    <div class="f">Type
+    <div class="f"><span class="f-hd"><span>Type</span>${p.new ? "" : twin
+        ? `<a class="pl-btn" href="#p=${esc(twin.id)}">${kind === "daily" ? "Open the training copy" : "Open the daily"} ›</a>`
+        : `<button type="button" class="pl-btn" id="cp-open">${COPY}${kind === "daily" ? "Copy as training" : "Copy as daily"}</button>`}</span>
       <div class="seg2" role="group" aria-label="Type" id="ed-kind">
         <button type="button" data-v="daily" aria-pressed="${kind === "daily"}"${p.new ? "" : " disabled"}>Daily</button>
         <button type="button" data-v="training" aria-pressed="${kind === "training"}"${p.new ? "" : " disabled"}>Training</button>
-      </div>${p.new ? "" : `<span class="hint">Fixed once saved (the code’s letter).</span>`}</div>
+      </div>${p.new ? "" : `<span class="hint">Fixed once saved (the code’s letter).${twin
+        ? ` Also a ${kind === "daily" ? "training" : "daily"} position: <a href="#p=${esc(twin.id)}">${esc(facts(twin).name)} (${esc(twin.id)})</a>. Same pieces; each is edited on its own.`
+        : ` ${kind === "daily" ? "Copy as training" : "Copy as daily"} makes a separate position with the same pieces.`}</span>`}</div>
     ${kind === "daily" ? `
     <div class="f2">
       <div class="f"><span id="d-lab">Date${used ? " (fixed)" : ""}</span>
@@ -438,8 +455,8 @@ function drawEdit(){
         ? `<label class="f">Theme<input name="theme" maxlength="60" list="themes" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"><datalist id="themes">${trainingThemes.map(t => `<option value="${esc(t)}">`).join("")}</datalist></label>`
         : `<div class="f">Category<div class="ro">${LOCK}${esc(f.theme)}</div><span class="hint">From the pieces</span></div>`}
     </div>
-    ${kind === "training" ? `<label class="f">Course<select name="training_course"><option value="">No course</option>${courses.map(c => `<option value="${esc(c.id)}"${p.training_course === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
-      <span class="hint">${courses.length ? esc((courses.find(c => c.id === p.training_course) || {}).description || "Training positions can be grouped into courses.") : "No courses yet: they’re added in the database for now."}</span></label>` : ""}
+    ${kind === "training" ? `<div class="f"><span class="f-hd"><label for="ed-course">Course</label><button type="button" class="pl-btn" id="crs-open">Add/edit course</button></span><select name="training_course" id="ed-course">${courseOptions(p.training_course)}</select>
+      <span class="hint" id="ed-course-h">${courseHint(p.training_course)}</span></div>` : ""}
     ${kind === "daily" ? `
     <div class="f" style="gap:12px">
       <label class="f">Start evaluation<span class="evr"><input name="start_eval" type="number" step="0.01" inputmode="decimal" value="${p.start_eval == null ? "" : esc(p.start_eval)}" placeholder="e.g. 2.1"><button class="btn2" type="button" id="ev-go">Work out</button></span><span class="hint">White’s evaluation at the start; Work out asks Stockfish</span></label>
@@ -827,6 +844,12 @@ async function workOut(){
   finally { const x = $("#ev-go"); if (x) { x.disabled = false; x.textContent = "Work out"; } }
 }
 
+function courseHint(id){
+  if (!courses.length) return "No courses yet: add one with Add/edit course.";
+  const c = courses.find(x => x.id === id);
+  return esc(c ? (c.description || c.name) + (c.status === "development" ? " · In development: players don’t see it yet." : "") : "Training positions can be grouped into courses.");
+}
+
 /* Save, Confirm, Delete */
 let busy = false;
 async function save(){
@@ -959,6 +982,8 @@ ev.addEventListener("click", e => {
   if (t.closest("#t-sol")) { openGame("pe-test-solution"); return; }
   if (t.closest("#t-del")) { ask("Delete " + cur.id + "? This can’t be undone.", "Delete", deleteIt); return; }
   if (t.closest("#ev-go")) { workOut(); return; }
+  if (t.closest("#crs-open")) { openCourses("edit"); return; }
+  if (t.closest("#cp-open")) { openCopy(); return; }
   const ins = t.closest(".tbar [data-ins]");
   if (ins) { if (picks.length && ins.dataset.ins !== "bold" && ins.dataset.ins !== "board") addPicked(ins.dataset.ins); else insert(ins.dataset.ins); return; }
   const tsq = t.closest("#tip-p rect[data-sq]");
@@ -984,6 +1009,7 @@ ev.addEventListener("input", e => {
     cur[t.name] = t.value; dirty = true;
     if (t.name === "tip") tipDraw();
     if (t.name === "title") { $("#ed-title").textContent = heading(); titleCount(); }
+    if (t.name === "training_course") { const h = $("#ed-course-h"); if (h) h.innerHTML = courseHint(t.value); }
   }
 });
 ev.addEventListener("change", e => { if (e.target.id === "ed-fen") pasteFen(e.target.value); });
@@ -1002,5 +1028,230 @@ ev.addEventListener("scroll", e => { if (e.target.id === "tip-p") previewMore();
 addEventListener("resize", () => { if ($("#tip-p")) previewMore(); });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("#game-o").hidden) closeGame(); });
 addEventListener("beforeunload", e => { if (dirty && cur) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------- v6.15: the Courses box (Add/edit course) ---------- */
+let crsFrom = "edit", crsEd = null;   // where it was opened from; the course being edited ({} for a new one)
+const slugOf = name => String(name).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "course";
+function openCourses(from){
+  crsFrom = from; crsEd = null;
+  const o = $("#crs-o"); o.hidden = false; document.body.style.overflow = "hidden";
+  drawCourses(); requestAnimationFrame(() => { const b = $("#crs-x"); if (b) b.focus(); });
+}
+function closeCourses(){
+  const o = $("#crs-o"); if (o.hidden) return;
+  o.hidden = true; if ($("#cp-o").hidden) document.body.style.overflow = "";
+  const b = crsFrom === "copy" ? $("#cp-crs") : $("#crs-open"); if (b) b.focus({preventScroll: true});
+}
+function drawCourses(msg, bad){
+  const e = crsEd;
+  const form = e ? `
+    <div class="cr-form">
+      <label class="f">Name<input id="cr-name" maxlength="${TITLE_MAX}" value="${esc(e.name || "")}" placeholder="e.g. Rook endings" autocomplete="off"></label>
+      <label class="f">Description<textarea id="cr-desc" rows="3" maxlength="200" placeholder="Optional: what the course teaches">${esc(e.description || "")}</textarea></label>
+      <div class="f">Status
+        <div class="seg2" role="group" aria-label="Status" id="cr-st">
+          <button type="button" data-v="live" aria-pressed="${e.status === "live"}">Live</button>
+          <button type="button" data-v="development" aria-pressed="${e.status !== "live"}">In development</button>
+        </div><span class="hint">Players only ever see Live courses.</span></div>
+      <div class="cr-btns">${e.id ? `<button type="button" class="btn2 cr-del" id="cr-del"${usedBy(e.id) ? " disabled" : ""}>Delete</button>` : ""}<span class="sp"></span>
+        <button type="button" class="btn2" id="cr-cancel">Cancel</button><button type="button" class="btn2 main" id="cr-save">${e.id ? "Save" : "Add course"}</button></div>
+      ${e.id && usedBy(e.id) ? `<p class="hint cr-used">Used by ${usedBy(e.id)} position${usedBy(e.id) === 1 ? "" : "s"}, so it can’t be deleted.</p>` : ""}
+    </div>` : "";
+  $("#crs-o").innerHTML = `<div class="sh" role="document">
+    <div class="sh-hd"><h2 id="crs-h">${e ? (e.id ? "Edit course" : "Add a course") : "Courses"}</h2><button type="button" class="gear" id="crs-x" aria-label="Close">${XICON}</button></div>
+    ${form || `<ul class="cr-list">${courses.map(c => `<li>
+        <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "live" ? " solid" : ""}">${c.status === "live" ? "Live" : "In development"}</span></span>
+        ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}<span class="cr-ds">${usedBy(c.id)} position${usedBy(c.id) === 1 ? "" : "s"}</span></span>
+        <button type="button" class="gear cr-ed" data-ed="${esc(c.id)}" aria-label="Edit ${esc(c.name)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></button></li>`).join("")
+      || `<li class="cr-none">No courses yet.</li>`}</ul>
+    <button type="button" class="btn2 main cr-add" id="cr-add">Add a course</button>`}
+    <p class="msg${bad ? " bad" : msg ? " good" : ""}" id="cr-msg" aria-live="polite">${esc(msg || "")}</p>
+  </div>`;
+  $("#crs-o").setAttribute("aria-labelledby", "crs-h");
+}
+async function saveCourse(){
+  const e = crsEd, name = $("#cr-name").value.trim(), description = $("#cr-desc").value.trim();
+  const status = $("#cr-st [aria-pressed=true]").dataset.v;
+  if (!name) { drawCoursesKeep("Give the course a name.", true); return; }
+  if (courses.some(c => c.id !== e.id && c.name.toLowerCase() === name.toLowerCase())) { drawCoursesKeep("There’s already a course called that.", true); return; }
+  try {
+    let row;
+    if (e.id) {
+      const r = await rest("training_courses?id=eq." + encodeURIComponent(e.id), {method: "PATCH", body: {name, description, status}, prefer: "return=representation"});
+      row = Array.isArray(r) ? r[0] : r;
+    } else {
+      let id = slugOf(name), n = 2;
+      while (courses.some(c => c.id === id)) id = slugOf(name) + "-" + n++;
+      const r = await rest("training_courses", {method: "POST", body: {id, name, description, status}, prefer: "return=representation"});
+      row = Array.isArray(r) ? r[0] : r;
+    }
+    if (!row) throw new Error("Not saved");
+    if (row.status == null) row.status = status;
+    courses = courses.filter(c => c.id !== row.id).concat(row).sort((a, b) => a.name.localeCompare(b.name));
+    crsEd = null;
+    afterCourses(e.id ? null : row.id);
+    drawCourses((e.id ? "Saved " : "Added ") + row.name + ".");
+  } catch (err) { drawCoursesKeep(err.message || "Couldn’t save the course. Check you’re online and try again.", true); }
+}
+async function deleteCourse(){
+  const e = crsEd; if (!e || !e.id || usedBy(e.id)) return;
+  try {
+    await rest("training_courses?id=eq." + encodeURIComponent(e.id), {method: "DELETE"});
+    courses = courses.filter(c => c.id !== e.id); crsEd = null;
+    afterCourses(null);
+    drawCourses("Deleted " + e.name + ".");
+  } catch (err) { drawCoursesKeep(err.message || "Couldn’t delete the course.", true); }
+}
+// redraw the form with what's typed kept, and a message
+function drawCoursesKeep(msg, bad){
+  crsEd = Object.assign({}, crsEd, {name: $("#cr-name").value, description: $("#cr-desc").value, status: $("#cr-st [aria-pressed=true]").dataset.v});
+  drawCourses(msg, bad);
+}
+// after a course is added, changed or deleted: the pick-lists, and a new course picked where it was added from
+function afterCourses(newId){
+  if (newId && crsFrom === "copy") cp.course = newId;
+  if (newId && crsFrom === "edit" && cur && kindOf(cur) === "training") { cur.training_course = newId; dirty = true; }
+  if (cur && !courses.some(c => c.id === cur.training_course)) cur.training_course = cur.training_course && null;
+  const s = $("#ed-course");
+  if (s && cur) { s.innerHTML = courseOptions(cur.training_course); const h = $("#ed-course-h"); if (h) h.innerHTML = courseHint(cur.training_course); }
+  const c = $("#cp-course"); if (c) c.innerHTML = courseOptions(cp.course);
+  themes();   // the list page's Course filter
+}
+const crsO = $("#crs-o");
+crsO.addEventListener("click", e => {
+  const t = e.target;
+  if (t === crsO || t.closest("#crs-x")) { if (crsEd) { crsEd = null; drawCourses(); } else closeCourses(); return; }
+  if (t.closest("#cr-add")) { crsEd = {status: "development"}; drawCourses(); $("#cr-name").focus(); return; }
+  const ed = t.closest("[data-ed]");
+  if (ed) { crsEd = Object.assign({}, courses.find(c => c.id === ed.dataset.ed)); drawCourses(); $("#cr-name").focus(); return; }
+  const st = t.closest("#cr-st button");
+  if (st) { for (const b of document.querySelectorAll("#cr-st button")) b.setAttribute("aria-pressed", String(b === st)); return; }
+  if (t.closest("#cr-cancel")) { crsEd = null; drawCourses(); return; }
+  if (t.closest("#cr-save")) { saveCourse(); return; }
+  if (t.closest("#cr-del")) { deleteCourse(); return; }
+});
+
+/* ---------- v6.15: Copy as training / Copy as daily ---------- */
+let cp = {};
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const ladderDay = n => n ? n % 7 : null;   // weekday ladder: 1 Monday … 7 Sunday (Date.getDay: Sunday 0)
+const dayOf = d => new Date(d + "T12:00:00").getDay();
+function nextFreeDay(n){
+  const wd = ladderDay(n); if (wd === null) return null;
+  const d = new Date(today + "T12:00:00");
+  for (let i = 1; i < 400; i++) {
+    d.setDate(d.getDate() + 1);
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    if (d.getDay() === wd && !all.some(x => x.daily_date === iso)) return iso;
+  }
+  return null;
+}
+function openCopy(){
+  if (dirty) { say("Save your changes first (or leave them), then copy.", "bad"); return; }
+  const src = all.find(x => x.id === cur.id) || cur, f = facts(src);
+  const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
+  const next = nextFreeDay(f.n);
+  cp = {src, to: kindOf(src) === "daily" ? "training" : "daily", title: "", theme: "", course: "",
+        mode: next ? "next" : "none", next, pick: "", setBy: me, busy: false, msg: "", bad: false};
+  $("#cp-o").hidden = false; document.body.style.overflow = "hidden";
+  drawCopy(); requestAnimationFrame(() => { const b = $("#cp-x"); if (b) b.focus(); });
+}
+function closeCopy(){
+  const o = $("#cp-o"); if (o.hidden) return;
+  o.hidden = true; document.body.style.overflow = "";
+  const b = $("#cp-open"); if (b) b.focus({preventScroll: true});
+}
+function drawCopy(){
+  const src = cp.src, f = facts(src), tr = cp.to === "training";
+  const lvl = f.level ? LEVELS[f.level] : "Not rated";
+  const themesT = [...new Set(all.filter(x => /^T/.test(x.id) && x.theme).map(x => x.theme))].sort();
+  const pickWarn = cp.pick ? (all.some(x => x.daily_date === cp.pick) ? "That day already has a position."
+    : f.n && dayOf(cp.pick) !== ladderDay(f.n) ? `Its level fits a ${DAYS[ladderDay(f.n)]}; ${nice(cp.pick)} is a ${DAYS[dayOf(cp.pick)]}.` : "") : "";
+  const opt = (v, t, sub, dis) => `<label class="cp-opt${cp.mode === v ? " on" : ""}${dis ? " dis" : ""}"><input type="radio" name="cp-mode" value="${v}"${cp.mode === v ? " checked" : ""}${dis ? " disabled" : ""}><span><b>${t}</b><span>${sub}</span></span></label>`;
+  $("#cp-o").innerHTML = `<div class="sh" role="document">
+    <div class="sh-hd"><h2 id="cp-h">${tr ? "Copy as a training position" : "Copy as a daily position"}</h2><button type="button" class="gear" id="cp-x" aria-label="Close">${XICON}</button></div>
+    <div class="cp-top">${miniBoard(src.fen)}<p>Makes a <b>new ${tr ? "training" : "daily"} position</b> with the same pieces, tip, source and notes. ${esc(f.name)} (${esc(src.id)}) stays exactly as it is.</p></div>
+    ${tr ? `
+    <label class="f">Title<input id="cp-title" maxlength="${TITLE_MAX}" value="${esc(cp.title)}" placeholder="e.g. King and pawn: opposition" autocomplete="off"><span class="hint">Needed: a daily’s title is its date. Up to ${TITLE_MAX} characters.</span></label>
+    <label class="f">Theme<input id="cp-theme" maxlength="60" list="cp-themes" value="${esc(cp.theme)}" placeholder="e.g. Pawn endings: opposition"><datalist id="cp-themes">${themesT.map(t => `<option value="${esc(t)}">`).join("")}</datalist></label>
+    <div class="f"><span class="f-hd"><label for="cp-course">Course</label><button type="button" class="pl-btn" id="cp-crs">Add/edit course</button></span><select id="cp-course">${courseOptions(cp.course)}</select></div>
+    <div class="f2"><div class="f">Level<div class="ro">${LOCK}${lvl}</div><span class="hint">Same pieces; the copy is re-rated overnight</span></div>
+      <div class="f">New code<div class="ro">${LOCK}T…</div><span class="hint">Given on saving</span></div></div>
+    <div class="cp-note"><span><b>Copied:</b> pieces · tip · source${src.source ? " (" + esc(src.source) + ")" : ""} · notes</span><span><b>Not copied:</b> date, Set up by, players’ results</span><span>Training shows the tip before the first move (dailies from the second try).</span></div>`
+    : `
+    <div class="f" role="radiogroup" aria-label="Date">Date
+      ${opt("next", cp.next ? nice(cp.next) : "No free day found", f.n ? `Next free ${lvl} day (${DAYS[ladderDay(f.n)]})` : "Not rated yet, so no suggestion", !cp.next)}
+      ${opt("pick", "Choose a date…", cp.mode === "pick" ? `<input type="date" id="cp-date" min="${today}" value="${esc(cp.pick)}">` : "Any free day; other weekdays show a warning")}
+      ${cp.mode === "pick" && pickWarn ? `<span class="hint cp-warn">${esc(pickWarn)}</span>` : ""}
+      ${opt("none", "Undated", "Kept for later")}
+    </div>
+    <div class="f2"><label class="f">Set up by<input id="cp-setby" maxlength="40" value="${esc(cp.setBy)}" placeholder="First name"></label>
+      <div class="f">Level · Category<div class="ro">${LOCK}${lvl} · ${esc(CATS[src.endgame_category] || "From the pieces")}</div></div></div>
+    <div class="cp-note"><span><b>Copied:</b> pieces · tip · source${src.source ? " (" + esc(src.source) + ")" : ""} · notes</span><span><b>Not copied:</b> title (set from the date), theme, course, players’ results</span><span>The start evaluation is worked out by Stockfish when you create it. A daily shows its tip from the second try.</span></div>`}
+    <p class="msg${cp.bad ? " bad" : ""}" id="cp-msg" aria-live="polite">${esc(cp.msg)}</p>
+    <div class="cp-btns"><button type="button" class="btn2" id="cp-cancel">Cancel</button><button type="button" class="btn2 main" id="cp-go"${cp.busy ? " disabled" : ""}>${cp.busy ? "Creating…" : tr ? "Create training position" : "Create daily position"}</button></div>
+  </div>`;
+  $("#cp-o").setAttribute("aria-labelledby", "cp-h");
+}
+function readCopy(){
+  const v = id => { const el = $(id); return el ? el.value : null; };
+  if (cp.to === "training") { cp.title = v("#cp-title"); cp.theme = v("#cp-theme"); cp.course = v("#cp-course"); }
+  else { cp.setBy = v("#cp-setby"); const d = $("#cp-date"); if (d) cp.pick = d.value; }
+}
+async function createCopy(){
+  if (cp.busy) return;
+  readCopy();
+  const src = cp.src, tr = cp.to === "training";
+  const fail = t => { cp.msg = t; cp.bad = true; drawCopy(); };
+  if (tr && !cp.title.trim()) { fail("Give the training position a title."); return; }
+  const date = tr ? null : cp.mode === "next" ? cp.next : cp.mode === "pick" ? cp.pick : null;
+  if (!tr && cp.mode === "pick" && !date) { fail("Choose a date, or pick Undated."); return; }
+  if (date && all.some(x => x.daily_date === date)) { fail(nice(date) + " already has a position. Choose a free day."); return; }
+  cp.busy = true; cp.msg = tr ? "" : "Working out the start evaluation…"; cp.bad = false; drawCopy();
+  let ev = null;
+  if (!tr) {
+    try {
+      const {Engine} = await import("./engine.js");
+      const tb = await import("./tablebase.js");
+      const go = async () => tb.tbSize(src.fen) ? tb.withTablebase(await Engine.analyse(src.fen), await tb.tbProbe(src.fen)) : await Engine.analyse(src.fen);
+      const a = await Promise.race([go(), new Promise(r => setTimeout(() => r(null), 25000))]);
+      if (a && a.mate == null && Math.abs(a.s) < 90000) ev = +(a.s / 100).toFixed(2);
+    } catch (e) { ev = null; }   // left blank: Work out on the new page
+  }
+  const body = {
+    p_id: null, p_fen: src.fen, p_title: tr ? cp.title.trim() : "", p_daily_date: date, p_difficulty: null,
+    p_start_eval: ev, p_source: src.source || "", p_notes: src.notes || "", p_set_by_name: tr ? null : (cp.setBy || "").trim(),
+    p_kind: cp.to, p_theme: tr ? (cp.theme || "").trim() : null, p_tip: src.tip || ""
+  };
+  if (tr) body.p_course = cp.course || "";
+  try {
+    const r = await rest("rpc/admin_save_position", {method: "POST", body});
+    const row = Array.isArray(r) ? r[0] : r;
+    all.push(row); themes();
+    flash = (tr ? "Training" : "Daily") + " position created from " + src.id + "." + (!tr && ev === null ? " Its start evaluation couldn’t be worked out: tap Work out." : "");
+    cp.busy = false; closeCopy();
+    fromList = false; location.hash = "#p=" + row.id;
+  } catch (e) {
+    cp.busy = false; fail(e.details || e.message || "Couldn’t create it. Check you’re online and try again.");
+  }
+}
+const cpO = $("#cp-o");
+cpO.addEventListener("click", e => {
+  const t = e.target;
+  if (t === cpO || t.closest("#cp-x") || t.closest("#cp-cancel")) { if (!cp.busy) closeCopy(); return; }
+  if (t.closest("#cp-go")) { createCopy(); return; }
+  if (t.closest("#cp-crs")) { readCopy(); openCourses("copy"); return; }
+});
+cpO.addEventListener("input", () => { if (cp.bad) { cp.msg = ""; cp.bad = false; const m = $("#cp-msg"); if (m) { m.textContent = ""; m.classList.remove("bad"); } } });
+cpO.addEventListener("change", e => {
+  const t = e.target;
+  if (t.name === "cp-mode") { readCopy(); cp.mode = t.value; cp.msg = ""; drawCopy(); if (cp.mode === "pick") { const d = $("#cp-date"); if (d) d.focus(); } return; }
+  if (t.id === "cp-date") { readCopy(); drawCopy(); }
+});
+addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("#crs-o").hidden) { if (crsEd) { crsEd = null; drawCourses(); } else closeCourses(); }
+  else if (!$("#cp-o").hidden && !cp.busy) closeCopy();
+});
 
 boot();
