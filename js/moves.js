@@ -7,7 +7,7 @@ import { $ } from "./dom.js";
 import { G, legal, over } from "./state.js";
 import { render } from "./screen.js";
 import { Engine } from "./engine.js";
-import { analyse, rateAt, OOPS } from "./analysis.js";
+import { analyse, rateAt, OOPS, resultWorse } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
 import { enginePlay } from "./tablebase.js";
 
@@ -66,37 +66,15 @@ export function play(m){
   const mv = G.chess.move({from:m.from, to:m.to, promotion:"q"});
   G.fens.push(G.chess.fen());
   logMove(mv, before, G.chess.fen());   // the game record (v4.16)
-  G.last = [m.from, m.to]; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
-  // "Show White's best move": look up the best move in the position before this White move
-  const wait = mv && mv.color === "w" && showBest() ? findBest(before, mv, ply) : null;
-  if (wait) G.bestUsed = true;   // the best move is shown for this move: +score loses 10
+  G.last = [m.from, m.to]; G.sel = null; G.pre = null; G.preSel = null;
   render();
-  if (!over()) engineMove(wait, G.fens.length - 1);   // v6.11: Black waits until this move is rated
+  if (!over()) engineMove(null, G.fens.length - 1);   // v6.11: Black waits until this move is rated
 }
 
-/* =====================================================================
-   5a. SHOW WHITE'S BEST MOVE  (Options > Show White's best move)
-   After each White move you make, the engine's best move in the position
-   before it is highlighted instead of the move played (same shading). The
-   engine waits BEST_MS after the highlight appears before it replies,
-   so there is time to see it, and it stays shown after Black replies until
-   White moves again. Off by default; "On" is saved in this browser as "pe-best".
-   ===================================================================== */
-export const BEST_MS = 1200;
-export function showBest(){ return $("#bestmv").value === "on"; }
-
-// Returns a Promise that settles once the best move has been shown for BEST_MS
-export function findBest(fen, played, ply){
-  const v = G.ver;
-  return analyse(fen).then(a => {
-    if (G.ver !== v || G.fens.length !== ply + 1 || !showBest()) return;   // game moved on, or setting turned off
-    const m = a && a.best ? uciMove(new Chess(fen), a.best) : null;
-    if (!m) return;
-    G.best = {from: m.from, to: m.to, san: m.san, same: m.from === played.from && m.to === played.to, k: ply + 1};
-    render();
-    return new Promise(r => setTimeout(r, BEST_MS));
-  });
-}
+/* v6.13: "Show White's best move" (5a, v1.70–v6.12) is gone; the "There was better…" box
+   (js/analysis.js) and the Show best setting take its place. */
+// Show best (Settings, v6.13): Yes by default; "No" is saved in this browser as "pe-showbest" = "no"
+export function showBestOn(){ const s = $("#showbest"); return !s || s.value !== "no"; }
 
 // Undo: takes back your move (and the engine's reply). 3 per game.
 export function undo(){
@@ -109,13 +87,13 @@ export function undo(){
   logUndo(plies - G.chess.history().length);   // the game record keeps the taken-back moves (v4.16)
   G.fens.length = G.chess.history().length + 1;
   const h = G.chess.history({verbose:true}), l = h[h.length - 1];
-  G.last = l ? [l.from, l.to] : null; G.sel = null; G.best = null; G.pre = null; G.preSel = null;
+  G.last = l ? [l.from, l.to] : null; G.sel = null; G.pre = null; G.preSel = null;
   render();
   if (!over() && G.chess.turn() !== G.human) engineMove();
 }
 
 // Engine plays its move (a short minimum pause so "Thinking…" shows).
-// "wait" (optional) holds the reply back, e.g. while White's best move is on show.
+// "wait" (optional) holds the reply back.
 // k (v6.11): the ply of the White move just played. Black's reply also waits until that move has
 // been rated; if it's an inaccuracy, mistake or blunder, Black doesn't play: the reply is held
 // (G.held) and shown as an arrow while the Oops box is up. Takeback takes back your move only;
@@ -129,7 +107,9 @@ export function engineMove(wait, k){
     if (G.ver !== v || G.chess.fen() !== fen) return;   // game was reset or undone meanwhile
     const m = uci ? uciMove(G.chess, uci) : null;
     const r = k && m ? rateAt(k) : null;
-    if (r && OOPS[r.cls] && !G.timeUp) {   // a slip: Black waits, its move shown as an arrow (v6.11)
+    // A slip: Black waits (v6.11). v6.13: for the Oops box (the result got worse) always; for the
+    // "There was better…" box (still winning or still drawing) only with Show best: Yes
+    if (r && OOPS[r.cls] && !G.timeUp && (resultWorse(k) || showBestOn())) {
       G.held = {from: m.from, to: m.to, promotion: m.promotion, fen, k, v};
       G.busy = false; G.sel = null;
       render();

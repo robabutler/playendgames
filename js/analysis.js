@@ -46,26 +46,28 @@ export function requestAnalysis(){
 }
 
 // A result came in: recompute ratings, accuracy and the evaluation
-export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); if (G.best) updateStatus(); updateRow(); updateSlip(); updateMoments(); paintMine(); }   // key moments: v4.16; your move's colour: v6.12
+export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); updateAcc(); updateEval(); updateRow(); updateSlip(); updateMoments(); paintMine(); }   // key moments: v4.16; your move's colour: v6.12
 
 /* =====================================================================
-   7a. OOPS BOX  
-   When one of your moves is rated Inaccuracy, Mistake or Blunder, the box
-   covers the info panel at the top and the clock is paused while it shows.
-   From v6.11 Black doesn't reply first: its move is held (G.held, js/moves.js)
-   and drawn as an arrow on the board, so you see what your move allows. The
-   box shows straight away if the game ended on your move.
-     Line 1: "Oops… that’s an inaccuracy / a mistake / a blunder"
-     Line 2: from the evaluation after your move (the same as after Black's
-             best reply), from your side:
-             over +1.5 still winning · under −1.0 lost · otherwise a likely draw
-   Takeback (with the count left) takes your move back (Black hasn't moved);
-   Restart (start over) replaces it when no takebacks are left. Play on
-   closes the box and Black plays the held move.
+   7a. OOPS BOX AND "THERE WAS BETTER…" (v6.13)
+   When one of your moves is rated Inaccuracy, Mistake or Blunder, Black doesn't reply
+   straight away: its move is held (G.held, js/moves.js) and one of two boxes covers the
+   info panel at the top, with the clock paused:
+   - Oops box, when the move made the result worse (win → draw or loss, draw → loss):
+       "Oops… game paused" / "Take a moment to review", Black's held reply as an orange
+       arrow, and one button: Takeback (n left), or Restart when none are left. No Play on.
+   - "There was better…", when the result stayed the same (still winning or still drawing),
+       only with Show best: Yes (Settings): "There was better…" / "Take a moment to review",
+       your best move as a green arrow, and one button: Play on (Black then plays its reply).
+       No score penalty; any number of times in a game.
+   Neither shows while watching a solution, after time's up, or when your move ended the game
+   (stalemate, insufficient material, repetition, fifty moves: the result screen opens).
+   The result of a position: the tablebase's (7 pieces or fewer), otherwise from the evaluation,
+   above +0.5 a win, below −1.0 a loss, anything between a draw.
    ===================================================================== */
 export const OOPS = {inacc: "an inaccuracy", mist: "a mistake", blun: "a blunder"};
-export const STILL_WIN_CP = 150;   // over +1.5 after your move: still winning
-export const LOST_CP = -100;       // under −1.0 after your move: lost
+export const WIN_CP = 50;      // above +0.5: a win (v6.13; +1.5 before)
+export const LOST_CP = -100;   // below −1.0: lost
 
 // Ply reached by your most recent move (0 if you haven't moved yet)
 export function myLastPly(){
@@ -75,36 +77,54 @@ export function myLastPly(){
   return 0;
 }
 
-/* What the box should say for your latest move, or null if it shouldn't show
-   (good move, still analysing, Black hasn't replied yet, or closed with Play on) */
-export function oops(){
-  if (G.timeUp) return null;   // No takeback offer once time is up
-  const k = myLastPly(), L = G.fens.length - 1;
-  if (!k || G.slipOff === k) return null;
-  const r = rateAt(k);
-  if (!r || !OOPS[r.cls]) return null;
-  if (k === L && !over() && !(G.held && G.held.k === k)) return null;   // Black still deciding its reply (v6.11)
-  const a = anAt(L);
-  if (!a) return null;                              // reply still being analysed
-  const me = G.fens[k - 1].split(" ")[1];           // the side that made the move
-  const sc = G.fens[L].split(" ")[1] === me ? a.s : -a.s;
-  return {what: OOPS[r.cls],
-          line: sc > STILL_WIN_CP ? "You are still in a winning position"
-              : sc < LOST_CP ? "Your game is now lost" : "Your game is a likely draw"};
+// The result of an analysed position for the side to move: 2 win, 1 draw, 0 loss
+function resultOf(a){
+  if (a.tb) return a.tb === "win" ? 2 : a.tb === "loss" ? 0 : 1;
+  return a.s > WIN_CP ? 2 : a.s < LOST_CP ? 0 : 1;
+}
+// True if the move that reached ply k made the mover's result worse (both positions analysed)
+export function resultWorse(k){
+  const a = anAt(k - 1), b = anAt(k);
+  if (!a || !b) return false;
+  return 2 - resultOf(b) < resultOf(a);   // after the move it's the other side to move
 }
 
-// Hold back the result screen while the box is up (until Play on is tapped)
+/* Which box shows for your latest move ({kind: "oops" | "better"}), or null: only while Black's
+   reply is held for that move (js/moves.js holds it only for a slip, and for "better" only with
+   Show best on), and not once closed with Play on */
+export function oops(){
+  if (G.timeUp) return null;
+  const k = myLastPly();
+  if (!k || G.slipOff === k || !G.held || G.held.k !== k) return null;
+  const r = rateAt(k);
+  if (!r || !OOPS[r.cls]) return null;
+  return {kind: resultWorse(k) ? "oops" : "better", k};
+}
+
+// Hold back the result screen while a box is up
 export function holdEnd(){ return !G.forceEnd && !!oops(); }
+
+// The best move in the position before ply k ({from, to}), for the green arrow
+export function bestBefore(k){
+  const a = anAt(k - 1);
+  if (!a || !a.best || !G.fens[k - 1]) return null;
+  const m = uciMove(new Chess(G.fens[k - 1]), a.best);
+  return m ? {from: m.from, to: m.to} : null;
+}
 
 export function updateSlip(){
   const box = $("#slip");
   if (!box || !G.chess) return;
-  const o = G.watch ? null : oops();   // Never while watching the solution
+  const o = G.watch || G.confirming ? null : oops();   // never while watching the solution, or while Home asks
   box.hidden = !o;
   G.paused = !!o;   // the clock stands still while the box shows (see tick)
+  box.dataset.kind = o ? o.kind : "";
   if (!o) return;
-  $("#slip-h").textContent = "Oops… that’s " + o.what;
-  $("#slip-s").textContent = o.line;
+  const better = o.kind === "better";
+  $("#slip-h").textContent = better ? "There was better…" : "Oops… game paused";
+  $("#slip-s").textContent = "Take a moment to review";
+  $("#slip-b").hidden = better;
+  $("#slip-on").hidden = !better;
   const tb = G.undos > 0;
   $("#slip-l").textContent = tb ? "Takeback (" + G.undos + " left)" : "Restart";
   $("#slip-i1").style.display = tb ? "" : "none";

@@ -7,7 +7,7 @@ import { NAMES, PIMG } from "./pieces.js";
 import { G, legal } from "./state.js";
 import { tick } from "./clock.js";
 import { preTargets } from "./moves.js";
-import { anAt, lossText, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
+import { anAt, bestBefore, oops, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
 import { moveRow, showEnd } from "./results.js";
 import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
@@ -47,10 +47,9 @@ export function render(){
       if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
       // v6.12: Black's last move in pale yellow; your last move in its rating's colour (yellow until the
       // rating arrives, then paintMine() recolours it), kept after Black replies, until your next move.
-      // Hidden while your best move is shown; where the two moves share a square, Black's shows
+      // Where the two moves share a square, Black's shows
       if (theirs && (theirs.from === sq || theirs.to === sq)) cls.push("lastb");
-      else if (mine && !G.best && (mine.from === sq || mine.to === sq)) cls.push("last", "mine", ...(mine.r ? ["r-" + mine.r.cls] : []));
-      if (G.best && (G.best.from === sq || G.best.to === sq)) cls.push("last"); // White's best move, shown instead of the move played
+      else if (mine && (mine.from === sq || mine.to === sq)) cls.push("last", "mine", ...(mine.r ? ["r-" + mine.r.cls] : []));
       if (G.sel === sq) cls.push("sel");
       if (preOn && (G.preSel === sq || (G.pre && (G.pre.from === sq || G.pre.to === sq)))) cls.push(G.pre ? "pre" : "presel");   // premove
       if (kingSq === sq) cls.push("chk");
@@ -64,7 +63,7 @@ export function render(){
         + `</button>`;
     }
   }
-  $("#board").innerHTML = html + heldArrow();
+  $("#board").innerHTML = html + slipArrow();
 
   updateStatus();
 
@@ -104,16 +103,22 @@ export function paintMine(){
   });
 }
 
-// v6.11: Black's held reply (js/moves.js) as an arrow over the board while the Oops box shows,
-// drawn like the tip boards' arrows (js/tipfmt.js) in the accent colour (v6.12: no pale edge under it)
-function heldArrow(){
-  const h = G.held;
-  if (!h) return "";
+// v6.11: an arrow over the board while a box shows (js/analysis.js), drawn like the tip boards' arrows
+// (js/tipfmt.js), plain (v6.12). v6.13: the Oops box shows Black's held reply in orange; "There was
+// better…" shows your best move in green (Black's reply isn't drawn)
+const AR_ORANGE = "#E08A00", AR_GREEN = "#2F7D4F";   // js/tipfmt.js COLOURS
+function slipArrow(){
+  const o = G.watch ? null : oops();
+  if (!o) return "";
+  const mv = o.kind === "oops" ? G.held : bestBefore(o.k);
+  return mv ? arrowSvg(mv.from, mv.to, o.kind === "oops" ? AR_ORANGE : AR_GREEN, o.kind) : "";
+}
+function arrowSvg(from, to, col, id){
   const xy = sq => [sq.charCodeAt(0) - 97 + .5, 8 - +sq[1] + .5];
-  const [ax, ay] = xy(h.from), [bx, by] = xy(h.to), len = Math.hypot(bx - ax, by - ay);
+  const [ax, ay] = xy(from), [bx, by] = xy(to), len = Math.hypot(bx - ax, by - ay);
   const ex = bx - (bx - ax) / len * .32, ey = by - (by - ay) / len * .32;   // the head ends inside the square
-  return `<svg class="held-ar" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="held-mk" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>`
-    + `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="var(--accent)" stroke-width=".17" stroke-linecap="round" opacity=".9" marker-end="url(#held-mk)"/></svg>`;
+  return `<svg class="held-ar" data-kind="${id}" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="held-mk-${id}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="${col}"/></marker></defs>`
+    + `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="${col}" stroke-width=".17" stroke-linecap="round" opacity=".9" marker-end="url(#held-mk-${id})"/></svg>`;
 }
 
 // Move-rating squares under the status line (updated as each move's rating arrives)
@@ -126,9 +131,8 @@ export function updateRow(){
   el.setAttribute("aria-label", "Move ratings: " + n["🟩"] + " good, " + n["🟨"] + " inaccurate, " + n["🟥"] + " mistakes or blunders");
 }
 
-/* Status line: "Your move", "Thinking…", the result, and – while White's best
-   move is shown – the rating of White's move, e.g.
-   "Blunder, best move was Nf5. Your move". Also redrawn when analysis arrives. */
+/* Status line: "Your move", "Thinking…", the result, or what a box's arrow shows; from v6.12 with the
+   try first ("Try 2: Your move"). "Show White's best move" and its wording went in v6.13. */
 export function updateStatus(){
   const c = G.chess;
   let s;
@@ -138,25 +142,13 @@ export function updateStatus(){
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = "Your move" + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
-  else if (G.held) s = "Black’s reply is shown with an arrow";   // v6.11: held while the Oops box shows
+  else if (G.held) { const o = oops(); if (o) s = o.kind === "better" ? "Your best move is shown with a green arrow" : "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
   // While watching the solution, say so; at the end, show the result
   if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
   if (G.pre) s += " Premove set.";
   // v6.12: "Try 4: Your move" – the try this game is (tries already made + 1), from the 2nd try (when the
   // Restart badge used to show); worked out before the first move, then kept for the game
   if (!c.history().length && !G.endShown) G.tryNo = readAttempts() + 1;
-  // While White's best move is shown, say what it was (or that you found it)
-  if (G.best && !c.game_over()) {
-    let b;
-    if (G.best.same) b = "You played the best move.";
-    else {
-      const r = rateAt(G.best.k);   // rating of White's move, once both positions are analysed
-      if (!r) b = "Best move was " + G.best.san + ".";
-      else if (r.cls === "best") b = r.text + ". The engine’s pick was " + G.best.san + ".";
-      else b = r.text + " (" + lossText(G.best.k) + "), best move was " + G.best.san + ".";
-    }
-    s = b + " " + s;
-  }
   $("#status").textContent = (G.tryNo > 1 ? "Try " + G.tryNo + ": " : "") + s;
 }
 
@@ -264,7 +256,7 @@ export function plusRating(a){
   const res = gameResult();
   // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
-  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - (G.bestUsed ? 10 : 0)
+  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed
           - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar
           - (tipOpenedToday() ? 5 : 0)   // v6.2: the tip was opened at this position today
           - (G.solPen ? SOLUTION_COST : 0);   // v6.11: today's solution was watched before this game

@@ -32,14 +32,23 @@ $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); 
 // endgames or My games. A game left with at least one move played (and no result yet) counts
 // as a try, and the board goes back to the position's starting point. Leaving "Watch
 // solution" stops it and resets the board (not a try).
+// v6.13: part-way through a game (a move played, no result yet) Home asks first, as Restart used to:
+// "Leave this game?" (it counts as a try). Before the first move, while watching a solution, or once
+// the game is over it goes straight back
 $("#home").addEventListener("click", () => {
-  if (G.watch) loadFen(G.fen0 || TODAY.fen);
-  else if (G.chess && G.chess.history().length && !G.endShown) {
-    saveTry(true); recordAttempt();
-    loadFen(G.fen0 || TODAY.fen);
+  if (G.watch) { loadFen(G.fen0 || TODAY.fen); goBack(); return; }
+  if (G.chess && G.chess.history().length && !G.endShown && !over()) {
+    $("#slip").hidden = true;
+    G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
+    return;
   }
-  goBack();
+  leaveGame();
 });
+function leaveGame(){
+  closeRestart();
+  if (G.chess && G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); loadFen(G.fen0 || TODAY.fen); }
+  goBack();
+}
 // The same button on the result screen: close it and go back
 $("#end-home").addEventListener("click", goBack);
 let leaving = false;
@@ -130,7 +139,7 @@ export function restartGame(){
 }
 export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
 // v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
-$("#rsc-y").addEventListener("click", restartGame);
+$("#rsc-y").addEventListener("click", leaveGame);   // v6.13: the box asks before Home ("Leave"); Restart's from v1.54 to v6.11
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 
 // Board colours: switch straight away and remember the choice in this browser
@@ -167,14 +176,15 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
-// Show White's best move: Off by default, remembered in this browser ("pe-best" = "on")
+// Show best (v6.13, in place of Show White's best move): Yes by default; "No" remembered in this browser
+// as "pe-showbest" = "no" (a new key, so an old "pe-best" doesn't carry over). No turns the
+// "There was better…" box off (from your next move); the Oops box shows either way
 (function(){
-  const sel = $("#bestmv");
-  sel.value = "off";
-  try { if (localStorage.getItem("pe-best") === "on") sel.value = "on"; } catch (e) {}
+  const sel = $("#showbest");
+  sel.value = "yes";
+  try { localStorage.removeItem("pe-best"); if (localStorage.getItem("pe-showbest") === "no") sel.value = "no"; } catch (e) {}
   sel.addEventListener("change", () => {
-    try { if (sel.value === "on") localStorage.setItem("pe-best", "on"); else localStorage.removeItem("pe-best"); } catch (e) {}
-    if (sel.value === "off" && G.best) { G.best = null; render(); }   // clear a highlight that is showing
+    try { if (sel.value === "no") localStorage.setItem("pe-showbest", "no"); else localStorage.removeItem("pe-showbest"); } catch (e) {}
   });
 })();
 

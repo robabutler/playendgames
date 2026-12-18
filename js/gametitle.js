@@ -51,6 +51,15 @@ export function showTitle(){
   const el = $("#gt .ht"), ic = $("#gt .gi");
   if (!el) return;
   const {title, kind} = gameInfo();
+  // v6.13: under the board, above the status line, who set up today's position or where it came from
+  // (the start screen's line). Only today's position carries these, so other positions show none
+  const sb = $("#setby");
+  if (sb) {
+    const today = TODAY.saved && key(G.fen0) === key(TODAY.fen);
+    const by = today ? (TODAY.source || (TODAY.setBy ? "Today’s endgame set up by " + TODAY.setBy : "")) : "";
+    if (sb.textContent !== by) sb.textContent = by;
+    sb.hidden = !by;
+  }
   const shown = thisYear(title);
   if (el.textContent !== shown) { el.textContent = shown; $("#gt").title = title; }
   if (ic && ic.dataset.kind !== kind) {
