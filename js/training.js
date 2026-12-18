@@ -8,7 +8,8 @@
    - The Recommended tile in My endgames (signed in): my_recommended() in the database says which
      training position is due today (the practice schedule and its rules are private). Playing it
      moves its due day on, so when you come back to My endgames the next one is on the tile. When
-     nothing is due, there is no tile. Signed out, the tile is always the Ladder mate (LADDER), the
+     nothing is due, there is no tile (from v6.16 the tile stays, finished, with the course line; from
+     v6.16 Recommended picks from the player's course, js/courses.js). Signed out, the tile is always the Ladder mate (LADDER), the
      first training position.
    - Training positions are always played at master strength (2200), whatever Settings says:
      strength() is used everywhere the opponent's strength is read.
@@ -28,7 +29,8 @@ export { LADDER, isTrainingId, isTraining, strength, playingFromTile, fromTile, 
 
 /* ---------- the Recommended tile ---------- */
 let rec = null, recLoaded = false, asking = null;
-export const recNow = () => rec;   // the training position due (v5.12: its title on the game screen, js/gametitle.js)
+export const recNow = () => rec;
+export const recDone = () => signedIn() && recLoaded && !rec;   // v6.16: nothing more today (the tile stays, finished)   // the training position due (v5.12: its title on the game screen, js/gametitle.js)
 // What the tile shows: {id, fen, title, level, stage, line}, or null for no tile
 export function recommendedTile(stageOf){
   if (!signedIn()) return Object.assign({line: "A good place to start"}, LADDER);
