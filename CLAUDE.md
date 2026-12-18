@@ -59,7 +59,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off), solution watched (10 off, v6.11).
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone()), the tip card.
 - js/courses.js – v6.16: courses for players: the tile's course line, My course #course, Change course #courses,
-  the result screen's course card (my_courses, my_course_positions, set_my_course in the database).
+  the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play.
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
@@ -69,6 +69,6 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – title and #setby.
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
-- js/reports.js + js/rpnav.js – My games. js/testmode.js – admin's Play. js/origin.js – back button target.
+- js/reports.js + js/rpnav.js – My games (v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused). js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - supabase/migrations/ – every database change, by date and version.
