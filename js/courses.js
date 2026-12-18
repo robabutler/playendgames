@@ -27,6 +27,7 @@ import { stageOf } from "./favourites.js";
 import { progressRing, levelName } from "./level.js";
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
+import { PIMG } from "./pieces.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 // In the bar's order, darkest first; i is the stage index of js/favourites.js stageOf (0 New … 4 Mastered)
@@ -127,14 +128,28 @@ function drawCourse(c, list){
       const s = stageOf(r), open = openRow === r.id;
       return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${progressRing(s)}<span class="crs-tt">${esc(r.title || r.id)}</span>`
         + `<span class="crs-g">${r.tries ? r.tries : "–"}</span><span class="crs-w">${r.tries ? Math.round(100 * (r.wins || 0) / r.tries) + "%" : "–"}</span>`
-        + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}: more information">${PLUS}</button></div>`
-        + (open ? `<div class="crs-det"><span>${esc(["New, not played yet", "Started, played once", "Learning, played more than once", "Winning, won at least once in three or more games", "Mastered"][s])}${r.theme ? " · " + esc(r.theme) : ""}</span>`
-          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}">Play</button></div>` : "")
+        + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}${open ? ": hide the board" : ": show the board"}">${open ? MINUS : PLUS}</button></div>`
+        // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
+        + (open ? `<div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
+          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` : "")
         + `</div>`;
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
 }
 const PLUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
+const MINUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>`;   // v6.18: while open
+// v6.18: a position's board, as My endgames tiles draw theirs (light and dark squares, the piece images)
+function boardHtml(fen, title){
+  let h = "", sq = 0;
+  for (const ch of String(fen).split(" ")[0].replace(/\//g, "")) {
+    const n = /\d/.test(ch) ? +ch : 1;
+    for (let i = 0; i < n; i++, sq++) {
+      const img = /\d/.test(ch) ? "" : `<img src="${PIMG[(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase()]}" alt="">`;
+      h += `<i class="${(Math.floor(sq / 8) + sq) % 2 ? "d" : "l"}">${img}</i>`;
+    }
+  }
+  return `<span class="crs-bd" role="img" aria-label="The position: ${esc(title)}">${h}</span>`;
+}
 
 /* ---------- Change course ---------- */
 let busy = false;

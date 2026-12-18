@@ -1509,37 +1509,30 @@ def reports_page(browser, url):
         record(hidden_list and kept and "MASTER|3|1|33%" in [t.upper() for t in table] and "BEGINNER|0|0|–" in [t.upper() for t in table]
                and table[-1] == "Total|3|1|33%",
                name + ": My level shows played, won and % won by level, and is remembered (v4.35)", f"{table}, list hidden {hidden_list}, kept {kept}")
-        # v5.14: the + on a level with games opens its endgames (Played, Won, % won), whose + opens the
-        # games at that endgame in My games' format; each back arrow goes back a step
+        # v6.18: the + on a level with games opens its endgames in place (played, won, % won and a +); the +
+        # on an endgame opens its games underneath (result, how, time, +score, ›); a game opens its review and
+        # back comes back with the same rows open; the + shows − while open (v5.14–v5.15 went to new pages)
         plus = page.eval_on_selector_all("#lt-body tr", "els => els.map(e => !!e.querySelector('.go-c button'))")
-        page.click("#lt-body tr.lt-go .go-c button"); page.wait_for_timeout(900)
-        ends = page.eval_on_selector_all("#dr-body tbody tr", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(0, 3).join('|'))")
-        # v5.15: no Won column; games played is a grey number with no heading, and the note says so
-        dr_cols = page.eval_on_selector_all("#dr-body thead th", "els => els.map(e => e.querySelector('.sr-only') ? '' : e.innerText.trim().toUpperCase())")
-        dr_total = page.eval_on_selector_all("#dr-body tfoot td", "els => els.map(e => e.innerText.trim()).slice(0, 3).join('|')")
-        dr_grey = page.eval_on_selector("#dr-body tbody td.pl", "e => getComputedStyle(e).fontWeight < 600 && getComputedStyle(e).color !== getComputedStyle(e.nextElementSibling).color")
-        dr_note = page.inner_text("#dr-body .lt-note").startswith("The number is games played.")
-        record(dr_cols[:3] == ["ENDGAME", "", "% WON"] and dr_total == "Total|3|33%" and dr_grey and dr_note,
-               name + ": a level's endgames show games played (grey, no heading) and % won, no Won column (v5.15)",
-               f"cols {dr_cols}, total {dr_total}, grey {dr_grey}, note {dr_note}")
-        head = (page.inner_text("#dr-t").strip(), page.url.split("#", 1)[-1])
+        page.click("#lt-body tr.lt-go .go-c button"); page.wait_for_timeout(300)
+        ends = page.eval_on_selector_all("#lt-body tr.lt-end", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(1, 4).join('|'))")
+        lv_open = page.get_attribute("#lt-body tr[data-lv] .go-c button", "aria-expanded")
         page.screenshot(path=str(OUT / "my-level-endgames-phone.png"))
-        page.click("#dr-body tbody tr.lt-go"); page.wait_for_timeout(900)
-        nrows = page.locator("#dr-list .row").count()
-        counts = page.eval_on_selector_all("#dr-body .sum .n", "els => els.map(e => e.textContent)")
+        page.click("#lt-body tr.lt-end .go-c button"); page.wait_for_timeout(300)
+        nrows = page.locator("#lt-body .gl").count()
+        first = page.inner_text("#lt-body .gl .nm") if nrows else ""
+        chev = page.locator("#lt-body .gl .chev").count() == nrows
         page.screenshot(path=str(OUT / "my-level-games-phone.png"))
-        page.click("#dr-list .row"); page.wait_for_timeout(900)
-        to_game = page.is_visible("#game-v") and not page.is_visible("#drill-v")
+        still_list = page.is_visible("#list-v") and not page.is_visible("#drill-v")
+        page.click("#lt-body .gl"); page.wait_for_timeout(900)
+        to_game = page.is_visible("#game-v")
         page.click("#g-back"); page.wait_for_timeout(900)
-        back1 = page.is_visible("#drill-v") and page.locator("#dr-list .row").count() == nrows
-        page.click("#dr-back"); page.wait_for_timeout(900)
-        back2 = page.is_visible("#drill-v") and page.locator("#dr-body tbody tr").count() == len(ends)
-        page.click("#dr-back"); page.wait_for_timeout(900)
-        back3 = page.is_visible("#list-v") and page.is_visible("#level-r")
-        record(plus == [False, False, True, False] and len(ends) == 1 and ends[0].endswith("|3|33%") and head[0] == "Master" and head[1] == "lv=master"
-               and nrows == 3 and counts == ["1", "1", "1"] and to_game and back1 and back2 and back3,
-               name + ": My level's + opens a level's endgames, then an endgame's games, then a game; back arrows step back (v5.14)",
-               f"+ {plus}, ends {ends}, head {head}, rows {nrows}, counts {counts}, game {to_game}, back {back1} {back2} {back3}")
+        back = page.is_visible("#level-r") and page.locator("#lt-body .gl").count() == nrows
+        page.click("#lt-body tr[data-lv] .go-c button"); page.wait_for_timeout(300)
+        closed = page.locator("#lt-body tr.lt-end").count() == 0 and page.locator("#lt-body .gl").count() == 0
+        record(plus == [False, False, True, False] and ends == ["3|1|33%"] and lv_open == "true" and nrows == 3 and " · " in first and chev
+               and still_list and to_game and back and closed,
+               name + ": My level opens a level's endgames and an endgame's games in place; a game opens its review and back keeps them open (v6.18)",
+               f"+ {plus}, ends {ends}, open {lv_open}, games {nrows} {first!r}, chev {chev}, in place {still_list}, game {to_game}, back {back}, closed {closed}")
         page.select_option("#rp-rep", "games")
         # v6.9: Home turns back to the start screen on the same page, past every step in My games
         turns()
@@ -2218,7 +2211,10 @@ def v616_checks(browser, base):
                and "2 mastered of 14" in first[3],
                name + ": My course: the course, its progress, the first 12 positions, then Show all", f"{first[:3]} all {n_all}")
         page.click('#course [data-row="T1000000"]'); page.wait_for_timeout(100)
-        det = page.inner_text("#course .crs-r.open .crs-det") if page.locator("#course .crs-r.open").count() else ""
+        det = page.inner_text("#course .crs-r.open .crs-det").strip() if page.locator("#course .crs-r.open").count() else ""
+        board = page.locator("#course .crs-r.open .crs-bd i").count()   # v6.18: the board and Play, no text
+        minus = page.get_attribute("#course .crs-r.open .crs-more", "aria-expanded") == "true" and "hide" in page.get_attribute("#course .crs-r.open .crs-more", "aria-label")
+        page.screenshot(path=str(OUT / "v6.18-course-row.png"))
         page.click("#crs-chg"); page.wait_for_selector("#courses.show .crs-card", timeout=5000)
         cards = page.locator("#courses .crs-card").count(); doing = page.inner_text("#courses .crs-card.on .cc-n")
         page.screenshot(path=str(OUT / "v6.16-change-course.png"))
@@ -2226,10 +2222,10 @@ def v616_checks(browser, base):
         now = page.inner_text("#courses .crs-card.on .cc-n")
         page.click("#crss-done"); page.wait_for_timeout(800)
         after = page.inner_text("#crs-name")
-        record("Mastered" in det and "Play" in det and cards == 2 and doing == "King and pawn beginner" and st["picked"] == ["rook-endings"]
+        record(det == "Play" and board == 64 and minus and cards == 2 and doing == "King and pawn beginner" and st["picked"] == ["rook-endings"]
                and now == "Rook endings" and after == "Rook endings",
-               name + ": + shows the stage and Play; Change course saves the new course and My course follows it",
-               f"det {det!r}, cards {cards}, {doing} → {now}, picked {st['picked']}, after {after}")
+               name + ": + shows the board and Play (v6.18); Change course saves the new course and My course follows it",
+               f"det {det!r}, board {board}, minus {minus}, cards {cards}, {doing} → {now}, picked {st['picked']}, after {after}")
         page.click('#course [data-row="T2000001"]'); page.wait_for_timeout(100)
         page.click("#course .crs-play"); page.wait_for_timeout(1500)
         played = not page.is_visible("#course") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == rows[5]["fen"]
