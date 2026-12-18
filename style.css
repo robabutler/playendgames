@@ -227,7 +227,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* Status line under the panel ("Your move", "Thinking…", hints) */
 /* Move-rating squares under the status line: 🟩 🟨 🟥, wrapping onto a new line when long */
 #mrow{width:calc(var(--sq)*8);min-height:1.4em;font-size:1.05rem;line-height:1.4;letter-spacing:1px;word-break:break-all}
-#status{width:calc(var(--sq)*8);text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
+#setby{margin-bottom:-8px;width:calc(var(--sq)*8);font-size:13px;line-height:16px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* v6.13: "Today’s endgame set up by Rob" above the status line */
+#setby[hidden]{display:none}
+#hint{position:relative;display:inline-flex;align-items:center;gap:4px;height:22px;margin:0 0 0 2px;padding:0 9px;border:0;border-radius:11px;background:var(--accent);color:var(--onaccent);font:600 12px/1 Inter,system-ui,sans-serif;vertical-align:1px;cursor:pointer}   /* v6.14: the Hint pill after "Your move" */
+#hint::after{content:"";position:absolute;inset:-11px -8px}   /* a bigger tap area than the pill (44px tall) */
+#hint.on{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent);cursor:default}   /* while its arrow shows */
+#status{width:calc(var(--sq)*8);line-height:22px;text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
 
 /* "Oh no…" box: covers the info panel at the top, same size, when your move turns
    a winning position into a draw or a loss. Takeback button (Restart once none are left). */
@@ -239,6 +244,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #slip .sl-s,#rsc .sl-s{margin:-2px 0 2px;text-wrap:balance;font:500 1rem/1.3 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
 #slip .sl-row,#rsc .sl-row{display:flex;gap:8px;width:100%;justify-content:center}
 #slip .st-btn,#rsc .st-btn{width:auto;flex:1 1 0;max-width:200px;height:42px;margin:0;padding:0 12px;font-size:.95rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+#slip .st-btn[hidden]{display:none}   /* v6.13: one button at a time (Takeback/Restart, or Play on) */
 #endbox #slip,#endbox #rsc{display:none}   /* never on the result screen */
 @keyframes slipin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#slip{animation:none}}
@@ -248,7 +254,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
    An 8 x 8 grid of buttons, one per square. Pieces are SVG images.
    ===================================================================== */
 .bw{display:flex;flex-direction:column;gap:8px}
-#board{display:grid;grid-template-columns:repeat(8,var(--sq));grid-template-rows:repeat(8,var(--sq));border-radius:3px;overflow:hidden;touch-action:manipulation}
+#board{position:relative;display:grid;grid-template-columns:repeat(8,var(--sq));grid-template-rows:repeat(8,var(--sq));border-radius:3px;overflow:hidden;touch-action:manipulation}
+#board .held-ar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}   /* v6.11: Black's held reply as an arrow while the Oops box shows */
 
 /* A square */
 .sq{position:relative;width:var(--sq);height:var(--sq);border:0;margin:0;padding:0;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center;color:inherit}
@@ -259,6 +266,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .sq.last::before,.sq.lastb::before,.sq.sel::before,.sq.chk::before{content:"";position:absolute;inset:0}
 .sq.last::before{background:var(--last)}   /* White's last move, hint, or White's best move */
 .sq.lastb::before{background:var(--lastb)} /* Black's last move */
+/* v6.12: your last move in its rating's colour (the same as My games' game review, reports.css), kept after Black replies */
+.sq.last.r-best::before{background:rgba(23,138,106,.55)}.sq.last.r-exc::before{background:rgba(58,154,58,.55)}.sq.last.r-good::before{background:rgba(91,124,153,.6)}
+.sq.last.r-inacc::before{background:rgba(166,124,0,.5)}.sq.last.r-mist::before{background:rgba(200,98,26,.55)}.sq.last.r-blun::before{background:rgba(192,58,54,.55)}
 .sq.sel::before{background:var(--sel)}     /* selected piece */
 .sq.pre::before,.sq.presel::before{content:"";position:absolute;inset:0;background:var(--pre)}   /* premove (set, or piece picked for one) */
 .sq.chk::before{background:radial-gradient(circle,var(--check),transparent 75%)}  /* king in check */
@@ -291,7 +301,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .topbar .gt .gi{flex:none;display:grid;width:26px;height:26px;color:var(--ink)}   /* v5.13: daily, training or your own, in the title's colour */
 .topbar .gt .gi:empty{display:none}
 .topbar .gt .gi svg{width:26px;height:26px}
-.topbar .tb-r .fav{display:none}   /* v5.12: the heart only on the result screen (it moves there) */
 .topbar .gear{border-color:var(--accent);color:var(--accent)}
 .topbar .tb-r{display:flex;gap:8px}   /* favourite heart and Home together on the right (v3.6) */
 .gear.fav[hidden]{display:none}   /* no heart for positions without a code */
@@ -304,7 +313,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .pk .nm .fh{color:var(--accent);margin-right:4px}   /* heart before a favourite's name in Choose endgame */
 .gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}   /* v5.12: every corner button with the blue outline, as the game screen's */
 .gear:disabled{opacity:.4;cursor:default}
-#rs{position:relative}
 /* small blue badge: tries so far, on the Restart button */
 .ub{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 11px/17px Inter,system-ui,sans-serif;text-align:center;pointer-events:none}
 
@@ -343,11 +351,8 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* The big streak sentence is gone; a small streak line sits under the position instead */
 #start .st-meta{margin-top:34px;line-height:1.5}
 #st-date{font-weight:600}
-#st-by{color:var(--muted)}   /* "Set up by Rob", under the position's description (v3.8) */
 /* The start-screen description is hidden on screen but kept for search engines and screen readers */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-#st-no{color:var(--muted)}
-#st-rating{font-weight:600}   /* v6.7: the player rating, under the greeting */
 /* Level badge (v4.3): result screen (#end-lvl); also the start screen in v4.3 only */
 .lvl{display:inline-block;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
   padding:6px 11px 5px;border-radius:999px;margin:0 0 8px}
@@ -422,7 +427,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #st-week .now{color:var(--ink)}
 #st-week .now i{outline:2px solid var(--ink);outline-offset:2px}
 #st-week .wk-cap{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
-#start .st-about{margin-top:18px;font-size:.9rem}   /* "About" link under the description */
+#start .st-about{margin-top:58px;font-size:.9rem}   /* "About" link under the description; v6.14: 40px further down */
 h1.logo{margin-top:0}                                 /* h1 keeps the logo's size and spacing */
 #start .st-desc{max-width:320px;margin:26px auto 0;font-size:.85rem;line-height:1.45;color:var(--muted)}   /* plain description */
 
@@ -746,18 +751,15 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #streak .stk-c[hidden]{display:none}
 /* v6.10: three cards of the same size (the tallest sets them all), like the design canvas's option D */
-#streak .stk-cards{display:grid;grid-auto-rows:1fr;gap:12px;width:100%}
-#streak .stk-c{box-sizing:border-box;min-height:188px;padding:14px 12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-#streak .stk-a,#streak .stk-b,#streak .stk-badge p{margin:0;font:400 1.375rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}   /* the three cards' words alike (v6.10) */
-#streak .stk-a{margin-bottom:4px}
-#streak .stk-b{margin-top:6px}
-#streak .stk-n{margin:0;font:800 min(7rem,26vw)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em;color:var(--accent)}   /* v6.10: smaller, so "1,313" fits a phone's card */
-#streak .stk-rd{margin:6px 0 0;min-height:1.2em;font:600 1rem/1.2 Inter,system-ui,sans-serif;color:var(--green)}   /* "+8 increase today" */
-#streak .stk-rd.down{color:var(--muted)}
+#streak .stk-cards{display:grid;grid-auto-rows:168px;gap:16px;padding:16px 0;width:100%}   /* v6.11: every card the same fixed size, an even gap above and below each */
+#streak .stk-c{box-sizing:border-box;height:168px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#streak .stk-a{margin:0;font:400 1.375rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}   /* the three cards' words alike (v6.10) */
+#streak .stk-a{margin-bottom:8px}
+#streak .stk-n{margin:0;font:800 min(6rem,22vw)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em;color:var(--accent)}   /* v6.10: smaller, so "1,313" fits a phone's card */
 #streak.rbump .stk-rn{animation:stk-bump .7s ease-in-out .5s both}   /* the rating grows for a moment as it counts to the new one */
 #streak .stk-badge{gap:6px}
 #streak #stk-svg{display:block;width:140px;height:140px}
-#streak .stk-tap{margin:22px 0 0;font:400 .85rem/1 Inter,system-ui,sans-serif;color:var(--muted)}
+#streak .stk-tap{margin:6px 0 0;font:400 .85rem/1 Inter,system-ui,sans-serif;color:var(--muted)}
 /* The streak number grows for a moment; the new segment round the ring fills in; a new badge pops in */
 #streak.bump .stk-streak .stk-n{animation:stk-bump .7s ease-in-out .5s both}
 #streak .seg-new{stroke-dasharray:1;stroke-dashoffset:1;animation:stk-seg .6s ease-out .9s forwards}

@@ -42,6 +42,21 @@ export function markTipOpened(id = codeNow()){
 }
 export function tipOpenedToday(id = codeNow()){ return !!id && readTips().ids.includes(id); }
 
+/* ---------- watching today's solution (v6.11) ---------- */
+// Watching the solution of today's daily position costs 10 +score in every later try at it that day
+// (the game just played keeps its +score: G.solPen is fixed when each game starts, js/state.js).
+// Kept in this browser for the day ("pe-sol-seen": {day, ids}); signed in, also on the account
+// (results.solution_watched, set by mark_solution_watched and record_try, read back by syncTries)
+export const SOLUTION_COST = 10;
+const SOLS = "pe-sol-seen";
+function readSols(){ try { const t = JSON.parse(localStorage.getItem(SOLS) || "null"); if (t && t.day === localDay() && Array.isArray(t.ids)) return t; } catch (e) {} return {day: localDay(), ids: []}; }
+export function markSolutionWatched(id = codeNow()){
+  if (!id || PE_TEST) return;   // nothing saved from admin's Play
+  const t = readSols();
+  if (!t.ids.includes(id)) { t.ids.push(id); try { localStorage.setItem(SOLS, JSON.stringify(t)); } catch (e) {} }
+}
+export function solutionWatchedToday(id = codeNow()){ return !!id && readSols().ids.includes(id); }
+
 // The Show tip button: only before the first move, and only when the position has a tip.
 // From v5.10 tapping it opens the tip in a card near the bottom of the screen (js/training.js);
 // the button stays until the first move, so the tip can be opened again

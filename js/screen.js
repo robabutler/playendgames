@@ -4,18 +4,18 @@
 
 import { $ } from "./dom.js";
 import { NAMES, PIMG } from "./pieces.js";
-import { G, legal } from "./state.js";
+import { G, legal, over } from "./state.js";
 import { tick } from "./clock.js";
 import { preTargets } from "./moves.js";
-import { anAt, lossText, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
+import { anAt, bestBefore, oops, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
 import { moveRow, showEnd } from "./results.js";
 import { TODAY } from "./positions.js";
-import { readAttempts, readDayBest, writeDayBest } from "./storage.js";
+import { readAttempts, readDayBest, readWins, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
 import { showTitle } from "./gametitle.js";   // v5.12
-import { strength, updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
+import { strength, updateTip, tipOpenedToday, SOLUTION_COST } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -37,6 +37,7 @@ export function render(){
   // Build the 64 squares, top-left (a8) first
   const preOn = !c.game_over() && c.turn() !== G.human;   // premove shading only while the engine is to move
   const targets = G.sel ? legal(G.sel) : (preOn && G.preSel) ? preTargets(G.preSel) : [];
+  const {mine, theirs} = lastMoves();
   let html = "";
   for (let ri = 0; ri < 8; ri++) {
     for (let fi = 0; fi < 8; fi++) {
@@ -44,8 +45,11 @@ export function render(){
       const sq = files[file] + rank, p = c.get(sq);
       const cls = ["sq", (file + rank) % 2 === 1 ? "d" : "l"];             // light or dark square
       if (p) cls.push(p.color, "t" + p.type);                                // piece colour and type
-      if (G.last && !(G.best && c.turn() === "b") && (G.last[0] === sq || G.last[1] === sq)) cls.push(c.turn() === "w" ? "lastb" : "last");   // Black's move in pale yellow, White's in yellow   // White's own move is hidden while its best move is shown
-      if (G.best && (G.best.from === sq || G.best.to === sq)) cls.push("last"); // White's best move, shown instead of the move played
+      // v6.12: Black's last move in pale yellow; your last move in its rating's colour (yellow until the
+      // rating arrives, then paintMine() recolours it), kept after Black replies, until your next move.
+      // Where the two moves share a square, Black's shows
+      if (theirs && (theirs.from === sq || theirs.to === sq)) cls.push("lastb");
+      else if (mine && (mine.from === sq || mine.to === sq)) cls.push("last", "mine", ...(mine.r ? ["r-" + mine.r.cls] : []));
       if (G.sel === sq) cls.push("sel");
       if (preOn && (G.preSel === sq || (G.pre && (G.pre.from === sq || G.pre.to === sq)))) cls.push(G.pre ? "pre" : "presel");   // premove
       if (kingSq === sq) cls.push("chk");
@@ -59,7 +63,7 @@ export function render(){
         + `</button>`;
     }
   }
-  $("#board").innerHTML = html;
+  $("#board").innerHTML = html + slipArrow();
 
   updateStatus();
 
@@ -77,6 +81,49 @@ export function render(){
   updateSlip();
 }
 
+// v6.12: the last move on each side ({from, to}; yours also with k, its ply, and r, its rating once
+// known): Black's only when it is the latest move, yours until your next move
+function lastMoves(){
+  const h = G.chess.history({verbose: true});
+  let mine = null, theirs = null;
+  for (let i = h.length - 1; i >= 0 && !mine; i--) {
+    if (h[i].color === G.human) mine = {from: h[i].from, to: h[i].to, k: i + 1, r: rateAt(i + 1)};
+    else if (i === h.length - 1) theirs = {from: h[i].from, to: h[i].to};
+  }
+  return {mine, theirs};
+}
+// v6.12: recolour your last move's squares when its rating arrives (js/analysis.js onAnalysis)
+export function paintMine(){
+  const sqs = document.querySelectorAll("#board .sq.mine");
+  if (!sqs.length) return;
+  const {mine} = lastMoves(), cls = mine && mine.r ? "r-" + mine.r.cls : "";
+  sqs.forEach(b => {
+    [...b.classList].filter(x => x.startsWith("r-") && x !== cls).forEach(x => b.classList.remove(x));
+    if (cls) b.classList.add(cls);
+  });
+}
+
+// v6.11: an arrow over the board while a box shows (js/analysis.js), drawn like the tip boards' arrows
+// (js/tipfmt.js), plain (v6.12). v6.13: the Oops box shows Black's held reply in orange; "There was
+// better…" shows your best move in green (Black's reply isn't drawn)
+const AR_ORANGE = "#E08A00", AR_GREEN = "#2F7D4F";   // js/tipfmt.js COLOURS
+function slipArrow(){
+  const o = G.watch ? null : oops();
+  if (!o) {   // v6.14: a hint's arrow, green as "There was better…"
+    const m = hintOn() ? bestBefore(G.fens.length) : null;
+    return m ? arrowSvg(m.from, m.to, AR_GREEN, "hint") : "";
+  }
+  const mv = o.kind === "oops" ? G.held : bestBefore(o.k);
+  return mv ? arrowSvg(mv.from, mv.to, o.kind === "oops" ? AR_ORANGE : AR_GREEN, o.kind) : "";
+}
+function arrowSvg(from, to, col, id){
+  const xy = sq => [sq.charCodeAt(0) - 97 + .5, 8 - +sq[1] + .5];
+  const [ax, ay] = xy(from), [bx, by] = xy(to), len = Math.hypot(bx - ax, by - ay);
+  const ex = bx - (bx - ax) / len * .32, ey = by - (by - ay) / len * .32;   // the head ends inside the square
+  return `<svg class="held-ar" data-kind="${id}" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="held-mk-${id}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="${col}"/></marker></defs>`
+    + `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="${col}" stroke-width=".17" stroke-linecap="round" opacity=".9" marker-end="url(#held-mk-${id})"/></svg>`;
+}
+
 // Move-rating squares under the status line (updated as each move's rating arrives)
 export function updateRow(){
   const r = moveRow(), el = $("#mrow");
@@ -87,9 +134,8 @@ export function updateRow(){
   el.setAttribute("aria-label", "Move ratings: " + n["🟩"] + " good, " + n["🟨"] + " inaccurate, " + n["🟥"] + " mistakes or blunders");
 }
 
-/* Status line: "Your move", "Thinking…", the result, and – while White's best
-   move is shown – the rating of White's move, e.g.
-   "Blunder, best move was Nf5. Your move". Also redrawn when analysis arrives. */
+/* Status line: "Your move", "Thinking…", the result, or what a box's arrow shows; from v6.12 with the
+   try first ("Try 2: Your move"). "Show White's best move" and its wording went in v6.13. */
 export function updateStatus(){
   const c = G.chess;
   let s;
@@ -99,22 +145,47 @@ export function updateStatus(){
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = "Your move" + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
+  else if (G.held) { const o = oops(); if (o) s = o.kind === "better" ? "Your best move is shown with a green arrow" : "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
   // While watching the solution, say so; at the end, show the result
   if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
   if (G.pre) s += " Premove set.";
-  // While White's best move is shown, say what it was (or that you found it)
-  if (G.best && !c.game_over()) {
-    let b;
-    if (G.best.same) b = "You played the best move.";
-    else {
-      const r = rateAt(G.best.k);   // rating of White's move, once both positions are analysed
-      if (!r) b = "Best move was " + G.best.san + ".";
-      else if (r.cls === "best") b = r.text + ". The engine’s pick was " + G.best.san + ".";
-      else b = r.text + " (" + lossText(G.best.k) + "), best move was " + G.best.san + ".";
-    }
-    s = b + " " + s;
+  // v6.12: "Try 4: Your move" – the try this game is (tries already made + 1), from the 2nd try (when the
+  // Restart badge used to show); worked out before the first move, then kept for the game
+  if (!c.history().length && !G.endShown) { G.tryNo = readAttempts() + 1; G.wonToday = readWins(); }
+  // v6.14: on every game: "First try today: Your move", "Try 4: Your move" or "Try 4 (won 1): Your move"
+  const pre = !G.tryNo ? "" : G.tryNo === 1 ? "First try today: " : "Try " + G.tryNo + (G.wonToday ? " (won " + G.wonToday + ")" : "") + ": ";
+  const st = $("#status");
+  st.textContent = pre + s;
+  // v6.14: the Hint pill after "Your move", on your turn only
+  const on = hintOn();
+  if (on || (hintFree() && G.hints > 0)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = "hint"; b.className = "hint" + (on ? " on" : "");
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`
+      + "Hint (" + G.hints + " left)";
+    b.setAttribute("aria-label", on ? "Hint shown: your best move is the green arrow (" + G.hints + " left)" : "Hint: show your best move as an arrow, 5 off the +score (" + G.hints + " left)");
+    st.append(" ", b);
   }
-  $("#status").textContent = s;
+}
+// v6.14: a hint can be asked for on your turn, with nothing else on show
+export function hintFree(){
+  const c = G.chess;
+  return !!c && !over() && c.turn() === G.human && !G.busy && !G.held && !G.watch && !G.confirming && !G.timeUp && !G.endShown;
+}
+// A hint is showing for the position on the board (until you move or take back)
+export function hintOn(){ return G.hintAt !== null && G.hintAt === G.fens.length && hintFree(); }
+// Tapped: 5 off the +score, the best move as a green arrow (now, or once the analysis is in)
+export function useHint(){
+  if (hintOn() || !hintFree() || !(G.hints > 0)) return;
+  G.hints--; G.hintsUsed = (G.hintsUsed || 0) + 1; G.hintAt = G.fens.length;
+  render();
+}
+// Redraw just the arrow when the analysis arrives (js/analysis.js)
+export function refreshArrow(){
+  const bd = $("#board"); if (!bd) return;
+  const old = bd.querySelector(".held-ar"), html = slipArrow();
+  if (old) old.remove();
+  if (html) bd.insertAdjacentHTML("beforeend", html);
 }
 
 // "Moves" stat: number of moves White has made (0 before the first move). From v4.21, on the result
@@ -221,9 +292,10 @@ export function plusRating(a){
   const res = gameResult();
   // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
-  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - (G.bestUsed ? 10 : 0)
+  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - 5 * (G.hintsUsed || 0)   // v6.14: 5 off for each hint
           - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar
-          - (tipOpenedToday() ? 5 : 0);   // v6.2: the tip was opened at this position today
+          - (tipOpenedToday() ? 5 : 0)   // v6.2: the tip was opened at this position today
+          - (G.solPen ? SOLUTION_COST : 0);   // v6.11: today's solution was watched before this game
   return Math.min(100, Math.max(0, p));
 }
 export function updatePlus(a){
@@ -291,11 +363,6 @@ export function updateEval(){
   $("#evn").textContent = txt;
 }
 
-// Restart button badge: tries so far today at the position being played (from v3.14; before
-// that, today's position whatever was being played)
-export function updateUndo(){
-  // Restart badge: completed tries, shown from 1
-  const tries = readAttempts();
-  $("#rsn").textContent = tries; $("#rsn").hidden = tries < 1;
-  $("#rs").setAttribute("aria-label", "Restart this position" + (tries ? " (" + tries + (tries === 1 ? " try" : " tries") + " so far)" : ""));
-}
+// The Restart button and its tries badge (v3.14–v6.11) are gone from v6.12: the try is on the status
+// line ("Try 4: Your move", updateStatus()), and Home starts a position again. Kept so callers still work
+export function updateUndo(){}

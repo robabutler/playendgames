@@ -7,6 +7,7 @@ import { render } from "./screen.js";
 import { clockLimit } from "./clock.js";
 import { engineMove } from "./moves.js";
 import { readAttempts } from "./storage.js";
+import { solutionWatchedToday } from "./train-core.js";   // v6.11
 
 /* =====================================================================
    1. SHARED STATE AND HELPERS
@@ -27,7 +28,9 @@ import { readAttempts } from "./storage.js";
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
    fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
-   watch   – true while "Watch a solution" is playing (the engine plays both sides) */
+   watch   – true while "Watch a solution" is playing (the engine plays both sides)
+   held    – Black's reply held back while the Oops box shows its arrow (v6.11, js/moves.js)
+   solPen  – today's solution was watched before this game started: −10 +score (v6.11) */
 export const G = {chess:null, sel:null, human:"w", busy:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
@@ -100,17 +103,19 @@ export function loadFen(raw){
 
   // Reset the game state
   const p = f.split(" ");
-  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.best = null; G.pre = null; G.preSel = null;
+  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.pre = null; G.preSel = null;
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3;
+  G.hints = 3; G.hintsUsed = 0; G.hintAt = null;   // v6.14: 3 hints a game, 5 off the +score each; hintAt: the ply the hint is for
   G.ver = (G.ver || 0) + 1;
   G.watch = false;   // Any reload ends "Watch solution"
   G.timeUp = false;  // A fresh game has a full clock
   G.limit = clockLimit();   // This game's time limit (0 = No clock), fixed for the whole game
   G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
-  G.bestUsed = false;   // set once "Show White's best move" is on for one of your moves (−10 on +score)
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try today at this position this game is (+score uses it)
+  G.solPen = solutionWatchedToday();   // v6.11: today's solution was watched before this game: −10 +score (fixed for the game)
+  G.held = null;   // v6.11: Black's reply held back while the Oops box shows (js/moves.js)
   G.log = []; G.tbN = 0;   // the game record, taken-back moves included (js/gamelog.js, v4.16)
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again
   G.st = p[1]; G.sn = parseInt(p[5], 10) || 1;

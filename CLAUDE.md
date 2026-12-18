@@ -1,0 +1,71 @@
+# playendgames+ – guide for Claude
+
+A map of the code and the release routine, so a build doesn't start with searching. Keep it short and
+up to date: add a line when a file's job changes. Not published on the site (.assetsignore).
+
+## Working with Rob
+- Tweaks arrive one at a time and go on a numbered project doc "playendgames – vX.Y list". "Build it"
+  builds the whole list as one version; "merge it" merges into uat; "make it live" merges uat into main.
+- After each build, write the project doc "playendgames vX.Y changes.txt" (same style as earlier ones).
+- Database changes are applied only with Rob's go-ahead: UAT project playendgames-uat
+  (abcuuwnytjmciszicwhh) first, live playendgames-live (xsxnqamuvterdsabmdyt) only when making it live.
+- Design: Inter only, logo D, blue accent (var(--accent)). British English in the app's wording.
+- Save tokens: few, large steps. Read only the files below that the change needs; batch edits; run
+  only the relevant checks for small changes (GitHub runs the full suite on the PR); don't poll the
+  Cloudflare deploy after merging; screenshot only for real layout changes.
+
+## Branches and release
+- Branches: `uat` (uat.playendgames.com) and `main` (playendgames.com), both deployed by Cloudflare
+  Workers Builds. Build on a branch `uat-vX.Y`, PR into `uat`; "make it live" = PR `uat` into `main`.
+- Clone: `git clone --depth 1 -b uat https://github.com/robabutler/playendgames`.
+- PRs: GitHub GraphQL isn't available, so use `gh api repos/robabutler/playendgames/pulls -f ...` and
+  `gh api -X PUT .../pulls/N/merge -f merge_method=merge`. Add the label `expected-visual-change`
+  when players will see a difference (else the screen comparison fails).
+- "Workers Builds" checks on PR branches always fail (only uat and main deploy): ignore them; the
+  `checks` run must pass.
+- Version bump: every `?v=X.Y"` and `APP_VERSION = "X.Y"` in index.html and admin.html
+  (`sed -i 's/?v=6\.13"/?v=6.14"/g; s/"6\.13" + (UAT/"6.14" + (UAT/' index.html admin.html`).
+- Database changes: a new file supabase/migrations/YYYYMMDD_vX.Y_name.sql. Only add things, so the
+  version on live keeps working; the app falls back when a new parameter or column isn't there yet
+  (see the drop list in js/cloud.js send()). record_try is changed by editing its definition with
+  replace() (see the v6.2 and v6.11 migrations).
+
+## Checks
+- `python3 tests/check.py --site .` (Playwright, about 5 minutes, 170+ checks; output in tests/output/).
+  Helpers: `app(page, expr)`, `record()`/`check()`, `mate_in_one(page)`; `window.PE` exposes G, TODAY,
+  Engine, shareText, gamePgn, plusRating, solutionCost for the checks.
+
+## Files
+- index.html – every screen's markup (game, result #end, streak #streak, start, Settings, My endgames,
+  Set up a position #edit, About, How to play, My games #reports); version numbers at the bottom.
+- style.css – all styles (streak screen ~#streak, result screen #end, board #board). reports.css: My games.
+- admin.html + js/adminpage.js – the admin page (list, position page, calendar, tips, play stats).
+- js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
+- js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
+- js/moves.js – your moves, premoves, takeback undo(), Black's reply engineMove() (held after a slip
+  from v6.11: G.held, playHeld()), showBestOn() (the Show best setting, v6.13).
+- js/analysis.js – analysis, move ratings (rateAt, rateLoss), resultWorse(), and the two boxes (oops():
+  "oops" when the result got worse, "better" otherwise; updateSlip()).
+- js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
+  line ("First try today: …" / "Try N (won n): …" and the Hint pill: useHint(), hintOn()), readouts,
+  plusRating() (+score).
+- js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating(),
+  Watch a solution, the share text.
+- js/controls.js – buttons and screens (Oops box buttons, Home and its "Leave this game?" box #rsc, Settings,
+  My endgames, editor, sharing).
+- js/cloud.js – saving tries (saveTry → record_try), syncTries, streak/daily wins/rating from the
+  account, solutionWatched() (v6.11).
+- js/train-core.js – strength, tips (tipOpenedToday, 5 off), solution watched (10 off, v6.11).
+- js/training.js – training positions, the Recommended tile, the tip card.
+- js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
+- js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
+- js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
+  tablebase from 7 pieces, enginePlay().
+- js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
+- js/favourites.js – hearts, My endgames tiles, archive. js/records.js – Best / Fastest on the result.
+- js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
+- js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – title and #setby.
+- js/tipfmt.js – richer tips (boards, arrows, squares). js/edtip.js – Tip box on Set up a position.
+- js/reports.js + js/rpnav.js – My games. js/testmode.js – admin's Play. js/origin.js – back button target.
+- js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
+- supabase/migrations/ – every database change, by date and version.

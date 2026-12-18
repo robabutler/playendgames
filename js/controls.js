@@ -2,18 +2,18 @@
    Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { longDay, progressRing, tileBadge } from "./level.js";
+import { progressRing, tileBadge } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
-import { render } from "./screen.js";
-import { click, undo } from "./moves.js";
+import { render, useHint } from "./screen.js";
+import { click, undo, playHeld } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
-import { dayKey, readAttempts, readStreak, recordAttempt } from "./storage.js";
+import { dayKey, readStreak, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
@@ -32,14 +32,23 @@ $("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); 
 // endgames or My games. A game left with at least one move played (and no result yet) counts
 // as a try, and the board goes back to the position's starting point. Leaving "Watch
 // solution" stops it and resets the board (not a try).
+// v6.13: part-way through a game (a move played, no result yet) Home asks first, as Restart used to:
+// "Leave this game?" (it counts as a try). Before the first move, while watching a solution, or once
+// the game is over it goes straight back
 $("#home").addEventListener("click", () => {
-  if (G.watch) loadFen(G.fen0 || TODAY.fen);
-  else if (G.chess && G.chess.history().length && !G.endShown) {
-    saveTry(true); recordAttempt();
-    loadFen(G.fen0 || TODAY.fen);
+  if (G.watch) { loadFen(G.fen0 || TODAY.fen); goBack(); return; }
+  if (G.chess && G.chess.history().length && !G.endShown && !over()) {
+    $("#slip").hidden = true;
+    G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
+    return;
   }
-  goBack();
+  leaveGame();
 });
+function leaveGame(){
+  closeRestart();
+  if (G.chess && G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); loadFen(G.fen0 || TODAY.fen); }
+  goBack();
+}
 // The same button on the result screen: close it and go back
 $("#end-home").addEventListener("click", goBack);
 let leaving = false;
@@ -71,12 +80,12 @@ addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].for
 
 // Start screen: "Monday 7 December · Tried 3 times" (today's day and tries at today's position;
 // "Position D1 · …" before v4.3)
+// v6.14: the start screen is simpler: the greeting only (the rating line, "set up by" and the day and
+// tries lines went; the rating is on the streak screen, the rest on the game screen)
 export function startMeta(){
   greeting();
-  ratingLine();
-  const n = readAttempts(TODAY.fen);   // tries today at today's position
-  $("#st-no").textContent = longDay(TODAY.day) + " · " + (n === 0 ? "Not tried yet" : n === 1 ? "Tried once" : "Tried " + n + " times");
 }
+export function ratingLine(){}   // v6.14: no rating line on the start screen (kept so callers still work)
 // Greeting line (v4.4): "Hey Rob, you’re on a 4 day streak", just "Hey Rob" with no streak, or
 // "You’re on a 4 day streak" when not signed in. The streak only counts from 2 days and while
 // still alive (played today or yesterday). The name comes from js/account.js (data-name).
@@ -96,15 +105,7 @@ export function greeting(){
   el.hidden = !el.textContent;
 }
 document.addEventListener("pe-name", greeting);
-/* Player rating (v6.7), signed in only: "Rating 640? · Level 1.1". The level is (rating − 300) ÷ 300,
-   to one decimal; "?" after the rating until 20 rated games (provisional). From js/cloud.js (G.rating). */
-export function ratingLine(){
-  const el = $("#st-rating"), x = signedIn() ? G.rating : null;
-  if (!x) { el.hidden = true; el.textContent = ""; return; }
-  const lv = Math.max(0, (x.r - 300) / 300);
-  el.textContent = "Rating " + x.r + (x.n < 20 ? "?" : "") + " · Level " + (Math.round(lv * 10) / 10).toFixed(1);
-  el.hidden = false;
-}   // the name arrives or changes (js/account.js)
+   // the name arrives or changes (js/account.js)
 // "Oh no…" box button: take the move back even if the engine is still replying
 // (its late reply is ignored), or start again when no takebacks are left (counts as a try, like Resign)
 $("#slip-b").addEventListener("click", () => {
@@ -112,10 +113,14 @@ $("#slip-b").addEventListener("click", () => {
   if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }   // a held-back result still counts as a try
   loadFen(G.fen0 || TODAY.fen);
 });
-// "Play on": close the box and carry on from here (if the game is already over, show the result)
+// "Play on": close the box and carry on from here (if the game is already over, show the result).
+// v6.11: Black then plays the reply it was holding (its arrow goes)
+// v6.14: the Hint pill on the status line (js/screen.js useHint)
+$("#status").addEventListener("click", e => { if (e.target.closest("#hint")) useHint(); });
 $("#slip-on").addEventListener("click", () => {
   G.slipOff = myLastPly();
   updateSlip();
+  if (G.held) { playHeld(); return; }
   if (over() && !G.endShown) showEnd(G.chess);
 });
 
@@ -127,12 +132,8 @@ export function restartGame(){
   loadFen(G.fen0 || TODAY.fen);
 }
 export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
-$("#rs").addEventListener("click", () => {
-  if (!G.chess.history().length || G.watch) { restartGame(); return; }   // nothing played yet, or watching the solution: just start again
-  $("#slip").hidden = true;
-  G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
-});
-$("#rsc-y").addEventListener("click", restartGame);
+// v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
+$("#rsc-y").addEventListener("click", leaveGame);   // v6.13: the box asks before Home ("Leave"); Restart's from v1.54 to v6.11
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 
 // Board colours: switch straight away and remember the choice in this browser
@@ -169,14 +170,15 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
-// Show White's best move: Off by default, remembered in this browser ("pe-best" = "on")
+// Show best (v6.13, in place of Show White's best move): Yes by default; "No" remembered in this browser
+// as "pe-showbest" = "no" (a new key, so an old "pe-best" doesn't carry over). No turns the
+// "There was better…" box off (from your next move); the Oops box shows either way
 (function(){
-  const sel = $("#bestmv");
-  sel.value = "off";
-  try { if (localStorage.getItem("pe-best") === "on") sel.value = "on"; } catch (e) {}
+  const sel = $("#showbest");
+  sel.value = "yes";
+  try { localStorage.removeItem("pe-best"); if (localStorage.getItem("pe-showbest") === "no") sel.value = "no"; } catch (e) {}
   sel.addEventListener("change", () => {
-    try { if (sel.value === "on") localStorage.setItem("pe-best", "on"); else localStorage.removeItem("pe-best"); } catch (e) {}
-    if (sel.value === "off" && G.best) { G.best = null; render(); }   // clear a highlight that is showing
+    try { if (sel.value === "no") localStorage.setItem("pe-showbest", "no"); else localStorage.removeItem("pe-showbest"); } catch (e) {}
   });
 })();
 
