@@ -918,7 +918,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cc-doing{font:600 11px/1 Inter,system-ui,sans-serif;padding:5px 9px;border-radius:99px;background:var(--accent);color:var(--onaccent)}
 .cc-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
 .cc-sub .lvl{font-size:10px}
-.cc-dev{font:600 10px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:99px;border:1.5px solid var(--line)}
 .cc-d{font-size:.88rem;line-height:1.45;color:var(--ink);opacity:.85}
 .cc-key{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.75rem;color:var(--ink)}
 .cc-key>span{display:inline-flex;align-items:center;gap:4px}

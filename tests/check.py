@@ -497,8 +497,10 @@ def position_card(browser, url):
                "my endgames: progress rings; sorted by difficulty, not rated yet last (v4.14)", str(rings))
         stages = page.evaluate("""async () => { const m = await import('./js/favourites.js');
             return [null, {tries: 1, wins: 0, wins_in_row: 0}, {tries: 3, wins: 0, wins_in_row: 0},
-                    {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3}].map(m.stageOf); }""")
-        record(stages == [0, 1, 2, 3, 3, 4], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6)", str(stages))
+                    {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3},
+                    {tries: 1, wins: 1, wins_in_row: 1}, {tries: 2, wins: 2, wins_in_row: 2}, {tries: 3, wins: 1, wins_in_row: 0}].map(m.stageOf); }""")
+        # v6.17: a first-try win is Started, 2 games Learning (won or not), Winning needs 3 games and a win
+        record(stages == [0, 1, 2, 3, 3, 4, 1, 2, 3], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6; rules from v6.17)", str(stages))
         page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
         # v5.15 (board 14): the heart top right of each favourite's tile, the kind before the title (a
         # person for positions set up by a player), and the progress ring with "Played 6 · won 67%"

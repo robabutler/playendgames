@@ -57,8 +57,8 @@ export function tileBadge(level, made){
 /* Progress ring for a tile in My endgames (v4.6), top right: fills a quarter at each stage,
    New (empty) · Started (¼) · Learning (½) · Winning (¾) · Mastered (solid with a tick).
    stage is 0–4 (js/favourites.js stageOf); nothing when it isn't known. Returns the ring's HTML. */
-const RING_SAYS = ["New, not played yet", "Started, played once, not won yet", "Learning, not won yet",
-                   "Winning, won but not every time", "Mastered"];
+const RING_SAYS = ["New, not played yet", "Started, played once", "Learning, played more than once",
+                   "Winning, won at least once in three or more games", "Mastered"];   // v6.17: the new stage rules
 export function progressRing(stage){
   if (!(stage >= 0 && stage <= 4)) return "";
   const lab = `role="img" aria-label="${RING_SAYS[stage]}"`;
