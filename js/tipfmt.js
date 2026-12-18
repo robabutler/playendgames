@@ -80,11 +80,12 @@ function parse(text, fen){
 let uid = 0;   // marker ids must be unique on the page (the admin preview and the tip card can both be there)
 function boardSvg(b){
   const n = ++uid;
+  const news = document.documentElement.dataset.board === "news";   // v6.15: Newspaper board style
   let sq = "", pc = "", r = 0;
   for (const row of b.board.split("/")) {
     let f = 0;
     for (const ch of row) {
-      const cell = ff => `<rect x="${ff}" y="${r}" width="1" height="1" data-sq="${"abcdefgh"[ff] + (8 - r)}" style="fill:var(--${(ff + r) % 2 ? "dark" : "light"})"/>`;
+      const cell = ff => `<rect x="${ff}" y="${r}" width="1" height="1" data-sq="${"abcdefgh"[ff] + (8 - r)}" style="fill:${(ff + r) % 2 ? (news ? `url(#tfh${n})` : "var(--dark)") : "var(--light)"}"/>`;   // v6.15: Newspaper dark squares hatched
       if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) sq += cell(f); continue; }
       sq += cell(f);
       pc += `<image href="${PIMG[(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase()]}" x="${f}" y="${r}" width="1" height="1"/>`;
@@ -107,7 +108,8 @@ function boardSvg(b){
       arrows += `<line x1="${ax}" y1="${ay}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="${col}" stroke-width=".17" stroke-linecap="round" opacity=".9"${m.dotted ? ` stroke-dasharray=".02 .24"` : ""} marker-end="url(#tfm${n}${m.colour})"/>`;
     }
   }
-  const defs = [...used].map(c => `<marker id="tfm${n}${c}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="${COLOURS[c]}"/></marker>`).join("");
+  const hatch = news ? `<pattern id="tfh${n}" width=".11" height=".11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".11" height=".11" style="fill:var(--dark)"/><rect width=".028" height=".11" style="fill:var(--hatch)"/></pattern>` : "";
+  const defs = hatch + [...used].map(c => `<marker id="tfm${n}${c}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="${COLOURS[c]}"/></marker>`).join("");
   const key = b.marks.filter(m => m.key).map(m => {
     const col = COLOURS[m.colour];
     const sw = m.kind === "square"
@@ -118,8 +120,8 @@ function boardSvg(b){
   // Coordinates (v6.3), as on the game board: ranks top right of the h-file, files bottom left of rank 1
   let co = "";
   for (let i = 0; i < 8; i++) {
-    co += `<text x="7.95" y="${i + .25}" text-anchor="end" class="tf-co" style="fill:var(--${(7 + i) % 2 ? "light" : "dark"})">${8 - i}</text>`;
-    co += `<text x="${i + .05}" y="7.95" class="tf-co" style="fill:var(--${(i + 7) % 2 ? "light" : "dark"})">${"abcdefgh"[i]}</text>`;
+    co += `<text x="7.95" y="${i + .25}" text-anchor="end" class="tf-co" style="fill:var(--${news ? "hatch" : (7 + i) % 2 ? "light" : "dark"})">${8 - i}</text>`;
+    co += `<text x="${i + .05}" y="7.95" class="tf-co" style="fill:var(--${news ? "hatch" : (i + 7) % 2 ? "light" : "dark"})">${"abcdefgh"[i]}</text>`;
   }
   return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip">${defs ? `<defs>${defs}</defs>` : ""}${sq}${co}${areas}${pc}${arrows}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
 }

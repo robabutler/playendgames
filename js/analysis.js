@@ -122,7 +122,7 @@ export function updateSlip(){
   box.dataset.kind = o ? o.kind : "";
   if (!o) return;
   const better = o.kind === "better";
-  $("#slip-h").textContent = better ? "There was better…" : o.lost ? "Oops loss…" : "Oops draw…";   // v6.14
+  $("#slip-h").textContent = better ? "There was better…" : o.lost ? "Oops loss… game paused" : "Oops draw… game paused";   // v6.14; "game paused" back in v6.15
   $("#slip-s").textContent = "Take a moment to review";
   $("#slip-b").hidden = better;
   $("#slip-on").hidden = false;   // v6.14: Play on back in the Oops box, beside Takeback

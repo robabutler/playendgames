@@ -106,6 +106,16 @@
 :root[data-board="news"] .sq.d{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 4px)}
 :root[data-board="news"] .sq .co{color:var(--hatch)}
 :root[data-board="news"] #board{outline:2px solid var(--hatch);outline-offset:0}
+/* v6.15: the same hatching on every small board, which had been plain white (My endgames tiles and the position card,
+   Key moments, Set up a position, My games; the admin page's boards are in admin.html), and dark coordinates on all of them.
+   Lines 3px apart on the small boards so they stay lines rather than a grey blur */
+:root[data-board="news"] :is(.pk .mb i.d,.km-b .mb i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
+:root[data-board="news"] :is(#ed-board button.d,#reports .bd i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 4px)}
+:root[data-board="news"] :is(.pk .mb,.km-b .mb,#reports .bd){box-shadow:inset 0 0 0 1px var(--hatch)}
+:root[data-board="news"] #ed-board{outline:2px solid var(--hatch);outline-offset:0}
+:root[data-board="news"] .tf-b svg{outline:1.5px solid var(--hatch);outline-offset:-1px}
+:root[data-board="news"] #ed-board button .co{color:var(--hatch)}
+:root[data-board="news"] #reports .bd .c{color:var(--hatch)!important}   /* set inline from the square colours in js/reports.js */
 
 /* =====================================================================
    2. PAGE BASICS AND LAYOUT
@@ -427,6 +437,8 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #st-week .now{color:var(--ink)}
 #st-week .now i{outline:2px solid var(--ink);outline-offset:2px}
 #st-week .wk-cap{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+/* v6.15: under the greeting, the strip (or the title in its place) sits as far below it as the greeting sits below My endgames (.st-meta's 34px) */
+#st-hello:not([hidden]) ~ #st-week .wk,#st-hello:not([hidden]) ~ #st-date{margin-top:34px}
 #start .st-about{margin-top:58px;font-size:.9rem}   /* "About" link under the description; v6.14: 40px further down */
 h1.logo{margin-top:0}                                 /* h1 keeps the logo's size and spacing */
 #start .st-desc{max-width:320px;margin:26px auto 0;font-size:.85rem;line-height:1.45;color:var(--muted)}   /* plain description */
