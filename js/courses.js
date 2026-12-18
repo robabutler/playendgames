@@ -16,8 +16,8 @@
      Mastered, Winning, Learning, Started, New.
    - The result screen after a training game in your course: a course card (endCourseCard), with
      "[title] just mastered" when that game made it Mastered.
-   - Signed out: King and pawn beginner, every position New (progress is kept on the account); Change
-     course asks you to sign in. */
+   - Signed out: no course line on the Recommended tile (it's always Ladder mate signed out) and no
+     course card; courses and their progress are kept on the account. */
 
 import { $ } from "./dom.js";
 import { G } from "./state.js";
@@ -47,6 +47,8 @@ async function call(fn, body = {}){
 }
 // The courses and which is yours (when My endgames opens, and after a game)
 export function refreshCourses(then){
+  // Signed out: no course line (Recommended is always Ladder mate, and a course needs an account), so no call
+  if (!signedIn()) { data = null; if (then) then(); return Promise.resolve(); }
   return call("my_courses").then(d => { if (d && Array.isArray(d.courses)) data = d; })
     .catch(() => {})   // offline, or a database from before v6.16: no course line
     .then(() => { if (then) then(); });
