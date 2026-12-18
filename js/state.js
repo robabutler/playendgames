@@ -103,7 +103,7 @@ export function loadFen(raw){
 
   // Reset the game state
   const p = f.split(" ");
-  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.best = null; G.pre = null; G.preSel = null;
+  G.chess = c; G.sel = null; G.last = null; G.busy = false; G.pre = null; G.preSel = null;
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3;
   G.ver = (G.ver || 0) + 1;
@@ -111,7 +111,6 @@ export function loadFen(raw){
   G.timeUp = false;  // A fresh game has a full clock
   G.limit = clockLimit();   // This game's time limit (0 = No clock), fixed for the whole game
   G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
-  G.bestUsed = false;   // set once "Show White's best move" is on for one of your moves (−10 on +score)
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try today at this position this game is (+score uses it)
   G.solPen = solutionWatchedToday();   // v6.11: today's solution was watched before this game: −10 +score (fixed for the game)

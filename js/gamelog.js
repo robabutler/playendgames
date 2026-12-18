@@ -153,7 +153,6 @@ export function gamePgn(resigned, extra){
     ["Par", G.par ? String(G.par) : ""],   // v4.21
     ["MoveScore", x.moveScore == null ? "" : String(x.moveScore)],
     ["TimeUsed", String(sec)],
-    ["BestMoveShown", G.bestUsed ? "Yes" : "No"],
     ["TipOpened", tipOpenedToday() ? "Yes" : ""]   // v6.2: the tip was opened at this position today
   ].filter(([, v]) => v !== "");   // a figure that isn't known (e.g. no position code) is left out
   return hd.map(([k, v]) => "[" + k + " \"" + q(v) + "\"]").join("\n") + "\n\n" + wrap(tokens.join(" "));

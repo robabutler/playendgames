@@ -24,7 +24,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - "Workers Builds" checks on PR branches always fail (only uat and main deploy): ignore them; the
   `checks` run must pass.
 - Version bump: every `?v=X.Y"` and `APP_VERSION = "X.Y"` in index.html and admin.html
-  (`sed -i 's/?v=6\.11"/?v=6.12"/g; s/"6\.11" + (UAT/"6.12" + (UAT/' index.html admin.html`).
+  (`sed -i 's/?v=6\.12"/?v=6.13"/g; s/"6\.12" + (UAT/"6.13" + (UAT/' index.html admin.html`).
 - Database changes: a new file supabase/migrations/YYYYMMDD_vX.Y_name.sql. Only add things, so the
   version on live keeps working; the app falls back when a new parameter or column isn't there yet
   (see the drop list in js/cloud.js send()). record_try is changed by editing its definition with
@@ -43,12 +43,15 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
 - js/moves.js – your moves, premoves, takeback undo(), Black's reply engineMove() (held after a slip
-  from v6.11: G.held, playHeld()), White's best move.
-- js/analysis.js – analysis, move ratings (rateAt, rateLoss) and the Oops box (oops(), updateSlip()).
-- js/screen.js – render() (board, arrow for a held reply), status line, readouts, plusRating() (+score).
+  from v6.11: G.held, playHeld()), showBestOn() (the Show best setting, v6.13).
+- js/analysis.js – analysis, move ratings (rateAt, rateLoss), resultWorse(), and the two boxes (oops():
+  "oops" when the result got worse, "better" otherwise; updateSlip()).
+- js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
+  line ("Try N: …"), readouts, plusRating() (+score).
 - js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating(),
   Watch a solution, the share text.
-- js/controls.js – buttons and screens (Oops box buttons, Restart, Settings, My endgames, editor, sharing).
+- js/controls.js – buttons and screens (Oops box buttons, Home and its "Leave this game?" box #rsc, Settings,
+  My endgames, editor, sharing).
 - js/cloud.js – saving tries (saveTry → record_try), syncTries, streak/daily wins/rating from the
   account, solutionWatched() (v6.11).
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off), solution watched (10 off, v6.11).
@@ -60,7 +63,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
 - js/favourites.js – hearts, My endgames tiles, archive. js/records.js – Best / Fastest on the result.
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
-- js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – title.
+- js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – title and #setby.
 - js/tipfmt.js – richer tips (boards, arrows, squares). js/edtip.js – Tip box on Set up a position.
 - js/reports.js + js/rpnav.js – My games. js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).

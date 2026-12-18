@@ -238,10 +238,18 @@ def shoot_only(browser, url):
 # The back-rank mate in one, loaded through Set up a position (from v3.8 there are no built-in
 # boards in My endgames). Starts from My endgames being open.
 MATE_IN_ONE = "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"
-def mate_in_one(page):
+# v6.13: mate in one with a knight on b3: Ra5?? loses the rook (Nxa5), so the result drops from a win to
+# a loss (the Oops box); Ra2 in MATE_IN_ONE misses the mate but stays winning ("There was better…")
+MATE_IN_ONE_N = "6k1/5ppp/8/8/8/1n6/8/R3K3 w - - 0 1"
+def mate_in_one(page, fen=MATE_IN_ONE):
     page.click("#pick-edit"); page.wait_for_timeout(200)
-    page.fill("#ed-fen", MATE_IN_ONE); page.click("#ed-load"); page.wait_for_timeout(200)
+    page.fill("#ed-fen", fen); page.click("#ed-load"); page.wait_for_timeout(200)
     page.click("#ed-play"); page.wait_for_timeout(500)
+# v6.13: Home asks first part-way through a game ("Leave this game?"): leave
+def go_home(page):
+    page.click("#home"); page.wait_for_timeout(150)
+    if page.is_visible("#rsc"):
+        page.click("#rsc-y")
 
 def play_throughs(browser, url):
     page = open_page(browser, url, 1366, 900)
@@ -273,14 +281,19 @@ def play_throughs(browser, url):
               sorted(x[0] for x in mine) == ["f4", "g3"] and all(x[1] for x in mine), str(mine))
         check("no try on the status line on the 1st try (v6.12)", not page.inner_text("#status").startswith("Try "), page.inner_text("#status"))
         # v6.12: no Restart; Home part-way counts a try, and the next game's status line says "Try 2: Your move"
-        page.click("#home"); page.wait_for_timeout(1200)
+        page.click("#home"); page.wait_for_timeout(300)
+        asked = page.is_visible("#rsc") and page.inner_text("#rsc .sl-h") == "Leave this game?"
+        page.click("#rsc-n"); page.wait_for_timeout(300)
+        kept = not page.is_visible("#rsc") and page.inner_text("#wcn") == "1" and page.is_visible("#board")
+        check("v6.13: Home part-way asks first; Keep playing keeps the game", asked and kept, f"asked {asked}, kept {kept}")
+        go_home(page); page.wait_for_timeout(1200)
         page.click("#st-play"); page.wait_for_timeout(1200)
         check("Home part-way counts a try: Try 2 on the status line (v6.12)",
               page.inner_text("#wcn") == "0" and page.inner_text("#status").startswith("Try 2: Your move"), page.inner_text("#status"))
 
         # My endgames (Choose endgame before v3.8): Set up a position comes first, and there are
         # no built-in boards any more (signed out, so no favourites either)
-        page.click("#home"); page.wait_for_timeout(300)
+        go_home(page); page.wait_for_timeout(300)
         page.click("#st-alt"); page.wait_for_timeout(200)
         first = page.eval_on_selector("#pick-grid .pk", "el => el.id")
         n = page.eval_on_selector_all("#pick-grid .pk[data-fen]:not(.rec)", "els => els.length")
@@ -293,7 +306,7 @@ def play_throughs(browser, url):
         page.click("#st-play"); page.wait_for_timeout(500)   # back to the game screen for the next check
 
         # Today's endgame after another position
-        page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
+        go_home(page); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
         check("Today's endgame starts today's position", app(page, "G.chess.fen() === TODAY.fen"))
         check("v5.8: Today's endgame keeps the Home button", page.get_attribute("#home", "aria-label") == "Home", page.get_attribute("#home", "aria-label"))
 
@@ -305,7 +318,7 @@ def play_throughs(browser, url):
         result, tries = "", 0
         for tries in range(1, 4):
             if tries > 1:
-                page.click("#home"); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
+                go_home(page); page.wait_for_timeout(300); page.click("#st-play"); page.wait_for_timeout(500)
             mv("g3", "f4"); page.wait_for_timeout(50)
             mv("f3", "d4"); page.wait_for_timeout(50)
             if not app(page, "!!G.pre"):
@@ -325,7 +338,7 @@ def play_throughs(browser, url):
         check("a premove is set and played", result == "played", f"{result} (try {tries})")
 
         # Checkmate, result screen and share text
-        page.click("#home"); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
+        go_home(page); page.wait_for_timeout(300); page.click("#st-alt"); page.wait_for_timeout(200)
         mate_in_one(page)
         mv("a1", "a8"); page.wait_for_timeout(2500)
         check("checkmate shows the result screen",
@@ -348,33 +361,47 @@ def play_throughs(browser, url):
 
         # v5.8: the game was set up from My endgames, so the corner button goes back there
         label = page.get_attribute("#home", "aria-label")
-        page.click("#home"); page.wait_for_timeout(400)
+        go_home(page); page.wait_for_timeout(400)
         check("v5.8: a game started from My endgames goes back to My endgames", label == "Back to My endgames"
               and page.is_visible("#pick") and not page.is_visible("#pd"), f"label {label}, My endgames shown {page.is_visible('#pick')}")
 
-        # Oops box and takeback: miss the mate in one
-        mate_in_one(page)
-        mv("a1", "a2"); page.wait_for_timeout(4000)
-        shown = page.is_visible("#slip") and "blunder" in page.inner_text("#slip-h")
-        # v6.11: Black hasn't replied: its move is an arrow over the board
-        held = app(page, "G.chess.history().length") == 1 and page.is_visible("#board .held-ar")
+        # Oops box and takeback (v6.13: only when the result gets worse): Ra5?? loses the rook
+        mate_in_one(page, MATE_IN_ONE_N)
+        mv("a1", "a5"); page.wait_for_timeout(4000)
+        shown = page.is_visible("#slip") and page.inner_text("#slip-h") == "Oops… game paused" and page.inner_text("#slip-s") == "Take a moment to review"
+        buttons = [page.is_visible("#slip-b"), page.is_visible("#slip-on")]
+        # Black hasn't replied: its move is an orange arrow over the board
+        held = app(page, "G.chess.history().length") == 1 and page.is_visible('#board .held-ar[data-kind="oops"]')
         if shown:
             page.click("#slip-b"); page.wait_for_timeout(1500)
-        check("Oops box after a blunder, and its takeback", shown and page.inner_text("#wcn") == "0"
-              and page.get_attribute('[data-sq="a1"]', "aria-label") == "a1 white rook")
-        check("v6.11: Black's reply held as an arrow, and Takeback takes back only your move", held
+        check("v6.13: Oops box when the result gets worse: new wording, Takeback only (no Play on)", shown and buttons == [True, False], f"{shown} {buttons}")
+        check("Oops box takeback takes back only your move; Black's reply was held as an orange arrow", held
               and app(page, "G.chess.history().length") == 0 and app(page, "G.undos") == 2 and not page.is_visible("#board .held-ar"),
               f"held {held}, moves {app(page, 'G.chess.history().length')}, takebacks left {app(page, 'G.undos')}")
+        # "There was better…": Ra2 misses the mate but keeps the win
+        go_home(page); page.wait_for_timeout(400)
+        mate_in_one(page)
         mv("a1", "a2"); page.wait_for_timeout(4000)
-        again = page.is_visible("#slip") and page.is_visible("#board .held-ar")
-        if again:
-            page.click("#slip-on"); page.wait_for_timeout(1200)
-        check("v6.11: Play on: the arrow goes and Black plays its move", again and app(page, "G.chess.history().length") == 2
-              and not page.is_visible("#board .held-ar") and not page.is_visible("#slip"),
-              f"box {again}, moves {app(page, 'G.chess.history().length')}")
+        better = page.is_visible("#slip") and page.inner_text("#slip-h") == "There was better…"
+        green = page.is_visible('#board .held-ar[data-kind="better"]') and [page.is_visible("#slip-b"), page.is_visible("#slip-on")] == [False, True]
+        if better:
+            page.click("#slip-on"); page.wait_for_timeout(1500)
+        check("v6.13: There was better… with a green arrow and Play on; Play on lets Black reply", better and green
+              and app(page, "G.chess.history().length") == 2 and not page.is_visible("#slip") and not page.is_visible("#board .held-ar"),
+              f"box {better}, arrow and buttons {green}, moves {app(page, 'G.chess.history().length')}")
+        # Show best: No turns it off
+        go_home(page); page.wait_for_timeout(400)
+        page.evaluate("document.querySelector('#showbest').value = 'no'")
+        mate_in_one(page)
+        mv("a1", "a2"); page.wait_for_timeout(4000)
+        check("v6.13: Show best: No, no There was better… box (Black replies)", not page.is_visible("#slip") and app(page, "G.chess.history().length") == 2,
+              f"box {page.is_visible('#slip')}, moves {app(page, 'G.chess.history().length')}")
+        page.evaluate("document.querySelector('#showbest').value = 'yes'")
+        check("v6.13: Settings has Show best (Yes by default), not Show White's best move",
+              page.evaluate("!!document.querySelector('#showbest') && !document.querySelector('#bestmv')"))
 
         # Set up a position: a pasted Black-to-move FEN is switched to White, then played
-        page.click("#home"); page.wait_for_timeout(400)   # back to My endgames (v5.8)
+        go_home(page); page.wait_for_timeout(400)   # back to My endgames (v5.8)
         page.click("#pick-edit"); page.wait_for_timeout(200)
         page.fill("#ed-fen", "8/8/8/4k3/8/8/4P3/4K3 b - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
         msg = page.inner_text("#ed-msg")
@@ -573,7 +600,7 @@ def back_to_games(browser, url):
         if page.is_visible("#howto"): page.click("#howto-close"); page.wait_for_timeout(300)
         label = page.get_attribute("#home", "aria-label")
         clean = "from=" not in page.url and "fen=" not in page.url
-        page.click("#home"); page.wait_for_timeout(1500)
+        go_home(page); page.wait_for_timeout(1500)
         inpage = page.is_visible("#reports") and page.url.endswith("#my-games") and "reports.html" not in page.url
         record(label == "Back to My games" and clean and inpage,
                "back: a game from My games goes back to My games, on the same page (v5.8, v6.9)", f"label {label}, address cleaned {clean}, went to {page.url}, shown {inpage}")
@@ -612,7 +639,10 @@ def level_badges(browser, url):
         record(page.inner_text("#st-no").startswith(day_name + " "), "level: the start screen says the day",
                page.inner_text("#st-no"))
         page.screenshot(path=str(OUT / "level-start-phone.png"))
-        page.click("#st-play"); page.wait_for_timeout(500)
+        page.click("#st-play"); page.wait_for_timeout(1500)
+        sb = page.evaluate("""(() => { const b = document.querySelector('#setby'), st = document.querySelector('#status');
+            return [b.offsetParent !== null, b.textContent, b.getBoundingClientRect().bottom <= st.getBoundingClientRect().top + 1]; })()""")
+        record(sb == [True, "Today’s endgame set up by Rob", True], "game: who set up today's position, above the status line (v6.13)", str(sb))
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
         # v6.11: Watch a solution for today's endgame too (hidden v4.18–v6.10), saying what it costs;
         # once watched, the next try loses 10 +score and the game just played keeps its own
@@ -1520,7 +1550,7 @@ def reports_page(browser, url):
         # at that position (try 3 here), and its back arrow goes to the list; from v6.9 on the same page
         page.goto(base + "?fen=8/4r1k1/8/1K6/3P4/8/8/R7_w&from=games&g=D5412935." + day + ".2200.1"); page.wait_for_timeout(2500)
         if page.is_visible("#howto"): page.click("#howto-close"); page.wait_for_timeout(300)
-        page.click("#home"); page.wait_for_timeout(2500)
+        go_home(page); page.wait_for_timeout(2500)
         card = page.is_visible("#game-v") and page.url.endswith("#g=D5412935." + day + ".2200.3")
         page.click("#g-back"); page.wait_for_timeout(1000)
         listed = page.is_visible("#list-v") and page.url.endswith("#my-games")
@@ -1574,24 +1604,24 @@ def key_moments(browser, url):
     try:
         page.click("#howto-close")
         page.click("#st-alt"); page.wait_for_timeout(200)
-        mate_in_one(page)
-        mv("a1", "a2"); page.wait_for_timeout(4000)
+        mate_in_one(page, MATE_IN_ONE_N)   # v6.13: Ra5?? (the Oops box, so a takeback), then mate
+        mv("a1", "a5"); page.wait_for_timeout(4000)
         if page.is_visible("#slip"):
             page.click("#slip-b"); page.wait_for_timeout(1500)
         mv("a1", "a8"); page.wait_for_timeout(3000)
         log = app(page, "G.log.map(e => e.san + (e.taken ? '*' : ''))")
-        # v6.11: Black didn't reply to the slip (its move was held), so only Ra2 was taken back
-        record(len(log) == 2 and log[0] == "Ra2*" and log[1] == "Ra8#",
+        # v6.11: Black didn't reply to the slip (its move was held), so only Ra5 was taken back
+        record(len(log) == 2 and log[0] == "Ra5*" and log[1] == "Ra8#",
                "play: the game record keeps taken-back moves (v4.16)", str(log))
         pgn = page.evaluate("PE.gamePgn(false, {})")
-        record('[Result "1-0"]' in pgn and '[Termination "Checkmate"]' in pgn and "(1. Ra2" in pgn
-               and "Taken back" in pgn and pgn.rstrip().endswith("1-0") and '[FEN "' + MATE_IN_ONE + '"]' in pgn,
+        record('[Result "1-0"]' in pgn and '[Termination "Checkmate"]' in pgn and "(1. Ra5" in pgn
+               and "Taken back" in pgn and pgn.rstrip().endswith("1-0") and '[FEN "' + MATE_IN_ONE_N + '"]' in pgn,
                "play: the PGN has the side line and the outcome (v4.16)", " ".join(pgn.split())[-200:])
         if not page.evaluate("document.querySelector('#endbox .info').classList.contains('more')"):
             page.click("#more-tog")
         page.wait_for_timeout(1500)
         items = page.eval_on_selector_all("#km .km-i", "els => els.map(e => e.querySelector('.km-mv').textContent + '|' + (e.querySelector('.km-p') || {}).textContent)")
-        record(page.is_visible("#km") and len(items) == 2 and items[0].startswith("1. Ra2") and "Taken back" in items[0]
+        record(page.is_visible("#km") and len(items) == 2 and items[0].startswith("1. Ra5") and "Taken back" in items[0]
                and items[1].startswith("1. Ra8#") and page.inner_text("#km .km-i:last-child .km-ti") == "Checkmate",
                "play: Key moments in Show insights, the takeback first (v4.16)", str(items))
         # From v4.17 the boards are bigger (up to 280 px) with the words under them, not beside
