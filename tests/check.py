@@ -2233,7 +2233,8 @@ def v616_checks(browser, base):
         page.click('#course [data-row="T2000001"]'); page.wait_for_timeout(100)
         page.click("#course .crs-play"); page.wait_for_timeout(1500)
         played = not page.is_visible("#course") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == rows[5]["fen"]
-        record(played, name + ": Play on My course starts the position", "")
+        known = app(page, "G.idOf(G.fen0)") if played else None
+        record(played and known == "T2000001", name + ": Play on My course starts the position, known as its training code so the try is saved to it (v6.17.1)", f"code {known}")
         # the result screen's course card, after a game at a position in your course
         st["current"] = "kp-beginner"
         card = page.evaluate("""async () => {

@@ -25,7 +25,7 @@ import { rest, signedIn } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { stageOf } from "./favourites.js";
 import { progressRing, levelName } from "./level.js";
-import { isTrainingId } from "./train-core.js";
+import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -55,7 +55,15 @@ export function refreshCourses(then){
 }
 export const currentCourse = () => data ? data.courses.find(c => c.id === data.current) || null : null;
 async function loadRows(id){
-  try { const r = await call("my_course_positions", {p_course: id}); if (Array.isArray(r)) rows.set(id, r); } catch (e) {}
+  try {
+    const r = await call("my_course_positions", {p_course: id});
+    if (Array.isArray(r)) {
+      rows.set(id, r);
+      // v6.17.1: tell the app these pieces are these training positions, so a game played from My course
+      // (or the same pieces from anywhere) is saved against the course position, at master strength
+      for (const x of r) known.set(key(x.fen), x.id);
+    }
+  } catch (e) {}
   return rows.get(id) || [];
 }
 // stages as the bar counts them, from a course's rows: [mastered, winning, learning, started, new]
