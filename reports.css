@@ -136,3 +136,18 @@
 #reports .rp-top .tr{position:relative;display:flex;gap:8px}
 #reports .rp-top .favmsg{width:max-content;max-width:min(300px,80vw)}
 #reports [hidden]{display:none!important}
+/* v6.18: My level opens in place – an endgame under its level, its games under it (js/reports.js drawLevels) */
+#reports .lt tr.lt-end td{background:color-mix(in srgb,var(--bg) 60%,var(--panel));font-weight:500}
+#reports .lt tr.lt-end td.en{padding-left:22px;max-width:0;width:100%}
+#reports .lt tr.lt-end td.pl{color:var(--muted);padding-left:5px;padding-right:5px}
+#reports .lt tr.lt-end td.pc{font-weight:800;padding-left:5px}
+#reports .lt tr.lt-end td.en .enm span{white-space:normal;overflow:visible;line-height:1.25}   /* v6.18: the endgame title wraps */
+#reports .lt tr.lt-gm>td{padding:0;background:var(--panel)}
+#reports .gl-list{display:flex;flex-direction:column}
+#reports .row.gl{padding:8px 10px 8px 30px;gap:10px}
+#reports .row.gl .ic{width:28px;height:28px}
+#reports .row.gl .ic svg{width:20px;height:20px}
+#reports .row.gl .nm{font-size:.9rem}
+#reports .row.gl .pr{font-size:.95rem;min-width:36px}
+#reports .chev{flex:none;width:20px;height:20px}
+#reports .gl-all{height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}

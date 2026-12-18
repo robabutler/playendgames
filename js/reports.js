@@ -249,12 +249,49 @@ function fitPicker(){
 /* ---------- My level (v4.35) ---------- */
 // One row per level (always all four), then "Not rated" if any game has no level, then Total
 const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
-// v5.14: a level with games gets a blue + (the whole row taps), opening the endgames played at that level
+/* v6.18 (Rob, 18 December 2026, mock-up "My level: open in place"): the rows open where they are, in place
+   of the drill-down pages (v5.14–v5.15). The + on a level opens its endgames underneath (kind icon, title,
+   played, won, % won and a +); the + on an endgame opens its games underneath (result icon, how it ended,
+   time, +score and ›, which opens the game review; back comes here with the same rows open). The + shows −
+   while open. One level and one endgame open at a time; more than 5 games: the first 5, then "Show all".
+   Changing the period or the report closes them. */
+const open = {lv: null, end: null, all: false};
+export function closeRows(){ open.lv = null; open.end = null; open.all = false; }
+const MINUS = '<svg class="inf" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--accent)"/><path d="M6.5 12h11" stroke="var(--onaccent)" stroke-width="2.8" stroke-linecap="round"/></svg>';
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SHOW_GAMES = 5;
+// One game under an endgame: result icon, how it ended, (day and) time, +score and ›
+function gameLine(g, withDay){
+  const when = (withDay ? DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()] + " · " : "") + hhmm(g.at);
+  return `<button type="button" class="row gl" data-key="${esc(g.key)}" aria-label="${esc(WORD[g.kind] + ", " + g.how + ", " + when + ", +score " + (g.plus === null ? "none" : g.plus) + ". Open the game review")}">`
+    + `<span class="ic ${g.kind}">${ICON[g.kind]}</span><span class="mid"><span class="nm" style="display:block">${esc(WORD[g.kind] + " · " + g.how)}</span>`
+    + `<span class="meta">${esc(when)}</span></span><span class="pr">${plusText(g.plus)}</span>${CHEV}</button>`;
+}
 function drawLevels(shown){
+  const won = l => l.filter(g => g.kind === "win").length;
+  const btn = (isOpen, say) => `<td class="go-c"><button type="button" aria-expanded="${isOpen}" aria-label="${esc(say)}">${isOpen ? MINUS : INFO}</button></td>`;
   const row = (label, list, lv, name) => {
-    const n = list.length, won = list.filter(g => g.kind === "win").length, go = n && lv;
-    return `<tr${go ? ` class="lt-go" data-href="#lv=${lv}"` : ""}><td>${label}</td><td${n ? "" : ' class="none"'}>${n}</td><td${n ? "" : ' class="none"'}>${won}</td><td class="${n ? "pc" : "none"}">${pct(won, n)}</td>`
-      + `<td class="go-c">${go ? `<button type="button" aria-label="${esc(name)}: see the endgames">${INFO}</button>` : ""}</td></tr>`;
+    const n = list.length, isOpen = !!lv && open.lv === lv && n > 0, go = n && lv;
+    let h = `<tr${go ? ` class="lt-go" data-lv="${lv}"` : ""}><td>${label}</td><td${n ? "" : ' class="none"'}>${n}</td><td${n ? "" : ' class="none"'}>${won(list)}</td><td class="${n ? "pc" : "none"}">${pct(won(list), n)}</td>`
+      + (go ? btn(isOpen, name + (isOpen ? ": hide its endgames" : ": show its endgames")) : `<td class="go-c"></td>`) + `</tr>`;
+    if (!isOpen) return h;
+    // the level's endgames, most played first
+    const by = new Map();
+    list.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, title: g.title, games: []}); by.get(k).games.push(g); });
+    const ends = [...by.values()].sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
+    for (const x of ends) {
+      const eo = open.end === x.k;
+      h += `<tr class="lt-go lt-end" data-end="${esc(x.k)}"><td class="en"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
+        + `<td class="pl">${x.games.length}</td><td class="pl">${won(x.games)}</td><td class="pc">${pct(won(x.games), x.games.length)}</td>`
+        + btn(eo, x.title + (eo ? ": hide its games" : ": show its games")) + `</tr>`;
+      if (eo) {
+        const list2 = open.all ? x.games : x.games.slice(0, SHOW_GAMES);
+        h += `<tr class="lt-gm"><td colspan="5"><div class="gl-list">${list2.map(g => gameLine(g, view.span !== "day")).join("")}`
+          + (x.games.length > SHOW_GAMES && !open.all ? `<button type="button" class="gl-all">Show all ${x.games.length} games</button>` : "")
+          + `</div></td></tr>`;
+      }
+    }
+    return h;
   };
   const rows = Object.keys(LEVELS).map(lv => row(lvlPill(lv), shown.filter(g => g.level === lv), lv, LEVELS[lv]));
   const unrated = shown.filter(g => !g.level);
@@ -502,20 +539,30 @@ function goTo(hash, replace){
 }
 
 /* ---------- set-up ---------- */
-document.querySelectorAll("#reports .seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; drawList(); }));
+document.querySelectorAll("#reports .seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; closeRows(); drawList(); }));
 $("#rp-rep").addEventListener("change", e => {
-  view.rep = e.target.value === "level" ? "level" : "games";
+  view.rep = e.target.value === "level" ? "level" : "games"; closeRows();
   try { localStorage.setItem("pe-report", view.rep); } catch (e2) {}
   drawList();
 });
-$("#d-prev").addEventListener("click", () => { view.back++; drawList(); });
-$("#d-next").addEventListener("click", () => { view.back = Math.max(0, view.back - 1); drawList(); });
+$("#d-prev").addEventListener("click", () => { view.back++; closeRows(); drawList(); });
+$("#d-next").addEventListener("click", () => { view.back = Math.max(0, view.back - 1); closeRows(); drawList(); });
 $("#rp-list").addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b) return;
   goTo("#g=" + encodeURIComponent(b.dataset.key));
 });
 // v5.14: a level's row (or its +) opens its endgames; an endgame's opens its games; a game opens it
-$("#level-r").addEventListener("click", e => { const r = e.target.closest("tr.lt-go"); if (r) goTo(r.dataset.href); });
+// v6.18: a level's row (or its +) opens its endgames in place; an endgame's opens its games; a game opens its review
+$("#level-r").addEventListener("click", e => {
+  const g = e.target.closest(".gl"); if (g) { goTo("#g=" + encodeURIComponent(g.dataset.key)); return; }
+  if (e.target.closest(".gl-all")) { open.all = true; drawList(); return; }
+  const r = e.target.closest("tr.lt-go"); if (!r) return;
+  if (r.dataset.end !== undefined) { open.end = open.end === r.dataset.end ? null : r.dataset.end; open.all = false; }
+  else if (r.dataset.lv) { const was = open.lv === r.dataset.lv; open.lv = was ? null : r.dataset.lv; open.end = null; open.all = false; }
+  drawList();
+  const b = r.dataset.end !== undefined ? $(`#lt-body tr[data-end="${CSS.escape(r.dataset.end)}"] button`) : $(`#lt-body tr[data-lv="${r.dataset.lv}"] button`);
+  if (b && e.target.closest("button")) b.focus({preventScroll: true});
+});
 $("#dr-body").addEventListener("click", e => {
   const r = e.target.closest("tr.lt-go"); if (r) { goTo(r.dataset.href); return; }
   const b = e.target.closest(".row"); if (b) goTo("#g=" + encodeURIComponent(b.dataset.key));
