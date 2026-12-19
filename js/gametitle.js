@@ -13,6 +13,7 @@ import { recNow } from "./training.js";
 import { fromTile } from "./train-core.js";
 import { sharedNow } from "./shared.js";
 import { kindOf, kindSvg } from "./kinds.js";
+import { courseNameOf } from "./courses.js";   // v6.20
 
 const key = fen => String(fen || "").split(" ").slice(0, 2).join(" ");
 
@@ -22,21 +23,28 @@ const key = fen => String(fen || "").split(" ").slice(0, 2).join(" ");
 // js/kinds.js (from v5.15 a person, not a pencil, for your own)
 
 // {title, kind} of the position being played
+// v6.20: also where it came from: today (today's position), rec (the Recommended tile), shared (a shared link)
 export function gameInfo(){
   const k = key(G.fen0);
   if (!k) return {title: "", kind: "own"};
-  if (TODAY.saved && k === key(TODAY.fen)) return {title: TODAY.name || "Today’s endgame", kind: "daily"};
+  if (TODAY.saved && k === key(TODAY.fen)) return {title: TODAY.name || "Today’s endgame", kind: "daily", today: true};
   // Started from the Recommended tile: the training position, even when a favourite has the same pieces
   const r0 = recNow();
-  if (fromTile() && r0 && key(r0.fen) === k && r0.title) return {title: r0.title, kind: "training"};
+  if (fromTile() && r0 && key(r0.fen) === k && r0.title) return {title: r0.title, kind: "training", rec: true};
   const f = favourites().find(x => key(x.fen) === k);
   if (f && f.title) return {title: f.title, kind: kindOf(f.id)};
   const r = recNow();
-  if (r && key(r.fen) === k && r.title) return {title: r.title, kind: "training"};
+  if (r && key(r.fen) === k && r.title) return {title: r.title, kind: "training", rec: true};
   const s = sharedNow();
-  if (s && key(s.fen) === k && s.title) return {title: s.title, kind: kindOf(s.id)};
-  if (k === key(TODAY.fen)) return {title: TODAY.name || "Today’s endgame", kind: "daily"};   // the built-in position, offline
+  if (s && key(s.fen) === k && s.title) return {title: s.title, kind: kindOf(s.id), shared: true};
+  if (k === key(TODAY.fen)) return {title: TODAY.name || "Today’s endgame", kind: "daily", today: true};   // the built-in position, offline
   return {title: "Your position", kind: "own"};
+}
+// v6.20: the game screen's heading says what you're playing; the title goes on the line under it
+function heading(i){
+  if (i.kind === "daily") return i.today ? "Today’s endgame" : "Daily endgame";
+  if (i.kind === "training") return courseNameOf(G.fen0, i.rec) || "Training position";
+  return i.shared ? "Shared position" : "My position";
 }
 export const gameTitle = () => gameInfo().title;
 
@@ -48,9 +56,9 @@ function thisYear(t){
   return m && +m[2] === new Date().getFullYear() ? m[1] : t;
 }
 export function showTitle(){
-  const el = $("#gt .ht"), ic = $("#gt .gi");
+  const el = $("#gt .ht"), ic = $("#gt .gi"), sub = $("#gt .hs");
   if (!el) return;
-  const {title, kind} = gameInfo();
+  const info = gameInfo(), {title, kind} = info;
   // v6.13: under the board, above the status line, who set up today's position or where it came from
   // (the start screen's line). Only today's position carries these, so other positions show none
   const sb = $("#setby");
@@ -58,10 +66,15 @@ export function showTitle(){
     const today = TODAY.saved && key(G.fen0) === key(TODAY.fen);
     const by = today ? (TODAY.source || (TODAY.setBy ? "Today’s endgame set up by " + TODAY.setBy : "")) : "";
     if (sb.textContent !== by) sb.textContent = by;
-    sb.hidden = !by;
+    sb.hidden = true;   // v6.20: on the line under the heading instead
   }
-  const shown = thisYear(title);
-  if (el.textContent !== shown) { el.textContent = shown; $("#gt").title = title; }
+  // v6.20: heading, then the title (a daily: its date, then who set it up or its source)
+  const today = TODAY.saved && key(G.fen0) === key(TODAY.fen);
+  const by = today ? (TODAY.source || (TODAY.setBy ? "Set up by " + TODAY.setBy : "")) : "";
+  const head = heading(info), shown = thisYear(title) + (by ? " · " + by : "");
+  if (el.textContent !== head) el.textContent = head;
+  if (sub && sub.textContent !== shown) sub.textContent = shown;
+  $("#gt").title = head + " – " + title;
   if (ic && ic.dataset.kind !== kind) {
     ic.dataset.kind = kind;
     ic.innerHTML = kindSvg(kind);

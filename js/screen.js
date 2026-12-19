@@ -149,9 +149,9 @@ export function updateStatus(){
   if (G.busy) s = "Thinking…";
   else if (G.held) { const o = oops(); if (o) s = o.kind === "better" ? "Your best move is shown with a green arrow" : "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
   // While watching the solution, say so; at the end, show the result
-  if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
+  if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; paintHelp(); return; }
   // v6.19: Watch playing the line from here
-  if (G.peek) { $("#status").textContent = G.peek.done ? "End of the line. Back to your position…" : "Watching the line from here… tap the board to stop"; return; }
+  if (G.peek) { $("#status").textContent = G.peek.done ? "End of the line. Back to your position…" : "Watching the line from here… tap the board to stop"; paintHelp(); updateTip(); return; }
   if (G.pre) s += " Premove set.";
   // v6.12: "Try 4: Your move" – the try this game is (tries already made + 1), from the 2nd try (when the
   // Restart badge used to show); worked out before the first move, then kept for the game
@@ -160,28 +160,21 @@ export function updateStatus(){
   const pre = !G.tryNo ? "" : G.tryNo === 1 ? "First try today: " : "Try " + G.tryNo + (G.wonToday ? " (won " + G.wonToday + ")" : "") + ": ";
   const st = $("#status");
   st.textContent = pre + s;
-  // v6.14: the Hint pill after "Your move", on your turn only
-  // v6.19: and the Watch pill after it. Both showing: shorter labels ("Hint 2", "Watch 3"); the pills
-  // stay together and wrap onto their own row when the line is too long
-  const on = hintOn(), showHint = on || (hintFree() && G.hints > 0), showPeek = peekFree(), both = showHint && showPeek;
-  const pills = document.createElement("span"); pills.className = "pills";
-  if (showHint) {
-    const b = document.createElement("button");
-    b.type = "button"; b.id = "hint"; b.className = "pill hint" + (on ? " on" : "");
-    b.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`
-      + (both ? "Hint " + G.hints : "Hint (" + G.hints + " left)");
-    b.setAttribute("aria-label", on ? "Hint shown: your best move is the green arrow (" + G.hints + " left)" : "Hint: show your best move as an arrow, 5 off the +score (" + G.hints + " left)");
-    pills.append(b);
-  }
-  if (showPeek) {
-    const b = document.createElement("button");
-    b.type = "button"; b.id = "watchp"; b.className = "pill";
-    b.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>`
-      + (both ? "Watch " + G.peeks : "Watch (" + G.peeks + " left)");
-    b.setAttribute("aria-label", "Watch: play the best line on from here, then come back, " + PEEK_COST + " off the +score (" + G.peeks + " left)");
-    pills.append(b);
-  }
-  if (pills.childNodes.length) st.append(" ", pills);
+  paintHelp();   // v6.20: the row under the board (v6.14–v6.19: pills on this line)
+}
+// v6.20: Hint and Watch in the row under the board (on the status line in v6.14–v6.19). Greyed out, never
+// hidden, when they can't be used: none left, not your turn, Black thinking, a box showing, Watch playing
+export function paintHelp(){
+  const row = $("#helprow"); if (!row) return;
+  row.hidden = !!G.endShown;
+  const h = $("#hint"), w = $("#watchp");
+  const on = hintOn(), hOk = on || (hintFree() && G.hints > 0), wOk = peekFree();
+  h.disabled = !hOk; h.classList.toggle("on", on);
+  h.querySelector("span").textContent = "Hint " + G.hints;
+  h.setAttribute("aria-label", on ? "Hint shown: your best move is the green arrow (" + G.hints + " left)" : "Hint: show your best move as an arrow, 5 off the +score (" + G.hints + " left)");
+  w.disabled = !wOk;
+  w.querySelector("span").textContent = "Watch " + G.peeks;
+  w.setAttribute("aria-label", "Watch: play the best line on from here, then come back, " + PEEK_COST + " off the +score (" + G.peeks + " left)");
 }
 // v6.14: a hint can be asked for on your turn, with nothing else on show
 export function hintFree(){

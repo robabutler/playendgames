@@ -56,6 +56,14 @@ export function refreshCourses(then){
     .then(() => { if (then) then(); });
 }
 export const currentCourse = () => data ? data.courses.find(c => c.id === data.current) || null : null;
+// v6.20: the name of the course a training position is in, from the courses' rows loaded so far (the game
+// screen's heading); null if not known. fromCurrent: the Recommended tile's position is in your course
+export function courseNameOf(fen, fromCurrent){
+  const k = key(fen);
+  for (const [id, list] of rows) if (list.some(r => key(r.fen) === k)) { const c = data && data.courses.find(x => x.id === id); if (c) return c.name; }
+  const cur = currentCourse();
+  return fromCurrent && cur ? cur.name : null;
+}
 async function loadRows(id){
   try {
     const r = await call("my_course_positions", {p_course: id});

@@ -119,7 +119,10 @@ $("#slip-b").addEventListener("click", () => {
 // "Play on": close the box and carry on from here (if the game is already over, show the result).
 // v6.11: Black then plays the reply it was holding (its arrow goes)
 // v6.14: the Hint pill on the status line (js/screen.js useHint)
-$("#status").addEventListener("click", e => { if (G.peek) { stopPeek(); return; } if (e.target.closest("#hint")) useHint(); else if (e.target.closest("#watchp")) usePeek(); });   // v6.19: Watch
+$("#status").addEventListener("click", () => { if (G.peek) stopPeek(); });   // v6.19: a tap stops Watch
+// v6.20: Hint and Watch in the row under the board (Tip's own handler is in js/training.js)
+$("#hint").addEventListener("click", () => { if (!$("#hint").disabled) useHint(); });
+$("#watchp").addEventListener("click", () => { if (!$("#watchp").disabled) usePeek(); });
 $("#slip-on").addEventListener("click", () => {
   G.slipOff = myLastPly();
   updateSlip();

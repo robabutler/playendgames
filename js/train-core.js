@@ -61,10 +61,13 @@ export function solutionWatchedToday(id = codeNow()){ return !!id && readSols().
 // From v5.10 tapping it opens the tip in a card near the bottom of the screen (js/training.js);
 // the button stays until the first move, so the tip can be opened again
 export function updateTip(){
-  const bar = $("#tipbar");
-  if (!bar) return;
-  const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch;
-  bar.hidden = !(G.tip && before && tipAllowed());   // v6.2: daily positions from the second try
+  // v6.20: the Tip button in the row under the board, greyed out (not hidden) when it can't be used
+  const b = $("#tip-b");
+  if (!b) return;
+  const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch && !G.peek;
+  const ok = !!(G.tip && before && tipAllowed());   // v6.2: daily positions from the second try
+  b.disabled = !ok;
+  b.setAttribute("aria-label", ok ? "Show tip" : "Tip: none for this position right now");
   $("#tip-t").innerHTML = tipHtml(G.tip || "", G.fen0);   // v6.1: drawn by js/tipfmt.js (plain tips look as before); G.fen0 for [board: current] (v6.2)
-  if (bar.hidden) $("#tipcard").hidden = true;   // never left open into a game
+  if (!ok) $("#tipcard").hidden = true;   // never left open into a game
 }
