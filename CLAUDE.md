@@ -48,7 +48,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/analysis.js – analysis, move ratings (rateAt, rateLoss), resultWorse(), and the two boxes (oops():
   "oops" when the result got worse, "better" otherwise; updateSlip()).
 - js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
-  line ("First try today: …" / "Try N (won n): …" and the Hint and Watch pills: useHint(), hintOn()), readouts,
+  line ("First try today: …" / "Try N (won n): …"), v6.20's Tip/Hint/Watch row under the board paintHelp() (Tip: train-core updateTip), useHint(), hintOn(), readouts,
   plusRating() (+score).
 - js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating(),
   Watch a solution, the share text.
@@ -67,7 +67,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
 - js/favourites.js – hearts, My endgames tiles, archive, stageOf() (stage rules from v6.17; Mastered stays: mastered_on). js/records.js – Best / Fastest on the result.
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
-- js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – title and #setby.
+- js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – v6.20: the heading (Today's endgame, Daily endgame, course name, Shared/My position) and the title under it (#setby unused).
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
 - js/reports.js + js/rpnav.js – My games (v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused). js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
