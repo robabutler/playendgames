@@ -15,7 +15,7 @@ import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
-import { dayKey, readStreak, recordAttempt } from "./storage.js";
+import { dayKey, readStreak, readWins, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
@@ -87,6 +87,15 @@ addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].for
 // tries lines went; the rating is on the streak screen, the rest on the game screen)
 export function startMeta(){
   greeting();
+  paintToday();
+}
+// v7.1: Today's endgame shows a calendar, or a plain tick once today's position has been won today
+// (this browser's wins, "pe-wins", which the account's results top up: js/cloud.js winsAtLeast)
+export function paintToday(){
+  const won = !!TODAY.fen && readWins(TODAY.fen) > 0, b = $("#st-play");
+  $("#st-cal").style.display = won ? "none" : "";
+  $("#st-tick").style.display = won ? "" : "none";
+  if (won) b.setAttribute("aria-label", "Today’s endgame, won"); else b.removeAttribute("aria-label");
 }
 export function ratingLine(){}   // v6.14: no rating line on the start screen (kept so callers still work)
 // Greeting line (v4.4): "Hey Rob, you’re on a 4 day streak", just "Hey Rob" with no streak, or
@@ -176,15 +185,15 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
-// Show best (v6.13, in place of Show White's best move): Yes by default; "No" remembered in this browser
-// as "pe-showbest" = "no" (a new key, so an old "pe-best" doesn't carry over). No turns the
-// "There was better…" box off (from your next move); the Oops box shows either way
+// Show best (v6.13, in place of Show White's best move). v7.0: No by default; "Yes" remembered in this
+// browser as "pe-showbest" = "yes" (anything else, an old "no" included, counts as No). Yes turns the
+// "There was better…" box on (from your next move); the Oops box shows either way
 (function(){
   const sel = $("#showbest");
-  sel.value = "yes";
-  try { localStorage.removeItem("pe-best"); if (localStorage.getItem("pe-showbest") === "no") sel.value = "no"; } catch (e) {}
+  sel.value = "no";
+  try { localStorage.removeItem("pe-best"); if (localStorage.getItem("pe-showbest") === "yes") sel.value = "yes"; } catch (e) {}
   sel.addEventListener("change", () => {
-    try { if (sel.value === "no") localStorage.setItem("pe-showbest", "no"); else localStorage.removeItem("pe-showbest"); } catch (e) {}
+    try { if (sel.value === "yes") localStorage.setItem("pe-showbest", "yes"); else localStorage.removeItem("pe-showbest"); } catch (e) {}
   });
 })();
 
@@ -287,7 +296,8 @@ function favTile(o){
    line in the bar at the bottom */
 async function shareTile(id){
   const o = favourites().find(x => x.id === id); if (!o) return;
-  const text = "Can you win this playendgames+ position? " + o.title + NL + "https://" + positionLink(o.id, o.fen);
+  // v7.0: three lines, the title on its own (no title: two lines)
+  const text = ["Can you win this position?", o.title || "", "https://" + positionLink(o.id, o.fen)].filter(Boolean).join(NL);
   const bar = $("#pick-undo"), say = t => {
     clearTimeout(undoT); $("#pick-undo-t").textContent = t; $("#pick-undo-b").hidden = true; bar.classList.add("show");
     undoT = setTimeout(() => bar.classList.remove("show"), 2600);
@@ -328,7 +338,7 @@ function recTile(o){
   return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
     + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
     + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
-    + `<span class="tm">${esc(o.line || "")}</span>${courseLine()}</button>`;
+    + courseLine(o.level) + `</button>`;   // v7.0: no "Due today · best +score" line; the course panel shows the level pill
 }
 /* v6.16: today's recommended positions all played (or none due): the tile stays, with a tick and
    "All today’s recommended positions completed" in place of the board, and the course line. Tapping it
@@ -347,7 +357,7 @@ function ownTile(){
   return `<button class="pk own" type="button" id="pick-edit"><span class="own-l">Create</span>`
     + `<span class="own-b">${miniBoard(OWN_GHOST)}<span class="own-plus" aria-hidden="true">`
     + `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></span>`
-    + `<span class="nm">Set up a position</span><span class="tm">Place pieces or paste a FEN</span></button>`;
+    + `<span class="nm">Set up a position</span><span class="tm">Set up an endgame to add to favourites and practice. Add a Title and tip and share with friends</span></button>`;
 }
 /* Filters (v6.6): level and category (the endgame type, positions.endgame_category), remembered on
    this device ("pe-pick-f"). They apply to your favourites, not to Set up a position or Recommended. */

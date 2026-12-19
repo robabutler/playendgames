@@ -25,7 +25,8 @@ import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { stageOf } from "./favourites.js";
-import { progressRing, levelName } from "./level.js";
+import { progressRing, levelName, tileBadge } from "./level.js";
+import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an open row
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
 import { PIMG } from "./pieces.js";
@@ -89,19 +90,39 @@ export function stageBar(stages, total, cls = ""){
 const masteredLine = c => `<b>${c.stages[0] || 0}</b> mastered of ${c.positions}`;
 
 /* The course line on the Recommended tile (inside the tile's button, so a role="button" span) */
-export function courseLine(){
+export function courseLine(level){
   const c = currentCourse();
   if (!c) return "";
+  // v7.0: on the Recommended tile, the position's level pill in place of "n mastered of N" (the finished tile keeps it)
+  const pill = level !== undefined && levelName(level) ? tileBadge(level) : "";
   return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="${esc(c.name)}: your course, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
     + `<span class="crs-n">${esc(c.name)}<span class="crs-a" aria-hidden="true">›</span></span>${stageBar(c.stages, c.positions)}`
-    + `<span class="crs-m">${masteredLine(c)}</span></span>`;
+    + (pill ? `<span class="crs-lv">${pill}</span>` : `<span class="crs-m">${masteredLine(c)}</span>`) + `</span>`;
 }
 
 /* ---------- My course ---------- */
 let all = false, openRow = null, courseFrom = null;
+// v7.1: your games at the open row's position (js/reports.js gamesAt), and whether all of them show
+const rowGames = new Map(); let allGames = false;
+const SHOW_GAMES = 5;
+function gamesHtml(id){
+  const g = rowGames.get(id);
+  if (!g || !g.list.length) return "";
+  const show = allGames ? g.list : g.list.slice(0, SHOW_GAMES);
+  return `<div class="crs-games">${show.map(g.line).join("")}`
+    + (g.list.length > SHOW_GAMES && !allGames ? `<button type="button" class="gl-all crs-gall">Show all ${g.list.length} games</button>` : "") + `</div>`;
+}
+function loadGames(id){
+  if (!signedIn() || PE_TEST_C()) return;
+  import("./reports.js").then(m => m.gamesAt(id).then(list => {
+    rowGames.set(id, {list, line: m.gameLineHtml});
+    if (openRow === id && $("#course").classList.contains("show")) { const c = currentCourse(); drawCourse(c, rows.get(c.id)); }
+  })).catch(() => {});
+}
+const PE_TEST_C = () => typeof PE_TEST !== "undefined" && PE_TEST;
 export async function openCourse(){
   courseFrom = document.activeElement;
-  all = false; openRow = null;
+  all = false; openRow = null; allGames = false; rowGames.clear();
   const c = currentCourse();
   drawCourse(c, rows.get(c && c.id) || null);
   $("#course").classList.add("show"); $("#course").scrollTop = 0;
@@ -132,15 +153,15 @@ function drawCourse(c, list){
   if (!list) { $("#crs-tab").innerHTML = `<p class="crs-note">Loading the positions…</p>`; return; }
   if (!list.length) { $("#crs-tab").innerHTML = `<p class="crs-note">No positions in this course yet.</p>`; return; }
   const show = all ? list : list.slice(0, SHOW_FIRST);
-  $("#crs-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span>% WON</span><span></span></div>`
+  $("#crs-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`   // v7.0: no % won column
     + show.map(r => {
       const s = stageOf(r), open = openRow === r.id;
       return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${progressRing(s)}<span class="crs-tt">${esc(r.title || r.id)}</span>`
-        + `<span class="crs-g">${r.tries ? r.tries : "–"}</span><span class="crs-w">${r.tries ? Math.round(100 * (r.wins || 0) / r.tries) + "%" : "–"}</span>`
+        + `<span class="crs-g">${r.tries ? r.tries : "–"}</span>`
         + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}${open ? ": hide the board" : ": show the board"}">${open ? MINUS : PLUS}</button></div>`
         // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
         + (open ? `<div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
-          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` : "")
+          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) : "")
         + `</div>`;
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
@@ -239,7 +260,14 @@ export function initCourses(){
   $("#crs-chg").addEventListener("click", openCourses);
   $("#crs-tab").addEventListener("click", e => {
     const m = e.target.closest("[data-row]");
-    if (m) { openRow = openRow === m.dataset.row ? null : m.dataset.row; const c = currentCourse(); drawCourse(c, rows.get(c.id)); return; }
+    if (m) {
+      openRow = openRow === m.dataset.row ? null : m.dataset.row; allGames = false;
+      const c = currentCourse(); drawCourse(c, rows.get(c.id));
+      if (openRow) loadGames(openRow);   // v7.1: the games under the board
+      return;
+    }
+    const gl = e.target.closest(".row.gl"); if (gl) { openGameFrom(gl.dataset.key); return; }   // v7.1: the game review
+    if (e.target.closest(".crs-gall")) { allGames = true; const c = currentCourse(); drawCourse(c, rows.get(c.id)); return; }
     if (e.target.closest("#crs-all")) { all = true; const c = currentCourse(); drawCourse(c, rows.get(c.id)); return; }
     const p = e.target.closest("[data-play]");
     if (p && playHook) { $("#courses").classList.remove("show"); $("#course").classList.remove("show"); playHook(p.dataset.play); }
