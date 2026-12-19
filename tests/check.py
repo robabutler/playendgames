@@ -290,10 +290,12 @@ def play_throughs(browser, url):
               pill and arrow and page.inner_text("#hint").strip() == "Hint 2" and before - after == 5, f"pill {pill}, arrow {arrow}, {page.inner_text('#status')!r}, +score {before} → {after}")
         # v6.19: the Watch pill plays the line on from here, then the same position and clock come back; −10 +score, 3 a game
         fen_b = app(page, "PE.G.chess.fen()"); n_b = app(page, "PE.G.chess.history().length")
-        pills_row = page.evaluate("(() => { const p = document.querySelector('#status .pills'), s = document.querySelector('#status'); return !!p && p.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1 })()")
+        # v6.20: Tip, Hint and Watch in one row of three equal buttons under the status line
+        pills_row = page.evaluate("""(() => { const b = ['#tip-b', '#hint', '#watchp'].map(q => document.querySelector(q).getBoundingClientRect()), s = document.querySelector('#status').getBoundingClientRect();
+            return b.every(r => Math.abs(r.top - b[0].top) < 1 && Math.abs(r.width - b[0].width) < 1 && r.height >= 44 && r.top >= s.bottom - 1) && !document.querySelector('#status button') })()""")
         before = app(page, "PE.plusRating(90)")
         page.click("#watchp"); page.wait_for_timeout(2600)
-        playing = app(page, "!!PE.G.peek") and "Watching the line" in page.inner_text("#status") and not page.is_visible("#hint")
+        playing = app(page, "!!PE.G.peek") and "Watching the line" in page.inner_text("#status") and page.is_disabled("#hint") and page.is_disabled("#watchp")
         paused = page.inner_text("#clk-lb") == "Paused"
         moved = app(page, "PE.G.peek && PE.G.peek.n") or 0
         same_game = app(page, "PE.G.chess.fen()") == fen_b and app(page, "PE.G.chess.history().length") == n_b
@@ -665,9 +667,11 @@ def level_badges(browser, url):
                "start: no set-up, day and tries, or rating lines (v6.14)")
         page.screenshot(path=str(OUT / "level-start-phone.png"))
         page.click("#st-play"); page.wait_for_timeout(1500)
-        sb = page.evaluate("""(() => { const b = document.querySelector('#setby'), st = document.querySelector('#status');
-            return [b.offsetParent !== null, b.textContent, b.getBoundingClientRect().bottom <= st.getBoundingClientRect().top + 1]; })()""")
-        record(sb == [True, "Today’s endgame set up by Rob", True], "game: who set up today's position, above the status line (v6.13)", str(sb))
+        # v6.20: the heading says what you're playing; the date and who set it up on the line under it (#setby before)
+        sb = page.evaluate("""(() => [document.querySelector('#gt .ht').textContent, document.querySelector('#gt .hs').textContent, document.querySelector('#setby').offsetParent === null,
+            !!document.querySelector('#tally') && document.querySelector('#tally').offsetParent === null])()""")
+        record(sb[0] == "Today’s endgame" and sb[1].endswith(" · Set up by Rob") and sb[2] and sb[3],
+               "game: heading Today’s endgame, the date and Set up by Rob under it; no rating pills on the game screen (v6.20)", str(sb))
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
         # v6.11: Watch a solution for today's endgame too (hidden v4.18–v6.10), saying what it costs;
         # once watched, the next try loses 10 +score and the game just played keeps its own
@@ -1125,7 +1129,7 @@ def admin_page(browser, base):
         page.wait_for_function("() => { const f = document.querySelector('#game-o iframe'); return f && f.contentWindow.PE && f.contentWindow.PE.G.chess && f.contentWindow.PE.G.chess.fen() === '" + new_fen + "'; }", timeout=20000)
         g = page.frame_locator("#game-o iframe")
         look = g.locator("body").evaluate("""() => [getComputedStyle(document.body).backgroundColor, document.querySelector('#home').getAttribute('aria-label'),
-            !document.querySelector('#tipbar').hidden, document.querySelector('#tip-t').textContent.includes('pawns')]""")
+            !document.querySelector('#tip-b').disabled, document.querySelector('#tip-t').textContent.includes('pawns')]""")
         bar = page.locator("#game-o .gbar").count()
         record(page.is_visible("#game-o") and bar == 0 and look == ["rgb(242, 236, 225)", "Back to admin", True, True],
                name + ": Play opens the game as players see it: no bar, the sand background, a back arrow for Home, Show tip from the first try with the tip as typed (v6.4)", f"bar {bar}, {look}")
@@ -1318,12 +1322,12 @@ def training(browser, url):
         tile = (page.inner_text("#pick-grid .pk.rec .nm"), page.inner_text("#pick-grid .pk.rec .tm"))
         page.click("#pick-grid .pk.rec"); page.wait_for_timeout(1200)   # v5.9: straight to the game, no card
         straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1" and page.get_attribute("#gt .gi", "data-kind") == "training"   # v5.13: the target before the title
-        tipbar = page.is_visible("#tipbar") and page.inner_text("#tip-b").strip() == "Show tip"
+        tipbar = not page.is_disabled("#tip-b") and page.inner_text("#tip-b").strip() == "Tip"   # v6.20: in the row under the board
         tipbar = tipbar and page.evaluate("document.querySelector('#tip-b').getBoundingClientRect().height") >= 44   # v5.10: start-screen size
         # v5.11: as wide as the start screen's buttons (230px), in the middle under the board
         tipw = page.evaluate("""(() => { const b = document.querySelector('#tip-b').getBoundingClientRect(), d = document.querySelector('#board').getBoundingClientRect();
             return [Math.round(b.width), Math.round(Math.abs((b.left + b.right) / 2 - (d.left + d.right) / 2))]; })()""")
-        tipbar = tipbar and tipw[0] == 230 and tipw[1] <= 2
+        tipbar = tipbar and tipw[0] >= 100   # v6.20: a third of the row under the board (230px wide and centred v5.11–v6.19)
         page.click("#tip-b"); page.wait_for_timeout(200)
         # v5.10: the tip opens in a card near the bottom of the screen, no taller than 70% of it;
         # tapping anywhere closes it and Show tip stays until the first move
@@ -1344,7 +1348,7 @@ def training(browser, url):
         page.mouse.click(195, 120); page.wait_for_timeout(200)
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200)
         page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)   # Qf8 mate
-        after = page.is_visible("#tipbar")
+        after = not page.is_disabled("#tip-b")
         for _ in range(60):
             if sent: break
             page.wait_for_timeout(500)
@@ -1383,17 +1387,17 @@ def daily_tip_and_count(browser, url):
     try:
         page.evaluate("localStorage.setItem('pe-howto', '1')")
         page.goto(url + "?p=D7777777"); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1500)
-        first_hidden = not page.is_visible("#tipbar") and app(page, "G.chess.fen()") == fen
+        first_hidden = page.is_disabled("#tip-b") and page.is_visible("#tip-b") and app(page, "G.chess.fen()") == fen   # v6.20: greyed out, not hidden
         import datetime as _d
         yr = _d.date.today().year
-        shown_title = page.inner_text("#gt .ht")
+        shown_title = page.inner_text("#gt .hs").split(" · ")[0]   # v6.20: on the line under the heading
         record(shown_title == "Fri 4 Dec" if yr == 2026 else shown_title == "Fri 4 Dec 2026", name + ": a daily title from this year is shown without its year (v6.4)", shown_title)
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200); page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)
         for _ in range(20):
             if plays: break
             page.wait_for_timeout(300)
         page.goto(url + "?p=D7777777"); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1500)
-        second_shown = page.is_visible("#tipbar")
+        second_shown = not page.is_disabled("#tip-b")
         page.click("#tip-b"); page.wait_for_timeout(300)
         drawn = page.evaluate("() => [document.querySelectorAll('#tip-t svg rect').length >= 64, document.querySelectorAll('#tip-t svg line').length, document.querySelector('#tip-t b') ? document.querySelector('#tip-t b').textContent : '']")
         page.screenshot(path=str(OUT / "daily-tip-board-phone.png"))

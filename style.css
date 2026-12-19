@@ -180,15 +180,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #acc-r[hidden],#clk-r[hidden]{display:none}
 /* Tip under the board, before the first move (v5.5). From v5.10 a large Show tip button, the size of the
    start screen's buttons (.st-btn .st-play), in the middle under "Your move" */
-#tipbar{display:flex;justify-content:center;align-self:stretch;justify-self:stretch;width:100%;margin:12px 0 0}   /* v5.11: across the board's width, so the button sits in the middle */
-#tipbar[hidden]{display:none}
-#tip-b{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:min(230px,100%);flex:none;margin:0}   /* v5.11: the start screen's width */
-#tip-b svg{width:22px;height:22px;flex:none}
+#tip-b svg{width:18px;height:18px;flex:none}   /* v6.20: in the row under the board (a 230px Show tip button, v5.11–v6.19) */
 .pk.editing .pe-tip{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .8rem/1.3 Inter,system-ui,sans-serif;resize:vertical}   /* v5.5 */
 
 /* Tip card (v5.10): opened by Show tip, near the bottom of the screen over a dimmed game. As tall as the
    tip needs, up to 70% of the screen; a longer tip scrolls inside the card. Tapping anywhere closes it. */
-#tipcard{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:rgba(27,39,51,.45);cursor:pointer}
+#tipcard{position:fixed;inset:0 0 auto 0;height:100vh;height:100dvh;box-sizing:border-box;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:rgba(27,39,51,.45);cursor:pointer}
 #tipcard[hidden]{display:none}
 #tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:80vh;max-height:80dvh;padding:22px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
 #tipcard .tc-head{display:flex;align-items:center;gap:12px;flex:none}
@@ -239,11 +236,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #mrow{width:calc(var(--sq)*8);min-height:1.4em;font-size:1.05rem;line-height:1.4;letter-spacing:1px;word-break:break-all}
 #setby{margin-bottom:-8px;width:calc(var(--sq)*8);font-size:13px;line-height:16px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* v6.13: "Today’s endgame set up by Rob" above the status line */
 #setby[hidden]{display:none}
-#hint,#watchp{position:relative;display:inline-flex;align-items:center;gap:4px;height:22px;margin:0 0 0 2px;padding:0 9px;border:0;border-radius:11px;background:var(--accent);color:var(--onaccent);font:600 12px/1 Inter,system-ui,sans-serif;vertical-align:1px;cursor:pointer}   /* v6.14: the Hint pill after "Your move"; v6.19: Watch too */
-#status .pills{display:inline-flex;gap:6px;white-space:nowrap;vertical-align:top}   /* v6.19: Hint and Watch stay together; wrap as one */
-#hint,#watchp{margin:0}
-#hint::after,#watchp::after{content:"";position:absolute;inset:-11px -8px}   /* a bigger tap area than the pill (44px tall) */
-#hint.on{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent);cursor:default}   /* while its arrow shows */
+/* v6.14–v6.19: the Hint and Watch pills on the status line; from v6.20 they're in .helprow under the board */
 #status{width:calc(var(--sq)*8);line-height:22px;text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
 
 /* "Oh no…" box: covers the info panel at the top, same size, when your move turns
@@ -310,6 +303,22 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .topbar .gt{flex:0 1 auto;min-width:0;margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--ink)}
 .topbar .gt{display:flex;align-items:center;gap:8px}
 .topbar .gt .ht{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* v6.20: the heading says what you're playing (22px, one row); the title under it (15px, grey, wraps, never cut off) */
+.topbar{align-items:flex-start}
+.topbar .gt{align-items:flex-start;font-size:22px;line-height:1.2;letter-spacing:-.02em;padding-top:2px}
+.topbar .gt .htw{display:flex;flex-direction:column;gap:3px;min-width:0}
+.topbar .gt .hs{font:500 15px/1.3 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--muted);overflow-wrap:anywhere}
+.topbar .gt .hs:empty{display:none}
+.topbar .gt .gi{margin-top:1px}
+.board-col .info #tally{display:none}   /* v6.20: the rating pills only on the result screen; your last move keeps its colour on the board */
+/* v6.20: Tip, Hint and Watch, one row of three under the status line (replaces Show tip's bar and the Hint/Watch pills) */
+.helprow{width:calc(var(--sq)*8);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.helprow[hidden]{display:none}
+.helprow .hb{min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border:0;border-radius:999px;background:var(--accent);color:var(--onaccent,#fff);font:700 16px Inter,system-ui,sans-serif;cursor:pointer}
+.helprow .hb svg{flex:none}
+.helprow .hb:disabled{opacity:.35;cursor:default}
+.helprow .hb.on{background:color-mix(in srgb,var(--accent) 55%,var(--panel))}
+.helprow .hb:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .topbar .gt .gi{flex:none;display:grid;width:26px;height:26px;color:var(--ink)}   /* v5.13: daily, training or your own, in the title's colour */
 .topbar .gt .gi:empty{display:none}
 .topbar .gt .gi svg{width:26px;height:26px}
