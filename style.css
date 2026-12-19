@@ -496,7 +496,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:44px}
 #end #endagain{margin-top:0}
-#endshare,#endagain,#st-alt{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
+#endshare,#endagain,#st-alt,#st-play{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
 .st-btn .bi,.st-btn .shi{width:22px;height:22px;flex:none}
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
@@ -958,3 +958,23 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #crss-done{align-self:stretch;margin-top:4px}
 .crs-row .prog .trk{stroke:var(--line)} .crs-row .prog .arc{stroke:var(--green)} .crs-row .prog .full{fill:#1B5A35}
 .crs-scr h2 .ht{white-space:normal;overflow:visible;text-overflow:clip}   /* a long course name wraps (the mock-up) */
+/* v7.1: My course's open row lists your games at the position under its board (My level's game lines,
+   js/reports.js gameLineHtml); a game opens its review over My course (#reports.over) */
+.crs-games{display:flex;flex-direction:column;margin:0 0 6px;border-top:1px solid var(--line)}
+.crs-games .row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.crs-games .row:last-of-type{border-bottom:0}
+.crs-games .ic{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
+.crs-games .ic svg{width:20px;height:20px}
+.crs-games .ic .half{font:800 15px/1 Inter,system-ui,sans-serif}
+.crs-games .win{background:rgba(46,125,79,.12);color:#2E7D4F}
+.crs-games .draw{background:rgba(234,186,0,.22);color:#9A7400}
+.crs-games .loss{background:rgba(179,38,30,.11);color:#B3261E}
+.crs-games .mid{flex:1;min-width:0}
+.crs-games .nm{font-weight:600;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crs-games .meta{font-size:.8rem;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crs-games .pr{font:800 .95rem/1 Inter,system-ui,sans-serif;min-width:36px;text-align:right}
+.crs-games .chev{flex:none;width:20px;height:20px}
+.crs-games .gl-all{height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
+#reports.over{z-index:69}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .crs-games .win{color:#7BD3A0}:root:not([data-theme="light"]) .crs-games .draw{color:#E8C547}:root:not([data-theme="light"]) .crs-games .loss{color:#FF8A80}}
+:root[data-theme="dark"] .crs-games .win{color:#7BD3A0}:root[data-theme="dark"] .crs-games .draw{color:#E8C547}:root[data-theme="dark"] .crs-games .loss{color:#FF8A80}

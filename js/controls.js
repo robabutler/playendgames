@@ -15,7 +15,7 @@ import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
-import { dayKey, readStreak, recordAttempt } from "./storage.js";
+import { dayKey, readStreak, readWins, recordAttempt } from "./storage.js";
 import { saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
@@ -87,6 +87,15 @@ addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].for
 // tries lines went; the rating is on the streak screen, the rest on the game screen)
 export function startMeta(){
   greeting();
+  paintToday();
+}
+// v7.1: Today's endgame shows a calendar, or a plain tick once today's position has been won today
+// (this browser's wins, "pe-wins", which the account's results top up: js/cloud.js winsAtLeast)
+export function paintToday(){
+  const won = !!TODAY.fen && readWins(TODAY.fen) > 0, b = $("#st-play");
+  $("#st-cal").style.display = won ? "none" : "";
+  $("#st-tick").style.display = won ? "" : "none";
+  if (won) b.setAttribute("aria-label", "Today’s endgame, won"); else b.removeAttribute("aria-label");
 }
 export function ratingLine(){}   // v6.14: no rating line on the start screen (kept so callers still work)
 // Greeting line (v4.4): "Hey Rob, you’re on a 4 day streak", just "Hey Rob" with no streak, or

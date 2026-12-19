@@ -578,7 +578,10 @@ $("#g-hist").addEventListener("click", e => {
   goTo("#g=" + encodeURIComponent(b.dataset.key), true);
 });
 $("#g-fav").addEventListener("click", toggleFav);
-$("#g-back").addEventListener("click", () => { if (/^#g=/.test(location.hash) && depth() > 1) history.back(); else goTo("#my-games", true); });
+$("#g-back").addEventListener("click", () => {
+  if (history.state && history.state.from === "course") { history.back(); return; }   // v7.1: back to My course, the row still open
+  if (/^#g=/.test(location.hash) && depth() > 1) history.back(); else goTo("#my-games", true);
+});
 $("#g-moves").addEventListener("click", e => { const b = e.target.closest("button[data-ply]"); if (b) { stop(); show(+b.dataset.ply); } });
 $("#s-start").addEventListener("click", () => { stop(); show(0); });
 $("#s-back").addEventListener("click", () => { stop(); show(cur.ply - 1); });
@@ -601,6 +604,11 @@ export function latestAt(k){
   for (const x of games) if (posKey(x) === posKey(g) && +new Date(x.at) > +new Date(to.at)) to = x;
   return to.key;
 }
+
+/* v7.1: your games at one position, newest first, for My course's open row (js/courses.js), and the
+   line each one is drawn with there (the same as My level's game lines) */
+export async function gamesAt(id){ await refresh(); return games.filter(g => g.id === id); }
+export const gameLineHtml = g => gameLine(g, true);
 
 // Leaving My games: stop a game playing through
 export function leave(){ stop(); }
