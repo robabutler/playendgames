@@ -22,6 +22,7 @@
      history entry carrying {rp: n} (n steps deep), so Home can go straight back to the start screen.
      It still keeps its own small copy of js/account.js's session() and rest().
    ===================================================================== */
+import { returnFocus } from "./focus.js";
 import { PIMG } from "./pieces.js";
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 
@@ -211,8 +212,9 @@ function rowHtml(g, withDay, current){
   return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
     + `<span class="ic ${g.kind}">${ICON[g.kind]}</span>`
     + `<span class="mid"><span class="nm" style="display:block">${esc(g.title)}</span>`
-    + `<span class="meta">${lvlPill(g.level)}${withDay ? esc(DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()]) + " · " : ""}${hhmm(g.at)} · ${esc(g.how)}</span></span>`
-    + `<span class="pr">${plusText(g.plus)}</span>${INFO}</button>`;
+    // v6.19: title alone on the first row; level, how it ended and the +score (right) on the second; no time
+    + `<span class="meta">${lvlPill(g.level)}<span class="how">${esc(g.how)}</span><span class="pr">${plusText(g.plus)}</span></span></span>`
+    + `${INFO}</button>`;
 }
 
 function drawList(){
@@ -281,9 +283,10 @@ function drawLevels(shown){
     const ends = [...by.values()].sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
     for (const x of ends) {
       const eo = open.end === x.k;
-      h += `<tr class="lt-go lt-end" data-end="${esc(x.k)}"><td class="en"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
-        + `<td class="pl">${x.games.length}</td><td class="pl">${won(x.games)}</td><td class="pc">${pct(won(x.games), x.games.length)}</td>`
-        + btn(eo, x.title + (eo ? ": hide its games" : ": show its games")) + `</tr>`;
+      // v6.19: the title on one row across the figures' columns, the figures underneath; the + spans both
+      h += `<tr class="lt-go lt-end lt-e1" data-end="${esc(x.k)}"><td class="en" colspan="4"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
+        + btn(eo, x.title + (eo ? ": hide its games" : ": show its games")).replace('<td class="go-c">', '<td class="go-c" rowspan="2">') + `</tr>`
+        + `<tr class="lt-go lt-end lt-e2" data-end="${esc(x.k)}"><td></td><td class="pl">${x.games.length}</td><td class="pl">${won(x.games)}</td><td class="pc">${pct(won(x.games), x.games.length)}</td></tr>`;
       if (eo) {
         const list2 = open.all ? x.games : x.games.slice(0, SHOW_GAMES);
         h += `<tr class="lt-gm"><td colspan="5"><div class="gl-list">${list2.map(g => gameLine(g, view.span !== "day")).join("")}`
@@ -561,7 +564,7 @@ $("#level-r").addEventListener("click", e => {
   else if (r.dataset.lv) { const was = open.lv === r.dataset.lv; open.lv = was ? null : r.dataset.lv; open.end = null; open.all = false; }
   drawList();
   const b = r.dataset.end !== undefined ? $(`#lt-body tr[data-end="${CSS.escape(r.dataset.end)}"] button`) : $(`#lt-body tr[data-lv="${r.dataset.lv}"] button`);
-  if (b && e.target.closest("button")) b.focus({preventScroll: true});
+  if (b && e.target.closest("button")) returnFocus(b);
 });
 $("#dr-body").addEventListener("click", e => {
   const r = e.target.closest("tr.lt-go"); if (r) { goTo(r.dataset.href); return; }

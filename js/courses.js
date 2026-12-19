@@ -19,6 +19,7 @@
    - Signed out: no course line on the Recommended tile (it's always Ladder mate signed out) and no
      course card; courses and their progress are kept on the account. */
 
+import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
@@ -103,7 +104,7 @@ export async function openCourse(){
 }
 export function closeCourse(){
   $("#course").classList.remove("show");
-  if (courseFrom && courseFrom.isConnected) courseFrom.focus({preventScroll: true});
+  if (courseFrom && courseFrom.isConnected) returnFocus(courseFrom);
 }
 function drawCourse(c, list){
   $("#crs-name").textContent = c ? c.name : "My course";
@@ -160,7 +161,7 @@ export function openCourses(){
 }
 async function closeCourses(){
   $("#courses").classList.remove("show");
-  const b = $("#crs-chg"); if (b) b.focus({preventScroll: true});
+  returnFocus($("#crs-chg"));
   if ($("#course").classList.contains("show")) {   // the course may have changed: My course shows the new one
     all = false; openRow = null;
     const c = currentCourse(); drawCourse(c, rows.get(c && c.id) || null);

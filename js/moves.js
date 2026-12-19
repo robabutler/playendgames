@@ -18,7 +18,7 @@ import { enginePlay } from "./tablebase.js";
    each move is rated once the positions before and after it are known.
    ===================================================================== */
 export function click(sq){
-  if (G.watch) return;   // No moves while the solution is playing
+  if (G.watch || G.peek) return;   // No moves while the solution (or v6.19's Watch line) is playing
   if (over()) return;
   if (G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
   if (G.busy) return;

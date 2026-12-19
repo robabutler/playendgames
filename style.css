@@ -239,8 +239,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #mrow{width:calc(var(--sq)*8);min-height:1.4em;font-size:1.05rem;line-height:1.4;letter-spacing:1px;word-break:break-all}
 #setby{margin-bottom:-8px;width:calc(var(--sq)*8);font-size:13px;line-height:16px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* v6.13: "Today’s endgame set up by Rob" above the status line */
 #setby[hidden]{display:none}
-#hint{position:relative;display:inline-flex;align-items:center;gap:4px;height:22px;margin:0 0 0 2px;padding:0 9px;border:0;border-radius:11px;background:var(--accent);color:var(--onaccent);font:600 12px/1 Inter,system-ui,sans-serif;vertical-align:1px;cursor:pointer}   /* v6.14: the Hint pill after "Your move" */
-#hint::after{content:"";position:absolute;inset:-11px -8px}   /* a bigger tap area than the pill (44px tall) */
+#hint,#watchp{position:relative;display:inline-flex;align-items:center;gap:4px;height:22px;margin:0 0 0 2px;padding:0 9px;border:0;border-radius:11px;background:var(--accent);color:var(--onaccent);font:600 12px/1 Inter,system-ui,sans-serif;vertical-align:1px;cursor:pointer}   /* v6.14: the Hint pill after "Your move"; v6.19: Watch too */
+#status .pills{display:inline-flex;gap:6px;white-space:nowrap;vertical-align:top}   /* v6.19: Hint and Watch stay together; wrap as one */
+#hint,#watchp{margin:0}
+#hint::after,#watchp::after{content:"";position:absolute;inset:-11px -8px}   /* a bigger tap area than the pill (44px tall) */
 #hint.on{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent);cursor:default}   /* while its arrow shows */
 #status{width:calc(var(--sq)*8);line-height:22px;text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
 

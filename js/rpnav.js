@@ -14,6 +14,7 @@
    - reports.html still works for old links and Home Screen bookmarks: it sends you to ./#my-games.
    One of the app's script files (modules): uses js/dom.js and js/state.js. */
 
+import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { flip } from "./state.js";
 
@@ -50,7 +51,7 @@ function close(){
   flip(() => {
     if (mod) mod.then(m => m.leave()).catch(() => {});
     el().hidden = true;
-    const b = $("#st-rep"); if (b) b.focus({preventScroll: true});
+    returnFocus($("#st-rep"));
   });
 }
 
