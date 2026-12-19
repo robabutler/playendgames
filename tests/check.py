@@ -292,7 +292,9 @@ def play_throughs(browser, url):
         fen_b = app(page, "PE.G.chess.fen()"); n_b = app(page, "PE.G.chess.history().length")
         # v6.20: Tip, Hint and Watch in one row of three equal buttons under the status line
         pills_row = page.evaluate("""(() => { const b = ['#tip-b', '#hint', '#watchp'].map(q => document.querySelector(q).getBoundingClientRect()), s = document.querySelector('#status').getBoundingClientRect();
-            return b.every(r => Math.abs(r.top - b[0].top) < 1 && Math.abs(r.width - b[0].width) < 1 && r.height >= 44 && r.top >= s.bottom - 1) && !document.querySelector('#status button') })()""")
+            const h = getComputedStyle(document.querySelector('#hint')), y = document.querySelector('#status .ym');   // v6.21: outlined (accent border and text), "Your move" bold
+            return b.every(r => Math.abs(r.top - b[0].top) < 1 && Math.abs(r.width - b[0].width) < 1 && r.height >= 44 && r.top >= s.bottom - 1) && !document.querySelector('#status button')
+              && h.color === h.borderTopColor && h.backgroundColor !== h.color && (!y || +getComputedStyle(y).fontWeight >= 700) })()""")
         before = app(page, "PE.plusRating(90)")
         page.click("#watchp"); page.wait_for_timeout(2600)
         playing = app(page, "!!PE.G.peek") and "Watching the line" in page.inner_text("#status") and page.is_disabled("#hint") and page.is_disabled("#watchp")
@@ -1124,22 +1126,25 @@ def admin_page(browser, base):
         record(body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen and body.get("p_daily_date") == d(3) and "[arrow: d2-d4 green]" in (body.get("p_tip") or "") and "[arrow: e2-e4 green dotted]" in (body.get("p_tip") or "")
                and prev[:3] == [1, 2, "pawns"] and "1 board, 1 arrow, 1 area" in prev[3] and "Saved" in page.inner_text("#msg"),
                name + ": Edit pieces and the richer tip (live preview) are sent with Save", f"preview {prev}, sent {str(body)[:140]}")
-        # Play and Solution: the game opens over the page only now, with the position
-        page.click("#t-play")
-        page.wait_for_function("() => { const f = document.querySelector('#game-o iframe'); return f && f.contentWindow.PE && f.contentWindow.PE.G.chess && f.contentWindow.PE.G.chess.fen() === '" + new_fen + "'; }", timeout=20000)
-        g = page.frame_locator("#game-o iframe")
-        look = g.locator("body").evaluate("""() => [getComputedStyle(document.body).backgroundColor, document.querySelector('#home').getAttribute('aria-label'),
-            !document.querySelector('#tip-b').disabled, document.querySelector('#tip-t').textContent.includes('pawns')]""")
-        bar = page.locator("#game-o .gbar").count()
-        record(page.is_visible("#game-o") and bar == 0 and look == ["rgb(242, 236, 225)", "Back to admin", True, True],
-               name + ": Play opens the game as players see it: no bar, the sand background, a back arrow for Home, Show tip from the first try with the tip as typed (v6.4)", f"bar {bar}, {look}")
-        g.locator("#home").click(); page.wait_for_timeout(300)
-        record(page.is_hidden("#game-o"), name + ": the back arrow returns to the position (v6.4)")
-        page.click("#t-sol"); page.wait_for_timeout(4500)
-        watching = g.locator("body").evaluate("() => PE.G.watch === true")
-        plies = g.locator("body").evaluate("() => PE.G.chess.history().length")
-        record(watching and plies >= 2, name + ": Solution plays both sides", f"{plies} moves played in 4.5 s")
-        g.locator("#home").click(); page.wait_for_timeout(200)
+        # v6.21: Solution and Play on the page's own board (the game over the page v3.10–v6.20)
+        page.click("#t-sol"); page.wait_for_timeout(5000)
+        sol = page.evaluate("""() => [document.querySelectorAll('#bd .lastm').length, (document.querySelector('#tmsg') || {}).textContent || '', document.querySelector('#t-sol').textContent.trim(),
+            document.querySelector('#t-play').disabled, document.querySelector('#ed-pieces').disabled, document.querySelector('#t-del').disabled, !document.querySelector('#game-o iframe')]""")
+        page.click("#bd [data-tsq='a1']"); page.wait_for_timeout(300)   # a tap on the board stops it
+        back = page.input_value("#ed-fenro") == new_fen and not page.is_visible("#tmsg") and page.locator("#bd .lastm").count() == 0 and page.inner_text("#t-sol").strip() == "Solution"
+        record(sol[0] >= 2 and sol[1].startswith("Solution") and sol[2] == "Stop" and all(sol[3:]) and back,
+               name + ": v6.21: Solution plays the line on the page's own board (Stop; editing greyed out); a tap goes back to the start", f"{sol}, back {back}")
+        page.click("#t-play"); page.wait_for_timeout(300)
+        mv = page.evaluate("(f) => { const c = new Chess(f); const m = c.moves({verbose: true})[0]; return [m.from, m.to]; }", new_fen)
+        page.click(f"#bd [data-tsq='{mv[0]}']"); page.click(f"#bd [data-tsq='{mv[1]}']"); page.wait_for_timeout(3500)
+        played = page.evaluate("() => [document.querySelector('#t-play').textContent.trim(), (document.querySelector('#tmsg') || {}).textContent || '', document.querySelectorAll('#bd .lastm').length, document.querySelector('#t-sol').disabled]")
+        page.click("#t-play"); page.wait_for_timeout(300)   # Reset: the start again
+        reset = page.locator("#bd .lastm").count() == 0 and page.is_visible("#tmsg")
+        page.click("#t-play"); page.wait_for_timeout(300)   # Reset at the start ends Play
+        ended = not page.is_visible("#tmsg") and page.inner_text("#t-play").strip() == "Play" and page.input_value("#ed-fenro") == new_fen
+        record(played[0] == "Reset" and (played[1] == "Your move." or "mates" in played[1] or "Draw" in played[1]) and played[2] >= 2 and played[3],
+               name + ": v6.21: Play on the page's own board: your move, then Black replies (Reset)", str(played))
+        record(reset and ended, name + ": v6.21: Reset puts the start back; Reset at the start ends Play, the position unchanged", f"reset {reset}, ended {ended}")
         # Confirm, then Delete asks first and deletes
         page.click("#t-conf"); page.wait_for_timeout(600)
         filled = page.locator("#t-conf").evaluate("b => b.classList.contains('on')")
