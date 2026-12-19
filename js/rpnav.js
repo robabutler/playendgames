@@ -51,6 +51,7 @@ function close(){
   flip(() => {
     if (mod) mod.then(m => m.leave()).catch(() => {});
     el().hidden = true;
+    el().classList.remove("over");   // v7.1
     returnFocus($("#st-rep"));
   });
 }
@@ -67,6 +68,13 @@ export function goHome(){
 export function showGames(key, before){
   try { history.pushState({rp: depth() + 1}, "", "#my-games"); } catch (e) {}
   return open({before, key: key || null});
+}
+
+// v7.1: a game's review from My course (over it); its back button returns there with the row still open
+export function openGameFrom(key){
+  try { history.pushState({rp: 1, from: "course"}, "", "#g=" + encodeURIComponent(key)); } catch (e) { return; }
+  el().classList.add("over");
+  return open();
 }
 
 export function initReportsNav(){

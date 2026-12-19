@@ -219,7 +219,10 @@ export async function syncTries(){
     const rows = await rest("results?select=tries,wins,tip_opened,solution_watched" + q)
       .catch(() => rest("results?select=tries,tip_opened" + q)).catch(() => rest("results?select=tries" + q));
     const w = (rows || []).reduce((s, r) => s + (r.wins || 0), 0);   // v6.14: wins today, for the status line
-    if (winsAtLeast(fen, w) && G.ver === ver) updateStatus();
+    if (winsAtLeast(fen, w)) {
+      if (G.ver === ver) updateStatus();
+      if (!$("#start").classList.contains("gone")) startMeta();   // v7.1: Today's endgame's tick
+    }
     if ((rows || []).some(r => r.tip_opened)) markTipOpened(id);
     if ((rows || []).some(r => r.solution_watched)) {
       markSolutionWatched(id);

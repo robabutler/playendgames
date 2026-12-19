@@ -432,6 +432,13 @@ def play_throughs(browser, url):
         mv("a1", "a2"); page.wait_for_timeout(4000)
         check("v6.13: Show best: No, no There was better… box (Black replies)", not page.is_visible("#slip") and app(page, "G.chess.history().length") == 2,
               f"box {page.is_visible('#slip')}, moves {app(page, 'G.chess.history().length')}")
+        tick = page.evaluate("""async () => { const C = await import('./js/controls.js'), S = await import('./js/storage.js'), P = await import('./js/positions.js');
+            C.paintToday(); const before = [getComputedStyle(document.querySelector('#st-cal')).display, getComputedStyle(document.querySelector('#st-tick')).display];
+            S.winsAtLeast(P.TODAY.fen, 1); C.paintToday();
+            const after = [getComputedStyle(document.querySelector('#st-cal')).display, getComputedStyle(document.querySelector('#st-tick')).display, document.querySelector('#st-play').getAttribute('aria-label')];
+            localStorage.removeItem('pe-wins'); C.paintToday(); return [before, after]; }""")
+        check("v7.1: Today's endgame has a calendar until today's position is won, then a plain tick",
+              tick[0][0] != "none" and tick[0][1] == "none" and tick[1][0] == "none" and tick[1][1] != "none" and tick[1][2] == "Today’s endgame, won", str(tick))
         check("v7.0: Settings has Show best, No by default, not Show White's best move",
               page.evaluate("!!document.querySelector('#showbest') && document.querySelector('#showbest option[value=no]').defaultSelected && !document.querySelector('#bestmv')"))
 
@@ -2251,6 +2258,11 @@ def v616_checks(browser, base):
             c = json.loads(route.request.post_data or "{}").get("p_course")
             body = rows if c == "kp-beginner" else [dict(rows[5], id="T2000001", title="Lucena")]
             route.fulfill(status=200, content_type="application/json", body=json.dumps(body)); return
+        if "/rest/v1/results" in u:   # v7.1: games at T1000000 for My course's open row
+            gs = [{"try": i + 1, "played_at": "2026-12-19T2%d:10:00Z" % i, "result": "1-0", "termination": "Checkmate",
+                   "pgn": '[FEN "8/8/8/8/8/8/4k3/K3R3 w - - 0 1"]\n[Result "1-0"]\n[PlusRating "80"]\n\n1. Re2+ 1-0'} for i in range(3)]
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{"day": "2026-12-19", "position_id": "T1000000", "strength": "2200", "games": gs,
+                "positions": {"title": "Position 1", "difficulty": "beginner", "fen": "8/8/8/8/8/8/4k3/K3R3 w - - 0 1"}}])); return
         if "/rest/v1/rpc/set_my_course" in u:
             c = json.loads(route.request.post_data or "{}").get("p_course"); st["picked"].append(c); st["current"] = c
             route.fulfill(status=200, content_type="application/json", body=json.dumps(c)); return
@@ -2280,6 +2292,19 @@ def v616_checks(browser, base):
         page.click('#course [data-row="T1000000"]'); page.wait_for_timeout(100)
         det = page.inner_text("#course .crs-r.open .crs-det").strip() if page.locator("#course .crs-r.open").count() else ""
         board = page.locator("#course .crs-r.open .crs-bd i").count()   # v6.18: the board and Play, no text
+        # v7.1: your games at the position under the board; one opens its review over My course, back returns with the row open
+        try: page.wait_for_selector("#course .crs-r.open .crs-games .row.gl", timeout=6000)
+        except Exception: pass
+        glines = page.locator("#course .crs-r.open .crs-games .row.gl").count()
+        gtext = page.inner_text("#course .crs-r.open .crs-games") if glines else ""
+        rev = back_open = False
+        if glines:
+            page.click("#course .crs-r.open .crs-games .row.gl"); page.wait_for_timeout(1500)
+            rev = page.is_visible("#reports") and page.is_visible("#game-v")
+            page.click("#g-back"); page.wait_for_timeout(1500)
+            back_open = not page.is_visible("#reports") and page.is_visible("#course") and page.locator("#course .crs-r.open .crs-games").count() == 1
+        record(glines == 3 and "Won · Checkmate" in gtext and "+80" in gtext and rev and back_open,
+               name + ": My course's open row lists your games there; one opens the review, back returns with the row open (v7.1)", f"lines {glines}, review {rev}, back {back_open}, {gtext[:80]!r}")
         minus = page.get_attribute("#course .crs-r.open .crs-more", "aria-expanded") == "true" and "hide" in page.get_attribute("#course .crs-r.open .crs-more", "aria-label")
         page.screenshot(path=str(OUT / "v6.18-course-row.png"))
         page.click("#crs-chg"); page.wait_for_selector("#courses.show .crs-card", timeout=5000)
