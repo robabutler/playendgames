@@ -25,7 +25,7 @@ import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { stageOf } from "./favourites.js";
-import { progressRing, levelName } from "./level.js";
+import { progressRing, levelName, tileBadge } from "./level.js";
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
 import { PIMG } from "./pieces.js";
@@ -89,12 +89,14 @@ export function stageBar(stages, total, cls = ""){
 const masteredLine = c => `<b>${c.stages[0] || 0}</b> mastered of ${c.positions}`;
 
 /* The course line on the Recommended tile (inside the tile's button, so a role="button" span) */
-export function courseLine(){
+export function courseLine(level){
   const c = currentCourse();
   if (!c) return "";
+  // v7.0: on the Recommended tile, the position's level pill in place of "n mastered of N" (the finished tile keeps it)
+  const pill = level !== undefined && levelName(level) ? tileBadge(level) : "";
   return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="${esc(c.name)}: your course, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
     + `<span class="crs-n">${esc(c.name)}<span class="crs-a" aria-hidden="true">›</span></span>${stageBar(c.stages, c.positions)}`
-    + `<span class="crs-m">${masteredLine(c)}</span></span>`;
+    + (pill ? `<span class="crs-lv">${pill}</span>` : `<span class="crs-m">${masteredLine(c)}</span>`) + `</span>`;
 }
 
 /* ---------- My course ---------- */
@@ -132,11 +134,11 @@ function drawCourse(c, list){
   if (!list) { $("#crs-tab").innerHTML = `<p class="crs-note">Loading the positions…</p>`; return; }
   if (!list.length) { $("#crs-tab").innerHTML = `<p class="crs-note">No positions in this course yet.</p>`; return; }
   const show = all ? list : list.slice(0, SHOW_FIRST);
-  $("#crs-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span>% WON</span><span></span></div>`
+  $("#crs-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`   // v7.0: no % won column
     + show.map(r => {
       const s = stageOf(r), open = openRow === r.id;
       return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${progressRing(s)}<span class="crs-tt">${esc(r.title || r.id)}</span>`
-        + `<span class="crs-g">${r.tries ? r.tries : "–"}</span><span class="crs-w">${r.tries ? Math.round(100 * (r.wins || 0) / r.tries) + "%" : "–"}</span>`
+        + `<span class="crs-g">${r.tries ? r.tries : "–"}</span>`
         + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}${open ? ": hide the board" : ": show the board"}">${open ? MINUS : PLUS}</button></div>`
         // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
         + (open ? `<div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`

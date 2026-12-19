@@ -73,8 +73,8 @@ export function play(m){
 
 /* v6.13: "Show White's best move" (5a, v1.70–v6.12) is gone; the "There was better…" box
    (js/analysis.js) and the Show best setting take its place. */
-// Show best (Settings, v6.13): Yes by default; "No" is saved in this browser as "pe-showbest" = "no"
-export function showBestOn(){ const s = $("#showbest"); return !s || s.value !== "no"; }
+// Show best (Settings, v6.13): v7.0 No by default; "Yes" is saved in this browser as "pe-showbest" = "yes"
+export function showBestOn(){ const s = $("#showbest"); return !!s && s.value === "yes"; }
 
 // Undo: takes back your move (and the engine's reply). 3 per game.
 export function undo(){

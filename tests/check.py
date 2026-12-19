@@ -398,16 +398,24 @@ def play_throughs(browser, url):
         mv("a1", "a5"); page.wait_for_timeout(4000)
         shown = page.is_visible("#slip") and page.inner_text("#slip-h") == "Oops loss… game paused" and page.inner_text("#slip-s") == "Take a moment to review"
         buttons = [page.is_visible("#slip-b"), page.is_visible("#slip-on")]
+        # v7.0: the box sits under the board, in place of the status line and the row, keeping the area's height
+        below = page.evaluate("""(() => { const b = document.querySelector('#board').getBoundingClientRect(), s = document.querySelector('#slip').getBoundingClientRect(),
+            u = document.querySelector('#under').getBoundingClientRect();
+            return [s.top >= b.bottom - 1, getComputedStyle(document.querySelector('#status')).display, getComputedStyle(document.querySelector('#helprow')).display, Math.round(u.height)]; })()""")
         # Black hasn't replied: its move is an orange arrow over the board
         held = app(page, "G.chess.history().length") == 1 and page.is_visible('#board .held-ar[data-kind="oops"]')
         if shown:
             page.click("#slip-b"); page.wait_for_timeout(1500)
         check("v6.14: Oops box when the result gets worse: Oops loss… game paused, Takeback and Play on", shown and buttons == [True, True], f"{shown} {buttons} {page.inner_text('#slip-h')!r}")
+        h_after = round(page.evaluate("document.querySelector('#under').getBoundingClientRect().height"))
+        check("v7.0: the Oops box is under the board in place of the status line and the row; the area keeps its height", shown and below[0] and below[1] == "none" and below[2] == "none"
+              and abs(below[3] - h_after) <= 1 and page.is_visible("#status") and page.is_visible("#helprow"), f"{below}, after {h_after}")
         check("Oops box takeback takes back only your move; Black's reply was held as an orange arrow", held
               and app(page, "G.chess.history().length") == 0 and app(page, "G.undos") == 2 and not page.is_visible("#board .held-ar"),
               f"held {held}, moves {app(page, 'G.chess.history().length')}, takebacks left {app(page, 'G.undos')}")
-        # "There was better…": Ra2 misses the mate but keeps the win
+        # "There was better…": Ra2 misses the mate but keeps the win (v7.0: only with Show best: Yes)
         go_home(page); page.wait_for_timeout(400)
+        page.evaluate("document.querySelector('#showbest').value = 'yes'")
         mate_in_one(page)
         mv("a1", "a2"); page.wait_for_timeout(4000)
         better = page.is_visible("#slip") and page.inner_text("#slip-h") == "There was better…"
@@ -424,9 +432,8 @@ def play_throughs(browser, url):
         mv("a1", "a2"); page.wait_for_timeout(4000)
         check("v6.13: Show best: No, no There was better… box (Black replies)", not page.is_visible("#slip") and app(page, "G.chess.history().length") == 2,
               f"box {page.is_visible('#slip')}, moves {app(page, 'G.chess.history().length')}")
-        page.evaluate("document.querySelector('#showbest').value = 'yes'")
-        check("v6.13: Settings has Show best (Yes by default), not Show White's best move",
-              page.evaluate("!!document.querySelector('#showbest') && !document.querySelector('#bestmv')"))
+        check("v7.0: Settings has Show best, No by default, not Show White's best move",
+              page.evaluate("!!document.querySelector('#showbest') && document.querySelector('#showbest option[value=no]').defaultSelected && !document.querySelector('#bestmv')"))
 
         # Set up a position: a pasted Black-to-move FEN is switched to White, then played
         go_home(page); page.wait_for_timeout(400)   # back to My endgames (v5.8)
@@ -507,20 +514,24 @@ def position_card(browser, url):
         page.wait_for_timeout(300)
         badges = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, e.classList.contains('rec'), e.querySelector('.lvl') ? e.querySelector('.lvl').innerText.trim().toLowerCase() : ''])")
         want = {"U1234567": "master", "U1234568": "rating tonight", "U1234569": "not rated", "T1234567": ""}
-        line = page.inner_text("#pick-grid .pk.rec .tm") if page.locator("#pick-grid .pk.rec").count() else ""
+        line = page.locator("#pick-grid .pk.rec .tm").count() if page.locator("#pick-grid .pk.rec").count() else -1   # v7.0: no line under the title
         record(len(badges) == 4 and all(b[2] == want[b[0]] for b in badges) and [b[0] for b in badges if b[1]] == ["T1234567"]
-               and line == "New: Basic mates",
+               and line == 0,
                "my endgames: level badges on the favourites; the Recommended tile is the training position due, no badge (v4.5, v4.32, v5.5)", f"{badges}, line {line!r}")
         rings = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
+        own = page.inner_text("#pick-grid .pk.own .tm").strip()
+        record(own == "Set up an endgame to add to favourites and practice. Add a Title and tip and share with friends",
+               "my endgames: the Create tile's new wording (v7.0)", own)
         record([r[0] for r in rings] == ["U1234567", "U1234568", "U1234569"]
                and [r[1] for r in rings] == ["prog st4", "prog st1", "prog st0"],
                "my endgames: progress rings; sorted by difficulty, not rated yet last (v4.14)", str(rings))
         stages = page.evaluate("""async () => { const m = await import('./js/favourites.js');
             return [null, {tries: 1, wins: 0, wins_in_row: 0}, {tries: 3, wins: 0, wins_in_row: 0},
-                    {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 3, wins: 3, wins_in_row: 3},
+                    {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 4, wins: 4, wins_in_row: 4}, {tries: 3, wins: 3, wins_in_row: 3},
                     {tries: 1, wins: 1, wins_in_row: 1}, {tries: 2, wins: 2, wins_in_row: 2}, {tries: 3, wins: 1, wins_in_row: 0}].map(m.stageOf); }""")
         # v6.17: a first-try win is Started, 2 games Learning (won or not), Winning needs 3 games and a win
-        record(stages == [0, 1, 2, 3, 3, 4, 1, 2, 3], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6; rules from v6.17)", str(stages))
+        # v7.0: Mastered needs at least 4 games (3 wins in 3 games is Winning)
+        record(stages == [0, 1, 2, 3, 3, 4, 3, 1, 2, 3], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6; rules from v6.17; 4 games from v7.0)", str(stages))
         page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
         # v5.15 (board 14): the heart top right of each favourite's tile, the kind before the title (a
         # person for positions set up by a player), and the progress ring with "Played 6 · won 67%"
@@ -856,9 +867,10 @@ def streak_screen(browser, url):
                                             return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; })""")
         gaps = [cards[i + 1][2] - cards[i][2] - cards[i][1] for i in range(len(cards) - 1)]
         record(page.is_visible("#stk-rc") and label == "Your rating is" and num == "1,313" and grew
-               and page.inner_text("#stk-streak").split("\n")[0].strip() == "Your current streak is"
-               and len(cards) == 3 and len({(w, h) for w, h, _ in cards}) == 1 and len(set(gaps)) == 1 and not page.is_visible("#end"),
-               "streak: the rating moving brings the streak screen in, counting to the new rating, three cards the same size, even gaps (v6.10, v6.11)",
+               and page.inner_text("#stk-streak").split("\n")[0].strip() == "Your streak is"
+               and len(cards) == 3 and cards[1][2] == cards[2][2] and cards[1][0] == cards[2][0] and cards[1][2] > cards[0][2]
+               and page.inner_text("#stk-rd").strip() == "+13" and "won · next badge at" in page.inner_text("#stk-wl") and not page.is_visible("#end"),
+               "streak: the rating moving brings the streak screen in, counting to the new rating; the badge first, rating and streak side by side, +13 under the rating (v6.10, v7.0)",
                f"label {label!r}, rating {num!r}, grew {grew}, cards {cards}, gaps {gaps}")
         page.screenshot(path=str(OUT / "streak-rating-phone.png"))
     run("streak screen (rating only)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, rating_only,
@@ -868,8 +880,8 @@ def streak_screen(browser, url):
         page.wait_for_function("document.querySelector('#streak').classList.contains('show')", timeout=6000)
         page.wait_for_timeout(2200)
         label = page.inner_text("#stk-rl").strip()
-        record(label == "Your provisional rating is" and page.inner_text("#stk-rn").strip() == "620",
-               "streak: a provisional rating says so (v6.10, v6.11)", f"label {label!r}")
+        record(label == "Your rating is" and page.inner_text("#stk-rn").strip() == "620" and page.inner_text("#stk-rd").strip() == "−20",
+               "streak: no \"provisional\"; a rating that went down shows −20 (v7.0)", f"label {label!r}")
     run("streak screen (provisional rating)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, provisional,
         {"r": 640, "before": 640, "after": 620, "n": 3})
 
@@ -1324,7 +1336,7 @@ def training(browser, url):
         page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
         page.evaluate("() => { const l = document.querySelector('#lvl'); l.value = '1200'; l.dispatchEvent(new Event('change')); }")   # Settings: Beginner; training is still master
         page.click("#st-alt"); page.wait_for_timeout(800)
-        tile = (page.inner_text("#pick-grid .pk.rec .nm"), page.inner_text("#pick-grid .pk.rec .tm"))
+        tile = (page.inner_text("#pick-grid .pk.rec .nm"), page.locator("#pick-grid .pk.rec .tm").count())   # v7.0: no line under the title
         page.click("#pick-grid .pk.rec"); page.wait_for_timeout(1200)   # v5.9: straight to the game, no card
         straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1" and page.get_attribute("#gt .gi", "data-kind") == "training"   # v5.13: the target before the title
         tipbar = not page.is_disabled("#tip-b") and page.inner_text("#tip-b").strip() == "Tip"   # v6.20: in the row under the board
@@ -1358,7 +1370,7 @@ def training(browser, url):
             if sent: break
             page.wait_for_timeout(500)
         got = [(x.get("p_position_id"), x.get("p_strength"), x.get("p_result"), x.get("p_from_rec")) for x in sent]
-        record(tile == ("Training: Queen test", "Due today · best +score 71") and straight and tipbar and tip == "Mate on the back rank" and card_ok and not after
+        record(tile == ("Training: Queen test", 0) and straight and tipbar and tip == "Mate on the back rank" and card_ok and not after
                and got == [("T7777777", "2200", "win", True)] and not real_errors(page),
                name + ": the tile shows the position due and goes straight to the game (v5.9); a large Show tip before the first move opens the tip card (up to 70% high, scrolls, tap anywhere to close; v5.10); saved at master strength, from the tile, as the training position even when a favourite has the same pieces (v5.5, v5.7)",
                f"tile {tile}, straight {straight}, tip shown {tipbar} {tipw} {tip!r}, card {card_ok} {card} {long_h}, tip after a move {after}, sent {got}, errors {real_errors(page)[:2]}")
@@ -2224,7 +2236,7 @@ def v616_checks(browser, base):
     st = {"current": "kp-beginner", "picked": []}
     rows = [{"id": "T10000%02d" % i, "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1" if i else "8/8/8/8/8/8/4k3/K3R3 w - - 0 1",
              "title": "Position %d" % (i + 1), "theme": "King and pawn: opposition", "difficulty": "beginner",
-             "tries": 3 if i < 2 else (1 if i == 2 else 0), "wins": 3 if i < 2 else 0, "wins_in_row": 3 if i < 2 else 0} for i in range(14)]
+             "tries": 4 if i < 2 else (1 if i == 2 else 0), "wins": 4 if i < 2 else 0, "wins_in_row": 4 if i < 2 else 0} for i in range(14)]   # v7.0: Mastered needs 4 games
     def courses():
         kp = {"id": "kp-beginner", "name": "King and pawn beginner", "description": "Opposition and key squares.", "status": "live",
               "level": "beginner", "positions": 14, "stages": [2, 0, 0, 1, 11]}
@@ -2261,8 +2273,9 @@ def v616_checks(browser, base):
         page.screenshot(path=str(OUT / "v6.16-my-course.png"))
         page.click("#crs-all"); page.wait_for_timeout(100)
         n_all = page.locator("#course .crs-row").count()
-        record(first[0] == "King and pawn beginner" and first[1] == 12 and n_all == 14 and "14 positions" in first[2] and "7 games" in first[2]
-               and "2 mastered of 14" in first[3],
+        nowon = page.locator("#course .crs-w").count() == 0 and "% WON" not in page.inner_text("#crs-tab")   # v7.0
+        record(first[0] == "King and pawn beginner" and first[1] == 12 and n_all == 14 and "14 positions" in first[2] and "9 games" in first[2]
+               and "2 mastered of 14" in first[3] and nowon,
                name + ": My course: the course, its progress, the first 12 positions, then Show all", f"{first[:3]} all {n_all}")
         page.click('#course [data-row="T1000000"]'); page.wait_for_timeout(100)
         det = page.inner_text("#course .crs-r.open .crs-det").strip() if page.locator("#course .crs-r.open").count() else ""
