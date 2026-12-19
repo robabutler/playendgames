@@ -23,7 +23,7 @@ import { solutionWatchedToday } from "./train-core.js";   // v6.11
              ({from, to, san, same}), shown when "Show White's best move" is on
    st, sn  – side to move and move number at the start (for the move list)
    t0, tEnd – game clock start and stop times
-   fen0    – starting FEN (for Restart)  undos, hints – how many are left
+   fen0    – starting FEN (for Restart)  undos, hints, peeks – how many are left (peek: Watch playing, v6.19)
    ver     – bumped on every reload/undo so late background work is ignored
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
@@ -107,6 +107,7 @@ export function loadFen(raw){
   G.t0 = null; G.tEnd = null; G.fen0 = f;
   G.undos = 3;
   G.hints = 3; G.hintsUsed = 0; G.hintAt = null;   // v6.14: 3 hints a game, 5 off the +score each; hintAt: the ply the hint is for
+  G.peeks = 3; G.peeksUsed = 0; G.peek = null;   // v6.19: Watch from here, 3 a game, 10 off the +score each (js/peek.js)
   G.ver = (G.ver || 0) + 1;
   G.watch = false;   // Any reload ends "Watch solution"
   G.timeUp = false;  // A fresh game has a full clock

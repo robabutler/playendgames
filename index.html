@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=6.18" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=6.19" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=6.18">
-<link rel="stylesheet" href="reports.css?v=6.18">
+<link rel="stylesheet" href="style.css?v=6.19">
+<link rel="stylesheet" href="reports.css?v=6.19">
 </head>
 
 <body>
@@ -716,7 +716,7 @@ Full licence text: https://openfontlicense.org</pre>
   <section id="list-v" aria-labelledby="rp-t">
     <div class="rp-top">
       <!-- Which report (v4.35): My games (the list) or My level (a table by level); same period filters -->
-      <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="games">My games</option><option value="level">My level</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
+      <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="level">My level</option><option value="games">My games</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
       <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
     <p class="rp-note" id="rp-out" hidden>Sign in to see your games. <a class="rp-link" href="./">Sign in on playendgames+</a></p>
@@ -795,7 +795,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=6.18"></script>
+<script src="chess.js?v=6.19"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -804,7 +804,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "6.18" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "6.19" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -823,46 +823,46 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=6.18",
-    "./js/app.js": "./js/app.js?v=6.18",
-    "./js/dom.js": "./js/dom.js?v=6.18",
-    "./js/pieces.js": "./js/pieces.js?v=6.18",
-    "./js/positions.js": "./js/positions.js?v=6.18",
-    "./js/state.js": "./js/state.js?v=6.18",
-    "./js/screen.js": "./js/screen.js?v=6.18",
-    "./js/clock.js": "./js/clock.js?v=6.18",
-    "./js/moves.js": "./js/moves.js?v=6.18",
-    "./js/engine.js": "./js/engine.js?v=6.18",
-    "./js/analysis.js": "./js/analysis.js?v=6.18",
-    "./js/results.js": "./js/results.js?v=6.18",
-    "./js/storage.js": "./js/storage.js?v=6.18",
-    "./js/controls.js": "./js/controls.js?v=6.18",
-    "./js/startup.js": "./js/startup.js?v=6.18",
-    "./js/account.js": "./js/account.js?v=6.18",
-    "./js/cloud.js": "./js/cloud.js?v=6.18",
-    "./js/favourites.js": "./js/favourites.js?v=6.18",
-    "./js/testmode.js": "./js/testmode.js?v=6.18",
-    "./js/haptics.js": "./js/haptics.js?v=6.18",
-    "./js/shared.js": "./js/shared.js?v=6.18",
-    "./js/level.js": "./js/level.js?v=6.18",
-    "./js/gamelog.js": "./js/gamelog.js?v=6.18",
-    "./js/keymoments.js": "./js/keymoments.js?v=6.18",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.18",
-    "./js/par.js": "./js/par.js?v=6.18",
-    "./js/records.js": "./js/records.js?v=6.18",
-    "./js/training.js": "./js/training.js?v=6.18",
-    "./js/courses.js": "./js/courses.js?v=6.18",
-    "./js/gametitle.js": "./js/gametitle.js?v=6.18",
-    "./js/kinds.js": "./js/kinds.js?v=6.18",
-    "./js/train-core.js": "./js/train-core.js?v=6.18",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.18",
-    "./js/edtip.js": "./js/edtip.js?v=6.18",
-    "./js/origin.js": "./js/origin.js?v=6.18",
-    "./js/rpnav.js": "./js/rpnav.js?v=6.18",
-    "./js/reports.js": "./js/reports.js?v=6.18"
+    "./js/today.js": "./js/today.js?v=6.19",
+    "./js/app.js": "./js/app.js?v=6.19",
+    "./js/dom.js": "./js/dom.js?v=6.19",
+    "./js/pieces.js": "./js/pieces.js?v=6.19",
+    "./js/positions.js": "./js/positions.js?v=6.19",
+    "./js/state.js": "./js/state.js?v=6.19",
+    "./js/screen.js": "./js/screen.js?v=6.19",
+    "./js/clock.js": "./js/clock.js?v=6.19",
+    "./js/moves.js": "./js/moves.js?v=6.19",
+    "./js/engine.js": "./js/engine.js?v=6.19",
+    "./js/analysis.js": "./js/analysis.js?v=6.19",
+    "./js/results.js": "./js/results.js?v=6.19",
+    "./js/storage.js": "./js/storage.js?v=6.19",
+    "./js/controls.js": "./js/controls.js?v=6.19",
+    "./js/startup.js": "./js/startup.js?v=6.19",
+    "./js/account.js": "./js/account.js?v=6.19",
+    "./js/cloud.js": "./js/cloud.js?v=6.19",
+    "./js/favourites.js": "./js/favourites.js?v=6.19",
+    "./js/testmode.js": "./js/testmode.js?v=6.19",
+    "./js/haptics.js": "./js/haptics.js?v=6.19",
+    "./js/shared.js": "./js/shared.js?v=6.19",
+    "./js/level.js": "./js/level.js?v=6.19",
+    "./js/gamelog.js": "./js/gamelog.js?v=6.19",
+    "./js/keymoments.js": "./js/keymoments.js?v=6.19",
+    "./js/tablebase.js": "./js/tablebase.js?v=6.19",
+    "./js/par.js": "./js/par.js?v=6.19",
+    "./js/records.js": "./js/records.js?v=6.19",
+    "./js/training.js": "./js/training.js?v=6.19",
+    "./js/courses.js": "./js/courses.js?v=6.19",
+    "./js/gametitle.js": "./js/gametitle.js?v=6.19",
+    "./js/kinds.js": "./js/kinds.js?v=6.19",
+    "./js/train-core.js": "./js/train-core.js?v=6.19",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=6.19",
+    "./js/edtip.js": "./js/edtip.js?v=6.19",
+    "./js/origin.js": "./js/origin.js?v=6.19",
+    "./js/rpnav.js": "./js/rpnav.js?v=6.19",
+    "./js/reports.js": "./js/reports.js?v=6.19"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=6.18"></script>
+<script type="module" src="./js/main.js?v=6.19"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@ import { readAttempts, readDayBest, readWins, writeDayBest } from "./storage.js"
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
+import { draw as peekDraw, peekFree, PEEK_COST } from "./peek.js";   // v6.19
 import { showTitle } from "./gametitle.js";   // v5.12
 import { strength, updateTip, tipOpenedToday, SOLUTION_COST } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
@@ -64,6 +65,7 @@ export function render(){
     }
   }
   $("#board").innerHTML = html + slipArrow();
+  if (G.peek) peekDraw(); else $("#board").classList.remove("peeking");   // v6.19: Watch shows its line instead
 
   updateStatus();
 
@@ -148,6 +150,8 @@ export function updateStatus(){
   else if (G.held) { const o = oops(); if (o) s = o.kind === "better" ? "Your best move is shown with a green arrow" : "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
   // While watching the solution, say so; at the end, show the result
   if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; return; }
+  // v6.19: Watch playing the line from here
+  if (G.peek) { $("#status").textContent = G.peek.done ? "End of the line. Back to your position…" : "Watching the line from here… tap the board to stop"; return; }
   if (G.pre) s += " Premove set.";
   // v6.12: "Try 4: Your move" – the try this game is (tries already made + 1), from the 2nd try (when the
   // Restart badge used to show); worked out before the first move, then kept for the game
@@ -157,20 +161,32 @@ export function updateStatus(){
   const st = $("#status");
   st.textContent = pre + s;
   // v6.14: the Hint pill after "Your move", on your turn only
-  const on = hintOn();
-  if (on || (hintFree() && G.hints > 0)) {
+  // v6.19: and the Watch pill after it. Both showing: shorter labels ("Hint 2", "Watch 3"); the pills
+  // stay together and wrap onto their own row when the line is too long
+  const on = hintOn(), showHint = on || (hintFree() && G.hints > 0), showPeek = peekFree(), both = showHint && showPeek;
+  const pills = document.createElement("span"); pills.className = "pills";
+  if (showHint) {
     const b = document.createElement("button");
-    b.type = "button"; b.id = "hint"; b.className = "hint" + (on ? " on" : "");
+    b.type = "button"; b.id = "hint"; b.className = "pill hint" + (on ? " on" : "");
     b.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`
-      + "Hint (" + G.hints + " left)";
+      + (both ? "Hint " + G.hints : "Hint (" + G.hints + " left)");
     b.setAttribute("aria-label", on ? "Hint shown: your best move is the green arrow (" + G.hints + " left)" : "Hint: show your best move as an arrow, 5 off the +score (" + G.hints + " left)");
-    st.append(" ", b);
+    pills.append(b);
   }
+  if (showPeek) {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = "watchp"; b.className = "pill";
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>`
+      + (both ? "Watch " + G.peeks : "Watch (" + G.peeks + " left)");
+    b.setAttribute("aria-label", "Watch: play the best line on from here, then come back, " + PEEK_COST + " off the +score (" + G.peeks + " left)");
+    pills.append(b);
+  }
+  if (pills.childNodes.length) st.append(" ", pills);
 }
 // v6.14: a hint can be asked for on your turn, with nothing else on show
 export function hintFree(){
   const c = G.chess;
-  return !!c && !over() && c.turn() === G.human && !G.busy && !G.held && !G.watch && !G.confirming && !G.timeUp && !G.endShown;
+  return !!c && !over() && c.turn() === G.human && !G.busy && !G.held && !G.watch && !G.peek && !G.confirming && !G.timeUp && !G.endShown;
 }
 // A hint is showing for the position on the board (until you move or take back)
 export function hintOn(){ return G.hintAt !== null && G.hintAt === G.fens.length && hintFree(); }
@@ -182,7 +198,7 @@ export function useHint(){
 }
 // Redraw just the arrow when the analysis arrives (js/analysis.js)
 export function refreshArrow(){
-  const bd = $("#board"); if (!bd) return;
+  const bd = $("#board"); if (!bd || G.peek) return;
   const old = bd.querySelector(".held-ar"), html = slipArrow();
   if (old) old.remove();
   if (html) bd.insertAdjacentHTML("beforeend", html);
@@ -293,6 +309,7 @@ export function plusRating(a){
   // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
   const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - 5 * (G.hintsUsed || 0)   // v6.14: 5 off for each hint
+          - PEEK_COST * (G.peeksUsed || 0)   // v6.19: 10 off for each Watch
           - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar
           - (tipOpenedToday() ? 5 : 0)   // v6.2: the tip was opened at this position today
           - (G.solPen ? SOLUTION_COST : 0);   // v6.11: today's solution was watched before this game
