@@ -159,7 +159,9 @@ export function updateStatus(){
   // v6.14: on every game: "First try today: Your move", "Try 4: Your move" or "Try 4 (won 1): Your move"
   const pre = !G.tryNo ? "" : G.tryNo === 1 ? "First try today: " : "Try " + G.tryNo + (G.wonToday ? " (won " + G.wonToday + ")" : "") + ": ";
   const st = $("#status");
-  st.textContent = pre + s;
+  // v6.21: "Your move" bold in the main text colour
+  if (/^Your move/.test(s)) { st.textContent = pre; const b = document.createElement("b"); b.className = "ym"; b.textContent = "Your move"; st.append(b, s.slice(9)); }
+  else st.textContent = pre + s;
   paintHelp();   // v6.20: the row under the board (v6.14–v6.19: pills on this line)
 }
 // v6.20: Hint and Watch in the row under the board (on the status line in v6.14–v6.19). Greyed out, never

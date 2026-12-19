@@ -238,6 +238,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #setby[hidden]{display:none}
 /* v6.14–v6.19: the Hint and Watch pills on the status line; from v6.20 they're in .helprow under the board */
 #status{width:calc(var(--sq)*8);line-height:22px;text-align:left;color:var(--muted);font-size:.9rem;font-weight:600;min-height:1.3em}
+#status{color:color-mix(in srgb,var(--muted) 60%,var(--ink))}   /* v6.21: a little darker */
+#status .ym{font-weight:800;color:var(--ink)}   /* v6.21: "Your move" bold in the main text colour */
 
 /* "Oh no…" box: covers the info panel at the top, same size, when your move turns
    a winning position into a draw or a loss. Takeback button (Restart once none are left). */
@@ -314,10 +316,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* v6.20: Tip, Hint and Watch, one row of three under the status line (replaces Show tip's bar and the Hint/Watch pills) */
 .helprow{width:calc(var(--sq)*8);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
 .helprow[hidden]{display:none}
-.helprow .hb{min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border:0;border-radius:999px;background:var(--accent);color:var(--onaccent,#fff);font:700 16px Inter,system-ui,sans-serif;cursor:pointer}
+.helprow .hb{min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border:1px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--accent);font:700 16px Inter,system-ui,sans-serif;cursor:pointer}   /* v6.21: outlined, as the heart and Home (.gear) */
 .helprow .hb svg{flex:none}
 .helprow .hb:disabled{opacity:.35;cursor:default}
-.helprow .hb.on{background:color-mix(in srgb,var(--accent) 55%,var(--panel))}
+.helprow .hb.on{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .helprow .hb:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .topbar .gt .gi{flex:none;display:grid;width:26px;height:26px;color:var(--ink)}   /* v5.13: daily, training or your own, in the title's colour */
 .topbar .gt .gi:empty{display:none}
