@@ -39,6 +39,9 @@ const SB_URL = SB_UAT ? "https://abcuuwnytjmciszicwhh.supabase.co" : "https://xs
 const SB_KEY = SB_UAT ? "sb_publishable_-nOICM6Vh1ELQPmS_zJFnA_yYjlFjm0" : "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
 const STORE = "pe-auth";
 const FILTERS = "pe-admin-f";
+// v6.21: Solution / Play on the page's own board (tStart, tStop, tTap below)
+const T = {mode: null, c: null, last: null, sel: null, msg: "", ver: 0, t: null, start: "", busy: false};
+const T_PACE = 900, T_MAX = 200;
 const TIP_MAX = 1000;
 const TITLE_MAX = 30;   // v6.6: a typed title up to 30 characters everywhere (60 before); one made from the pieces can be longer
 function titleCount(){
@@ -297,7 +300,7 @@ let dirty = false;
 
 let flash = "";   // v6.15: said once on the next position page opened (after Copy as …)
 function openEdit(p){
-  cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = ""; picks = [];
+  tStop(); cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = ""; picks = [];
   showEdit();
   if (flash) { say(flash, "good"); flash = ""; }
   loadRating(p.id); loadStats(p.id);
@@ -406,7 +409,8 @@ function drawEdit0(){
   <div class="ad-eh2">${statusPill()}<span class="adm-tag">ADMIN</span><span class="ad-lv">${p.new ? "" : rated && f.level ? "Level " + esc(r.overall_difficulty) + " · " + LEVELS[f.level] : "Not rated"}</span></div>
   <div class="ad-stats" id="ed-stats">${statsHtml()}</div>
 
-  <div class="bd" id="bd">${boardHtml(E.on ? E.b : boardFrom(p.fen), E.on)}</div>
+  <div class="bd" id="bd">${T.mode ? tBoardHtml() : boardHtml(E.on ? E.b : boardFrom(p.fen), E.on)}</div>
+  ${T.mode ? `<p class="msg ad-tmsg" id="tmsg" aria-live="polite">${esc(T.msg)}</p>` : ""}
   ${E.on ? `
   <div class="tray" role="group" aria-label="Pieces">${TRAY.map(k => k === "clear"
       ? `<button type="button" data-k="clear" aria-label="Clear the board">Clear</button>`
@@ -418,56 +422,22 @@ function drawEdit0(){
   ${p.new ? "" : `<div class="ad-edrow"><button class="btn2 main" type="button" id="ed-use">Use these pieces</button><button class="btn2" type="button" id="ed-cancel">Cancel</button></div>`}`
   : `
   <div class="ad-fen">
-    <button class="btn2" type="button" id="ed-pieces"${used ? ` disabled title="Its pieces are fixed: it has already been the daily position"` : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Edit pieces</button>
-    <label class="sr-only" for="ed-fenro">FEN</label><input id="ed-fenro" value="${esc(p.fen)}" readonly>
+    <button class="btn2" type="button" id="ed-pieces"${T.mode ? " disabled" : used ? ` disabled title="Its pieces are fixed: it has already been the daily position"` : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Edit pieces</button>
+    <label class="sr-only" for="ed-fenro">FEN</label><input id="ed-fenro" value="${esc(p.fen)}" readonly${T.mode ? " disabled" : ""}>
   </div>`}
 
   <div class="acts" role="toolbar" aria-label="This position">
-    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || (used && !isBack(p)) ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : "Confirm"}</button>
-    <button type="button" id="t-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button>
-    <button type="button" id="t-sol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>Solution</button>
+    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || T.mode || (used && !isBack(p)) ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : "Confirm"}</button>
+    <button type="button" id="t-play"${T.mode === "sol" ? " disabled" : ""}>${T.mode === "play" ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>Reset` : `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play`}</button>
+    <button type="button" id="t-sol"${T.mode === "play" ? " disabled" : ""}>${T.mode === "sol" ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>Solution`}</button>
     <button type="button" id="t-rate" disabled title="Coming later in v6. Until then positions are rated overnight."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Rate now</button>
-    <button type="button" id="t-del" class="del"${p.new || (used && !isBack(p)) ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
+    <button type="button" id="t-del" class="del"${p.new || T.mode || (used && !isBack(p)) ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
   </div>
   <div class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="btn2 yes" type="button" id="ask-yes"></button><button class="btn2" type="button" id="ask-no">Cancel</button></div>
   <p class="msg" id="msg" aria-live="polite"></p>
 
   <form id="fm" novalidate>
-  <section class="card" aria-labelledby="h-det">
-    <h2 id="h-det">Details</h2>
-    <label class="f">Title<input name="title" maxlength="${TITLE_MAX}" value="${esc(p.title)}" placeholder="${kind === "training" ? "e.g. Lucena position" : "Blank: made from the pieces"}">
-      <span class="hint" id="title-n"></span>
-      <span class="hint">${kind === "training" ? "The game shows a target before training titles." : "Once it has a date, the title is set from it, e.g. “Fri 11 Dec 2026”."}</span></label>
-    <div class="f"><span class="f-hd"><span>Type</span>${p.new ? "" : twin
-        ? `<a class="pl-btn" href="#p=${esc(twin.id)}">${kind === "daily" ? "Open the training copy" : "Open the daily"} ›</a>`
-        : `<button type="button" class="pl-btn" id="cp-open">${COPY}${kind === "daily" ? "Copy as training" : "Copy as daily"}</button>`}</span>
-      <div class="seg2" role="group" aria-label="Type" id="ed-kind">
-        <button type="button" data-v="daily" aria-pressed="${kind === "daily"}"${p.new ? "" : " disabled"}>Daily</button>
-        <button type="button" data-v="training" aria-pressed="${kind === "training"}"${p.new ? "" : " disabled"}>Training</button>
-      </div>${p.new ? "" : `<span class="hint">Fixed once saved (the code’s letter).${twin
-        ? ` Also a ${kind === "daily" ? "training" : "daily"} position: <a href="#p=${esc(twin.id)}">${esc(facts(twin).name)} (${esc(twin.id)})</a>. Same pieces; each is edited on its own.`
-        : ` ${kind === "daily" ? "Copy as training" : "Copy as daily"} makes a separate position with the same pieces.`}</span>`}</div>
-    ${kind === "daily" ? `
-    <div class="f2">
-      <div class="f"><span id="d-lab">Date${used ? " (fixed)" : ""}</span>
-        <div class="dwrap"><button type="button" class="dbtn" id="d-btn" aria-labelledby="d-lab d-btn" aria-haspopup="dialog" aria-expanded="false"${used ? " disabled" : ""}></button><div id="cal" role="dialog" aria-label="Choose a date" hidden></div></div></div>
-      <label class="f">Set up by<input name="set_by_name" maxlength="40" value="${esc(p.set_by_name)}" placeholder="First name"></label>
-    </div>` : ""}
-    <div class="f2">
-      <div class="f">Level<div class="ro">${LOCK}${f.level ? LEVELS[f.level] : "Not rated"}</div><span class="hint">${esc(levelLine)}</span></div>
-      ${kind === "training"
-        ? `<label class="f">Theme<input name="theme" maxlength="60" list="themes" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"><datalist id="themes">${trainingThemes.map(t => `<option value="${esc(t)}">`).join("")}</datalist></label>`
-        : `<div class="f">Category<div class="ro">${LOCK}${esc(f.theme)}</div><span class="hint">From the pieces</span></div>`}
-    </div>
-    ${kind === "training" ? `<div class="f"><span class="f-hd"><label for="ed-course">Course</label><button type="button" class="pl-btn" id="crs-open">Add/edit course</button></span><select name="training_course" id="ed-course">${courseOptions(p.training_course)}</select>
-      <span class="hint" id="ed-course-h">${courseHint(p.training_course)}</span></div>` : ""}
-    ${kind === "daily" ? `
-    <div class="f" style="gap:12px">
-      <label class="f">Start evaluation<span class="evr"><input name="start_eval" type="number" step="0.01" inputmode="decimal" value="${p.start_eval == null ? "" : esc(p.start_eval)}" placeholder="e.g. 2.1"><button class="btn2" type="button" id="ev-go">Work out</button></span><span class="hint">White’s evaluation at the start; Work out asks Stockfish</span></label>
-      <label class="f">Source<input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. From a game Kasparov won"></label>
-    </div>` : `<label class="f">Source<input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. Classic study"></label>`}
-  </section>
-
+  <!-- v6.21: the Tip box first, above Details -->
   <section class="card" aria-labelledby="h-tip">
     <div class="hr"><h2 id="h-tip">Tip</h2><span>Shown before the first move</span></div>
     <div class="tbar" role="toolbar" aria-label="Add to the tip">
@@ -513,6 +483,41 @@ function drawEdit0(){
       </ul>
       <p class="ad-note" style="margin:6px 0 0;font-size:.82rem">Any other word (e.g. yellow) is shown in red under the tip box, and the tip won’t save until it’s fixed.</p>
     </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-det">
+    <h2 id="h-det">Details</h2>
+    <label class="f">Title<input name="title" maxlength="${TITLE_MAX}" value="${esc(p.title)}" placeholder="${kind === "training" ? "e.g. Lucena position" : "Blank: made from the pieces"}">
+      <span class="hint" id="title-n"></span>
+      <span class="hint">${kind === "training" ? "The game shows a target before training titles." : "Once it has a date, the title is set from it, e.g. “Fri 11 Dec 2026”."}</span></label>
+    <div class="f"><span class="f-hd"><span>Type</span>${p.new ? "" : twin
+        ? `<a class="pl-btn" href="#p=${esc(twin.id)}">${kind === "daily" ? "Open the training copy" : "Open the daily"} ›</a>`
+        : `<button type="button" class="pl-btn" id="cp-open">${COPY}${kind === "daily" ? "Copy as training" : "Copy as daily"}</button>`}</span>
+      <div class="seg2" role="group" aria-label="Type" id="ed-kind">
+        <button type="button" data-v="daily" aria-pressed="${kind === "daily"}"${p.new ? "" : " disabled"}>Daily</button>
+        <button type="button" data-v="training" aria-pressed="${kind === "training"}"${p.new ? "" : " disabled"}>Training</button>
+      </div>${p.new ? "" : `<span class="hint">Fixed once saved (the code’s letter).${twin
+        ? ` Also a ${kind === "daily" ? "training" : "daily"} position: <a href="#p=${esc(twin.id)}">${esc(facts(twin).name)} (${esc(twin.id)})</a>. Same pieces; each is edited on its own.`
+        : ` ${kind === "daily" ? "Copy as training" : "Copy as daily"} makes a separate position with the same pieces.`}</span>`}</div>
+    ${kind === "daily" ? `
+    <div class="f2">
+      <div class="f"><span id="d-lab">Date${used ? " (fixed)" : ""}</span>
+        <div class="dwrap"><button type="button" class="dbtn" id="d-btn" aria-labelledby="d-lab d-btn" aria-haspopup="dialog" aria-expanded="false"${used ? " disabled" : ""}></button><div id="cal" role="dialog" aria-label="Choose a date" hidden></div></div></div>
+      <label class="f">Set up by<input name="set_by_name" maxlength="40" value="${esc(p.set_by_name)}" placeholder="First name"></label>
+    </div>` : ""}
+    <div class="f2">
+      <div class="f">Level<div class="ro">${LOCK}${f.level ? LEVELS[f.level] : "Not rated"}</div><span class="hint">${esc(levelLine)}</span></div>
+      ${kind === "training"
+        ? `<label class="f">Theme<input name="theme" maxlength="60" list="themes" value="${esc(p.theme)}" placeholder="e.g. Rook endings: Lucena"><datalist id="themes">${trainingThemes.map(t => `<option value="${esc(t)}">`).join("")}</datalist></label>`
+        : `<div class="f">Category<div class="ro">${LOCK}${esc(f.theme)}</div><span class="hint">From the pieces</span></div>`}
+    </div>
+    ${kind === "training" ? `<div class="f"><span class="f-hd"><label for="ed-course">Course</label><button type="button" class="pl-btn" id="crs-open">Add/edit course</button></span><select name="training_course" id="ed-course">${courseOptions(p.training_course)}</select>
+      <span class="hint" id="ed-course-h">${courseHint(p.training_course)}</span></div>` : ""}
+    ${kind === "daily" ? `
+    <div class="f" style="gap:12px">
+      <label class="f">Start evaluation<span class="evr"><input name="start_eval" type="number" step="0.01" inputmode="decimal" value="${p.start_eval == null ? "" : esc(p.start_eval)}" placeholder="e.g. 2.1"><button class="btn2" type="button" id="ev-go">Work out</button></span><span class="hint">White’s evaluation at the start; Work out asks Stockfish</span></label>
+      <label class="f">Source<input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. From a game Kasparov won"></label>
+    </div>` : `<label class="f">Source<input name="source" maxlength="100" value="${esc(p.source)}" placeholder="e.g. Classic study"></label>`}
   </section>
 
   <section class="card" aria-labelledby="h-rat" id="rating">${ratingHtml()}</section>
@@ -783,7 +788,7 @@ function leave(){
   back();
 }
 let fromList = false;   // opened from a tile here: Back goes back in the history, so the phone's Back matches
-function back(){ if (fromList) { fromList = false; history.back(); } else location.hash = ""; }
+function back(){ tStop(); if (fromList) { fromList = false; history.back(); } else location.hash = ""; }
 
 /* the pieces editor */
 function editorClick(sq){
@@ -875,6 +880,7 @@ function courseHint(id){
 let busy = false;
 async function save(){
   if (busy || !cur) return;
+  tStop();   // v6.21: Solution / Play stop first
   if (E.on && !cur.new) { say("Tap Use these pieces (or Cancel) first.", "bad"); return; }
   if (cur.new && E.on) { const pr = problem(E.b); if (pr) { say(pr, "bad"); return; } cur.fen = fenFrom(E.b); }
   const tr = kindOf(cur) === "training";
@@ -939,7 +945,94 @@ async function deleteIt(){
   } finally { busy = false; }
 }
 
-/* Play and Solution: the game over the page (index.html?test, js/testmode.js) */
+/* v6.21: Solution and Play on the page's own board (before: the game over the page, index.html?test).
+   T.mode "sol": the best line for both sides (full strength, the tablebase from 7 pieces) at Watch
+   solution's pace; Stop or a tap on the board goes back. "play": you play White, Black replies at Master
+   (2200); Reset goes back. Nothing is saved; the position itself never changes. */
+function tBoardHtml(){
+  const b = boardFrom(T.c.fen()), play = T.mode === "play";
+  let html = "";
+  for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) {
+    const sq = "abcdefgh"[f] + r, k = b[sq], cls = ((f + r) % 2 ? "d" : "l") + (T.last && T.last.includes(sq) ? " lastm" : "") + (T.sel === sq ? " selm" : "");
+    const co = (f === 7 ? `<span class="ad-co r">${r}</span>` : "") + (r === 1 ? `<span class="ad-co f">${"abcdefgh"[f]}</span>` : "");
+    const img = k ? `<img src="${PIMG[k]}" alt="">` : "";
+    const lab = sq + " " + (k ? (k[0] === "w" ? "white " : "black ") + PN[k[1]] : "empty");
+    html += play ? `<button type="button" class="${cls}" data-tsq="${sq}" aria-label="${lab}">${co}${img}</button>`
+                 : `<button type="button" class="${cls}" data-tsq="${sq}" aria-label="${lab}: tap to stop">${co}${img}</button>`;
+  }
+  return html;
+}
+function tPaint(){ const bd = $("#bd"); if (bd) bd.innerHTML = tBoardHtml(); const m = $("#tmsg"); if (m) m.textContent = T.msg; }
+const whiteMoves = c => Math.ceil(c.history().length / 2);
+function tOver(c){
+  if (c.in_checkmate()) return c.turn() === "b" ? "White mates in " + whiteMoves(c) + "." : "Black mates.";
+  if (c.in_stalemate()) return "Draw by stalemate.";
+  if (c.game_over()) return "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
+  return "";
+}
+function tStart(mode){
+  const fen = liveFen(), pr = problem(boardFrom(fen));
+  if (pr) { say(pr, "bad"); return; }
+  clearTimeout(T.t);
+  Object.assign(T, {mode, c: new Chess(fen), last: null, sel: null, ver: T.ver + 1, start: fen, busy: false,
+    msg: mode === "sol" ? "Solution: working out the first move…" : "Your move. Black replies at Master strength. Reset here to stop playing."});
+  drawEdit();
+  if (mode === "sol") tStep(T.ver);
+}
+function tStop(){
+  if (!T.mode) return;
+  clearTimeout(T.t); T.ver++; T.mode = null; T.c = null; T.last = T.sel = null; T.msg = ""; T.busy = false;
+  if (cur) drawEdit();
+}
+async function tReply(c, elo){
+  const tb = await import("./tablebase.js");
+  return tb.enginePlay(c.fen(), elo);
+}
+function tMove(c, uci){
+  if (!uci) return null;
+  return c.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || "q"});
+}
+async function tStep(v){
+  if (T.ver !== v || T.mode !== "sol") return;
+  const c = T.c, end = tOver(c);
+  if (end || c.history().length >= T_MAX) { T.msg = "Solution: " + (end || "the line goes on; stopped here.") + " Tap Stop to go back."; tPaint(); return; }
+  let uci = null;
+  try { [uci] = await Promise.all([tReply(c, Infinity), new Promise(r => setTimeout(r, T_PACE))]); } catch (e) {}
+  if (T.ver !== v || T.mode !== "sol") return;
+  const m = tMove(c, uci);
+  if (!m) { T.msg = "Solution: couldn’t work out the next move. Tap Stop to go back."; tPaint(); return; }
+  T.last = [m.from, m.to];
+  const r = fullRatings.get(cur && cur.id), total = r && !r.error && key(r.fen) === key(T.start) && r.white_moves ? " of " + r.white_moves : "";
+  T.msg = "Solution: move " + whiteMoves(c) + total;
+  tPaint();
+  T.t = setTimeout(() => tStep(v), 0);
+}
+async function tTap(sq){
+  if (T.mode === "sol") { tStop(); return; }
+  const c = T.c;
+  if (!c || T.busy || c.turn() !== "w" || tOver(c)) return;
+  const p = c.get(sq);
+  if (!T.sel || (p && p.color === "w")) { T.sel = p && p.color === "w" ? sq : null; tPaint(); return; }
+  const m = c.moves({square: T.sel, verbose: true}).find(x => x.to === sq);
+  if (!m) { T.sel = null; tPaint(); return; }
+  c.move({from: m.from, to: m.to, promotion: "q"});
+  T.sel = null; T.last = [m.from, m.to];
+  let end = tOver(c);
+  if (end) { T.msg = end + " Tap Reset to start again."; tPaint(); return; }
+  T.msg = "Thinking…"; T.busy = true; tPaint();
+  const v = T.ver;
+  let uci = null;
+  try { uci = await tReply(c, 2200); } catch (e) {}
+  T.busy = false;
+  if (T.ver !== v || T.mode !== "play") return;
+  const r = tMove(c, uci);
+  if (r) T.last = [r.from, r.to];
+  end = tOver(c);
+  T.msg = end ? end + " Tap Reset to start again." : r ? "Your move." : "Black couldn’t find a move.";
+  tPaint();
+}
+
+/* Play and Solution: the game over the page (index.html?test, js/testmode.js); not used from v6.21 */
 let frame = null, ready = false, pending = null;
 function openGame(type){
   const fen = liveFen();
@@ -999,8 +1092,12 @@ ev.addEventListener("click", e => {
     return;
   }
   if (t.closest("#t-conf")) { closeAsk(); confirmIt(); return; }
-  if (t.closest("#t-play")) { openGame("pe-test-load"); return; }
-  if (t.closest("#t-sol")) { openGame("pe-test-solution"); return; }
+  // v6.21: on the page's own board
+  // Play; while playing, Reset puts the start back, and Reset at the start ends Play
+  if (t.closest("#t-play")) { if (T.mode === "play" && !T.c.history().length) tStop(); else if (T.mode !== "sol") tStart("play"); return; }
+  if (t.closest("#t-sol")) { if (T.mode === "sol") tStop(); else if (!T.mode) tStart("sol"); return; }
+  const tq = t.closest("#bd [data-tsq]");
+  if (tq) { tTap(tq.dataset.tsq); return; }
   if (t.closest("#t-del")) { ask("Delete " + cur.id + "? This can’t be undone.", "Delete", deleteIt); return; }
   if (t.closest("#ev-go")) { workOut(); return; }
   if (t.closest("#crs-open")) { openCourses("edit"); return; }

@@ -39,7 +39,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - index.html – every screen's markup (game, result #end, streak #streak, start, Settings, My endgames,
   Set up a position #edit, About, How to play, My games #reports); version numbers at the bottom.
 - style.css – all styles (streak screen ~#streak, result screen #end, board #board). reports.css: My games.
-- admin.html + js/adminpage.js – the admin page (list, position page with v6.19's header figures statsHtml() and floating Save paintSave(), calendar, tips, play stats; v6.15: the Courses
+- admin.html + js/adminpage.js – the admin page (list, position page with v6.19's header figures statsHtml() and floating Save paintSave(), calendar, tips (above Details from v6.21), play stats; v6.21: Solution and Play on the page's own board tStart()/tStop()/tTap() (the game over the page, js/testmode.js, no longer used); v6.15: the Courses
   box openCourses() with Live / In development, and Copy as training / daily openCopy(), found by fen_key twinOf()).
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
