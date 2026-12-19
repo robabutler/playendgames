@@ -91,14 +91,14 @@ export function updateHeart(){
 
 /* Progress at a position (v4.6; rules from v6.17, Rob 18 December 2026), from your tries:
    0 New – not played · 1 Started – played once · 2 Learning – played more than once
-   3 Winning – played 3 times or more and won at least once · 4 Mastered – won MASTERED_RUN tries in a row,
-   and stays Mastered after that (the database reports a mastered position with at least 3 wins in a row,
+   3 Winning – played 3 times or more and won at least once · 4 Mastered – played at least MASTERED_GAMES
+   times and won MASTERED_RUN tries in a row (v7.0: 4 games), and stays Mastered after that (the database reports a mastered position with at least 3 wins in a row,
    position_progress.mastered_on) */
-export const MASTERED_RUN = 3;
+export const MASTERED_RUN = 3, MASTERED_GAMES = 4;
 export const STAGES = ["New", "Started", "Learning", "Winning", "Mastered"];
 export function stageOf(p){
   if (!p || !p.tries) return 0;
-  if (p.wins_in_row >= MASTERED_RUN) return 4;
+  if (p.wins_in_row >= MASTERED_RUN && p.tries >= MASTERED_GAMES) return 4;
   if (p.tries >= 3 && p.wins > 0) return 3;
   return p.tries > 1 ? 2 : 1;
 }

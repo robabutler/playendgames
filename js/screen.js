@@ -169,6 +169,7 @@ export function updateStatus(){
 export function paintHelp(){
   const row = $("#helprow"); if (!row) return;
   row.hidden = !!G.endShown;
+  const un = $("#under"); if (un) un.classList.toggle("fix", !G.endShown);   // v7.0: one height while playing
   const h = $("#hint"), w = $("#watchp");
   const on = hintOn(), hOk = on || (hintFree() && G.hints > 0), wOk = peekFree();
   h.disabled = !hOk; h.classList.toggle("on", on);

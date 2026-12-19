@@ -46,11 +46,13 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/moves.js – your moves, premoves, takeback undo(), Black's reply engineMove() (held after a slip
   from v6.11: G.held, playHeld()), showBestOn() (the Show best setting, v6.13).
 - js/analysis.js – analysis, move ratings (rateAt, rateLoss), resultWorse(), and the two boxes (oops():
-  "oops" when the result got worse, "better" otherwise; updateSlip()).
+  "oops" when the result got worse, "better" otherwise; updateSlip()). v7.0: #slip sits under the board in
+  #under, in place of #status and #helprow (.under.slipped), the area one height while playing (.under.fix).
 - js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
   line ("First try today: …" / "Try N (won n): …"), v6.20's Tip/Hint/Watch row under the board paintHelp() (Tip: train-core updateTip), useHint(), hintOn(), readouts,
   plusRating() (+score).
-- js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating(),
+- js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating() (v7.0: badge card
+  first with "16 won · next badge at 25", rating and streak side by side, deltaPill() +8/+1),
   Watch a solution, the share text.
 - js/controls.js – buttons and screens (Oops box buttons, Home and its "Leave this game?" box #rsc, Settings,
   My endgames, editor, sharing).
@@ -65,7 +67,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
-- js/favourites.js – hearts, My endgames tiles, archive, stageOf() (stage rules from v6.17; Mastered stays: mastered_on). js/records.js – Best / Fastest on the result.
+- js/favourites.js – hearts, My endgames tiles, archive, stageOf() (stage rules from v6.17; v7.0: Mastered needs 4 games; Mastered stays: mastered_on). js/records.js – Best / Fastest on the result.
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – v6.20: the heading (Today's endgame, Daily endgame, course name, Shared/My position) and the title under it (#setby unused).
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.

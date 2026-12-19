@@ -173,12 +173,13 @@ function drawBadge(w, up){
   const wl = w === 1 ? "1 daily game won" : w + " daily games won";
   const line = got && got === w && up ? "New badge! " + wl : wl;
   const more = (next - w) + " more to " + next + "+";
-  const now = () => svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(got, next - got, w - got, -1)}</svg>`;
+  $("#stk-wl").innerHTML = "<b>" + w + " won</b> · next badge at " + next;   // v7.0
+  const now = () => svg.innerHTML = `<svg viewBox="0 0 100 100" width="170" height="170" aria-hidden="true">${badgeSvg(got, next - got, w - got, -1)}</svg>`;
   b.classList.remove("pop");
   if (up && got === w) {
     // Reached a badge: the last segment of the old ring fills in, then the new badge pops in
     const before = milestones(w - 1).got;
-    svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
+    svg.innerHTML = `<svg viewBox="0 0 100 100" width="170" height="170" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
     const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const show = () => { now(); void b.offsetWidth; b.classList.add("pop"); };
     if (still) show(); else setTimeout(show, NEW_BADGE_MS);
@@ -186,7 +187,7 @@ function drawBadge(w, up){
     b.hidden = false;
     return;
   } else if (up) {
-    svg.innerHTML = `<svg viewBox="0 0 100 100" width="140" height="140" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
+    svg.innerHTML = `<svg viewBox="0 0 100 100" width="170" height="170" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
   } else now();
   b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line + ". " + more);
   b.hidden = false;
@@ -198,7 +199,15 @@ function drawBadge(w, up){
    counts from the old rating to the new one, growing for a moment; o.rateP: this game may still move
    it once it's saved (the streak screen came in for the streak or a daily win), so the card catches up */
 const fmt = n => Number(n).toLocaleString("en-GB");
-function rateLabel(n){ $("#stk-rl").textContent = n < 20 ? "Your provisional rating is" : "Your rating is"; }
+function rateLabel(){ $("#stk-rl").textContent = "Your rating is"; }   // v7.0: "provisional" dropped
+// v7.0: a pill under a number for what this game changed: "+8" (green), "−5" (grey); none when nothing changed
+function deltaPill(el, d){
+  el.hidden = !d;
+  if (!d) return;
+  el.textContent = (d > 0 ? "+" : "−") + Math.abs(d);
+  el.classList.toggle("dn", d < 0);
+  el.setAttribute("aria-label", (d > 0 ? "up " : "down ") + Math.abs(d));
+}
 function countTo(from, to){
   const el = $("#stk-rn"), s = $("#streak");
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -215,15 +224,16 @@ function countTo(from, to){
 function drawRating(o){
   const c = $("#stk-rc"), x = signedIn() ? G.rating : null;
   c.hidden = !x && !o.rc;
+  deltaPill($("#stk-rd"), o.rc ? o.rc.to - o.rc.from : 0);
   if (c.hidden) return "";
   const now = o.rc || {from: x.r, to: x.r, n: x.n};
   rateLabel(now.n);
   $("#stk-rn").textContent = fmt(now.from);
   if (o.rc) setTimeout(() => countTo(o.rc.from, o.rc.to), 0);
   else if (o.rateP) o.rateP.then(rc => {
-    if (rc && $("#streak").classList.contains("show")) { rateLabel(rc.n); countTo(rc.from, rc.to); }
+    if (rc && $("#streak").classList.contains("show")) { rateLabel(rc.n); countTo(rc.from, rc.to); deltaPill($("#stk-rd"), rc.to - rc.from); }
   });
-  return ". Rating " + fmt(now.to) + (now.n < 20 ? ", provisional" : "");
+  return ". Rating " + fmt(now.to) + (o.rc && o.rc.to !== o.rc.from ? ", " + (o.rc.to > o.rc.from ? "up " : "down ") + Math.abs(o.rc.to - o.rc.from) : "");
 }
 export function showStreak(o, toRes){
   const s = $("#streak");
@@ -231,6 +241,7 @@ export function showStreak(o, toRes){
   s.classList.toggle("home", !!o.home);   // above the start screen
   $("#stk-n").textContent = o.streak;
   $("#stk-streak").hidden = false;   // v6.10: always the streak card (a 1-day streak too)
+  deltaPill($("#stk-sd"), o.streakUp ? 1 : 0);   // v7.0: "+1" when this game added to the streak
   $("#stk-badge").hidden = true;
   s.classList.remove("bump", "rbump");
   let done = false;

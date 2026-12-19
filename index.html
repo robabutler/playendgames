@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=6.21" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=7.0" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=6.21">
-<link rel="stylesheet" href="reports.css?v=6.21">
+<link rel="stylesheet" href="style.css?v=7.0">
+<link rel="stylesheet" href="reports.css?v=7.0">
 </head>
 
 <body>
@@ -153,23 +153,6 @@
         <span class="more-bar" id="more-bar" aria-hidden="true"></span>
         <span class="more-row"><span id="more-lb">Show insights</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
       </button>
-      <!-- v6.13: the Oops box (your move made the result worse: Takeback or Restart) or "There was better…"
-           (an inaccuracy or worse that kept the result, with Show best on: Play on); js/analysis.js.
-           "Oh no…" box: your move turned a winning position into a draw or a loss.
-           Covers this whole info panel, same size. The button takes the move back,
-           or offers Restart when no takebacks are left. -->
-      <div id="slip" role="alert" hidden>
-        <p class="sl-h"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg><span id="slip-h">Oops… game paused</span></p>
-        <p class="sl-s" id="slip-s"></p>
-        <div class="sl-row">
-          <button class="st-btn st-play" id="slip-b" type="button">
-            <svg id="slip-i1" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
-            <svg id="slip-i2" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
-            <span id="slip-l">Takeback</span>
-          </button>
-          <button class="st-btn st-alt" id="slip-on" type="button">Play on</button>
-        </div>
-      </div>
       <!-- v6.13: Home asks first part-way through a game (Restart's confirm box, v1.54–v6.11); covers the info panel like the Oops box; the clock pauses -->
       <div id="rsc" role="dialog" aria-label="Leave this game?" hidden>
         <p class="sl-h">Leave this game?</p>
@@ -189,7 +172,9 @@
     <!-- v6.13: who set up today's position, or where it came from (as the start screen's line), for the whole game -->
     <div id="setby" hidden></div>
     <!-- Status line: "Your move", "Thinking…", results (under the board) -->
-    <div id="status" aria-live="polite"></div>
+    <!-- v7.0: the area under the board keeps one height (.under.fix) so nothing jumps when the Oops box swaps in -->
+    <div id="under" class="under">
+      <div id="status" aria-live="polite"></div>
     <!-- Tip (v5.6): only before the first move, for a position with a tip (js/training.js). From v5.10 a large
          Show tip button, as the start screen's buttons; tapped, the tip opens in a card near the bottom of the screen -->
     <!-- v6.20: Tip, Hint and Watch as one row under the status line (Show tip's bar and the status line's pills before);
@@ -198,6 +183,22 @@
       <button type="button" class="hb" id="tip-b">Tip</button>
       <button type="button" class="hb" id="hint"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8M12 7V3"/><path d="M5 7h11l3 3-3 3H5z"/></svg><span>Hint 3</span></button>
       <button type="button" class="hb" id="watchp"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Watch 3</span></button>
+    </div>
+        <!-- v6.13: the Oops box (your move made the result worse: Takeback or Restart) or "There was better…"
+             (an inaccuracy or worse that kept the result, with Show best on: Play on); js/analysis.js.
+             v7.0: under the board, in place of the status line and the Tip · Hint · Watch row while it shows. -->
+        <div id="slip" role="alert" hidden>
+          <p class="sl-h"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg><span id="slip-h">Oops… game paused</span></p>
+          <p class="sl-s" id="slip-s"></p>
+          <div class="sl-row">
+            <button class="st-btn st-play" id="slip-b" type="button">
+              <svg id="slip-i1" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
+              <svg id="slip-i2" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>
+              <span id="slip-l">Takeback</span>
+            </button>
+            <button class="st-btn st-alt" id="slip-on" type="button">Play on</button>
+          </div>
+        </div>
     </div>
     <!-- Move-rating squares, one per move you make (same row as the share text) -->
     <div id="mrow" role="img" aria-label="Move ratings"></div>
@@ -458,9 +459,9 @@
           <select id="theme"><option value="auto" selected>Same as device</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </label>
         <!-- v6.13: Show best (in place of Show White's best move): the "There was better…" box with your best
-             move as a green arrow after an inaccuracy or worse that keeps the result. "No" saved as "pe-showbest" -->
+             move as a green arrow after an inaccuracy or worse that keeps the result. v7.0: No by default, "Yes" saved as "pe-showbest" -->
         <label for="showbest">Show best
-          <select id="showbest"><option value="yes" selected>Yes</option><option value="no">No</option></select>
+          <select id="showbest"><option value="yes">Yes</option><option value="no" selected>No</option></select>
         </label>
         <!-- Time. "With 5 minute clock" counts down from 5:00 (loss on time at 0:00);
              "No clock" has no time limit and the Time figure counts up.
@@ -561,20 +562,27 @@
     <!-- v6.10: three cards of the same size: daily games won, rating, streak (signed out: the streak only).
          v6.11: a fixed height each with an even gap above and below; "Your rating is" and "Your current
          streak is" over the numbers; no line under the badge and no change today (Rob's screenshot) -->
+    <!-- v7.0: the daily wins badge first, headed "Daily endgames won" with "16 won · next badge at 25" under it;
+         then the rating and the streak side by side, each with a pill for what this game changed (+8, +1) -->
     <div class="stk-cards">
       <!-- Daily wins badge (v4.9): shield in a ring of segments, one per win to the next badge; signed in only -->
       <div class="stk-c stk-badge" id="stk-badge" role="img" hidden>
-        <span id="stk-svg" aria-hidden="true"></span>   <!-- "18 daily games won" is the card's label (v6.11: no line under it) -->
+        <p class="stk-a" aria-hidden="true">Daily endgames won</p>
+        <span id="stk-svg" aria-hidden="true"></span>
+        <p class="stk-wl" id="stk-wl" aria-hidden="true"></p>   <!-- "16 won · next badge at 25" -->
       </div>
-      <!-- Player rating (v6.10): "Your rating is" ("Your provisional rating is" for the first 20 rated
-           games) and the rating; counts to the new rating, growing for a moment, when a game moves it -->
-      <div class="stk-c stk-rc" id="stk-rc" hidden>
-        <p class="stk-a" id="stk-rl">Your rating is</p>
-        <p class="stk-n stk-rn" id="stk-rn"></p>
-      </div>
-      <div class="stk-c stk-streak" id="stk-streak" aria-hidden="true">
-        <p class="stk-a">Your current streak is</p>
-        <p class="stk-n" id="stk-n"></p>   <!-- grows for a moment when the streak goes up -->
+      <div class="stk-row">
+        <!-- Player rating (v6.10): "Your rating is" and the rating; counts to the new rating, growing for a moment, when a game moves it -->
+        <div class="stk-c stk-rc" id="stk-rc" hidden>
+          <p class="stk-a" id="stk-rl">Your rating is</p>
+          <p class="stk-n stk-rn" id="stk-rn"></p>
+          <span class="stk-d" id="stk-rd" hidden></span>
+        </div>
+        <div class="stk-c stk-streak" id="stk-streak" aria-hidden="true">
+          <p class="stk-a">Your streak is</p>
+          <p class="stk-n" id="stk-n"></p>   <!-- grows for a moment when the streak goes up -->
+          <span class="stk-d" id="stk-sd" hidden></span>
+        </div>
       </div>
     </div>
     <button class="stk-tap" id="stk-x" type="button">Tap to see your result</button>   <!-- v5.12: in place of the cross; a tap anywhere goes on to the result, as before -->
@@ -801,7 +809,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=6.21"></script>
+<script src="chess.js?v=7.0"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -810,7 +818,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "6.21" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "7.0" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -829,46 +837,46 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=6.21",
-    "./js/app.js": "./js/app.js?v=6.21",
-    "./js/dom.js": "./js/dom.js?v=6.21",
-    "./js/pieces.js": "./js/pieces.js?v=6.21",
-    "./js/positions.js": "./js/positions.js?v=6.21",
-    "./js/state.js": "./js/state.js?v=6.21",
-    "./js/screen.js": "./js/screen.js?v=6.21",
-    "./js/clock.js": "./js/clock.js?v=6.21",
-    "./js/moves.js": "./js/moves.js?v=6.21",
-    "./js/engine.js": "./js/engine.js?v=6.21",
-    "./js/analysis.js": "./js/analysis.js?v=6.21",
-    "./js/results.js": "./js/results.js?v=6.21",
-    "./js/storage.js": "./js/storage.js?v=6.21",
-    "./js/controls.js": "./js/controls.js?v=6.21",
-    "./js/startup.js": "./js/startup.js?v=6.21",
-    "./js/account.js": "./js/account.js?v=6.21",
-    "./js/cloud.js": "./js/cloud.js?v=6.21",
-    "./js/favourites.js": "./js/favourites.js?v=6.21",
-    "./js/testmode.js": "./js/testmode.js?v=6.21",
-    "./js/haptics.js": "./js/haptics.js?v=6.21",
-    "./js/shared.js": "./js/shared.js?v=6.21",
-    "./js/level.js": "./js/level.js?v=6.21",
-    "./js/gamelog.js": "./js/gamelog.js?v=6.21",
-    "./js/keymoments.js": "./js/keymoments.js?v=6.21",
-    "./js/tablebase.js": "./js/tablebase.js?v=6.21",
-    "./js/par.js": "./js/par.js?v=6.21",
-    "./js/records.js": "./js/records.js?v=6.21",
-    "./js/training.js": "./js/training.js?v=6.21",
-    "./js/courses.js": "./js/courses.js?v=6.21",
-    "./js/gametitle.js": "./js/gametitle.js?v=6.21",
-    "./js/kinds.js": "./js/kinds.js?v=6.21",
-    "./js/train-core.js": "./js/train-core.js?v=6.21",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=6.21",
-    "./js/edtip.js": "./js/edtip.js?v=6.21",
-    "./js/origin.js": "./js/origin.js?v=6.21",
-    "./js/rpnav.js": "./js/rpnav.js?v=6.21",
-    "./js/reports.js": "./js/reports.js?v=6.21"
+    "./js/today.js": "./js/today.js?v=7.0",
+    "./js/app.js": "./js/app.js?v=7.0",
+    "./js/dom.js": "./js/dom.js?v=7.0",
+    "./js/pieces.js": "./js/pieces.js?v=7.0",
+    "./js/positions.js": "./js/positions.js?v=7.0",
+    "./js/state.js": "./js/state.js?v=7.0",
+    "./js/screen.js": "./js/screen.js?v=7.0",
+    "./js/clock.js": "./js/clock.js?v=7.0",
+    "./js/moves.js": "./js/moves.js?v=7.0",
+    "./js/engine.js": "./js/engine.js?v=7.0",
+    "./js/analysis.js": "./js/analysis.js?v=7.0",
+    "./js/results.js": "./js/results.js?v=7.0",
+    "./js/storage.js": "./js/storage.js?v=7.0",
+    "./js/controls.js": "./js/controls.js?v=7.0",
+    "./js/startup.js": "./js/startup.js?v=7.0",
+    "./js/account.js": "./js/account.js?v=7.0",
+    "./js/cloud.js": "./js/cloud.js?v=7.0",
+    "./js/favourites.js": "./js/favourites.js?v=7.0",
+    "./js/testmode.js": "./js/testmode.js?v=7.0",
+    "./js/haptics.js": "./js/haptics.js?v=7.0",
+    "./js/shared.js": "./js/shared.js?v=7.0",
+    "./js/level.js": "./js/level.js?v=7.0",
+    "./js/gamelog.js": "./js/gamelog.js?v=7.0",
+    "./js/keymoments.js": "./js/keymoments.js?v=7.0",
+    "./js/tablebase.js": "./js/tablebase.js?v=7.0",
+    "./js/par.js": "./js/par.js?v=7.0",
+    "./js/records.js": "./js/records.js?v=7.0",
+    "./js/training.js": "./js/training.js?v=7.0",
+    "./js/courses.js": "./js/courses.js?v=7.0",
+    "./js/gametitle.js": "./js/gametitle.js?v=7.0",
+    "./js/kinds.js": "./js/kinds.js?v=7.0",
+    "./js/train-core.js": "./js/train-core.js?v=7.0",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=7.0",
+    "./js/edtip.js": "./js/edtip.js?v=7.0",
+    "./js/origin.js": "./js/origin.js?v=7.0",
+    "./js/rpnav.js": "./js/rpnav.js?v=7.0",
+    "./js/reports.js": "./js/reports.js?v=7.0"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=6.21"></script>
+<script type="module" src="./js/main.js?v=7.0"></script>
 </body>
 </html>
