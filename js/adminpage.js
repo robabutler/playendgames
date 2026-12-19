@@ -388,7 +388,8 @@ function heading(){
   return cur.daily_date ? nice(cur.daily_date) : cur.new ? "New daily position" : "No date yet";
 }
 
-function drawEdit(){
+function drawEdit(){ drawEdit0(); paintSave(); }
+function drawEdit0(){
   const p = cur, kind = kindOf(p), used = isUsed(p), f = facts(p);
   const r = ratings.get(p.id), rated = !p.new && !!r && key(r.fen) === key(p.fen);
   const levelLine = p.new ? "Rated overnight once saved" : rated ? "From the engine rating, " + r.overall_difficulty + " of 7"
@@ -399,8 +400,11 @@ function drawEdit(){
   <div class="ad-eh">
     <button class="gear" type="button" id="ed-back" aria-label="Back to the positions" title="Back to the positions"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="tt"><div class="code">${p.new ? "New" : esc(p.id)} · ${kind === "training" ? "Training" : "Daily"}</div><h1 id="ed-title">${esc(heading())}</h1></div>
-    <span class="ad-hr">${statusPill()}<span class="adm-tag">ADMIN</span></span>
+    <span class="ad-fsp" aria-hidden="true"></span>
+    <button type="button" class="ad-fsave" id="fsave" aria-label="Save (no changes)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2z"/><path d="M8 3v5h7V3"/><rect x="7" y="13" width="10" height="6" rx="1"/></svg><span class="dot" aria-hidden="true"></span></button>
   </div>
+  <div class="ad-eh2">${statusPill()}<span class="adm-tag">ADMIN</span><span class="ad-lv">${p.new ? "" : rated && f.level ? "Level " + esc(r.overall_difficulty) + " · " + LEVELS[f.level] : "Not rated"}</span></div>
+  <div class="ad-stats" id="ed-stats">${statsHtml()}</div>
 
   <div class="bd" id="bd">${boardHtml(E.on ? E.b : boardFrom(p.fen), E.on)}</div>
   ${E.on ? `
@@ -568,12 +572,29 @@ function ratingHtml(){
       ${MEASURES.concat(extra).filter(([k]) => m[k] && restOf(m[k])).map(([k, t]) => `<dt>${t}</dt><dd>${esc(restOf(m[k]))}</dd>`).join("")}
     </dl></details>`;
 }
+/* v6.19: the header's figures (Weighted, Evaluation, Moves) and the floating Save */
+function statsHtml(){
+  const p = cur, r = p && !p.new ? fullRatings.get(p.id) : null, ok = !!r && !r.error && key(r.fen) === key(p.fen);
+  const ev = String(p && p.start_eval != null ? p.start_eval : "").trim();
+  const evT = ev === "" || isNaN(+ev) ? "–" : (+ev > 0 ? "+" : "") + (+ev).toFixed(2);
+  const w = ok && r.weighted != null && !isNaN(+r.weighted) ? (+r.weighted).toFixed(2) : "–";
+  const mv = ok && r.white_moves != null ? String(r.white_moves) : "–";
+  return [["Weighted", w], ["Evaluation", evT], ["Moves", mv]].map(([t, v]) => `<div class="st"><span class="k">${t}</span><span class="v">${esc(v)}</span></div>`).join("");
+}
+function drawStats(){ const s = $("#ed-stats"); if (s) s.innerHTML = statsHtml(); }
+function paintSave(){
+  const b = $("#fsave"); if (!b || !cur) return;
+  const on = !!((dirty || cur.new) && !E.on);
+  b.classList.toggle("on", on); b.disabled = busy;
+  b.setAttribute("aria-label", on ? "Save changes" : "Save (no changes)");
+}
 async function loadRating(id){
   if (!fullRatings.has(id)) {
     try { const r = await rest("position_ratings?select=*&position_id=eq." + encodeURIComponent(id)); fullRatings.set(id, (r && r[0]) || null); }
     catch (e) { fullRatings.set(id, {error: true}); }
   }
   if (cur && cur.id === id && $("#rating")) $("#rating").innerHTML = ratingHtml();
+  if (cur && cur.id === id) drawStats();   // v6.19
 }
 
 /* the Played box (v6.2): admin_position_stats() – totals only, never who played */
@@ -885,7 +906,7 @@ async function save(){
     say(wasNew ? "Saved as " + row.id + "." : "Saved.", "good");
   } catch (e) {
     say(e.details || e.message || "Couldn’t save. Check you’re online and try again.", "bad");
-  } finally { busy = false; const s = $("#save"); if (s) s.disabled = false; }
+  } finally { busy = false; const s = $("#save"); if (s) s.disabled = false; paintSave(); }
 }
 async function confirmIt(){
   if (busy || !cur || cur.new) return;
@@ -901,7 +922,7 @@ async function confirmIt(){
     say("Confirmed " + cur.id + "." + (keep ? " Other changes aren’t saved yet: tap Save." : ""), "good");
   } catch (e) {
     say(e.details || e.message || "Couldn’t confirm. Check you’re online and try again.", "bad");
-  } finally { busy = false; }
+  } finally { busy = false; paintSave(); }
 }
 async function deleteIt(){
   if (busy || !cur || cur.new) return;
@@ -1024,6 +1045,12 @@ ev.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeCal(); closeAsk(); }
 });
 ev.addEventListener("submit", e => { e.preventDefault(); save(); });
+// v6.19: the floating Save does what the form's Save does; it shows when there's something to save
+ev.addEventListener("click", e => {
+  if (e.target.closest("#fsave")) { if (!busy && !E.on && (dirty || cur.new)) save(); return; }
+  setTimeout(paintSave);
+});
+["input", "change"].forEach(t => ev.addEventListener(t, e => { if (e.target.name === "start_eval") drawStats(); setTimeout(paintSave); }));
 ev.addEventListener("scroll", e => { if (e.target.id === "tip-p") previewMore(); }, true);   // v6.4
 addEventListener("resize", () => { if ($("#tip-p")) previewMore(); });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("#game-o").hidden) closeGame(); });

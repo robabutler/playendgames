@@ -41,7 +41,7 @@ export function tick(){
   if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }
   // Is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
   const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy;
-  const held = G.paused || G.confirming || blackMove;
+  const held = G.paused || G.confirming || blackMove || !!G.peek;   // v6.19: paused while Watch plays the line
   // Time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
   if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
       && !held && Date.now() - G.t0 >= G.limit * 1000) {

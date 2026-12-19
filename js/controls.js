@@ -2,12 +2,14 @@
    Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
+import { returnFocus } from "./focus.js";
 import { progressRing, tileBadge } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { render, useHint } from "./screen.js";
+import { stopPeek, usePeek } from "./peek.js";   // v6.19
 import { click, undo, playHeld } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
@@ -28,7 +30,7 @@ import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box 
    10. BUTTONS AND CONTROLS
    ===================================================================== */
 // Board and toolbar
-$("#board").addEventListener("click", e => { const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });
+$("#board").addEventListener("click", e => { if (G.peek) { stopPeek(); return; } const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });   // v6.19: a tap stops Watch
 // Home: back to where the game was started from (v5.8, js/origin.js): the start screen, My
 // endgames or My games. A game left with at least one move played (and no result yet) counts
 // as a try, and the board goes back to the position's starting point. Leaving "Watch
@@ -117,7 +119,7 @@ $("#slip-b").addEventListener("click", () => {
 // "Play on": close the box and carry on from here (if the game is already over, show the result).
 // v6.11: Black then plays the reply it was holding (its arrow goes)
 // v6.14: the Hint pill on the status line (js/screen.js useHint)
-$("#status").addEventListener("click", e => { if (e.target.closest("#hint")) useHint(); });
+$("#status").addEventListener("click", e => { if (G.peek) { stopPeek(); return; } if (e.target.closest("#hint")) useHint(); else if (e.target.closest("#watchp")) usePeek(); });   // v6.19: Watch
 $("#slip-on").addEventListener("click", () => {
   G.slipOff = myLastPly();
   updateSlip();
@@ -219,7 +221,7 @@ export function openSettings(){
 }
 export function closeSettings(){
   $("#settings").classList.remove("show");
-  if (G.setFrom) G.setFrom.focus();
+  if (G.setFrom) returnFocus(G.setFrom);
 }
 export function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
@@ -479,7 +481,7 @@ onPlay(fen => {
 onCourseChange(() => refreshRecommended(() => refreshCourses(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); })));
 export function closePick(){
   clearTimeout(undoT); $("#pick-undo").classList.remove("show");
-  const go = () => { $("#pick").classList.remove("show"); if (G.pickFrom) G.pickFrom.focus(); };
+  const go = () => { $("#pick").classList.remove("show"); if (G.pickFrom) returnFocus(G.pickFrom); };
   // v5.11: back to the start screen the card turns over again (opened from it with a flip, js/startup.js)
   if (!$("#start").classList.contains("gone")) flip(go); else go();
 }
@@ -787,7 +789,7 @@ export function goHome(){
   const go = () => {
     ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
     if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
-    $("#st-play").focus();
+    returnFocus($("#st-play"));
   };
   // v5.12: from My endgames the card turns over to the start screen (v5.11 only turned it for Escape
   // and tapping outside), whether My endgames was opened from the start screen or from a game
@@ -810,7 +812,7 @@ export function openAbout(){
 }
 export function closeAbout(){
   $("#about").classList.remove("show");
-  if (G.aboutFrom) G.aboutFrom.focus();
+  if (G.aboutFrom) returnFocus(G.aboutFrom);
 }
 $("#st-about").addEventListener("click", openAbout);
 $("#about-close").addEventListener("click", closeAbout);
@@ -829,7 +831,7 @@ export function openHowto(){
 }
 export function closeHowto(){
   $("#howto").classList.remove("show");
-  if (G.howFrom && G.howFrom !== document.body) G.howFrom.focus(); else $("#st-play").focus();
+  returnFocus(G.howFrom && G.howFrom !== document.body ? G.howFrom : $("#st-play"));
 }
 // How to play inside About (v5.4; the ? button on the start screen and About's "New here? How to play"
 // link were removed): a copy of the How to play screen's lead line and cards

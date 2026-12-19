@@ -39,7 +39,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - index.html – every screen's markup (game, result #end, streak #streak, start, Settings, My endgames,
   Set up a position #edit, About, How to play, My games #reports); version numbers at the bottom.
 - style.css – all styles (streak screen ~#streak, result screen #end, board #board). reports.css: My games.
-- admin.html + js/adminpage.js – the admin page (list, position page, calendar, tips, play stats; v6.15: the Courses
+- admin.html + js/adminpage.js – the admin page (list, position page with v6.19's header figures statsHtml() and floating Save paintSave(), calendar, tips, play stats; v6.15: the Courses
   box openCourses() with Live / In development, and Copy as training / daily openCopy(), found by fen_key twinOf()).
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
@@ -48,7 +48,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/analysis.js – analysis, move ratings (rateAt, rateLoss), resultWorse(), and the two boxes (oops():
   "oops" when the result got worse, "better" otherwise; updateSlip()).
 - js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
-  line ("First try today: …" / "Try N (won n): …" and the Hint pill: useHint(), hintOn()), readouts,
+  line ("First try today: …" / "Try N (won n): …" and the Hint and Watch pills: useHint(), hintOn()), readouts,
   plusRating() (+score).
 - js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating(),
   Watch a solution, the share text.
@@ -71,4 +71,6 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
 - js/reports.js + js/rpnav.js – My games (v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused). js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
+- js/peek.js – v6.19: the Watch pill (usePeek/stopPeek): plays the line on a copy of the game, draws only the board, 3 a game, 10 off.
+- js/focus.js – v6.19: returnFocus(el): focus back to a button only with keyboard use (no ring after a tap on iPhone).
 - supabase/migrations/ – every database change, by date and version.

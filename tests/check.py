@@ -282,12 +282,28 @@ def play_throughs(browser, url):
         check("v6.14: First try today on the status line", page.inner_text("#status").startswith("First try today: Your move"), page.inner_text("#status"))
         # v6.14: the Hint pill: the best move as a green arrow, 5 off the +score, 3 a game
         before = app(page, "PE.plusRating(90)")
-        pill = page.is_visible("#hint") and "3 left" in page.inner_text("#hint")
+        pill = page.is_visible("#hint") and page.inner_text("#hint").strip() == "Hint 3" and page.inner_text("#watchp").strip() == "Watch 3"   # v6.19: both pills, short labels
         page.click("#hint"); page.wait_for_timeout(2500)
         arrow = page.is_visible('#board .held-ar[data-kind="hint"]')
         after = app(page, "PE.plusRating(90)")
         check("v6.14: Hint pill after Your move; tapped, a green arrow, 2 left and 5 off the +score",
-              pill and arrow and "2 left" in page.inner_text("#hint") and before - after == 5, f"pill {pill}, arrow {arrow}, {page.inner_text('#status')!r}, +score {before} → {after}")
+              pill and arrow and page.inner_text("#hint").strip() == "Hint 2" and before - after == 5, f"pill {pill}, arrow {arrow}, {page.inner_text('#status')!r}, +score {before} → {after}")
+        # v6.19: the Watch pill plays the line on from here, then the same position and clock come back; −10 +score, 3 a game
+        fen_b = app(page, "PE.G.chess.fen()"); n_b = app(page, "PE.G.chess.history().length")
+        pills_row = page.evaluate("(() => { const p = document.querySelector('#status .pills'), s = document.querySelector('#status'); return !!p && p.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1 })()")
+        before = app(page, "PE.plusRating(90)")
+        page.click("#watchp"); page.wait_for_timeout(2600)
+        playing = app(page, "!!PE.G.peek") and "Watching the line" in page.inner_text("#status") and not page.is_visible("#hint")
+        paused = page.inner_text("#clk-lb") == "Paused"
+        moved = app(page, "PE.G.peek && PE.G.peek.n") or 0
+        same_game = app(page, "PE.G.chess.fen()") == fen_b and app(page, "PE.G.chess.history().length") == n_b
+        page.click("#board .sq[data-sq='a1']"); page.wait_for_timeout(300)   # a tap stops it
+        back = app(page, "!PE.G.peek") and app(page, "PE.G.chess.fen()") == fen_b and page.inner_text("#watchp").strip() == "Watch 2"
+        after = app(page, "PE.plusRating(90)")
+        pgn = app(page, "PE.gamePgn()") or ""
+        check("v6.19: Watch plays the line on (clock paused, game untouched), a tap goes back to the same position; 2 left, 10 off the +score",
+              playing and paused and moved >= 1 and same_game and back and before - after == 10 and '[Watches "1"]' in pgn and pills_row,
+              f"playing {playing}, paused {paused}, moves shown {moved}, untouched {same_game}, back {back}, +score {before} → {after}, pgn header {'[Watches' in pgn}, fits {pills_row}")
         # v6.12: no Restart; Home part-way counts a try, and the next game's status line says "Try 2: Your move"
         page.click("#home"); page.wait_for_timeout(300)
         asked = page.is_visible("#rsc") and page.inner_text("#rsc .sl-h") == "Leave this game?"
@@ -1047,7 +1063,7 @@ def admin_page(browser, base):
         # A position: the edit page
         page.click('.ad-t[data-id="D1000002"]'); page.wait_for_selector("#edit-v:not([hidden]) #bd", timeout=5000)
         page.wait_for_timeout(400)
-        head = page.inner_text("#edit-v .ad-eh")
+        head = (page.inner_text("#edit-v .ad-eh") + " " + page.inner_text("#edit-v .ad-eh2"))
         rated = "of 7" in page.inner_text("#rating") and "Master" in page.inner_text("#rating")
         wide = page.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
         page.screenshot(path=str(OUT / "admin-edit-phone.png"), full_page=True)
@@ -1123,7 +1139,7 @@ def admin_page(browser, base):
         # Confirm, then Delete asks first and deletes
         page.click("#t-conf"); page.wait_for_timeout(600)
         filled = page.locator("#t-conf").evaluate("b => b.classList.contains('on')")
-        record("admin_confirm_position" in calls and filled and "confirmed" in page.inner_text("#edit-v .ad-eh").lower(),
+        record("admin_confirm_position" in calls and filled and "confirmed" in (page.inner_text("#edit-v .ad-eh") + " " + page.inner_text("#edit-v .ad-eh2")).lower(),
                name + ": Confirm fills the circle", f"filled {filled}")
         page.click("#t-del"); page.wait_for_timeout(200)
         asked = page.is_visible("#ask") and "admin_delete_position" not in calls
@@ -1451,6 +1467,11 @@ def reports_page(browser, url):
         counts = [page.inner_text(s) for s in ("#n-win", "#n-draw", "#n-loss")]
         pluses = page.eval_on_selector_all("#rp-list .row .pr", "els => els.map(e => e.textContent)")
         hows = page.eval_on_selector_all("#rp-list .row .meta", "els => els.map(e => e.textContent)")
+        # v6.19: title alone on the first row; level, how it ended and the +score at the right end on the second; no time
+        row2 = page.evaluate("""(() => { const r = document.querySelector('#rp-list .row'); if (!r) return 'none'; const m = r.querySelector('.meta'), pr = m && m.querySelector('.pr'), nm = r.querySelector('.nm');
+          const right = pr && Math.abs(pr.getBoundingClientRect().right - m.getBoundingClientRect().right) < 2; const noTime = !/\d\d:\d\d/.test(m.textContent);
+          return right && noTime && getComputedStyle(nm).whiteSpace === 'nowrap' ? 'ok' : 'right ' + right + ', no time ' + noTime })()""")
+        record(row2 == "ok", name + ": v6.19: My games: score at the right of the second row, no time, title on one row", row2)
         page.screenshot(path=str(OUT / "my-games-phone.png"), full_page=True)
         record(out and counts == ["1", "1", "1"] and pluses == ["+0", "+99", "+23"] and "MASTER" in hows[0].upper() and "Resigned" in hows[0],
                name + ": lists today's games, newest first, with counts, levels and +score (resignation +0)", f"signed out {out}, counts {counts}, +score {pluses}, {hows}")
@@ -1514,7 +1535,12 @@ def reports_page(browser, url):
         # back comes back with the same rows open; the + shows − while open (v5.14–v5.15 went to new pages)
         plus = page.eval_on_selector_all("#lt-body tr", "els => els.map(e => !!e.querySelector('.go-c button'))")
         page.click("#lt-body tr.lt-go .go-c button"); page.wait_for_timeout(300)
-        ends = page.eval_on_selector_all("#lt-body tr.lt-end", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(1, 4).join('|'))")
+        ends = page.eval_on_selector_all("#lt-body tr.lt-e2", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(1, 4).join('|'))")   # v6.19: the figures on the row under the title
+        # v6.19: the endgame's title on one row, its figures under their headings
+        lay = page.evaluate("""(() => { const t = document.querySelector('#lt-body tr.lt-e1 .enm span:last-child'), f = document.querySelectorAll('#lt-body tr.lt-e2 td'), h = document.querySelectorAll('#level-r thead th');
+          if (!t || f.length < 4) return 'missing'; const one = t.getBoundingClientRect().height < 26 && getComputedStyle(t).whiteSpace === 'nowrap';
+          const under = [1, 2, 3].every(i => Math.abs(f[i].getBoundingClientRect().right - h[i].getBoundingClientRect().right) < 2); return one && under ? 'ok' : 'one ' + one + ', under ' + under })()""")
+        record(lay == "ok", name + ": v6.19: My level: an endgame's title on one row, its figures under their headings", lay)
         lv_open = page.get_attribute("#lt-body tr[data-lv] .go-c button", "aria-expanded")
         page.screenshot(path=str(OUT / "my-level-endgames-phone.png"))
         page.click("#lt-body tr.lt-end .go-c button"); page.wait_for_timeout(300)
@@ -1540,6 +1566,15 @@ def reports_page(browser, url):
         home = page.is_visible("#start") and not page.is_visible("#reports") and page.url == base and page.evaluate("window.__same === 1")
         t_out = turns()
         record(home and "BODY" in t_out, name + ": Home turns back to the start screen on the same page (v6.9)", f"home {home} at {page.url}, turns {t_out}")
+        # v6.19: after a tap no button keeps a focus ring; by keyboard, focus comes back to the My games button
+        ring = page.evaluate("(() => { const a = document.activeElement; return a && a !== document.body && a.matches(':focus-visible') ? (a.id || a.className) : '' })()")
+        page.focus("#st-rep"); page.keyboard.press("Enter"); page.wait_for_timeout(1200)
+        opts = page.locator("#rp-rep option").evaluate_all("els => els.map(e => e.value)")
+        page.focus("#rp-home"); page.keyboard.press("Enter"); page.wait_for_timeout(1400)
+        kb = page.evaluate("document.activeElement && document.activeElement.id")
+        record(ring == "" and kb == "st-rep" and opts == ["level", "games"],
+               name + ": v6.19: no focus ring after a tap, focus back on My games by keyboard; My level first in the list", f"ring {ring!r}, keyboard focus {kb!r}, options {opts}")
+        page.mouse.click(5, 5)
         # The phone's Back: from a game to the list, then to the start screen
         page.click("#st-rep"); page.wait_for_timeout(1200)
         page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(1000)
@@ -2037,11 +2072,21 @@ def v68_checks(browser, base):
         used = (page.is_disabled("#t-conf"), page.is_disabled("#t-del"))
         page.evaluate("location.hash = ''"); page.wait_for_timeout(300)
         page.click('#grid .ad-t[data-id="D2000001"]'); page.wait_for_timeout(500)
-        back = (page.is_disabled("#t-conf"), page.is_disabled("#t-del"), page.locator(".ad-hr .pill").first.inner_text().strip())
+        back = (page.is_disabled("#t-conf"), page.is_disabled("#t-del"), page.locator(".ad-eh2 .pill").first.inner_text().strip())
         page.click("#t-conf"); page.wait_for_timeout(500)
         record(prov == ["D2000001"] and used == (True, True) and back[:2] == (False, False) and back[2].lower() == "provisional" and calls == ["admin_confirm_position"],
                name + ": admin: a 2026 back-catalogue position is Provisional and can be confirmed or deleted; a used day stays locked",
                f"provisional {prov}, used day disabled {used}, back-catalogue {back}, calls {calls}")
+        # v6.19: Weighted, Evaluation and Moves in the header; Save floats top right, grey until something changes
+        labels = page.locator("#ed-stats .k").all_inner_texts()
+        grey = page.is_visible("#fsave") and "on" not in (page.get_attribute("#fsave", "class") or "")
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)"); page.wait_for_timeout(200)
+        box = page.locator("#fsave").bounding_box()
+        page.fill('#fm [name="source"]', "From a test"); page.wait_for_timeout(100)
+        lit = "on" in (page.get_attribute("#fsave", "class") or "")
+        record([t.strip().lower() for t in labels] == ["weighted", "evaluation", "moves"] and grey and box and 0 <= box["y"] < 80 and box["x"] > 300 and lit,
+               name + ": v6.19: admin header shows Weighted, Evaluation and Moves; Save stays top right when scrolled, lit after a change",
+               f"labels {labels}, grey at first {grey}, save at {box}, lit {lit}")
     except Exception as e:
         record(False, name + ": admin stopped with an error", str(e).splitlines()[0][:200])
     record(not errors, name + ": no errors on the admin page", "; ".join(errors[:3]))
