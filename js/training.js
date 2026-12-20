@@ -31,6 +31,15 @@ export { LADDER, isTrainingId, isTraining, strength, playingFromTile, fromTile, 
 /* ---------- the Recommended tile ---------- */
 let rec = null, recLoaded = false, asking = null;
 export const recNow = () => rec;
+let recCount = null;   // v7.3: {played, due_left} today
+/* v7.3: which of today's recommended positions the tile shows, e.g. "1 of 3 today": the next one
+   after those played today, out of those played plus those still due, up to the daily cap of 3 */
+export function recCountText(){
+  if (!signedIn() || !rec || !recCount) return "";
+  const played = recCount.played | 0, n = Math.min(played + 1, 3);
+  const total = Math.max(n, Math.min(3, played + (recCount.due_left | 0)));
+  return n + " of " + total + " today";
+}
 export const recDone = () => signedIn() && recLoaded && !rec;   // v6.16: nothing more today (the tile stays, finished)   // the training position due (v5.12: its title on the game screen, js/gametitle.js)
 // What the tile shows: {id, fen, title, level, stage, line}, or null for no tile
 export function recommendedTile(stageOf){
@@ -46,7 +55,12 @@ export function recommendedTile(stageOf){
 export function refreshRecommended(then){
   if (!signedIn() || PE_TEST) { rec = null; recLoaded = true; if (then) then(); return Promise.resolve(); }
   if (asking) return asking.then(() => { if (then) then(); });
-  asking = rest("rpc/my_recommended", {method: "POST", body: {p_day: dayKey(new Date())}})
+  const day = dayKey(new Date());
+  // v7.3: "1 of 3 today" – played today and still due today (my_recommended_count; none on an older database)
+  const counting = rest("rpc/my_recommended_count", {method: "POST", body: {p_day: day}})
+    .then(rows => { recCount = Array.isArray(rows) && rows[0] ? rows[0] : null; })
+    .catch(() => { recCount = null; });
+  asking = Promise.all([counting, rest("rpc/my_recommended", {method: "POST", body: {p_day: day}})]).then(([, rows]) => rows)
     .then(rows => {
       rec = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (rec) known.set(key(rec.fen), rec.id);

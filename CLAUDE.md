@@ -59,8 +59,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/cloud.js – saving tries (saveTry → record_try), syncTries, streak/daily wins/rating from the
   account, solutionWatched() (v6.11).
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off; v7.2: every tip from the first try), solution watched (10 off, v6.11).
-- js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone()), the tip card.
-- js/courses.js – v6.16: courses for players: the tile's course line, My course #course, Change course #courses,
+- js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone(); v7.3: "1 of 3 today" recCountText() from my_recommended_count), the tip card. Tiles drawn in js/controls.js recTile()/doneTile().
+- js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course, Change course #courses,
   the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play;
   v7.1: your games there under it (reports.js gamesAt/gameLineHtml), a game's review over it (rpnav.js openGameFrom, #reports.over).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.

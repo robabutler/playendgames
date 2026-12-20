@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=7.2" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=7.3" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=7.2">
-<link rel="stylesheet" href="reports.css?v=7.2">
+<link rel="stylesheet" href="style.css?v=7.3">
+<link rel="stylesheet" href="reports.css?v=7.3">
 </head>
 
 <body>
@@ -601,7 +601,7 @@
   </button>
   <div class="card">
     <h2 id="about-t" class="hd"><span class="ht">About</span></h2>
-    <p class="ab-lead">Load any position, play it out against the engine, and see how accurately you finished it.</p>
+    <p class="ab-lead">Endgames are won at the board, not from memory. On playendgames+ you play every position out against Stockfish and a perfect-play tablebase that defends to the last move, so the only way to win is to actually convert it. Any winning method counts, and every move gets instant feedback, so you learn what works rather than recite a line. With a new position every day and training that brings back the ones you need, the technique sticks until you can finish any game you’ve earned.</p>
     <p class="ab-ver">Version <span id="ab-ver"></span></p>
     <p class="ab-ver">Engine <span id="ab-eng">starting…</span></p>  <!-- filled in from APP_VERSION in the script -->
     <!-- How to play (v5.6): the same lead line and cards as the How to play screen (which still opens by
@@ -810,7 +810,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=7.2"></script>
+<script src="chess.js?v=7.3"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -819,7 +819,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "7.2" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "7.3" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -838,46 +838,46 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=7.2",
-    "./js/app.js": "./js/app.js?v=7.2",
-    "./js/dom.js": "./js/dom.js?v=7.2",
-    "./js/pieces.js": "./js/pieces.js?v=7.2",
-    "./js/positions.js": "./js/positions.js?v=7.2",
-    "./js/state.js": "./js/state.js?v=7.2",
-    "./js/screen.js": "./js/screen.js?v=7.2",
-    "./js/clock.js": "./js/clock.js?v=7.2",
-    "./js/moves.js": "./js/moves.js?v=7.2",
-    "./js/engine.js": "./js/engine.js?v=7.2",
-    "./js/analysis.js": "./js/analysis.js?v=7.2",
-    "./js/results.js": "./js/results.js?v=7.2",
-    "./js/storage.js": "./js/storage.js?v=7.2",
-    "./js/controls.js": "./js/controls.js?v=7.2",
-    "./js/startup.js": "./js/startup.js?v=7.2",
-    "./js/account.js": "./js/account.js?v=7.2",
-    "./js/cloud.js": "./js/cloud.js?v=7.2",
-    "./js/favourites.js": "./js/favourites.js?v=7.2",
-    "./js/testmode.js": "./js/testmode.js?v=7.2",
-    "./js/haptics.js": "./js/haptics.js?v=7.2",
-    "./js/shared.js": "./js/shared.js?v=7.2",
-    "./js/level.js": "./js/level.js?v=7.2",
-    "./js/gamelog.js": "./js/gamelog.js?v=7.2",
-    "./js/keymoments.js": "./js/keymoments.js?v=7.2",
-    "./js/tablebase.js": "./js/tablebase.js?v=7.2",
-    "./js/par.js": "./js/par.js?v=7.2",
-    "./js/records.js": "./js/records.js?v=7.2",
-    "./js/training.js": "./js/training.js?v=7.2",
-    "./js/courses.js": "./js/courses.js?v=7.2",
-    "./js/gametitle.js": "./js/gametitle.js?v=7.2",
-    "./js/kinds.js": "./js/kinds.js?v=7.2",
-    "./js/train-core.js": "./js/train-core.js?v=7.2",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=7.2",
-    "./js/edtip.js": "./js/edtip.js?v=7.2",
-    "./js/origin.js": "./js/origin.js?v=7.2",
-    "./js/rpnav.js": "./js/rpnav.js?v=7.2",
-    "./js/reports.js": "./js/reports.js?v=7.2"
+    "./js/today.js": "./js/today.js?v=7.3",
+    "./js/app.js": "./js/app.js?v=7.3",
+    "./js/dom.js": "./js/dom.js?v=7.3",
+    "./js/pieces.js": "./js/pieces.js?v=7.3",
+    "./js/positions.js": "./js/positions.js?v=7.3",
+    "./js/state.js": "./js/state.js?v=7.3",
+    "./js/screen.js": "./js/screen.js?v=7.3",
+    "./js/clock.js": "./js/clock.js?v=7.3",
+    "./js/moves.js": "./js/moves.js?v=7.3",
+    "./js/engine.js": "./js/engine.js?v=7.3",
+    "./js/analysis.js": "./js/analysis.js?v=7.3",
+    "./js/results.js": "./js/results.js?v=7.3",
+    "./js/storage.js": "./js/storage.js?v=7.3",
+    "./js/controls.js": "./js/controls.js?v=7.3",
+    "./js/startup.js": "./js/startup.js?v=7.3",
+    "./js/account.js": "./js/account.js?v=7.3",
+    "./js/cloud.js": "./js/cloud.js?v=7.3",
+    "./js/favourites.js": "./js/favourites.js?v=7.3",
+    "./js/testmode.js": "./js/testmode.js?v=7.3",
+    "./js/haptics.js": "./js/haptics.js?v=7.3",
+    "./js/shared.js": "./js/shared.js?v=7.3",
+    "./js/level.js": "./js/level.js?v=7.3",
+    "./js/gamelog.js": "./js/gamelog.js?v=7.3",
+    "./js/keymoments.js": "./js/keymoments.js?v=7.3",
+    "./js/tablebase.js": "./js/tablebase.js?v=7.3",
+    "./js/par.js": "./js/par.js?v=7.3",
+    "./js/records.js": "./js/records.js?v=7.3",
+    "./js/training.js": "./js/training.js?v=7.3",
+    "./js/courses.js": "./js/courses.js?v=7.3",
+    "./js/gametitle.js": "./js/gametitle.js?v=7.3",
+    "./js/kinds.js": "./js/kinds.js?v=7.3",
+    "./js/train-core.js": "./js/train-core.js?v=7.3",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=7.3",
+    "./js/edtip.js": "./js/edtip.js?v=7.3",
+    "./js/origin.js": "./js/origin.js?v=7.3",
+    "./js/rpnav.js": "./js/rpnav.js?v=7.3",
+    "./js/reports.js": "./js/reports.js?v=7.3"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=7.2"></script>
+<script type="module" src="./js/main.js?v=7.3"></script>
 </body>
 </html>
