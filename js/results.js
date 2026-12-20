@@ -237,7 +237,7 @@ function drawRating(o){
 }
 export function showStreak(o, toRes){
   const s = $("#streak");
-  $("#stk-x").textContent = o.home ? "Tap to go back" : "Tap to see your result";
+  $("#stk-x").textContent = o.home || o.leave ? "Tap to go back" : "Tap to see your result";
   s.classList.toggle("home", !!o.home);   // above the start screen
   $("#stk-n").textContent = o.streak;
   $("#stk-streak").hidden = false;   // v6.10: always the streak card (a 1-day streak too)
@@ -312,7 +312,7 @@ export function watchStep(v){
 // Text for "Share result". Comprehensive (Settings → Share text, v5.15; Standard is just above the return)
 /* Example:
      playendgames.com
-     ➕score 72              (a score out of 100: ‼️ added at 90 or more, ❗ at 80 or more)
+     +score 72              (a score out of 100: ‼️ added at 90 or more, ❗ at 80 or more)
      position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
      🎯 accuracy 100%
      ⏱️ time 0:10
@@ -324,6 +324,11 @@ export const SITE = "playendgames.com";
 /* Line break for the share text: CR LF, the standard for email, so line breaks
    survive when the text is pasted or shared into a mail app. */
 export const NL = "\r\n";
+// v7.2: the daily wins badge in the share text, "🛡️10+", once there's one (5 daily wins; signed in, as the badge)
+function shieldLine(){
+  const got = G.dw && typeof G.dw.n === "number" ? milestones(G.dw.n).got : 0;
+  return got ? "🛡️" + got + "+" : "";
+}
 export function shareText(){
   // Result from your side (White); the side to move is the side mated
   const c = G.chess, me = G.human;
@@ -335,22 +340,23 @@ export function shareText(){
   const pr = p === null ? null : Math.round(p);
   const ar = a === null ? null : Math.round(a);
   const flag = pr === null ? "" : pr >= 90 ? " ‼️" : pr >= 80 ? " ❗" : "";
-  /* Standard share text (v5.15, the default; Settings → Share text): a challenge, your ➕score
+  /* Standard share text (v5.15, the default; Settings → Share text): a challenge, your +score
      (left out after a loss, and when there isn't one) and the full link to the position, with
      https:// so every app makes it tappable (v6.7):
        Can you win this position?
-       My ➕score 86 ❗
+       My +score 86 ❗
        https://playendgames.com/?p=D2527276
      Comprehensive is the full text below, as before. */
   if (shareStyle() !== "full") {
     const lost = G.timeUp || (c.in_checkmate() && c.turn() === me);
-    return ["Can you win this position?", lost || pr === null ? "" : "My ➕score " + pr + flag, "https://" + shareLink()].filter(Boolean).join(NL);
+    return ["Can you win this position?", lost || pr === null ? "" : "My +score " + pr + flag, shieldLine(), "https://" + shareLink()].filter(Boolean).join(NL);
   }
   return [
     shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
     // From v4.3, today's position: its day and level, e.g. "📅 Sunday · Grandmaster"
     dailyLevel() ? "📅 " + weekdayName(TODAY.day) + " · " + levelName(dailyLevel()) : "",
-    "➕score " + (pr === null ? "–" : pr) + flag,
+    "+score " + (pr === null ? "–" : pr) + flag,
+    shieldLine(),
     // The position played (from v3.14: a favourite's own code, not always today's)
     ((G.idOf && G.idOf(G.fen0)) ? "position " + G.idOf(G.fen0) : G.fen0 === TODAY.fen ? "position " + POSITION_ID : "own position") + (res ? " " + res : ""),
     "🎯 accuracy " + (ar === null ? "–" : ar + "%"),

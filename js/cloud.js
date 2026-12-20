@@ -56,7 +56,8 @@ const whiteMoves = () => G.chess.history({verbose: true}).filter(m => m.color ==
 const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Date());
 
 // The latest evaluation known (White's view, in hundredths of a pawn; a mate is ±1000) is 0 or above
-function levelOrAhead(){
+export function levelOrAhead(){
+  if (G.leaveAs) return G.leaveAs === "draw";   // v7.2: what the "Leave this game?" box said when Leave was tapped
   const evs = G.evs || [], L = G.chess.history().length;
   for (let i = Math.min(L, evs.length - 1); i >= 0; i--) if (typeof evs[i] === "number") return evs[i] >= 0;
   return false;

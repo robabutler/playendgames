@@ -250,6 +250,9 @@ def go_home(page):
     page.click("#home"); page.wait_for_timeout(150)
     if page.is_visible("#rsc"):
         page.click("#rsc-y")
+        page.wait_for_timeout(900)
+        if page.is_visible("#streak"):   # v7.2: leaving put the streak up: a tap goes Home
+            page.mouse.click(20, 20); page.wait_for_timeout(900)
 
 def play_throughs(browser, url):
     page = open_page(browser, url, 1366, 900)
@@ -375,9 +378,9 @@ def play_throughs(browser, url):
         share = app(page, "shareText()")
         lines = share.split("\r\n")
         check("share text: Standard by default (v5.15; v6.7 wording and https:// link)", len(lines) in (2, 3) and lines[0] == "Can you win this position?"
-              and lines[-1].startswith("https://playendgames.com") and (len(lines) == 2 or lines[1].startswith("My ➕score ")), share[:120])
+              and lines[-1].startswith("https://playendgames.com") and (len(lines) == 2 or lines[1].startswith("My +score ")), share[:120])
         lost = app(page, "(() => { G.timeUp = true; const t = shareText(); G.timeUp = false; return t; })()")
-        check("share text: Standard leaves out the ➕score after a loss (v5.15)", "score" not in lost and len(lost.split("\r\n")) == 2, lost[:120])
+        check("share text: Standard leaves out the +score after a loss (v5.15)", "score" not in lost and len(lost.split("\r\n")) == 2, lost[:120])
         page.evaluate("localStorage.setItem('pe-share', 'full')")
         share = app(page, "shareText()")
         check("share text: Comprehensive", share.startswith("playendgames.com") and "checkmate" in share and "🎯 accuracy" in share, share[:80])
@@ -1165,7 +1168,10 @@ def admin_page(browser, base):
                name + ": v6.21: Play on the page's own board: your move, then Black replies (Reset)", str(played))
         record(reset and ended, name + ": v6.21: Reset puts the start back; Reset at the start ends Play, the position unchanged", f"reset {reset}, ended {ended}")
         # Confirm, then Delete asks first and deletes
-        page.click("#t-conf"); page.wait_for_timeout(600)
+        page.click("#t-conf"); page.wait_for_timeout(800)
+        moved = location_hash(page) == "#p=D1000003" and "D1000003" in page.inner_text("#edit-v .ad-eh") and "Confirmed D1000002" in page.inner_text("#msg")
+        record(moved, name + ": v7.2: Confirm opens the next Provisional position (D1000002 → D1000003)", f"hash {location_hash(page)}")
+        page.evaluate("history.replaceState(null, '', '#p=D1000002'); dispatchEvent(new HashChangeEvent('hashchange'))"); page.wait_for_timeout(600)
         filled = page.locator("#t-conf").evaluate("b => b.classList.contains('on')")
         record("admin_confirm_position" in calls and filled and "confirmed" in (page.inner_text("#edit-v .ad-eh") + " " + page.inner_text("#edit-v .ad-eh2")).lower(),
                name + ": Confirm fills the circle", f"filled {filled}")
@@ -1411,7 +1417,7 @@ def daily_tip_and_count(browser, url):
     try:
         page.evaluate("localStorage.setItem('pe-howto', '1')")
         page.goto(url + "?p=D7777777"); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1500)
-        first_hidden = page.is_disabled("#tip-b") and page.is_visible("#tip-b") and app(page, "G.chess.fen()") == fen   # v6.20: greyed out, not hidden
+        first_hidden = not page.is_disabled("#tip-b") and page.is_visible("#tip-b") and app(page, "G.chess.fen()") == fen   # v7.2: usable on the first try (v6.2–v7.1: greyed out)
         import datetime as _d
         yr = _d.date.today().year
         shown_title = page.inner_text("#gt .hs").split(" · ")[0]   # v6.20: on the line under the heading
@@ -1435,7 +1441,7 @@ def daily_tip_and_count(browser, url):
         record(first_hidden and second_shown and drawn == [True, 1, "back rank"] and remembered
                and got == [("D7777777", 1, "win", "computer", "website"), ("D7777777", 2, "win", "computer", "website")]
                and not real_errors(page),
-               name + ": no tip on a daily position's first try, Show tip from the second; [board: current] drawn; opening it remembered for the day; signed-out games counted anonymously (v6.2)",
+               name + ": v7.2: a daily position's tip usable from the first try (and the second); [board: current] drawn; opening it remembered for the day; signed-out games counted anonymously (v6.2)",
                f"first hidden {first_hidden}, second shown {second_shown}, drawn {drawn}, remembered {remembered}, counted {got}, errors {real_errors(page)[:2]}")
         # The 5 off: the game knows the tip was opened at this position today (js/screen.js plusRating uses it)
         opened = page.evaluate("() => import('./js/train-core.js').then(m => [m.tipOpenedToday('D7777777'), m.tipOpenedToday('D1111111')])")
@@ -2101,7 +2107,10 @@ def v68_checks(browser, base):
         page.evaluate("location.hash = ''"); page.wait_for_timeout(300)
         page.click('#grid .ad-t[data-id="D2000001"]'); page.wait_for_timeout(500)
         back = (page.is_disabled("#t-conf"), page.is_disabled("#t-del"), page.locator(".ad-eh2 .pill").first.inner_text().strip())
-        page.click("#t-conf"); page.wait_for_timeout(500)
+        page.click("#t-conf"); page.wait_for_timeout(800)
+        to_list = page.is_visible("#list-v") and not page.is_visible("#edit-v")
+        record(to_list, name + ": v7.2: Confirm on the last Provisional position goes back to the list", f"list {to_list}")
+        page.evaluate("location.hash = '#p=D2000001'"); page.wait_for_timeout(600)
         record(prov == ["D2000001"] and used == (True, True) and back[:2] == (False, False) and back[2].lower() == "provisional" and calls == ["admin_confirm_position"],
                name + ": admin: a 2026 back-catalogue position is Provisional and can be confirmed or deleted; a used day stays locked",
                f"provisional {prov}, used day disabled {used}, back-catalogue {back}, calls {calls}")
@@ -2338,6 +2347,87 @@ def v616_checks(browser, base):
     page.context.close()
 
 
+# v7.2: leaving part-way puts the streak up signed out too (streak screen, then Home); the "Leave this
+# game?" box says draw or loss and the saved try matches it; the share text's plain + and shield line
+def v72_checks(browser, url):
+    import datetime, json
+    name = "v7.2"
+    y = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    plays = []
+    fen = "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/shared_position" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{"id": "D7777777", "fen": fen, "title": "Fri 4 Dec 2026"}])); return
+        if "/rest/v1/rpc/record_anon_play" in u:
+            plays.append(json.loads(route.request.post_data or "{}")); route.fulfill(status=204, body=""); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page(); page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    ctx.route("**/stockfish-*", lambda route: route.abort())
+    ctx.route("**/*.supabase.co/**", supabase)
+    ctx.add_init_script('if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps({"n": 3, "last": y})) + '); }')
+    def start():
+        page.goto(url + "?p=D7777777"); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1500)
+        page.click('[data-sq="f7"]'); page.wait_for_timeout(150); page.click('[data-sq="e7"]'); page.wait_for_timeout(1500)
+    try:
+        start()
+        page.click("#home"); page.wait_for_timeout(300)
+        app(page, "(G.evs = [0.4, 0.2], 0)"); page.wait_for_timeout(400)
+        w_draw = page.inner_text("#rsc .sl-s").strip()
+        app(page, "(G.evs = [0.4, -1.5], 0)"); page.wait_for_timeout(400)
+        w_loss = page.inner_text("#rsc .sl-s").strip()
+        app(page, "(G.evs = [], 0)"); page.wait_for_timeout(400)
+        w_none = page.inner_text("#rsc .sl-s").strip()
+        app(page, "(G.evs = [0.4, 0, 0], 0)"); page.wait_for_timeout(400)
+        w_level = page.inner_text("#rsc .sl-s").strip()
+        record(w_draw == "It counts as a draw." and w_loss == "It counts as a loss." and w_none == "It counts as a loss." and w_level == "It counts as a draw.",
+               name + ": the Leave box says draw at 0.00 or better, loss when behind or with no evaluation, and updates while open",
+               f"{w_draw!r} {w_loss!r} {w_none!r} {w_level!r}")
+        page.click("#rsc-y"); page.wait_for_timeout(1300)
+        stk = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and page.inner_text("#stk-x").strip() == "Tap to go back"
+        for _ in range(15):
+            if plays: break
+            page.wait_for_timeout(200)
+        saved = plays[-1].get("p_result") if plays else None
+        page.mouse.click(60, 780); page.wait_for_timeout(1300)
+        home = not page.is_visible("#streak") and page.is_visible("#st-play")
+        streak = json.loads(page.evaluate("localStorage.getItem('pe-streak')") or "{}").get("n")
+        record(stk and home and streak == 4 and saved == "draw",
+               name + ": leaving part-way signed out puts the streak up: streak screen, a tap goes Home; the try saved as the box said (draw)",
+               f"streak screen {stk}, home {home}, streak {streak}, saved {saved}")
+        start()
+        page.click("#home"); page.wait_for_timeout(300)
+        app(page, "(G.evs = [0.4, -2], 0)"); page.wait_for_timeout(400)
+        said = page.inner_text("#rsc .sl-s").strip()
+        n = len(plays)
+        page.click("#rsc-y"); page.wait_for_timeout(1300)
+        for _ in range(15):
+            if len(plays) > n: break
+            page.wait_for_timeout(200)
+        again = not page.is_visible("#streak") and page.is_visible("#st-play")
+        saved2 = plays[-1].get("p_result") if len(plays) > n else None
+        record(again and said == "It counts as a loss." and saved2 == "loss",
+               name + ": a second leave the same day goes straight Home; a loss saved as the box said",
+               f"home {again}, said {said!r}, saved {saved2}")
+        # Share text: a plain + and the daily wins shield (signed in: G.dw)
+        page.click("#st-alt"); page.wait_for_timeout(300)
+        mate_in_one(page)
+        page.click('[data-sq="a1"]'); page.wait_for_timeout(150); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
+        t12 = app(page, "(G.dw = {n: 12, last: null}, shareText())")
+        t4 = app(page, "(G.dw = {n: 4, last: null}, shareText())")
+        t0 = app(page, "(G.dw = null, shareText())")
+        l12 = t12.split("\r\n")
+        record("➕" not in t12 and "🛡️10+" in l12 and l12[-2] == "🛡️10+" and "🛡" not in t4 and "🛡" not in t0 and (len(l12) < 4 or l12[1].startswith("My +score ")),
+               name + ": share text uses a plain +, a 🛡️10+ line with 12 daily wins, none under 5", repr(t12)[:160])
+    except Exception as e:
+        record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
+    errs = real_errors(page)
+    record(not errs, name + ": no errors in the page", "; ".join(errs[:3]))
+    ctx.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -2378,6 +2468,7 @@ def main():
         v68_checks(browser, new_url)
         v615_checks(browser, new_url)
         v616_checks(browser, new_url)
+        v72_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

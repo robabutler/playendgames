@@ -210,6 +210,19 @@ function themes(){
   c.disabled = F.type === "daily";   // daily positions have no course
   if (F.type === "daily" || (F.course !== "none" && F.course !== "all" && !courses.some(x => x.id === F.course))) F.course = "all";
 }
+// v7.2: the next Provisional position after this one, in the list's order and filters
+function nextProvisional(id){
+  const list = all.slice().sort(order), i = list.findIndex(p => p.id === id);
+  return list.slice(i + 1).find(p => fits(p) && facts(p).status === "provisional") || null;
+}
+function fits(p){
+  const f = facts(p);
+  return f.kind === F.type
+    && (F.type !== "training" || F.course === "all" || (F.course === "none" ? !p.training_course : p.training_course === F.course))
+    && (F.level === "all" || (F.level === "none" ? !f.level : f.level === F.level))
+    && (F.theme === "all" || f.theme === F.theme)
+    && (F.status === "all" || F.status === "provisional" || (F.status === "check" ? !!f.warn : f.status === F.status));
+}
 function shown(){
   return all.slice().sort(order).filter(p => {
     const f = facts(p);
@@ -924,7 +937,18 @@ async function confirmIt(){
     const i = all.findIndex(x => x.id === cur.id);
     if (i >= 0) all[i].status = row.status;
     cur.status = row.status;
-    const keep = dirty; drawEdit(); dirty = keep;
+    const keep = dirty;
+    // v7.2: on to the next Provisional position in the list's order and filters (unless there are
+    // unsaved changes here); none left: back to the list
+    const next = keep ? null : nextProvisional(cur.id);
+    if (!keep) {
+      flash = "Confirmed " + cur.id + "." + (next ? "" : " None left to confirm.");
+      busy = false;
+      if (next) { history.replaceState(null, "", "#p=" + next.id); route(); window.scrollTo(0, 0); }
+      else { flash = ""; back(); }
+      return;
+    }
+    drawEdit(); dirty = keep;
     say("Confirmed " + cur.id + "." + (keep ? " Other changes aren’t saved yet: tap Save." : ""), "good");
   } catch (e) {
     say(e.details || e.message || "Couldn’t confirm. Check you’re online and try again.", "bad");
@@ -1301,7 +1325,7 @@ function drawCopy(){
     <div class="f"><span class="f-hd"><label for="cp-course">Course</label><button type="button" class="pl-btn" id="cp-crs">Add/edit course</button></span><select id="cp-course">${courseOptions(cp.course)}</select></div>
     <div class="f2"><div class="f">Level<div class="ro">${LOCK}${lvl}</div><span class="hint">Same pieces; the copy is re-rated overnight</span></div>
       <div class="f">New code<div class="ro">${LOCK}T…</div><span class="hint">Given on saving</span></div></div>
-    <div class="cp-note"><span><b>Copied:</b> pieces · tip · source${src.source ? " (" + esc(src.source) + ")" : ""} · notes</span><span><b>Not copied:</b> date, Set up by, players’ results</span><span>Training shows the tip before the first move (dailies from the second try).</span></div>`
+    <div class="cp-note"><span><b>Copied:</b> pieces · tip · source${src.source ? " (" + esc(src.source) + ")" : ""} · notes</span><span><b>Not copied:</b> date, Set up by, players’ results</span><span>Players can open the tip from the first try.</span></div>`
     : `
     <div class="f" role="radiogroup" aria-label="Date">Date
       ${opt("next", cp.next ? nice(cp.next) : "No free day found", f.n ? `Next free ${lvl} day (${DAYS[ladderDay(f.n)]})` : "Not rated yet, so no suggestion", !cp.next)}
@@ -1311,7 +1335,7 @@ function drawCopy(){
     </div>
     <div class="f2"><label class="f">Set up by<input id="cp-setby" maxlength="40" value="${esc(cp.setBy)}" placeholder="First name"></label>
       <div class="f">Level · Category<div class="ro">${LOCK}${lvl} · ${esc(CATS[src.endgame_category] || "From the pieces")}</div></div></div>
-    <div class="cp-note"><span><b>Copied:</b> pieces · tip · source${src.source ? " (" + esc(src.source) + ")" : ""} · notes</span><span><b>Not copied:</b> title (set from the date), theme, course, players’ results</span><span>The start evaluation is worked out by Stockfish when you create it. A daily shows its tip from the second try.</span></div>`}
+    <div class="cp-note"><span><b>Copied:</b> pieces · tip · source${src.source ? " (" + esc(src.source) + ")" : ""} · notes</span><span><b>Not copied:</b> title (set from the date), theme, course, players’ results</span><span>The start evaluation is worked out by Stockfish when you create it.</span></div>`}
     <p class="msg${cp.bad ? " bad" : ""}" id="cp-msg" aria-live="polite">${esc(cp.msg)}</p>
     <div class="cp-btns"><button type="button" class="btn2" id="cp-cancel">Cancel</button><button type="button" class="btn2 main" id="cp-go"${cp.busy ? " disabled" : ""}>${cp.busy ? "Creating…" : tr ? "Create training position" : "Create daily position"}</button></div>
   </div>`;

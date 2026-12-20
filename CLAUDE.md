@@ -39,7 +39,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - index.html – every screen's markup (game, result #end, streak #streak, start, Settings, My endgames,
   Set up a position #edit, About, How to play, My games #reports); version numbers at the bottom.
 - style.css – all styles (streak screen ~#streak, result screen #end, board #board). reports.css: My games.
-- admin.html + js/adminpage.js – the admin page (list, position page with v6.19's header figures statsHtml() and floating Save paintSave(), calendar, tips (above Details from v6.21), play stats; v6.21: Solution and Play on the page's own board tStart()/tStop()/tTap() (the game over the page, js/testmode.js, no longer used); v6.15: the Courses
+- admin.html + js/adminpage.js – the admin page (list, position page with v6.19's header figures statsHtml() and floating Save paintSave(), calendar, Confirm (v7.2: then the next Provisional, nextProvisional()), tips (above Details from v6.21), play stats; v6.21: Solution and Play on the page's own board tStart()/tStop()/tTap() (the game over the page, js/testmode.js, no longer used); v6.15: the Courses
   box openCourses() with Live / In development, and Copy as training / daily openCopy(), found by fen_key twinOf()).
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
@@ -53,12 +53,12 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   plusRating() (+score).
 - js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating() (v7.0: badge card
   first with "16 won · next badge at 25", rating and streak side by side, deltaPill() +8/+1),
-  Watch a solution, the share text.
-- js/controls.js – buttons and screens (v7.1: Today's endgame's calendar or tick paintToday(); Oops box buttons, Home and its "Leave this game?" box #rsc, Settings,
+  Watch a solution, the share text (v7.2: plain +score, shieldLine() 🛡️10+).
+- js/controls.js – buttons and screens (v7.1: Today's endgame's calendar or tick paintToday(); Oops box buttons, Home and its "Leave this game?" box #rsc (v7.2: says draw/loss by cloud.js levelOrAhead, saved as said via G.leaveAs; leaving can show the streak screen, then goBack(true)), Settings,
   My endgames, editor, sharing).
 - js/cloud.js – saving tries (saveTry → record_try), syncTries, streak/daily wins/rating from the
   account, solutionWatched() (v6.11).
-- js/train-core.js – strength, tips (tipOpenedToday, 5 off), solution watched (10 off, v6.11).
+- js/train-core.js – strength, tips (tipOpenedToday, 5 off; v7.2: every tip from the first try), solution watched (10 off, v6.11).
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone()), the tip card.
 - js/courses.js – v6.16: courses for players: the tile's course line, My course #course, Change course #courses,
   the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play;
