@@ -21,7 +21,7 @@ import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
-import { recommendedTile, refreshRecommended, playingFromTile, recDone } from "./training.js";   // v5.5
+import { recommendedTile, refreshRecommended, playingFromTile, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses } from "./courses.js";   // v6.16
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
@@ -358,20 +358,21 @@ async function unFavourite(id){
    (top right on a phone), outlined in green. The training position the database says is due today,
    most overdue first, then new ones easiest first; none due, no tile. Signed out: the Ladder mate. */
 function recTile(o){
-  const fav = favourites().some(x => x.id === o.id);
-  return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
-    + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
-    + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
-    + courseLine(o.level) + `</button>`;   // v7.0: no "Due today · best +score" line; the course panel shows the level pill
+  // v7.3: a see-through green ▶ on the board; under it "1 of 3 today" in place of the title; the course strip as a button
+  const under = recCountText() || (o.line || "");
+  return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1" aria-label="Play the recommended position: ${esc(o.title)}">`
+    + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}<span class="rec-bd">${miniBoard(o.fen)}`
+    + `<span class="rec-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></span>`
+    + (under ? `<span class="rec-n">${esc(under)}</span>` : "") + courseLine() + `</button>`;
 }
 /* v6.16: today's recommended positions all played (or none due): the tile stays, with a tick and
    "All today’s recommended positions completed" in place of the board, and the course line. Tapping it
-   opens My course (nothing to play). */
+   opens My course (nothing to play). v7.3: "Well played today!" under it. */
 function doneTile(){
   return `<button class="pk rec rec-done" type="button" data-done="1"><span class="rec-l">Recommended</span>`
     + `<span class="rd-b"><span class="rd-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`
     + `<span class="rd-m">All today’s recommended positions completed</span></span>`
-    + `<span class="tm">Back tomorrow for the next ones</span>${courseLine()}</button>`;
+    + `<span class="rec-n">Well played today!</span>${courseLine()}</button>`;
 }
 /* Set up a position tile (v4.31, from the 12 December mock-ups): first in My endgames, the same
    shape as the other tiles. A "Create" pill, a faded board with a few faint pieces and a green +

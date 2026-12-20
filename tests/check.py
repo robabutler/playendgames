@@ -1349,7 +1349,7 @@ def training(browser, url):
         page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
         page.evaluate("() => { const l = document.querySelector('#lvl'); l.value = '1200'; l.dispatchEvent(new Event('change')); }")   # Settings: Beginner; training is still master
         page.click("#st-alt"); page.wait_for_timeout(800)
-        tile = (page.inner_text("#pick-grid .pk.rec .nm"), page.locator("#pick-grid .pk.rec .tm").count())   # v7.0: no line under the title
+        tile = (page.get_attribute("#pick-grid .pk.rec", "data-title"), page.locator("#pick-grid .pk.rec .tm, #pick-grid .pk.rec .nm").count())   # v7.3: no title under the board
         page.click("#pick-grid .pk.rec"); page.wait_for_timeout(1200)   # v5.9: straight to the game, no card
         straight = not page.is_visible("#pd") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1" and page.get_attribute("#gt .gi", "data-kind") == "training"   # v5.13: the target before the title
         tipbar = not page.is_disabled("#tip-b") and page.inner_text("#tip-b").strip() == "Tip"   # v6.20: in the row under the board
@@ -2287,7 +2287,7 @@ def v616_checks(browser, base):
         page.click("#st-alt"); page.wait_for_selector("#pick-grid .rec-done .crs-l", timeout=8000)
         done = page.inner_text("#pick-grid .rec-done")
         page.screenshot(path=str(OUT / "v6.16-tile-done.png"))
-        record("All today’s recommended positions completed" in done and "King and pawn beginner" in done and "2 mastered of 14" in done,
+        record("All today’s recommended positions completed" in done and "King and pawn beginner" in done and "Well played today!" in done and "mastered of" not in done,   # v7.3
                name + ": the Recommended tile stays when today's are done, with the course line", done.replace("\n", " | ")[:160])
         page.click("#pick-grid .rec-done .crs-l"); page.wait_for_selector("#course.show .crs-row", timeout=8000)
         first = page.inner_text("#crs-name"), page.locator("#course .crs-row").count(), page.inner_text("#crs-meta"), page.inner_text("#crs-prog")
@@ -2349,6 +2349,60 @@ def v616_checks(browser, base):
 
 # v7.2: leaving part-way puts the streak up signed out too (streak screen, then Home); the "Leave this
 # game?" box says draw or loss and the saved try matches it; the share text's plain + and shield line
+
+# v7.3: the Recommended tile: a ▶ on the board, "1 of 3 today" in place of the title, the course strip
+# as a button ("MY TRAINING", up to two lines, no "mastered of"); the finished tile's "Well played today!"
+# is checked in v6.16; the About screen's new paragraph.
+def v73_checks(browser, base):
+    import json
+    name = "v7.3"
+    longname = "Rook and pawn against rook: Lucena and Philidor positions for club players"
+    rec = [{"id": "T1000000", "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", "title": "Queen mate", "theme": "Basic mates", "tip": None,
+            "difficulty": "beginner", "due_on": "2026-12-20", "is_new": True, "tries": 0, "wins": 0, "wins_in_row": 0, "best": None}]
+    def supabase(route):
+        u = route.request.url
+        if "/rest/v1/rpc/my_recommended_count" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{"played": 1, "due_left": 2}])); return
+        if "/rest/v1/rpc/my_recommended" in u: route.fulfill(status=200, content_type="application/json", body=json.dumps(rec)); return
+        if "/rest/v1/rpc/my_courses" in u:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"current": "c1", "courses": [{"id": "c1", "name": longname,
+                "description": "", "status": "live", "level": "master", "positions": 5, "stages": [1, 0, 1, 0, 3]}]})); return
+        route.fulfill(status=200, content_type="application/json", body="[]")
+    page = open_page(browser, base, 390, 844); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
+        page.click("#st-alt"); page.wait_for_selector("#pick-grid .pk.rec .crs-l .crs-k", timeout=8000); page.wait_for_timeout(300)
+        t = "#pick-grid .pk.rec"
+        play = page.is_visible(t + " .rec-play")
+        under = page.inner_text(t + " .rec-n").strip()
+        strip = page.inner_text(t + " .crs-l")
+        lines = page.evaluate("""(() => { const n = document.querySelector('#pick-grid .pk.rec .crs-l .crs-n');
+            return Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)); })()""")
+        page.screenshot(path=str(OUT / "v7.3-tile.png"))
+        record(play and under == "2 of 3 today" and page.locator(t + " .nm").count() == 0 and "MY TRAINING" in strip
+               and "mastered of" not in strip and page.locator(t + " .crs-lv").count() == 0 and lines <= 2,
+               name + ": Recommended tile: ▶ on the board, \"2 of 3 today\" with no title, the strip says MY TRAINING, no mastered line or level pill, name up to 2 lines",
+               f"play {play}, under {under!r}, strip {strip!r}, lines {lines}")
+        page.click(t + " .crs-l"); page.wait_for_timeout(600)
+        opened = page.is_visible("#course")
+        if opened:
+            page.click("#crs-x"); page.wait_for_timeout(400)
+        page.wait_for_selector(t + " .rec-bd", state="visible", timeout=8000)
+        page.click(t + " .rec-bd"); page.wait_for_timeout(1200)
+        started = app(page, "G.chess.fen()") == rec[0]["fen"]
+        record(opened and started, name + ": the strip opens My course; tapping the board starts the game", f"course {opened}, game {started}")
+        about = page.evaluate("document.querySelector('.ab-lead').textContent")
+        record(about.startswith("Endgames are won at the board, not from memory.") and "On playendgames+ you play" in about and "Load any position" not in about,
+               name + ": About has the new paragraph", about[:80])
+    except Exception as e:
+        record(False, name + ": stopped with an error", str(e).splitlines()[0][:200])
+    record(not errors, name + ": no errors", "; ".join(errors[:3]))
+
 def v72_checks(browser, url):
     import datetime, json
     name = "v7.2"
@@ -2468,6 +2522,7 @@ def main():
         v615_checks(browser, new_url)
         v616_checks(browser, new_url)
         v72_checks(browser, new_url)
+        v73_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
