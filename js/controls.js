@@ -15,8 +15,8 @@ import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
-import { dayKey, readStreak, readWins, recordAttempt } from "./storage.js";
-import { saveTry, settled } from "./cloud.js";
+import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./storage.js";
+import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
@@ -43,19 +43,43 @@ $("#home").addEventListener("click", () => {
   if (G.chess && G.chess.history().length && !G.endShown && !over()) {
     $("#slip").hidden = true;
     G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
+    leaveWords(); clearInterval(G.leaveT); G.leaveT = setInterval(leaveWords, 250);
     return;
   }
   leaveGame();
 });
+// v7.2: the box says how the try will be saved, by the rule js/cloud.js uses (levelOrAhead): a draw at
+// 0.00 or better for White, a loss when behind or with no evaluation yet. Kept up to date while the box
+// is open; Leave saves what it said (G.leaveAs), the same for positions with no code (not saved)
+function leaveWords(){
+  G.leaveAs = null;
+  const draw = levelOrAhead();
+  $("#rsc .sl-s").textContent = "It counts as a " + (draw ? "draw" : "loss") + ".";
+  return (G.leaveShown = draw ? "draw" : "loss");
+}
 function leaveGame(){
+  const said = G.confirming ? G.leaveShown : null;   // what the box shows at the tap (not worked out again)
   closeRestart();
-  if (G.chess && G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); loadFen(G.fen0 || TODAY.fen); }
+  if (G.chess && G.chess.history().length && !G.endShown) {
+    G.leaveAs = said; saveTry(true); G.leaveAs = null;
+    recordAttempt();
+    // v7.2: leaving counts towards the streak, signed in or out (once a day, as a finished game):
+    // if it puts the streak up, the streak screen comes in first and a tap goes Home
+    const was = readStreak();
+    recordPlay();
+    const sr = readStreak();
+    loadFen(G.fen0 || TODAY.fen);
+    if (sr.n >= 2 && sr.n > was.n && sr.last !== was.last) {
+      showStreak({streak: sr.n, streakUp: true, dw: G.dw, winsUp: false, leave: true}, () => goBack(true));
+      return;
+    }
+  }
   goBack();
 }
 // The same button on the result screen: close it and go back
 $("#end-home").addEventListener("click", goBack);
 let leaving = false;
-function goBack(){
+function goBack(flipped){
   const to = origin();
   if (to === "games") {   // My games: wait for the try to be saved first (at most 8 seconds), so it's in the list
     if (leaving) return;
@@ -70,7 +94,7 @@ function goBack(){
     })).finally(() => { leaving = false; ["#home", "#end-home"].forEach(s => $(s).disabled = false); });
     return;
   }
-  flip(() => {
+  (flipped ? f => f() : flip)(() => {   // v7.2: straight under the streak screen's own flip
     $("#end").classList.remove("show");
     startMeta(); $("#start").classList.remove("gone");
     if (to === "pick") { $("#st-alt").focus({preventScroll: true}); openPick(); }   // closing it comes back to its button
@@ -146,7 +170,7 @@ export function restartGame(){
   if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }
   loadFen(G.fen0 || TODAY.fen);
 }
-export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
+export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; clearInterval(G.leaveT); G.leaveShown = null; }
 // v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
 $("#rsc-y").addEventListener("click", leaveGame);   // v6.13: the box asks before Home ("Leave"); Restart's from v1.54 to v6.11
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
