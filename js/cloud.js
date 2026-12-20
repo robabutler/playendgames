@@ -179,7 +179,7 @@ async function send(t){
           }
           try {
             await rest("rpc/record_try", {method: "POST", body});
-            if (isTrainingId(body.p_position_id)) refreshRecommended();   // its due day moved on: the next one for the tile (v5.5)
+            if (isTrainingId(body.p_position_id) || body.p_from_rec) refreshRecommended();   // v8.0: a player course's position too   // its due day moved on: the next one for the tile (v5.5)
             sent = true;
             break;
           }

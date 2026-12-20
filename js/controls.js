@@ -23,6 +23,7 @@ import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, 
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses } from "./courses.js";   // v6.16
+import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
@@ -237,6 +238,7 @@ $("#endwatch").addEventListener("click", watchSolution);
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (escPc()) return;   // v8.0: player courses' screens and sheets sit on top
   if (escCourses()) return;   // v6.16: Change course and My course sit on top
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
@@ -309,7 +311,9 @@ const SHARE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
 function favTile(o){
   const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
   return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">`
-    + `<span class="pk-top"><span class="fx sh" role="button" tabindex="0" data-share="${esc(o.id)}" aria-label="Share ${esc(o.title)}" title="Share">${SHARE}</span>`
+    + `<span class="pk-top"><span class="pk-tl"><span class="fx sh" role="button" tabindex="0" data-share="${esc(o.id)}" aria-label="Share ${esc(o.title)}" title="Share">${SHARE}</span>`
+    // v8.0: Add to course, for your own positions and daily and training ones
+    + (courseable(o) ? `<span class="fx sh" role="button" tabindex="0" data-addc="${esc(o.id)}" aria-label="Add ${esc(o.title)} to a course" title="Add to course">${COURSE_ICON}</span>` : "") + `</span>`
     + `<span class="fx" role="button" tabindex="0" data-unfav="${esc(o.id)}" aria-label="Remove ${esc(o.title)} from My endgames" title="Remove from My endgames">${HEART}</span></span>`
     + miniBoard(o.fen)
     + `<span class="nm"><span class="ki">${kindSvg(kindOf(o.id))}</span>${esc(o.title)}`
@@ -393,7 +397,9 @@ export const CATS = [["pawn", "Pawn"], ["rook", "Rook"], ["minor_piece", "Minor 
 function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "{}"); return {level: f.level || "", cat: CATS.some(([k]) => k === f.cat) ? f.cat : ""}; } catch (e) { return {level: "", cat: ""}; } }
 function setPickFilters(f){ try { if (f.level || f.cat) localStorage.setItem(PF, JSON.stringify(f)); else localStorage.removeItem(PF); } catch (e) {} }
 const levelKey = o => LEVEL_ORDER.includes(o.level) ? o.level : "none";
+const addcTile = id => { const o = favourites().find(x => x.id === id); if (o) openAddToCourse(o); };   // v8.0
 export function fillPick(){
+  $("#pick-mc").hidden = !signedIn();   // v8.0: My courses
   const all = favourites(), rec = recommendedTile(stageOf), f = pickFilters();
   const box = $("#pick-filt");
   box.hidden = !all.length;
@@ -477,7 +483,7 @@ export function openPick(){
       const pe = e.target.closest(".pe");
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
       const fx = e.target.closest(".fx");   // the heart (v5.15), Share (v6.6)
-      if (fx) { e.preventDefault(); if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); return; }
+      if (fx) { e.preventDefault(); if (fx.dataset.addc) addcTile(fx.dataset.addc); else if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); return; }
       const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
       playTile(b);   // straight to the game (training positions from v5.9, every tile from v5.10)
@@ -486,8 +492,9 @@ export function openPick(){
       if (e.target.closest("[data-course]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); openCourse(); return; }   // v6.16
       const pe = e.target.closest(".pe"), fx = e.target.closest(".fx");
       if (pe && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); editTitle(pe.dataset.edit); }
-      if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); }
+      if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (fx.dataset.addc) addcTile(fx.dataset.addc); else if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); }
     });
+    $("#pick-mc").addEventListener("click", openMyCourses);   // v8.0
   }
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
   const before = JSON.stringify([favourites(), archive()]);
@@ -620,6 +627,7 @@ function edKnown(fen){
 function edSaveBtn(){
   const b = $("#ed-save"); if (!b) return;
   b.hidden = !knownId;
+  $("#ed-course").hidden = !knownId;   // v8.0: Add to course, once it's your own saved position
   const changed = !savedTT || savedTT.title !== $("#ed-title").value.trim() || savedTT.tip !== $("#ed-tip").value.trim();
   b.disabled = !changed;
 }
@@ -817,6 +825,10 @@ $("#ed-fav").addEventListener("click", edFav);
 $("#ed-note-ok").addEventListener("click", () => { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); });
 $("#ed-note").addEventListener("click", e => { if (e.target.id === "ed-note") { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); } });
 $("#ed-title").addEventListener("input", titleCount);
+$("#ed-course").addEventListener("click", () => {   // v8.0
+  const f = knownId && favourites().find(x => x.id === knownId);
+  if (f) openAddToCourse(f);
+});
 initTipBox(() => edFen(), edSaveBtn);
 
 /* The corner buttons on Settings, My endgames and About are Home buttons: they close
