@@ -55,10 +55,10 @@ function leaveWords(){
   G.leaveAs = null;
   const draw = levelOrAhead();
   $("#rsc .sl-s").textContent = "It counts as a " + (draw ? "draw" : "loss") + ".";
-  return draw ? "draw" : "loss";
+  return (G.leaveShown = draw ? "draw" : "loss");
 }
 function leaveGame(){
-  const said = G.confirming ? leaveWords() : null;
+  const said = G.confirming ? G.leaveShown : null;   // what the box shows at the tap (not worked out again)
   closeRestart();
   if (G.chess && G.chess.history().length && !G.endShown) {
     G.leaveAs = said; saveTry(true); G.leaveAs = null;
@@ -170,7 +170,7 @@ export function restartGame(){
   if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }
   loadFen(G.fen0 || TODAY.fen);
 }
-export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; clearInterval(G.leaveT); }
+export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; clearInterval(G.leaveT); G.leaveShown = null; }
 // v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
 $("#rsc-y").addEventListener("click", leaveGame);   // v6.13: the box asks before Home ("Leave"); Restart's from v1.54 to v6.11
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });

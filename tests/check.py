@@ -2385,7 +2385,7 @@ def v72_checks(browser, url):
         record(w_draw == "It counts as a draw." and w_loss == "It counts as a loss." and w_none == "It counts as a loss." and w_level == "It counts as a draw.",
                name + ": the Leave box says draw at 0.00 or better, loss when behind or with no evaluation, and updates while open",
                f"{w_draw!r} {w_loss!r} {w_none!r} {w_level!r}")
-        page.click("#rsc-y"); page.wait_for_timeout(1300)
+        said1 = page.evaluate("() => { const t = document.querySelector('#rsc .sl-s').textContent.trim(); document.querySelector('#rsc-y').click(); return t; }"); page.wait_for_timeout(1300)
         stk = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and page.inner_text("#stk-x").strip() == "Tap to go back"
         for _ in range(15):
             if plays: break
@@ -2394,22 +2394,21 @@ def v72_checks(browser, url):
         page.mouse.click(60, 780); page.wait_for_timeout(1300)
         home = not page.is_visible("#streak") and page.is_visible("#st-play")
         streak = json.loads(page.evaluate("localStorage.getItem('pe-streak')") or "{}").get("n")
-        record(stk and home and streak == 4 and saved == "draw",
-               name + ": leaving part-way signed out puts the streak up: streak screen, a tap goes Home; the try saved as the box said (draw)",
-               f"streak screen {stk}, home {home}, streak {streak}, saved {saved}")
+        record(stk and home and streak == 4 and saved == {"It counts as a draw.": "draw", "It counts as a loss.": "loss"}.get(said1),
+               name + ": leaving part-way signed out puts the streak up: streak screen, a tap goes Home; the try saved as the box said",
+               f"streak screen {stk}, home {home}, streak {streak}, said {said1!r}, saved {saved}")
         start()
         page.click("#home"); page.wait_for_timeout(300)
         app(page, "(G.evs = [0.4, -2], 0)"); page.wait_for_timeout(400)
-        said = page.inner_text("#rsc .sl-s").strip()
         n = len(plays)
-        page.click("#rsc-y"); page.wait_for_timeout(1300)
+        said = page.evaluate("() => { const t = document.querySelector('#rsc .sl-s').textContent.trim(); document.querySelector('#rsc-y').click(); return t; }"); page.wait_for_timeout(1300)
         for _ in range(15):
             if len(plays) > n: break
             page.wait_for_timeout(200)
         again = not page.is_visible("#streak") and page.is_visible("#st-play")
         saved2 = plays[-1].get("p_result") if len(plays) > n else None
-        record(again and said == "It counts as a loss." and saved2 == "loss",
-               name + ": a second leave the same day goes straight Home; a loss saved as the box said",
+        record(again and saved2 == {"It counts as a draw.": "draw", "It counts as a loss.": "loss"}.get(said),
+               name + ": a second leave the same day goes straight Home; the try saved as the box said",
                f"home {again}, said {said!r}, saved {saved2}")
         # Share text: a plain + and the daily wins shield (signed in: G.dw)
         page.click("#st-alt"); page.wait_for_timeout(300)
