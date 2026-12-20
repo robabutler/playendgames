@@ -63,6 +63,10 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course, Change course #courses,
   the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play;
   v7.1: your games there under it (reports.js gamesAt/gameLineHtml), a game's review over it (rpnav.js openGameFrom, #reports.over).
+- js/pcourses.js – v8.0: player courses: Add to course sheet #pcadd (openAddToCourse; from tiles' course icon, Set up a position #ed-course,
+  the result screen #end-addc), My courses #pcs, the editor #pce (order, Add positions, Share at 4, Players), the ?c= page #pcp
+  (Do this course, then Share / Not now #pcask). Database: player_courses, player_course_positions, player_course_saves and their
+  functions (v8.0 migration); courses.js shows them in Choose a course (kind "player") and My course (#crs-pc); admin "Player courses" (Hide).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess

@@ -125,8 +125,8 @@ def layout_v512(browser, url):
         about = page.evaluate("document.querySelector('#about .ab-psum').textContent")
         page.goto(url.split("?")[0].rstrip("/") + "/privacy.html"); page.wait_for_timeout(500)
         pol = page.inner_text("body")
-        record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "14 December 2026" in pol
-               and "at least 3 months" in about, name + ": privacy policy and About say how long game history is kept (v5.14)")
+        record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "20 December 2026" in pol and "Courses you make and do" in pol
+               and "at least 3 months" in about, name + ": privacy policy and About say how long game history is kept (v5.14); v8.0: courses, updated 20 December 2026")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     page.close()
@@ -1013,8 +1013,14 @@ def admin_page(browser, base):
                          "single": {"level": "info", "reason": "never a single only move"}, "fussy": {"level": "warn", "reason": "many quiet moves in a row"}},
               "details": {}, "rated_at": "2026-12-06T17:00:00Z"}
     saved = []; calls = []
+    pcx = [{"id": "C1000001", "name": "Rook endings for juniors", "description": "", "status": "shared", "by": "Rob", "owner": "Rob_B", "positions": 8, "doing": 3}]
     def supabase(route):
         u = route.request.url
+        if "/rest/v1/rpc/admin_player_courses" in u:   # v8.0
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(pcx)); return
+        if "/rest/v1/rpc/admin_hide_player_course" in u:
+            a = json.loads(route.request.post_data or "{}"); calls.append(("hide", a.get("p_hide")))
+            route.fulfill(status=200, content_type="application/json", body=json.dumps("hidden" if a.get("p_hide") else "shared")); return
         if "/rest/v1/rpc/admin_save_position" in u:
             saved.append(route.request.post_data or "{}")
             sent = json.loads(saved[-1])
@@ -1064,6 +1070,15 @@ def admin_page(browser, base):
         plus = page.evaluate("() => { const p = document.querySelector('#ad-newbtn .ad-plus').getBoundingClientRect(), b = document.querySelector('#ad-newbtn .mb2').getBoundingClientRect(); return Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) < 3; }")
         record(own and ids == ["D1000002", "D1000003", "D1000001"] and page.locator("#ad-newbtn").count() == 1 and bg == "rgb(242, 236, 225)" and tag and plus,
                name + ": a page of its own; Daily first, in order (coming days, then used); sand background and ADMIN tag (v6.2); New position's + in the middle", f"own {own}, {ids}, bg {bg}, tag {tag}, plus centred {plus}")
+        # v8.0: Player courses, with Hide
+        page.once("dialog", lambda d: d.accept())
+        page.click("#pcx-open"); page.wait_for_selector("#pcx-o [data-hide]", timeout=5000)
+        lst = page.inner_text("#pcx-o")
+        page.click("#pcx-o [data-hide]"); page.wait_for_timeout(300)
+        after = page.inner_text("#pcx-o")
+        page.click("#pcx-x")
+        record("Rook endings for juniors" in lst and "3 doing it" in lst and ("hide", True) in calls and "HIDDEN" in after.upper() and "Show" in after and page.is_hidden("#pcx-o"),
+               name + ": Player courses (v8.0): the list, and Hide", f"{lst[:120]!r} / {after[:160]!r}")
         warn = page.locator('.ad-t[data-id="D1000002"] .ad-warn').inner_text()
         lvl = page.locator('.ad-t[data-id="D1000002"] .pill').inner_text().strip().lower()
         course_off = page.locator("#f-course").is_disabled()
@@ -2350,6 +2365,160 @@ def v616_checks(browser, base):
 # v7.2: leaving part-way puts the streak up signed out too (streak screen, then Home); the "Leave this
 # game?" box says draw or loss and the saved try matches it; the share text's plain + and shield line
 
+
+# v8.0: player courses: Add to course on tiles (not another player's position), a new course from the sheet,
+# My courses, the editor (order, Add positions, Share at 4, Players with a filter), the ?c= page (Do this
+# course, then Share / Not now with neither picked), signed out, an unshared link, Choose a course's sections
+def v80_checks(browser, base):
+    import json
+    name = "v8.0"
+    F = ["8/8/4k3/8/4P3/4K3/8/8 w - - 0 1", "8/8/8/8/8/2k5/8/K1R5 w - - 0 1", "8/8/8/3k4/8/8/3K4/3Q4 w - - 0 1",
+         "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "8/5k2/8/4PK2/8/8/r7/7R w - - 0 1"]
+    favs = [("U1000001", F[0], "My pawn ending", True, "beginner"), ("D1000002", F[1], "Rook mate", False, "beginner"),
+            ("T1000003", F[2], "Queen mate", False, "beginner"), ("D1000004", F[3], "Back-rank mate", False, "intermediate"),
+            ("U1000005", F[4], "Someone else's", False, "master")]
+    db = {"courses": {}, "calls": [], "current": "kp-beginner"}
+    def pos(i): return {"id": i[0], "fen": i[1], "title": i[2], "difficulty": i[4], "tries": 0, "wins": 0, "wins_in_row": 0}
+    def course_json(c, mine=True):
+        return dict(c, mine=mine, doing=db["current"] == c["id"], saved=False, share=False, level="beginner",
+                    positions=[pos(next(f for f in favs if f[0] == x)) for x in c["ids"]])
+    def mine_list():
+        return [dict(id=c["id"], name=c["name"], description=c.get("description"), by="Rob", status=c["status"], level="beginner",
+                     positions=len(c["ids"]), fens=[next(f for f in favs if f[0] == x)[1] for x in c["ids"][:4]], ids=c["ids"],
+                     doing=3 if c["status"] == "shared" else 0, sharing=1 if c["status"] == "shared" else 0) for c in db["courses"].values()]
+    def ok(route, body): route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    def supabase(route):
+        u = route.request.url
+        try: a = json.loads(route.request.post_data or "{}")
+        except Exception: a = {}
+        fn = u.split("/rest/v1/rpc/")[1].split("?")[0] if "/rest/v1/rpc/" in u else None
+        if fn: db["calls"].append((fn, a))
+        if "/rest/v1/favourites" in u:
+            return ok(route, [{"position_id": f[0], "created_at": "2026-12-1%dT10:00:00Z" % k, "removed_at": None,
+                               "positions": {"id": f[0], "fen": f[1], "title": f[2], "is_mine": f[3], "difficulty": f[4], "created_at": None, "endgame_category": "pawn"}}
+                              for k, f in enumerate(favs)])
+        if fn == "my_player_courses": return ok(route, mine_list())
+        if fn == "save_player_course":
+            cid = a.get("p_id") or "C%07d" % (1000000 + len(db["courses"]))
+            c = db["courses"].setdefault(cid, {"id": cid, "ids": [], "status": "draft", "by": "Rob"})
+            c["name"] = a["p_name"]; c["description"] = a.get("p_description")
+            return ok(route, cid)
+        if fn == "add_to_course":
+            c = db["courses"][a["p_id"]]
+            if a["p_position"] == "U1000005":
+                return route.fulfill(status=400, content_type="application/json", body=json.dumps({"message": "That position can't go in a course"}))
+            if a.get("p_add", True):
+                if a["p_position"] not in c["ids"]: c["ids"].append(a["p_position"])
+            elif a["p_position"] in c["ids"]: c["ids"].remove(a["p_position"])
+            return ok(route, len(c["ids"]))
+        if fn == "set_course_positions": db["courses"][a["p_id"]]["ids"] = list(a["p_positions"]); return ok(route, len(a["p_positions"]))
+        if fn == "share_player_course":
+            c = db["courses"][a["p_id"]]
+            if a["p_share"] and len(c["ids"]) < 4:
+                return route.fulfill(status=400, content_type="application/json", body=json.dumps({"message": "A course needs at least 4 positions to share"}))
+            c["status"] = "shared" if a["p_share"] else "draft"; return ok(route, c["status"])
+        if fn == "course_players":
+            return ok(route, {"players": [{"name": "KnightOwl_12", "avatar": None, "last": "2026-12-19", "positions": [{"id": x, "tries": 3, "wins": 2, "stage": 1} for x in db["courses"][a["p_code"]]["ids"]]},
+                                          {"name": "PawnStorm", "avatar": None, "last": None, "positions": [{"id": x, "tries": 0, "wins": 0, "stage": 4} for x in db["courses"][a["p_code"]]["ids"]]}], "others": 2})
+        if fn == "player_course":
+            code = a["p_code"]
+            if code == "C9999999": return ok(route, {"status": "unshared"})
+            if code in db["courses"]: return ok(route, course_json(db["courses"][code]))
+            return ok(route, dict(id=code, name="Rook endings for juniors", description="Lucena and Philidor.", by="Rob", status="shared", mine=False,
+                                  doing=db["current"] == code, saved=False, share=False, level="intermediate", positions=[pos(favs[1]), pos(favs[3])]))
+        if fn == "set_my_course": db["current"] = a["p_course"]; return ok(route, a["p_course"])
+        if fn == "set_course_sharing": return ok(route, a["p_share"])
+        if fn == "my_courses":
+            return ok(route, {"current": db["current"], "courses": [
+                {"id": "kp-beginner", "name": "King and pawn", "description": "", "status": "live", "kind": "official", "level": "beginner", "positions": 5, "stages": [0, 0, 0, 0, 5]},
+                {"id": "C7000001", "name": "Rook endings for juniors", "description": "", "status": "shared", "kind": "player", "mine": False, "by": "Rob", "share": False,
+                 "level": "intermediate", "positions": 2, "stages": [0, 0, 0, 0, 2]}]
+                + [{"id": c["id"], "name": c["name"], "description": "", "status": c["status"], "kind": "player", "mine": True, "by": "Rob", "share": False,
+                    "level": "beginner", "positions": len(c["ids"]), "stages": [0, 0, 0, 0, len(c["ids"])]} for c in db["courses"].values()]})
+        return ok(route, [])
+    page = open_page(browser, base, 390, 844); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.evaluate("""() => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-pname", "Rob_B"); }""")
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
+        page.click("#st-alt"); page.wait_for_selector('#pick-grid [data-addc="D1000002"]', timeout=8000)
+        icons = {f[0]: page.locator('#pick-grid [data-addc="%s"]' % f[0]).count() for f in favs}
+        record(page.is_visible("#pick-mc") and icons == {"U1000001": 1, "D1000002": 1, "T1000003": 1, "D1000004": 1, "U1000005": 0},
+               name + ": My endgames: My courses, and Add to course on your own, daily and training positions (not another player's)", str(icons))
+        page.click('#pick-grid [data-addc="D1000002"]'); page.wait_for_selector("#pcadd:not([hidden])", timeout=5000)
+        page.fill("#pcadd-name", "Club drills"); page.click("#pcadd-create"); page.wait_for_selector("#pcadd-list .pc-tick.on", timeout=5000)
+        made = page.inner_text("#pcadd-list")
+        page.screenshot(path=str(OUT / "v8.0-add-to-course.png"))
+        cid = next(iter(db["courses"]))
+        record("Club drills" in made and db["courses"][cid]["ids"] == ["D1000002"], name + ": Add to course: a new course made from the sheet, with the position ticked", f"{made!r} {db['courses']}")
+        page.click("#pcadd-done")
+        page.click("#pick-mc"); page.wait_for_selector("#pcs-list .pc-card", timeout=5000)
+        card = page.inner_text("#pcs-list")
+        record("Club drills" in card and "Draft" in card and "Add 3 more positions to share" in card, name + ": My courses: the course, Draft, how many more to share", card)
+        page.click("#pcs-list .pc-card"); page.wait_for_selector("#pce-list .pc-row", timeout=5000)
+        page.click("#pce-add"); page.wait_for_selector("#pce-cands .pc-cand", timeout=3000)
+        cands = page.eval_on_selector_all("#pce-cands [data-addid]", "e => e.map(x => x.dataset.addid)")
+        for i in ["U1000001", "T1000003", "D1000004"]:
+            page.click('#pce-cands [data-addid="%s"]' % i); page.wait_for_timeout(250)
+        page.click('#pce-list [data-down="0"]'); page.wait_for_timeout(300)
+        order = db["courses"][cid]["ids"]
+        go = page.locator("#pce-go")
+        record("U1000005" not in cands and order == ["U1000001", "D1000002", "T1000003", "D1000004"] and go.is_enabled(),
+               name + ": editor: Add positions (never another player's), order with up/down, Share once there are 4", f"cands {cands}, order {order}")
+        go.click(); page.wait_for_selector("#pce-players .pc-pl", timeout=5000); page.wait_for_timeout(200)
+        pl = page.inner_text("#pce-pl")
+        page.fill("#pce-filter", "knight"); page.wait_for_timeout(150)
+        filt = page.locator("#pce-players .pc-pl").count()
+        page.click("#pce-players [data-pl]"); page.wait_for_timeout(150)
+        det = page.locator("#pce-players .pc-pr").count()
+        page.screenshot(path=str(OUT / "v8.0-editor.png"), full_page=True)
+        record(db["courses"][cid]["status"] == "shared" and "KnightOwl_12" in pl and "2 players haven’t shared" in pl and filt == 1 and det == 4
+               and "/?c=" + cid in page.inner_text("#pce-share"),
+               name + ": shared: the link, Players listed with a filter and each position's detail, the rest counted", f"{pl!r}, filter {filt}, detail {det}")
+        page.click("#pce-x"); page.click("#pcs-x"); page.wait_for_timeout(200)
+        # A shared course from someone else, by its link
+        page.goto(base.split("?")[0] + "?c=C7000001"); page.wait_for_selector("#pcp-do", timeout=8000)
+        top = page.inner_text("#pcp-body")
+        page.click("#pcp-do"); page.wait_for_selector("#pcask:not([hidden])", timeout=5000)
+        ask = page.inner_text("#pcask")
+        yes, no = page.locator("#pcask-yes"), page.locator("#pcask-no")
+        same = page.evaluate("[getComputedStyle(document.querySelector('#pcask-yes')).backgroundColor, getComputedStyle(document.querySelector('#pcask-no')).backgroundColor]")
+        page.screenshot(path=str(OUT / "v8.0-share-ask.png"))
+        no.click(); page.wait_for_timeout(300)
+        sh = [c for c in db["calls"] if c[0] == "set_course_sharing"]
+        record("by Rob" in top and db["current"] == "C7000001" and "Share your progress with Rob?" in ask and "is now your course" in ask
+               and same[0] == same[1] and sh and sh[-1][1].get("p_share") is False and page.is_hidden("#pcask"),
+               name + ": ?c= page: Do this course makes it yours, then Share / Not now (alike, neither picked); Not now saves no sharing", f"{ask!r} {same} {sh}")
+        page.click("#pcp-x"); page.wait_for_timeout(200)
+        page.click("#st-alt"); page.wait_for_selector("#pick-grid .crs-l", timeout=8000)
+        page.click("#pick-grid .crs-l"); page.wait_for_selector("#course.show", timeout=5000); page.wait_for_timeout(500)
+        mc = page.inner_text("#crs-pc")
+        page.click("#crs-chg"); page.wait_for_selector("#crss-list .crs-sec", timeout=5000)
+        secs = page.inner_text("#crss-list")
+        record("by Rob" in mc and "Share" in mc and "YOUR SHARED COURSES" in secs and "YOUR COURSES" in secs and "Club drills" in secs and "Pro keeps every shared course" in secs,
+               name + ": My course says who made it and the share switch; Choose a course has playendgames+, shared and your courses", f"{mc!r} / {secs[:200]!r}")
+    except Exception as e:
+        record(False, name + ": stopped with an error", str(e).splitlines()[0][:200])
+    record(not errors, name + ": no errors", "; ".join(errors[:3]))
+    # Signed out: the page opens, Do this course asks to sign in; an unshared link says so
+    db["current"] = "kp-beginner"
+    page = open_page(browser, base, 390, 844); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*.supabase.co/**", supabase)
+    try:
+        page.goto(base.split("?")[0] + "?c=C7000001"); page.wait_for_selector("#pcp-do", timeout=8000)
+        page.click("#pcp-do"); page.wait_for_timeout(200)
+        out1 = page.inner_text("#pcp-msg")
+        page.goto(base.split("?")[0] + "?c=C9999999"); page.wait_for_selector("#pcp.show", timeout=8000); page.wait_for_timeout(600)
+        out2 = page.inner_text("#pcp-body")
+        record("Sign in" in out1 and "no longer shared" in out2, name + ": signed out: Do this course asks to sign in; an unshared course's link says so", f"{out1!r} {out2!r}")
+    except Exception as e:
+        record(False, name + ": signed out: stopped with an error", str(e).splitlines()[0][:200])
+    record(not errors, name + ": signed out: no errors", "; ".join(errors[:3]))
+
 # v7.3: the Recommended tile: a ▶ on the board, "1 of 3 today" in place of the title, the course strip
 # as a button ("MY TRAINING", up to two lines, no "mastered of"); the finished tile's "Well played today!"
 # is checked in v6.16; the About screen's new paragraph.
@@ -2523,6 +2692,7 @@ def main():
         v616_checks(browser, new_url)
         v72_checks(browser, new_url)
         v73_checks(browser, new_url)
+        v80_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

@@ -31,7 +31,7 @@
      .pages.dev preview) uses one labelled "UAT", the admin page one labelled "Admin" (both on UAT);
      the same files go live unchanged. -->
 <script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);document.getElementById('touch-icon').href=uat?'apple-touch-icon-uat-admin.png':'apple-touch-icon-admin.png';}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=7.3">
+<link rel="stylesheet" href="style.css?v=8.0">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
 /* v6.2: the sand background is html.pe-admin in style.css (from v6.4, so the game opened from here has it too) */
@@ -304,17 +304,23 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 #game-o iframe{flex:1;width:100%;border:0;display:block}
 [hidden]{display:none!important}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* v8.0: player courses (admin_player_courses, admin_hide_player_course) */
+.pcx-b{margin-left:auto;height:34px;padding:0 12px;font-size:.85rem}
+.pcx-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pcx-list li{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
+.pcx-list .cr-tx{flex:1;min-width:0}
+.pcx-list a{font-size:.8rem}
 </style>
 <script>const SF_FILE = "stockfish-18-lite-single.js";   // for js/engine.js, loaded only when Stockfish is needed</script>
 <script type="importmap">
 {
   "imports": {
-    "./js/pieces.js": "./js/pieces.js?v=7.3",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=7.3",
-    "./js/dom.js": "./js/dom.js?v=7.3",
-    "./js/engine.js": "./js/engine.js?v=7.3",
-    "./js/tablebase.js": "./js/tablebase.js?v=7.3",
-    "./js/kinds.js": "./js/kinds.js?v=7.3"
+    "./js/pieces.js": "./js/pieces.js?v=8.0",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=8.0",
+    "./js/dom.js": "./js/dom.js?v=8.0",
+    "./js/engine.js": "./js/engine.js?v=8.0",
+    "./js/tablebase.js": "./js/tablebase.js?v=8.0",
+    "./js/kinds.js": "./js/kinds.js?v=8.0"
   }
 }
 </script>
@@ -324,7 +330,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
   <!-- First page: the list -->
   <section id="list-v" aria-labelledby="ad-t">
     <div class="ad-top">
-      <div class="ad-hl"><h1 id="ad-t">Admin</h1><span class="adm-tag">ADMIN</span></div>
+      <div class="ad-hl"><h1 id="ad-t">Admin</h1><span class="adm-tag">ADMIN</span><button type="button" class="btn2 pcx-b" id="pcx-open">Player courses</button></div>   <!-- v8.0 -->
       <a class="gear" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
     <p class="ad-note" id="ad-out" hidden></p>
@@ -358,9 +364,10 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <div id="game-o" hidden role="dialog" aria-modal="true" aria-label="Test the position (nothing is saved)"></div>
 <!-- v6.15: the Courses box (Add/edit course) and the Copy as training / Copy as daily box, over the page -->
 <div class="sh-o" id="crs-o" hidden role="dialog" aria-modal="true"></div>
-<div class="sh-o" id="cp-o" hidden role="dialog" aria-modal="true"></div>   <!-- v6.4: no bar; the game's back arrow closes it -->
+<div class="sh-o" id="cp-o" hidden role="dialog" aria-modal="true"></div>
+<div class="sh-o" id="pcx-o" hidden role="dialog" aria-modal="true" aria-labelledby="pcx-h"></div>   <!-- v8.0: player courses, with Hide -->   <!-- v6.4: no bar; the game's back arrow closes it -->
 
-<script src="chess.js?v=7.3"></script>
-<script type="module" src="./js/adminpage.js?v=7.3"></script>
+<script src="chess.js?v=8.0"></script>
+<script type="module" src="./js/adminpage.js?v=8.0"></script>
 </body>
 </html>

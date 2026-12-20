@@ -1403,3 +1403,40 @@ addEventListener("keydown", e => {
 });
 
 boot();
+
+
+/* ---------- v8.0: player courses (made by players, shared by link): the list, with Hide ---------- */
+let pcx = null;
+async function openPcx(){
+  const o = $("#pcx-o"); o.hidden = false; document.body.style.overflow = "hidden";
+  pcx = null; drawPcx();
+  try { pcx = await rest("rpc/admin_player_courses", {method: "POST", body: {}}); } catch (e) { pcx = []; drawPcx("Couldn’t load player courses: " + (e.message || "error"), true); return; }
+  drawPcx();
+}
+function closePcx(){ $("#pcx-o").hidden = true; document.body.style.overflow = ""; const b = $("#pcx-open"); if (b) b.focus({preventScroll: true}); }
+function drawPcx(msg, bad){
+  const st = {shared: "Shared", draft: "Draft", hidden: "Hidden"};
+  $("#pcx-o").innerHTML = `<div class="sh" role="document">
+    <div class="sh-hd"><h2 id="pcx-h">Player courses</h2><button type="button" class="gear" id="pcx-x" aria-label="Close">${XICON}</button></div>
+    ${pcx === null ? `<p class="hint">Loading…</p>` : `<ul class="pcx-list">${pcx.map(c => `<li>
+      <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "shared" ? " solid" : ""}">${st[c.status] || c.status}</span></span>
+      <span class="cr-ds">${esc(c.id)} · by ${esc(c.by || "–")} (${esc(c.owner)}) · ${c.positions} position${c.positions === 1 ? "" : "s"} · ${c.doing} doing it</span>
+      ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}
+      ${c.status === "shared" ? `<a href="./?c=${esc(c.id)}" target="_blank" rel="noopener">Open its page</a>` : ""}</span>
+      <button type="button" class="btn2" data-hide="${esc(c.id)}" data-on="${c.status === "hidden" ? "0" : "1"}">${c.status === "hidden" ? "Show" : "Hide"}</button></li>`).join("") || `<li class="cr-none">No player courses yet.</li>`}</ul>`}
+    <p class="msg${bad ? " bad" : msg ? " good" : ""}" aria-live="polite">${esc(msg || "")}</p>
+  </div>`;
+}
+$("#pcx-open").addEventListener("click", openPcx);
+$("#pcx-o").addEventListener("click", async e => {
+  if (e.target.closest("#pcx-x") || e.target.id === "pcx-o") { closePcx(); return; }
+  const b = e.target.closest("[data-hide]"); if (!b) return;
+  const hide = b.dataset.on === "1";
+  if (hide && !confirm("Hide this course? Its link will say it isn’t available, and players doing it go back to King and pawn.")) return;
+  try {
+    const s2 = await rest("rpc/admin_hide_player_course", {method: "POST", body: {p_id: b.dataset.hide, p_hide: hide}});
+    const c = pcx.find(x => x.id === b.dataset.hide); if (c) c.status = s2;
+    drawPcx((hide ? "Hidden " : "Shown again: ") + (c ? c.name : ""));
+  } catch (err) { drawPcx(err.message || "Couldn’t change it.", true); }
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("#pcx-o").hidden) closePcx(); });
