@@ -25,10 +25,9 @@ export function playingFromTile(fen){ G.fromRec = key(fen); }
 export const fromTile = () => !!G.fromRec && G.fromRec === key(G.fen0);
 
 /* ---------- tips (v6.2) ---------- */
-// A daily position's tip only from the second try (the first try is played without it)
-const isDailyId = id => /^D\d{7}$/.test(id || "");
+// v7.2: every position's tip from the first try, daily positions included (v6.2–v7.1: dailies from the second try)
 const codeNow = () => G.idOf && G.fen0 ? G.idOf(G.fen0) : null;
-export const tipAllowed = () => PE_TEST || !(isDailyId(codeNow()) && (G.attempt || 1) < 2);   // v6.4: admin's Play: from the first try
+export const tipAllowed = () => true;
 // Opening the tip costs 5 +score for this game and every later game at the position today.
 // Kept in this browser for the day ("pe-tip-open": {day, ids}); signed in, also on the account
 // (results.tip_opened, set by record_try and read back by js/cloud.js syncTries)
@@ -65,7 +64,7 @@ export function updateTip(){
   const b = $("#tip-b");
   if (!b) return;
   const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch && !G.peek;
-  const ok = !!(G.tip && before && tipAllowed());   // v6.2: daily positions from the second try
+  const ok = !!(G.tip && before && tipAllowed());   // v7.2: from the first try for every position
   b.disabled = !ok;
   b.setAttribute("aria-label", ok ? "Show tip" : "Tip: none for this position right now");
   $("#tip-t").innerHTML = tipHtml(G.tip || "", G.fen0);   // v6.1: drawn by js/tipfmt.js (plain tips look as before); G.fen0 for [board: current] (v6.2)

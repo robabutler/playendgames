@@ -56,7 +56,8 @@ const whiteMoves = () => G.chess.history({verbose: true}).filter(m => m.color ==
 const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Date());
 
 // The latest evaluation known (White's view, in hundredths of a pawn; a mate is ±1000) is 0 or above
-function levelOrAhead(){
+export function levelOrAhead(){
+  if (G.leaveAs) return G.leaveAs === "draw";   // v7.2: what the "Leave this game?" box said when Leave was tapped
   const evs = G.evs || [], L = G.chess.history().length;
   for (let i = Math.min(L, evs.length - 1); i >= 0; i--) if (typeof evs[i] === "number") return evs[i] >= 0;
   return false;
@@ -178,7 +179,7 @@ async function send(t){
           }
           try {
             await rest("rpc/record_try", {method: "POST", body});
-            if (isTrainingId(body.p_position_id)) refreshRecommended();   // its due day moved on: the next one for the tile (v5.5)
+            if (isTrainingId(body.p_position_id) || body.p_from_rec) refreshRecommended();   // v8.0: a player course's position too   // its due day moved on: the next one for the tile (v5.5)
             sent = true;
             break;
           }

@@ -15,14 +15,15 @@ import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
-import { dayKey, readStreak, readWins, recordAttempt } from "./storage.js";
-import { saveTry, settled } from "./cloud.js";
+import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./storage.js";
+import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
-import { recommendedTile, refreshRecommended, playingFromTile, recDone } from "./training.js";   // v5.5
+import { recommendedTile, refreshRecommended, playingFromTile, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses } from "./courses.js";   // v6.16
+import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
@@ -43,19 +44,43 @@ $("#home").addEventListener("click", () => {
   if (G.chess && G.chess.history().length && !G.endShown && !over()) {
     $("#slip").hidden = true;
     G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
+    leaveWords(); clearInterval(G.leaveT); G.leaveT = setInterval(leaveWords, 250);
     return;
   }
   leaveGame();
 });
+// v7.2: the box says how the try will be saved, by the rule js/cloud.js uses (levelOrAhead): a draw at
+// 0.00 or better for White, a loss when behind or with no evaluation yet. Kept up to date while the box
+// is open; Leave saves what it said (G.leaveAs), the same for positions with no code (not saved)
+function leaveWords(){
+  G.leaveAs = null;
+  const draw = levelOrAhead();
+  $("#rsc .sl-s").textContent = "It counts as a " + (draw ? "draw" : "loss") + ".";
+  return (G.leaveShown = draw ? "draw" : "loss");
+}
 function leaveGame(){
+  const said = G.confirming ? G.leaveShown : null;   // what the box shows at the tap (not worked out again)
   closeRestart();
-  if (G.chess && G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); loadFen(G.fen0 || TODAY.fen); }
+  if (G.chess && G.chess.history().length && !G.endShown) {
+    G.leaveAs = said; saveTry(true); G.leaveAs = null;
+    recordAttempt();
+    // v7.2: leaving counts towards the streak, signed in or out (once a day, as a finished game):
+    // if it puts the streak up, the streak screen comes in first and a tap goes Home
+    const was = readStreak();
+    recordPlay();
+    const sr = readStreak();
+    loadFen(G.fen0 || TODAY.fen);
+    if (sr.n >= 2 && sr.n > was.n && sr.last !== was.last) {
+      showStreak({streak: sr.n, streakUp: true, dw: G.dw, winsUp: false, leave: true}, () => goBack(true));
+      return;
+    }
+  }
   goBack();
 }
 // The same button on the result screen: close it and go back
 $("#end-home").addEventListener("click", goBack);
 let leaving = false;
-function goBack(){
+function goBack(flipped){
   const to = origin();
   if (to === "games") {   // My games: wait for the try to be saved first (at most 8 seconds), so it's in the list
     if (leaving) return;
@@ -70,7 +95,7 @@ function goBack(){
     })).finally(() => { leaving = false; ["#home", "#end-home"].forEach(s => $(s).disabled = false); });
     return;
   }
-  flip(() => {
+  (flipped ? f => f() : flip)(() => {   // v7.2: straight under the streak screen's own flip
     $("#end").classList.remove("show");
     startMeta(); $("#start").classList.remove("gone");
     if (to === "pick") { $("#st-alt").focus({preventScroll: true}); openPick(); }   // closing it comes back to its button
@@ -146,7 +171,7 @@ export function restartGame(){
   if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }
   loadFen(G.fen0 || TODAY.fen);
 }
-export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; }
+export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; clearInterval(G.leaveT); G.leaveShown = null; }
 // v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
 $("#rsc-y").addEventListener("click", leaveGame);   // v6.13: the box asks before Home ("Leave"); Restart's from v1.54 to v6.11
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
@@ -213,6 +238,7 @@ $("#endwatch").addEventListener("click", watchSolution);
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (escPc()) return;   // v8.0: player courses' screens and sheets sit on top
   if (escCourses()) return;   // v6.16: Change course and My course sit on top
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
@@ -285,7 +311,9 @@ const SHARE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
 function favTile(o){
   const mineU = o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
   return `<button class="pk" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">`
-    + `<span class="pk-top"><span class="fx sh" role="button" tabindex="0" data-share="${esc(o.id)}" aria-label="Share ${esc(o.title)}" title="Share">${SHARE}</span>`
+    + `<span class="pk-top"><span class="pk-tl"><span class="fx sh" role="button" tabindex="0" data-share="${esc(o.id)}" aria-label="Share ${esc(o.title)}" title="Share">${SHARE}</span>`
+    // v8.0: Add to course, for your own positions and daily and training ones
+    + (courseable(o) ? `<span class="fx sh" role="button" tabindex="0" data-addc="${esc(o.id)}" aria-label="Add ${esc(o.title)} to a course" title="Add to course">${COURSE_ICON}</span>` : "") + `</span>`
     + `<span class="fx" role="button" tabindex="0" data-unfav="${esc(o.id)}" aria-label="Remove ${esc(o.title)} from My endgames" title="Remove from My endgames">${HEART}</span></span>`
     + miniBoard(o.fen)
     + `<span class="nm"><span class="ki">${kindSvg(kindOf(o.id))}</span>${esc(o.title)}`
@@ -334,20 +362,21 @@ async function unFavourite(id){
    (top right on a phone), outlined in green. The training position the database says is due today,
    most overdue first, then new ones easiest first; none due, no tile. Signed out: the Ladder mate. */
 function recTile(o){
-  const fav = favourites().some(x => x.id === o.id);
-  return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1">`
-    + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}${miniBoard(o.fen)}`
-    + `<span class="nm">${fav ? `<span class="fh" aria-label="Favourite">♥</span>` : ""}${esc(o.title)}</span>`
-    + courseLine(o.level) + `</button>`;   // v7.0: no "Due today · best +score" line; the course panel shows the level pill
+  // v7.3: a see-through green ▶ on the board; under it "1 of 3 today" in place of the title; the course strip as a button
+  const under = recCountText() || (o.line || "");
+  return `<button class="pk rec" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}" data-title="${esc(o.title)}" data-rec="1" aria-label="Play the recommended position: ${esc(o.title)}">`
+    + `<span class="rec-l">Recommended</span>${progressRing(o.stage)}<span class="rec-bd">${miniBoard(o.fen)}`
+    + `<span class="rec-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></span>`
+    + (under ? `<span class="rec-n">${esc(under)}</span>` : "") + courseLine() + `</button>`;
 }
 /* v6.16: today's recommended positions all played (or none due): the tile stays, with a tick and
    "All today’s recommended positions completed" in place of the board, and the course line. Tapping it
-   opens My course (nothing to play). */
+   opens My course (nothing to play). v7.3: "Well played today!" under it. */
 function doneTile(){
   return `<button class="pk rec rec-done" type="button" data-done="1"><span class="rec-l">Recommended</span>`
     + `<span class="rd-b"><span class="rd-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`
     + `<span class="rd-m">All today’s recommended positions completed</span></span>`
-    + `<span class="tm">Back tomorrow for the next ones</span>${courseLine()}</button>`;
+    + `<span class="rec-n">Well played today!</span>${courseLine()}</button>`;
 }
 /* Set up a position tile (v4.31, from the 12 December mock-ups): first in My endgames, the same
    shape as the other tiles. A "Create" pill, a faded board with a few faint pieces and a green +
@@ -368,7 +397,9 @@ export const CATS = [["pawn", "Pawn"], ["rook", "Rook"], ["minor_piece", "Minor 
 function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "{}"); return {level: f.level || "", cat: CATS.some(([k]) => k === f.cat) ? f.cat : ""}; } catch (e) { return {level: "", cat: ""}; } }
 function setPickFilters(f){ try { if (f.level || f.cat) localStorage.setItem(PF, JSON.stringify(f)); else localStorage.removeItem(PF); } catch (e) {} }
 const levelKey = o => LEVEL_ORDER.includes(o.level) ? o.level : "none";
+const addcTile = id => { const o = favourites().find(x => x.id === id); if (o) openAddToCourse(o); };   // v8.0
 export function fillPick(){
+  $("#pick-mc").hidden = !signedIn();   // v8.0: My courses
   const all = favourites(), rec = recommendedTile(stageOf), f = pickFilters();
   const box = $("#pick-filt");
   box.hidden = !all.length;
@@ -452,7 +483,7 @@ export function openPick(){
       const pe = e.target.closest(".pe");
       if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
       const fx = e.target.closest(".fx");   // the heart (v5.15), Share (v6.6)
-      if (fx) { e.preventDefault(); if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); return; }
+      if (fx) { e.preventDefault(); if (fx.dataset.addc) addcTile(fx.dataset.addc); else if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); return; }
       const b = e.target.closest(".pk"); if (!b || b.classList.contains("editing")) return;
       if (b.id === "pick-edit") { openEditor(); return; }
       playTile(b);   // straight to the game (training positions from v5.9, every tile from v5.10)
@@ -461,8 +492,9 @@ export function openPick(){
       if (e.target.closest("[data-course]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); openCourse(); return; }   // v6.16
       const pe = e.target.closest(".pe"), fx = e.target.closest(".fx");
       if (pe && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); editTitle(pe.dataset.edit); }
-      if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); }
+      if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (fx.dataset.addc) addcTile(fx.dataset.addc); else if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); }
     });
+    $("#pick-mc").addEventListener("click", openMyCourses);   // v8.0
   }
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
   const before = JSON.stringify([favourites(), archive()]);
@@ -595,6 +627,7 @@ function edKnown(fen){
 function edSaveBtn(){
   const b = $("#ed-save"); if (!b) return;
   b.hidden = !knownId;
+  $("#ed-course").hidden = !knownId;   // v8.0: Add to course, once it's your own saved position
   const changed = !savedTT || savedTT.title !== $("#ed-title").value.trim() || savedTT.tip !== $("#ed-tip").value.trim();
   b.disabled = !changed;
 }
@@ -792,6 +825,10 @@ $("#ed-fav").addEventListener("click", edFav);
 $("#ed-note-ok").addEventListener("click", () => { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); });
 $("#ed-note").addEventListener("click", e => { if (e.target.id === "ed-note") { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); } });
 $("#ed-title").addEventListener("input", titleCount);
+$("#ed-course").addEventListener("click", () => {   // v8.0
+  const f = knownId && favourites().find(x => x.id === knownId);
+  if (f) openAddToCourse(f);
+});
 initTipBox(() => edFen(), edSaveBtn);
 
 /* The corner buttons on Settings, My endgames and About are Home buttons: they close

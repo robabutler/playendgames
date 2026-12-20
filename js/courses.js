@@ -22,14 +22,15 @@
 import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { G } from "./state.js";
-import { rest, signedIn } from "./account.js";
+import { rest, signedIn, proOrAdmin } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { stageOf } from "./favourites.js";
-import { progressRing, levelName, tileBadge } from "./level.js";
+import { progressRing, levelName } from "./level.js";
 import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an open row
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
 import { PIMG } from "./pieces.js";
+import { openMyCourses, openEditor, setSharing, paintEndAdd } from "./pcourses.js";   // v8.0: player courses
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 // In the bar's order, darkest first; i is the stage index of js/favourites.js stageOf (0 New … 4 Mastered)
@@ -40,6 +41,10 @@ let data = null;              // my_courses(): {current, courses: [{id, name, de
 const rows = new Map();       // course ID → my_course_positions() rows, in course order
 let playHook = null;          // set by js/controls.js: start a game from a position
 export function onPlay(f){ playHook = f; }
+// v8.0 (js/pcourses.js): start a game; a position's code for its pieces (tries saved against it); the course changed
+export const playFen = fen => { if (playHook) playHook(fen); };
+export const knowId = (fen, id) => { if (fen && id) known.set(key(fen), id); };
+export const courseChanged = () => { if (onChange) onChange(); };
 
 async function call(fn, body = {}){
   if (signedIn()) return rest("rpc/" + fn, {method: "POST", body});
@@ -89,15 +94,16 @@ export function stageBar(stages, total, cls = ""){
 }
 const masteredLine = c => `<b>${c.stages[0] || 0}</b> mastered of ${c.positions}`;
 
-/* The course line on the Recommended tile (inside the tile's button, so a role="button" span) */
-export function courseLine(level){
+/* The course line on the Recommended tile (inside the tile's button, so a role="button" span).
+   v7.3: a button of its own: "MY TRAINING" over the course name (up to two lines), a round blue ›,
+   and the stage bar; no "n mastered of N" line and no level pill */
+export function courseLine(){
   const c = currentCourse();
   if (!c) return "";
-  // v7.0: on the Recommended tile, the position's level pill in place of "n mastered of N" (the finished tile keeps it)
-  const pill = level !== undefined && levelName(level) ? tileBadge(level) : "";
-  return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="${esc(c.name)}: your course, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
-    + `<span class="crs-n">${esc(c.name)}<span class="crs-a" aria-hidden="true">›</span></span>${stageBar(c.stages, c.positions)}`
-    + (pill ? `<span class="crs-lv">${pill}</span>` : `<span class="crs-m">${masteredLine(c)}</span>`) + `</span>`;
+  return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="My training: ${esc(c.name)}, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
+    + `<span class="crs-h"><span class="crs-t"><span class="crs-k">MY TRAINING</span><span class="crs-n">${esc(c.name)}</span></span>`
+    + `<span class="crs-a" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></span>`
+    + stageBar(c.stages, c.positions) + `</span>`;
 }
 
 /* ---------- My course ---------- */
@@ -145,6 +151,12 @@ function drawCourse(c, list){
   const games = list ? list.reduce((s, r) => s + (r.tries || 0), 0) : null;
   $("#crs-meta").textContent = [levelName(c.level), c.positions + (c.positions === 1 ? " position" : " positions"),
     games === null ? "" : games + (games === 1 ? " game" : " games")].filter(Boolean).join(" · ");
+  // v8.0: a player course: who made it, and whether you share your progress with them (or Edit, if it's yours)
+  const pl = $("#crs-pc");
+  pl.hidden = c.kind !== "player";
+  if (c.kind === "player") pl.innerHTML = c.mine
+    ? `<span>Your course${c.status === "shared" ? " · shared" : " · not shared yet"}</span><button type="button" class="crs-chg" id="crs-edit">Edit course ›</button>`
+    : `<span>by ${esc(c.by || "a player")} · ${c.share ? "Sharing your progress" : "Not sharing your progress"}</span><button type="button" class="crs-chg" id="crs-shr" aria-pressed="${!!c.share}">${c.share ? "Stop sharing" : "Share"}</button>`;
   const st = list ? countRows(list) : c.stages, n = list ? list.length : c.positions;
   $("#crs-prog").innerHTML = `<div class="crs-ph"><span class="crs-lab">YOUR PROGRESS</span><span class="crs-mm">${masteredLine({stages: st, positions: n})}</span></div>`
     + stageBar(st, n, "big")
@@ -200,16 +212,24 @@ async function closeCourses(){
 function drawCourses(msg){
   const list = data ? data.courses : [];
   $("#crss-msg").textContent = msg || (signedIn() ? "" : "Sign in to choose a course. Your progress is kept on your account.");
-  $("#crss-list").innerHTML = list.map(c => {
+  const card = c => {
     const on = data.current === c.id;
     return `<button type="button" class="crs-card${on ? " on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${on}"${signedIn() ? "" : " disabled"}>`
       + `<span class="cc-top"><span class="cc-n">${esc(c.name)}</span>${on ? `<span class="cc-doing">Doing</span>` : ""}</span>`
-      + `<span class="cc-sub">${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span></span>`
+      + `<span class="cc-sub">${c.kind === "player" && !c.mine && c.by ? `<span>by ${esc(c.by)}</span>` : ""}${c.kind === "player" && c.mine ? `<span>${c.status === "shared" ? "Shared" : "Draft"}</span>` : ""}`
+      + `${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span></span>`
       + (c.description ? `<span class="cc-d">${esc(c.description)}</span>` : "")
       + stageBar(c.stages, c.positions)
       + `<span class="cc-key">${BAR.map(([i, nm], j) => c.stages[j] ? `<span><i class="cs${i}"></i>${nm} <b>${c.stages[j]}</b></span>` : "").join("")}</span>`
       + `</button>`;
-  }).join("") || `<p class="crs-note">No courses yet.</p>`;
+  };
+  // v8.0: playendgames+ courses, then shared courses you do, then your own (from js/pcourses.js)
+  const off = list.filter(c => c.kind !== "player"), shared = list.filter(c => c.kind === "player" && !c.mine), own = list.filter(c => c.kind === "player" && c.mine);
+  const head = t => `<p class="crs-sec">${t}</p>`;
+  $("#crss-list").innerHTML = (off.map(card).join("") || `<p class="crs-note">No courses yet.</p>`)
+    + (signedIn() ? head("YOUR SHARED COURSES") + (shared.map(card).join("") || `<p class="crs-note">Courses other players share with you by link show here.</p>`)
+      + (proOrAdmin() ? "" : `<p class="crs-note">Free: one shared course at a time. Pro keeps every shared course you do here, to switch between.</p>`)
+      + head("YOUR COURSES") + own.map(card).join("") + `<button type="button" class="crs-chg crs-mc" id="crss-mc">${own.length ? "My courses ›" : "Make a course ›"}</button>` : "");
 }
 async function pick(id){
   if (busy || !signedIn() || !data || data.current === id) return;
@@ -228,10 +248,12 @@ export function onCourseChange(f){ onChange = f; }
 let gen = 0;
 export async function endCourseCard(){
   const box = $("#end-course"); if (!box) return;
+  paintEndAdd();   // v8.0: Add to course on the result screen
   const me = ++gen;
   box.hidden = true; box.innerHTML = "";
   const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null;
-  if (!signedIn() || !isTrainingId(id)) return;
+  const cur0 = currentCourse();
+  if (!signedIn() || !id || !(isTrainingId(id) || (cur0 && cur0.kind === "player"))) return;   // v8.0: player courses hold any position
   // its stage before this game, from any course's positions already fetched (unknown: no "just mastered")
   const before = [...rows.values()].flat().find(r => r.id === id) || null;
   await settled();
@@ -274,6 +296,20 @@ export function initCourses(){
   });
   $("#crss-x").addEventListener("click", closeCourses);
   $("#crss-done").addEventListener("click", closeCourses);
-  $("#crss-list").addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (b) pick(b.dataset.pick); });
+  $("#crss-list").addEventListener("click", e => {
+    if (e.target.closest("#crss-mc")) { openMyCourses(); return; }   // v8.0
+    const b = e.target.closest("[data-pick]"); if (b) pick(b.dataset.pick);
+  });
+  // v8.0: My course's line for a player course: Edit (yours), or share your progress with its maker
+  $("#crs-pc").addEventListener("click", async e => {
+    const c = currentCourse(); if (!c) return;
+    if (e.target.closest("#crs-edit")) { openEditor(c.id); return; }
+    if (e.target.closest("#crs-shr")) {
+      const on = !c.share;
+      if (on) { let n = ""; try { n = localStorage.getItem("pe-pname") || ""; } catch (x) {} if (!n) { $("#crs-pcm").textContent = "Set a public name first: Settings, Your profile."; return; } }
+      try { await setSharing(c.id, on); c.share = on; $("#crs-pcm").textContent = on ? "Sharing your progress with " + (c.by || "the maker") : "Your progress isn’t shared"; drawCourse(c, rows.get(c.id) || null); }
+      catch (x) { $("#crs-pcm").textContent = "Couldn’t change that. Check you’re online and try again."; }
+    }
+  });
   $("#end-course").addEventListener("click", openCourse);
 }
