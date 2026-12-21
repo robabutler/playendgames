@@ -95,13 +95,13 @@ export function stageBar(stages, total, cls = ""){
 const masteredLine = c => `<b>${c.stages[0] || 0}</b> mastered of ${c.positions}`;
 
 /* The course line on the Recommended tile (inside the tile's button, so a role="button" span).
-   v7.3: a button of its own: "MY TRAINING" over the course name (up to two lines), a round blue ›,
+   v7.3: a button of its own: "MY TRAINING" ("MY COURSE" again from v8.2) over the course name (up to two lines), a round blue ›,
    and the stage bar; no "n mastered of N" line and no level pill */
 export function courseLine(){
   const c = currentCourse();
   if (!c) return "";
-  return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="My training: ${esc(c.name)}, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
-    + `<span class="crs-h"><span class="crs-t"><span class="crs-k">MY TRAINING</span><span class="crs-n">${esc(c.name)}</span></span>`
+  return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="My course: ${esc(c.name)}, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
+    + `<span class="crs-h"><span class="crs-t"><span class="crs-k">MY COURSE</span><span class="crs-n">${esc(c.name)}</span></span>`
     + `<span class="crs-a" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></span>`
     + stageBar(c.stages, c.positions) + `</span>`;
 }

@@ -157,3 +157,9 @@
 #reports .row.gl .pr{font-size:.95rem;min-width:36px}
 #reports .chev{flex:none;width:20px;height:20px}
 #reports .gl-all{height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
+/* v8.2: Copy PGN beside the game's level, result and date, under the heart and back buttons */
+#reports .gi-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:6px}
+#reports .gi-row .gi{margin-top:0;flex:1;min-width:0}
+#reports .pgnb{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#reports .pgnb.ok{border-color:var(--green);color:var(--green)}
+#reports .pgnbox{width:100%;box-sizing:border-box;min-height:120px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:12px/1.4 ui-monospace,Menlo,monospace}

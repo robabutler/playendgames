@@ -389,6 +389,7 @@ function openGame(key){
   $("#g-hh").textContent = same.length === 1 ? "Your only game at this position" : "Your " + same.length + " games at this position";
   $("#g-hist").innerHTML = same.map(x => rowHtml(x, true, x.key === g.key)).join("");
   drawHeart();
+  $("#g-pgnbox").hidden = true; $("#g-pgn-t").textContent = "PGN"; $("#g-pgn").classList.remove("ok");   // v8.2
   $("#list-v").hidden = true; $("#game-v").hidden = false;
   $("#reports").scrollTop = 0;
   show(0);
@@ -578,6 +579,15 @@ $("#g-hist").addEventListener("click", e => {
   goTo("#g=" + encodeURIComponent(b.dataset.key), true);
 });
 $("#g-fav").addEventListener("click", toggleFav);
+// v8.2: Copy PGN. The saved PGN as it is; if the clipboard is refused, show it in a box, selected
+let pgnT = 0;
+$("#g-pgn").addEventListener("click", async () => {
+  const pgn = cur.g && cur.g.pgn; if (!pgn) return;
+  const box = $("#g-pgnbox"), t = $("#g-pgn-t");
+  try { await navigator.clipboard.writeText(pgn); box.hidden = true; t.textContent = "Copied ✓"; $("#g-pgn").classList.add("ok");
+        clearTimeout(pgnT); pgnT = setTimeout(() => { t.textContent = "PGN"; $("#g-pgn").classList.remove("ok"); }, 2000); }
+  catch (e) { box.value = pgn; box.hidden = false; box.focus(); box.select(); }
+});
 $("#g-back").addEventListener("click", () => {
   if (history.state && history.state.from === "course") { history.back(); return; }   // v7.1: back to My course, the row still open
   if (/^#g=/.test(location.hash) && depth() > 1) history.back(); else goTo("#my-games", true);
