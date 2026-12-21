@@ -22,8 +22,8 @@ import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile, recDone, recCountText } from "./training.js";   // v5.5
-import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses } from "./courses.js";   // v6.16
-import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
+import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses, ownCourses } from "./courses.js";   // v6.16
+import { escPc, openMyCourses, madeCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
@@ -244,6 +244,7 @@ document.addEventListener("keydown", e => {
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
   else if ($("#edit").classList.contains("show")) closeEditor();
+  else if ($("#pick").classList.contains("show") && filtersOpen()) { showFilters(false); returnFocus($("#pick-fb")); }   // v8.3
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
 });
@@ -398,15 +399,23 @@ function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "
 function setPickFilters(f){ try { if (f.level || f.cat) localStorage.setItem(PF, JSON.stringify(f)); else localStorage.removeItem(PF); } catch (e) {} }
 const levelKey = o => LEVEL_ORDER.includes(o.level) ? o.level : "none";
 const addcTile = id => { const o = favourites().find(x => x.id === id); if (o) openAddToCourse(o); };   // v8.0
+function showFilters(on){ $("#pick-filt").hidden = !on; $("#pick-fb").setAttribute("aria-expanded", on ? "true" : "false"); }   // v8.3
+const filtersOpen = () => !$("#pick-filt").hidden;
 export function fillPick(){
   $("#pick-mc").hidden = !signedIn();   // v8.0: My courses
+  $("#pick-mc").textContent = (madeCourses() ?? ownCourses()) === false ? "Make a course ›" : "Edit my courses ›";   // v8.3
   const all = favourites(), rec = recommendedTile(stageOf), f = pickFilters();
-  const box = $("#pick-filt");
-  box.hidden = !all.length;
+  // v8.3: the filters are in a pop-up under an icon, with how many are applied on the icon
+  const n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#pick-fb");
+  fb.hidden = !all.length; $("#pick").classList.toggle("has-fb", !fb.hidden);
+  if (fb.hidden) showFilters(false);
+  fb.setAttribute("aria-label", n ? "Filters, " + n + " applied" : "Filters");
+  $("#pf-num").hidden = !n; $("#pf-num").textContent = n || "";
+  $("#pf-clear").hidden = !n;
   $("#pf-level").value = f.level; $("#pf-cat").value = f.cat;
   const favs = all.filter(o => (!f.level || levelKey(o) === f.level) && (!f.cat || o.cat === f.cat));
   $("#pf-none").hidden = !(all.length && !favs.length);
-  $("#pick-sub").textContent = favs.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
+  $("#pick-sub").textContent = all.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
     + (rec ? recTile(rec) : recDone() ? doneTile() : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
   fillArchive();
@@ -468,6 +477,15 @@ export function openPick(){
     pickReady = true;
     const onFilt = () => { setPickFilters({level: $("#pf-level").value, cat: $("#pf-cat").value}); fillPick(); };
     $("#pf-level").addEventListener("change", onFilt); $("#pf-cat").addEventListener("change", onFilt);
+    // v8.3: the icon opens and closes the pop-up; a tap outside only closes it (it doesn't start a game), except Home
+    $("#pick-fb").addEventListener("click", () => showFilters(!filtersOpen()));
+    const clear = () => { setPickFilters({level: "", cat: ""}); fillPick(); showFilters(false); returnFocus($("#pick-fb")); };
+    $("#pf-clear").addEventListener("click", clear); $("#pf-clear2").addEventListener("click", clear);
+    $("#pick").addEventListener("click", e => {
+      if (!filtersOpen() || e.target.closest("#pick-filt,#pick-fb")) return;
+      showFilters(false);
+      if (!e.target.closest("#pick-x")) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
     $("#pick-arch-b").addEventListener("click", () => { archOpen = !archOpen; fillArchive(); if (archOpen) refreshFavourites().then(fillArchive); });
     $("#pick-arch-grid").addEventListener("click", e => {
       const fx = e.target.closest(".fx");
@@ -499,6 +517,7 @@ export function openPick(){
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
   const before = JSON.stringify([favourites(), archive()]);
   refreshFavourites().then(() => { if ($("#pick").classList.contains("show") && !g.querySelector(".editing") && JSON.stringify([favourites(), archive()]) !== before) fillPick(); });
+  showFilters(false);   // v8.3
   G.pickFrom = document.activeElement;
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});

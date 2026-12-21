@@ -1968,12 +1968,25 @@ def v66_checks(browser, url):
             page.click("#howto-close"); page.wait_for_timeout(200)
         page.click("#st-alt"); page.wait_for_timeout(700)
         ids = lambda: page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => e.dataset.id)")
+        # v8.3: in a pop-up under an icon left of Home, with the number applied; a tap outside only closes it
+        shut = page.is_hidden("#pick-filt") and page.is_hidden("#pf-num")
+        page.click("#pick-fb"); page.wait_for_timeout(100)
         shown = page.is_visible("#pick-filt"); both = ids()
-        page.select_option("#pf-level", "beginner"); page.wait_for_timeout(150); lv = ids()
+        box = page.evaluate("""() => { const q = s => document.querySelector(s).getBoundingClientRect(), h = q('#pick-x'), b = q('#pick-fb'), p = q('#pick-filt'), t = q('#pick-t .ht');
+            return [Math.round(h.left - b.right), Math.round(b.top - h.top), p.left >= 0 && p.right <= innerWidth, p.top >= b.bottom, t.right <= b.left]; }""")
+        page.select_option("#pf-level", "beginner"); page.wait_for_timeout(150); lv = ids(); num = [page.inner_text("#pf-num")]
+        page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(100); num.append(page.inner_text("#pf-num")); num.append(page.get_attribute("#pick-fb", "aria-label"))
+        page.screenshot(path=str(OUT / "v8.3-filters.png"))
         page.select_option("#pf-level", ""); page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(150); ct = ids()
         page.select_option("#pf-cat", "queen"); page.wait_for_timeout(150); none = (ids(), page.is_visible("#pf-none"))
         kept = page.evaluate("localStorage.getItem('pe-pick-f')")
-        page.select_option("#pf-cat", ""); page.wait_for_timeout(150)
+        page.locator('#pick-grid .pk').first.click(); page.wait_for_timeout(150)
+        out = page.is_hidden("#pick-filt") and page.is_visible("#pick") and page.is_hidden("#edit") and page.inner_text("#pf-num") == "1"
+        page.click("#pick-fb"); page.keyboard.press("Escape"); esc = page.is_hidden("#pick-filt") and page.is_visible("#pick")
+        page.click("#pick-fb"); page.click("#pf-clear"); page.wait_for_timeout(150)
+        cleared = sorted(ids()) == ["U1234567", "U2345678"] and page.is_hidden("#pf-num") and page.is_hidden("#pick-filt")
+        record(shut and box == [8, 0, True, True, True] and num == ["1", "2", "Filters, 2 applied"] and out and esc and cleared,
+               "v8.3: My endgames: the filters open from an icon left of Home showing how many are applied; a tap outside or Escape closes them; Clear filters", f"{shut} {box} {num} {out} {esc} {cleared}")
         record(shown and sorted(both) == ["U1234567", "U2345678"] and lv == ["U1234567"] and ct == ["U2345678"] and none == ([], True) and "queen" in (kept or ""),
                name + ": My endgames filters by level and category, remembered; a message when none match", f"{shown} {both} {lv} {ct} {none} {kept}")
         lay = page.evaluate("""() => { const t = document.querySelector('#pick-grid .pk[data-id="U1234567"]'), r = t.getBoundingClientRect(),
@@ -2346,7 +2359,7 @@ def v616_checks(browser, base):
         page.screenshot(path=str(OUT / "v6.16-change-course.png"))
         page.click('#courses [data-pick="rook-endings"]'); page.wait_for_timeout(500)
         now = page.inner_text("#courses .crs-card.on .cc-n")
-        page.click("#crss-done"); page.wait_for_timeout(800)
+        page.click("#crss-x"); page.wait_for_timeout(800)
         after = page.inner_text("#crs-name")
         record(det == "Play" and board == 64 and minus and cards == 2 and doing == "King and pawn beginner" and st["picked"] == ["rook-endings"]
                and now == "Rook endings" and after == "Rook endings",
@@ -2455,6 +2468,7 @@ def v80_checks(browser, base):
             localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-pname", "Rob_B"); }""")
         page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
         page.click("#st-alt"); page.wait_for_selector('#pick-grid [data-addc="D1000002"]', timeout=8000)
+        none_yet = page.inner_text("#pick-mc").strip()
         icons = {f[0]: page.locator('#pick-grid [data-addc="%s"]' % f[0]).count() for f in favs}
         record(page.is_visible("#pick-mc") and icons == {"U1000001": 1, "D1000002": 1, "T1000003": 1, "D1000004": 1, "U1000005": 0},
                name + ": My endgames: My courses, and Add to course on your own, daily and training positions (not another player's)", str(icons))
@@ -2524,7 +2538,12 @@ def v80_checks(browser, base):
                and "/?c=" + cid in page.inner_text("#pce-share"),
                name + ": shared: the link, Players listed with a filter and each position's detail, the rest counted", f"{pl!r}, filter {filt}, detail {det}")
         page.click("#pce-x"); page.click("#pcs-x"); page.wait_for_timeout(200)
-        gap = page.evaluate("(() => { const p = document.querySelector('#pick-mc').getBoundingClientRect(), l = document.querySelector('#pick-filt').getBoundingClientRect(); return Math.round(l.top - p.bottom); })()")
+        gap = page.evaluate("(() => { const p = document.querySelector('#pick-mc').getBoundingClientRect(), l = document.querySelector('#pick-grid').getBoundingClientRect(); return Math.round(l.top - p.bottom); })()")
+        page.wait_for_timeout(300); some = page.inner_text("#pick-mc").strip()
+        record(none_yet == "Make a course ›" and some == "Edit my courses ›", "v8.3: My endgames: Make a course › with none made, then Edit my courses ›", f"{none_yet!r} {some!r}")
+        # v8.3: no text box under 16px on any screen (an iPhone zooms the page in on a tap)
+        small = page.evaluate("""() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,select')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.name)""")
+        record(small == [], "v8.3: every box you type in or pick from has text of 16px or more", str(small))
         record(gap >= 8, "v8.1: My endgames: space under My courses", str(gap))
         # A shared course from someone else, by its link
         page.goto(base.split("?")[0] + "?c=C7000001"); page.wait_for_selector("#pcp-do", timeout=8000)
@@ -2545,8 +2564,25 @@ def v80_checks(browser, base):
         mc = page.inner_text("#crs-pc")
         page.click("#crs-chg"); page.wait_for_selector("#crss-list .crs-sec", timeout=5000)
         secs = page.inner_text("#crss-list")
-        record("by Rob" in mc and "Share" in mc and "YOUR SHARED COURSES" in secs and "YOUR COURSES" in secs and "Club drills" in secs and "Pro keeps every shared course" in secs,
-               name + ": My course says who made it and the share switch; Choose a course has playendgames+, shared and your courses", f"{mc!r} / {secs[:200]!r}")
+        order = [secs.find(x) for x in ("MY COURSES", "Club drills", "SHARED WITH ME", "Pro keeps every shared course", "playendgames+ COURSES", "King and pawn")]
+        record("by Rob" in mc and "Share" in mc and -1 not in order and order == sorted(order) and "YOUR " not in secs,
+               name + ": My course says who made it and the share switch; Choose a course has (v8.3) My courses, Shared with me, then playendgames+", f"{mc!r} / {order} {secs[:200]!r}")
+        page.click('#crss-list [data-pick="%s"]' % cid); page.wait_for_timeout(500)
+        page.set_viewport_size({"width": 375, "height": 812}); page.wait_for_timeout(150)
+        pill = page.evaluate("""() => { const c = document.querySelector('#crss-list .crs-card.on'), p = c.querySelector('.cc-top .pc-st'), d = c.querySelector('.cc-sub .cc-doing'), q = e => e.getBoundingClientRect();
+            return [p && p.textContent, !!d && q(d).top >= q(p).bottom && Math.abs(q(d).right - q(p).right) < 2 && q(d).left > q(d.previousElementSibling).right,
+                    document.querySelectorAll('#crss-list .pc-st').length, !/Shared|Private/.test(c.querySelector('.cc-sub').textContent), !document.querySelector('#crss-done,#crss-mc')]; }""")
+        page.screenshot(path=str(OUT / "v8.3-choose-course.png"), full_page=True)
+        page.click("#crss-x"); page.wait_for_timeout(600)
+        own = [page.inner_text("#crs-name"), page.is_hidden("#crs-pc"), "Edit course" not in page.inner_text("#course"), page.is_visible("#crs-chg")]
+        page.screenshot(path=str(OUT / "v8.3-my-course.png"))
+        record(pill == ["Shared", True, 1, True, True] and own == ["Club drills", True, True, True],
+               "v8.3: Choose a course: a Shared pill top right on your own, Doing under it, no buttons at the bottom; My course on your own has no Your course line or Edit course", f"{pill} {own}")
+        db["courses"].clear(); db["current"] = "kp-beginner"
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
+        page.click("#st-alt"); page.wait_for_selector("#pick-grid .crs-l", timeout=8000); page.click("#pick-grid .crs-l"); page.wait_for_timeout(500)
+        page.click("#crs-chg"); page.wait_for_selector("#crss-list .crs-sec", timeout=5000)
+        record("MY COURSES" not in page.inner_text("#crss-list"), "v8.3: Choose a course: no MY COURSES heading with none made")
     except Exception as e:
         record(False, name + ": stopped with an error", str(e).splitlines()[0][:200])
     record(not errors, name + ": no errors", "; ".join(errors[:3]))
