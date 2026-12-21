@@ -414,7 +414,9 @@ export function fillPick(){
   $("#pf-clear").hidden = !n;
   $("#pf-level").value = f.level; $("#pf-cat").value = f.cat;
   const favs = all.filter(o => (!f.level || levelKey(o) === f.level) && (!f.cat || o.cat === f.cat));
-  $("#pf-none").hidden = !(all.length && !favs.length);
+  // v8.4: while a filter is on, always how many match, with Clear filters under it
+  $("#pf-none").hidden = !(n && all.length);
+  $("#pf-n").textContent = (favs.length || "No") + (favs.length === 1 ? " favourite matches " : " favourites match ") + (n === 1 ? "this filter." : "these filters.");
   $("#pick-sub").textContent = all.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
     + (rec ? recTile(rec) : recDone() ? doneTile() : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");

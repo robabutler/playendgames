@@ -18,6 +18,7 @@ import { hintFree, render, updateStatus } from "./screen.js";
 import { enginePlay } from "./tablebase.js";
 import { uciMove } from "./moves.js";
 import { WATCH_MS } from "./results.js";
+import { slide } from "./slide.js";   // v8.4
 
 export const PEEK_COST = 10;   // +score off for each watch
 export const PEEKS = 3;        // watches a game
@@ -52,9 +53,10 @@ function step(pk){
     if (G.peek !== pk || G.ver !== pk.ver) return;   // stopped, or a new game
     const m = uci ? uciMove(c, uci) : null;
     if (!m) { pk.n = MAX_PLIES; step(pk); return; }
-    c.move({from: m.from, to: m.to, promotion: m.promotion});
+    const mv = c.move({from: m.from, to: m.to, promotion: m.promotion});
     pk.last = [m.from, m.to]; pk.n++;
     draw();
+    slide($("#board"), mv);
     step(pk);
   });
 }
