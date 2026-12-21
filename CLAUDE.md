@@ -72,6 +72,9 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   Private not Draft; admin "Make it a playendgames+ course" admin_set_course_official (copies D/U as T; kind "official").
   v8.2: every small board a fixed 156px (style.css --thumb: My courses .pc-sbb with the number .pc-num above it, editor .pc-eb
   with the number .pc-ii above the title, Add positions .pc-mb, My endgames tiles .pk .mb); `[hidden]{display:none !important}`.
+  v8.3: My endgames' filters in a pop-up #pick-filt under the icon #pick-fb (count #pf-num); #pick-mc "Edit my courses ›" / "Make a course ›";
+  Choose a course: MY COURSES, SHARED WITH ME (if any), playendgames+ COURSES, no buttons below; no Edit course on My course.
+  Any input, textarea or select needs text of 16px or more (iPhone zoom; checked).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess

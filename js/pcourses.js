@@ -27,7 +27,7 @@ import { miniBoard, editOwnPosition } from "./controls.js";
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const NAME_MAX = 30, DESC_MAX = 200, SHARE_MIN = 4;
 const KIND = id => /^D/.test(id) ? "Daily" : /^T/.test(id) ? "Training" : "Your position · tap to edit";   // v8.1
-const STATUS = st => st === "shared" ? "Shared" : st === "hidden" ? "Hidden" : "Private";   // v8.1: Private, not Draft
+export const STATUS = st => st === "shared" ? "Shared" : st === "hidden" ? "Hidden" : "Private";   // v8.1: Private, not Draft
 const PENCIL = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
 const LEVELS = ["beginner", "intermediate", "master", "grandmaster"];
 const lvlRank = d => { const i = LEVELS.indexOf(d); return i < 0 ? 9 : i; };
@@ -59,6 +59,8 @@ const ring = dbStage => progressRing(4 - dbStage);
 const stagesOf = (list, f) => [0, 1, 2, 3, 4].map(s => list.filter(x => f(x) === s).length);
 
 let mine = null;   // my_player_courses()
+// v8.3: have you made any courses? (null: not known yet), for My endgames' "Edit my courses ›" or "Make a course ›"
+export const madeCourses = () => mine ? mine.length > 0 : null;
 async function loadMine(){
   try { const r = await rpc("my_player_courses"); if (Array.isArray(r)) mine = r; } catch (e) {}
   return mine || [];
@@ -119,7 +121,7 @@ async function createFromSheet(){
   } catch (e) { $("#pcadd-msg").textContent = sayErr(e, "Couldn’t make the course. Check you’re online and try again."); }
   addBusy = false;
 }
-function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnFocus(addFrom); if (isOpen("#pcs")) drawMine(); }
+function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnFocus(addFrom); if (isOpen("#pcs")) drawMine(); courseChanged(); }
 
 /* ---------- My courses ---------- */
 let pcsFrom = null;
@@ -170,7 +172,7 @@ async function newCourse(){
     await loadMine(); drawMine(); openEditor(id);
   } catch (e) { $("#pcs-msg").textContent = sayErr(e, "Couldn’t make the course. Check you’re online and try again."); }
 }
-function closeMine(){ hide("#pcs"); if (pcsFrom && pcsFrom.isConnected) returnFocus(pcsFrom); }
+function closeMine(){ hide("#pcs"); courseChanged(); if (pcsFrom && pcsFrom.isConnected) returnFocus(pcsFrom); }
 
 /* ---------- The course editor (yours) ---------- */
 let ed = null, edFrom = null, edBusy = false, players = null, openPlayer = null, adding = false;
@@ -184,7 +186,7 @@ export async function openEditor(id, at){
     const d = await rpc("player_course", {p_code: id});
     if (!d || !d.id) throw new Error("missing");
     ed = d;
-    $("#pce-name").value = d.name || ""; $("#pce-desc").value = d.description || ""; $("#pce-by").value = d.by || "";
+    $("#pce-title").value = d.name || ""; $("#pce-desc").value = d.description || ""; $("#pce-by").value = d.by || "";
     drawEditor();
     if (at != null) { const r = $("#pce-list").children[at]; if (r) { r.scrollIntoView({block: "center"}); r.classList.add("pc-hl"); setTimeout(() => r.classList.remove("pc-hl"), 1600); } }   // v8.1
     if (d.status === "shared") loadPlayers();
@@ -241,8 +243,8 @@ async function savePositions(list, say){
   edBusy = false;
 }
 async function saveDetails(){
-  const name = $("#pce-name").value.trim();
-  if (!name) { $("#pce-msg").textContent = "A course needs a name."; $("#pce-name").focus(); return; }
+  const name = $("#pce-title").value.trim();
+  if (!name) { $("#pce-msg").textContent = "A course needs a name."; $("#pce-title").focus(); return; }
   try {
     await rpc("save_player_course", {p_id: ed.id, p_name: name, p_description: $("#pce-desc").value.trim(), p_by: $("#pce-by").value.trim()});
     ed.name = name; ed.description = $("#pce-desc").value.trim(); ed.by = $("#pce-by").value.trim() || ed.by;
