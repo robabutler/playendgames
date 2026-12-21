@@ -147,7 +147,7 @@ function drawMine(){
       + `<button type="button" class="pc-ctop" data-open="${esc(c.id)}"><span class="pc-tt"><b>${esc(c.name)}</b><span>${n} position${n === 1 ? "" : "s"}${c.level ? " · " + esc(levelName(c.level)) : ""}</span></span>`
       + `<span class="pc-st ${c.official ? "shared" : c.status}">${c.official ? "playendgames+" : STATUS(c.status)}</span></button>`
       + (fens.length ? `<div class="pc-strip" role="list" aria-label="${esc(c.name)}: positions">${fens.map((f, i) =>
-          `<button type="button" class="pc-sb" role="listitem" data-open="${esc(c.id)}" data-at="${i}" aria-label="Position ${i + 1}: open in Edit course">${miniBoard(f)}<span class="pc-num">${i + 1}</span></button>`).join("")}</div>` : "")
+          `<button type="button" class="pc-sb" role="listitem" data-open="${esc(c.id)}" data-at="${i}" aria-label="Position ${i + 1}: open in Edit course"><span class="pc-num" aria-hidden="true">${i + 1}</span><span class="pc-sbb">${miniBoard(f)}</span></button>`).join("")}</div>` : "")
       + `<div class="pc-cbot"><span class="pc-note${c.status === "shared" ? " ok" : ""}">${note}</span>`
       + (ready ? `<button type="button" class="pc-sharep" data-share="${esc(c.id)}">Share ›</button>`
         : fens.length > 3 ? `<span class="pc-swipe">Swipe for all ${fens.length} ›</span>` : "") + `</div></div>`;
@@ -197,14 +197,13 @@ function drawEditor(){
   const list = ed.positions || [];
   $("#pce-n").textContent = "Positions · " + list.length;
   $("#pce-sort").disabled = list.length < 2;
-  // v8.1: 96px boards; × at the top right, up and down below it; your own positions have a pencil and open
+  // v8.2: 156px boards, the number on a small line above the title; v8.1: × at the top right, up and down below it; your own positions have a pencil and open
   // Set up a position (title and tip only), daily and training ones open full size
   $("#pce-list").innerHTML = list.map((p, i) => {
     const own = /^U/.test(p.id), t = esc(p.title || p.id);
     return `<div class="pc-row pc-erow">`
-      + `<span class="pc-i">${i + 1}</span>`
       + `<button type="button" class="pc-eb" data-big="${i}" aria-label="${own ? "Edit " + t + " in Set up a position" : "Show " + t + " full size"}">${miniBoard(p.fen)}${own ? `<span class="pc-pen">${PENCIL}</span>` : ""}</button>`
-      + `<span class="pc-tt pc-wrap"><b>${t}</b><span>${KIND(p.id)}${p.difficulty ? " · " + esc(levelName(p.difficulty)) : ""}</span></span>`
+      + `<span class="pc-tt pc-wrap"><span class="pc-ii">${i + 1}</span><b>${t}</b><span>${KIND(p.id)}${p.difficulty ? " · " + esc(levelName(p.difficulty)) : ""}</span></span>`
       + `<span class="pc-col"><button type="button" class="pc-ic pc-x" data-rm="${i}" aria-label="Take ${t} out of the course">${CROSS}</button>`
       + `<span class="pc-ud"><button type="button" class="pc-ic" data-up="${i}" aria-label="Move ${t} up"${i ? "" : " disabled"}>${UP}</button>`
       + `<button type="button" class="pc-ic" data-down="${i}" aria-label="Move ${t} down"${i < list.length - 1 ? "" : " disabled"}>${DOWN}</button></span></span></div>`;

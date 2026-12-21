@@ -1533,6 +1533,14 @@ def reports_page(browser, url):
         heart = page.is_visible("#g-fav") and page.get_attribute("#g-fav", "aria-pressed") == "true"
         record(info == 3 and no_logo and hist == ["+0", "+99*", "+23"] and heart,
                name + ": a blue + on each game and no logo (v5.10); a game lists your games at the position and shows the heart (v5.3)", f"+ {info}, no logo {no_logo}, history {hist}, heart {heart}")
+        # v8.2: Copy PGN beside the game's info, its right edge lined up with the back button's
+        pg = page.evaluate("""(() => { const p = document.querySelector('#g-pgn').getBoundingClientRect(), b = document.querySelector('#g-back').getBoundingClientRect();
+            return [Math.abs(p.right - b.right) < 2, p.top >= b.bottom]; })()""")
+        page.click("#g-pgn"); page.wait_for_timeout(300)
+        pgt = page.inner_text("#g-pgn-t"); box = page.is_visible("#g-pgnbox")
+        boxv = page.evaluate("document.querySelector('#g-pgnbox').value") if box else ""
+        record(pg == [True, True] and (pgt.startswith("Copied") or (box and boxv.startswith("[Event"))),
+               "v8.2: Copy PGN sits under the back button; a tap copies the PGN (\"Copied\") or shows it in a box to copy", f"{pg} {pgt!r} box {box}")
         page.click("#s-end"); page.wait_for_timeout(200)
         end = page.inner_text("#g-cnt")
         page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)
@@ -2463,8 +2471,14 @@ def v80_checks(browser, base):
         page.click("#pcs-list .pc-ctop"); page.wait_for_selector("#pce-list .pc-erow", timeout=5000)
         page.click("#pce-add"); page.wait_for_selector("#pce-cands .pc-cand", timeout=3000)
         cands = page.eval_on_selector_all("#pce-cands [data-addid]", "e => e.map(x => x.dataset.addid)")
+        cw = page.evaluate("Math.round(document.querySelector('#pce-cands .pc-mb .mb').getBoundingClientRect().width)")
         for i in ["U1000001", "T1000003", "D1000004"]:
             page.click('#pce-cands [data-addid="%s"]' % i); page.wait_for_timeout(250)
+        lab = page.inner_text("#pce-add").strip()
+        page.click("#pce-add"); page.wait_for_timeout(200)
+        shut = page.evaluate("getComputedStyle(document.querySelector('#pce-cands')).display")
+        record(lab == "Hide" and shut == "none" and page.inner_text("#pce-add").strip() == "Add positions" and cw == 156,
+               "v8.2: Add positions: the list's boards are 156px; Hide closes the list and the button says Add positions again", f"{lab!r} {shut} {cw}")
         page.click('#pce-list [data-down="0"]'); page.wait_for_timeout(300)
         order = db["courses"][cid]["ids"]
         go = page.locator("#pce-go")
@@ -2479,8 +2493,8 @@ def v80_checks(browser, base):
         big = [page.inner_text("#pcbig-t"), page.inner_text("#pcbig-s")]
         page.click("#pcbig-next"); page.wait_for_timeout(150)
         big.append(page.inner_text("#pcbig-s")); page.click("#pcbig-x"); page.wait_for_timeout(150)
-        record(lay[0] == 96 and lay[1] and lay[2] and lay[3] == 1 and "Rook mate" in big[0] and "position 2 of 4" in big[1] and "position 3 of 4" in big[2],
-               "v8.1: editor: 96px boards, × above the arrows in one column, a pencil only on your own position; a daily board opens full size with Next", f"{lay} {big}")
+        record(lay[0] == 156 and lay[1] and lay[2] and lay[3] == 1 and "Rook mate" in big[0] and "position 2 of 4" in big[1] and "position 3 of 4" in big[2],
+               "v8.1/v8.2: editor: 156px boards, × above the arrows in one column, a pencil only on your own position; a daily board opens full size with Next", f"{lay} {big}")
         page.click('#pce-list [data-big="0"]'); page.wait_for_selector("#edit.show", timeout=3000); page.wait_for_timeout(200)
         locked = page.evaluate("document.querySelector('#edit').classList.contains('ed-locked')")
         before = page.evaluate("document.querySelector('#ed-fen').value")
@@ -2490,12 +2504,15 @@ def v80_checks(browser, base):
         record(locked and before == after and "keep their pieces" in msg and code == "Position U1000001" and page.is_hidden("#edit.show"),
                "v8.1: your own position opens Set up a position with its pieces locked and \"Position U1000001\"; Back returns to the course editor", f"{locked} {msg!r} {code!r}")
         page.click("#pce-x"); page.wait_for_selector("#pcs-list .pc-sb", timeout=5000); page.wait_for_timeout(200)
-        strip = page.evaluate("[document.querySelectorAll('#pcs-list .pc-sb').length, Math.round(document.querySelector('#pcs-list .pc-sb').getBoundingClientRect().width), getComputedStyle(document.querySelector('#pcs-list .pc-strip')).overflowX]")
+        nums = page.evaluate("""(() => { const n = document.querySelector('#pcs-list .pc-num').getBoundingClientRect(), bb = document.querySelector('#pcs-list .pc-sbb').getBoundingClientRect();
+            return [n.bottom <= bb.top + 1, Math.abs(n.left - bb.left) < 2]; })()""")
+        record(nums == [True, True], "v8.2: My courses: each number sits just above its board, at its left edge", str(nums))
+        strip = page.evaluate("[document.querySelectorAll('#pcs-list .pc-sb').length, Math.round(document.querySelector('#pcs-list .pc-sbb').getBoundingClientRect().width), getComputedStyle(document.querySelector('#pcs-list .pc-strip')).overflowX]")
         shp = page.locator("#pcs-list [data-share]").count()
         page.click("#pcs-list [data-share]"); page.wait_for_timeout(400)
         card2 = page.inner_text("#pcs-list")
-        record(strip == [4, 96, "auto"] and shp == 1 and db["courses"][cid]["status"] == "shared" and "Shared" in card2,
-               "v8.1: My courses: every board 96px in a row that scrolls sideways; Share › on a Private course with 4 shares it", f"{strip} {shp} {card2[:120]!r}")
+        record(strip == [4, 156, "auto"] and shp == 1 and db["courses"][cid]["status"] == "shared" and "Shared" in card2,
+               "v8.1/v8.2: My courses: every board 156px in a row that scrolls sideways; Share › on a Private course with 4 shares it", f"{strip} {shp} {card2[:120]!r}")
         page.click('#pcs-list [data-at="2"]'); page.wait_for_selector("#pce-players .pc-pl", timeout=5000); page.wait_for_timeout(200)
         pl = page.inner_text("#pce-pl")
         page.fill("#pce-filter", "knight"); page.wait_for_timeout(150)
@@ -2583,9 +2600,9 @@ def v73_checks(browser, base):
         lines = page.evaluate("""(() => { const n = document.querySelector('#pick-grid .pk.rec .crs-l .crs-n');
             return Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)); })()""")
         page.screenshot(path=str(OUT / "v7.3-tile.png"))
-        record(play and under == "2 of 3 today" and page.locator(t + " .nm").count() == 0 and "MY TRAINING" in strip
+        record(play and under == "2 of 3 today" and page.locator(t + " .nm").count() == 0 and "MY COURSE" in strip
                and "mastered of" not in strip and page.locator(t + " .crs-lv").count() == 0 and lines <= 2,
-               name + ": Recommended tile: ▶ on the board, \"2 of 3 today\" with no title, the strip says MY TRAINING, no mastered line or level pill, name up to 2 lines",
+               name + ": Recommended tile: ▶ on the board, \"2 of 3 today\" with no title, the strip says MY COURSE (v8.2), no mastered line or level pill, name up to 2 lines",
                f"play {play}, under {under!r}, strip {strip!r}, lines {lines}")
         page.click(t + " .crs-l"); page.wait_for_timeout(600)
         opened = page.is_visible("#course")
@@ -2740,3 +2757,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

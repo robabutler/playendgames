@@ -1137,3 +1137,21 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-drawer .crs-games .row:last-of-type{border-bottom:1px solid var(--line)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#26343F}}
 :root[data-theme="dark"]{--card:#26343F}
+/* ---------- v8.2 ---------- */
+/* Anything hidden stays hidden, whatever its class says (Add positions list, v8.2) */
+[hidden]{display:none !important}
+/* Small boards: one size everywhere, 156px (shrinks only where there isn't room) */
+:root{--thumb:156px}
+.pk .mb{width:min(var(--thumb),100%);align-self:flex-start}
+#pick-grid,#pick-arch-grid{grid-template-columns:repeat(auto-fill,minmax(min(140px,calc(50% - 7px)),min(calc(var(--thumb) + 18px),calc(50% - 7px))))}   /* always two across on a phone; on a laptop as many 174px tiles as fit */
+/* My courses: the number above each board */
+.pc-sb{width:var(--thumb);height:auto;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.pc-sbb{display:block;width:var(--thumb);height:var(--thumb);border-radius:6px;overflow:hidden}
+.pc-num{position:static;min-width:0;height:auto;padding:0;border-radius:0;background:none;color:var(--muted);font:700 13px/1 Inter,system-ui,sans-serif;text-align:left}
+/* Course editor and Add positions: 156px boards; the number above the title */
+.pc-eb{width:var(--thumb);height:var(--thumb);border-radius:6px}
+.pc-ii{font:700 .8rem Inter,system-ui,sans-serif;color:var(--muted)}
+.pc-pen{width:30px;height:30px;right:6px;bottom:6px}
+.pc-mb .mb{width:var(--thumb);height:var(--thumb);border-radius:6px}
+.pc-cand{align-items:center}
+.pc-cand .pc-tt b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}

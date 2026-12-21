@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=8.1" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=8.2" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=8.1">
-<link rel="stylesheet" href="reports.css?v=8.1">
+<link rel="stylesheet" href="style.css?v=8.2">
+<link rel="stylesheet" href="reports.css?v=8.2">
 </head>
 
 <body>
@@ -888,7 +888,11 @@ Full licence text: https://openfontlicense.org</pre>
       <button class="gear" type="button" id="g-back" aria-label="Back to My games" title="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       </span>
     </div>
-    <div class="gi" id="g-info"></div>
+    <div class="gi-row"><div class="gi" id="g-info"></div>
+      <!-- v8.2: Copy PGN, the game's saved record, for Lichess, Chess.com or any PGN viewer -->
+      <button class="pgnb" type="button" id="g-pgn" aria-label="Copy this game's PGN"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span id="g-pgn-t">PGN</span></button>
+    </div>
+    <textarea class="pgnbox" id="g-pgnbox" aria-label="This game's PGN: select it and copy" readonly hidden></textarea>
     <div class="bd" id="g-board" role="img"></div>
     <div class="ctr"><span class="cnt" id="g-cnt"></span><span class="ev" id="g-ev"></span></div>
     <div class="mv" id="g-moves" aria-label="Moves"></div>
@@ -907,7 +911,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=8.1"></script>
+<script src="chess.js?v=8.2"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -916,7 +920,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "8.1" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "8.2" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -935,47 +939,47 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=8.1",
-    "./js/app.js": "./js/app.js?v=8.1",
-    "./js/dom.js": "./js/dom.js?v=8.1",
-    "./js/pieces.js": "./js/pieces.js?v=8.1",
-    "./js/positions.js": "./js/positions.js?v=8.1",
-    "./js/state.js": "./js/state.js?v=8.1",
-    "./js/screen.js": "./js/screen.js?v=8.1",
-    "./js/clock.js": "./js/clock.js?v=8.1",
-    "./js/moves.js": "./js/moves.js?v=8.1",
-    "./js/engine.js": "./js/engine.js?v=8.1",
-    "./js/analysis.js": "./js/analysis.js?v=8.1",
-    "./js/results.js": "./js/results.js?v=8.1",
-    "./js/storage.js": "./js/storage.js?v=8.1",
-    "./js/controls.js": "./js/controls.js?v=8.1",
-    "./js/startup.js": "./js/startup.js?v=8.1",
-    "./js/account.js": "./js/account.js?v=8.1",
-    "./js/cloud.js": "./js/cloud.js?v=8.1",
-    "./js/favourites.js": "./js/favourites.js?v=8.1",
-    "./js/testmode.js": "./js/testmode.js?v=8.1",
-    "./js/haptics.js": "./js/haptics.js?v=8.1",
-    "./js/shared.js": "./js/shared.js?v=8.1",
-    "./js/level.js": "./js/level.js?v=8.1",
-    "./js/gamelog.js": "./js/gamelog.js?v=8.1",
-    "./js/keymoments.js": "./js/keymoments.js?v=8.1",
-    "./js/tablebase.js": "./js/tablebase.js?v=8.1",
-    "./js/par.js": "./js/par.js?v=8.1",
-    "./js/records.js": "./js/records.js?v=8.1",
-    "./js/training.js": "./js/training.js?v=8.1",
-    "./js/courses.js": "./js/courses.js?v=8.1",
-    "./js/pcourses.js": "./js/pcourses.js?v=8.1",
-    "./js/gametitle.js": "./js/gametitle.js?v=8.1",
-    "./js/kinds.js": "./js/kinds.js?v=8.1",
-    "./js/train-core.js": "./js/train-core.js?v=8.1",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=8.1",
-    "./js/edtip.js": "./js/edtip.js?v=8.1",
-    "./js/origin.js": "./js/origin.js?v=8.1",
-    "./js/rpnav.js": "./js/rpnav.js?v=8.1",
-    "./js/reports.js": "./js/reports.js?v=8.1"
+    "./js/today.js": "./js/today.js?v=8.2",
+    "./js/app.js": "./js/app.js?v=8.2",
+    "./js/dom.js": "./js/dom.js?v=8.2",
+    "./js/pieces.js": "./js/pieces.js?v=8.2",
+    "./js/positions.js": "./js/positions.js?v=8.2",
+    "./js/state.js": "./js/state.js?v=8.2",
+    "./js/screen.js": "./js/screen.js?v=8.2",
+    "./js/clock.js": "./js/clock.js?v=8.2",
+    "./js/moves.js": "./js/moves.js?v=8.2",
+    "./js/engine.js": "./js/engine.js?v=8.2",
+    "./js/analysis.js": "./js/analysis.js?v=8.2",
+    "./js/results.js": "./js/results.js?v=8.2",
+    "./js/storage.js": "./js/storage.js?v=8.2",
+    "./js/controls.js": "./js/controls.js?v=8.2",
+    "./js/startup.js": "./js/startup.js?v=8.2",
+    "./js/account.js": "./js/account.js?v=8.2",
+    "./js/cloud.js": "./js/cloud.js?v=8.2",
+    "./js/favourites.js": "./js/favourites.js?v=8.2",
+    "./js/testmode.js": "./js/testmode.js?v=8.2",
+    "./js/haptics.js": "./js/haptics.js?v=8.2",
+    "./js/shared.js": "./js/shared.js?v=8.2",
+    "./js/level.js": "./js/level.js?v=8.2",
+    "./js/gamelog.js": "./js/gamelog.js?v=8.2",
+    "./js/keymoments.js": "./js/keymoments.js?v=8.2",
+    "./js/tablebase.js": "./js/tablebase.js?v=8.2",
+    "./js/par.js": "./js/par.js?v=8.2",
+    "./js/records.js": "./js/records.js?v=8.2",
+    "./js/training.js": "./js/training.js?v=8.2",
+    "./js/courses.js": "./js/courses.js?v=8.2",
+    "./js/pcourses.js": "./js/pcourses.js?v=8.2",
+    "./js/gametitle.js": "./js/gametitle.js?v=8.2",
+    "./js/kinds.js": "./js/kinds.js?v=8.2",
+    "./js/train-core.js": "./js/train-core.js?v=8.2",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=8.2",
+    "./js/edtip.js": "./js/edtip.js?v=8.2",
+    "./js/origin.js": "./js/origin.js?v=8.2",
+    "./js/rpnav.js": "./js/rpnav.js?v=8.2",
+    "./js/reports.js": "./js/reports.js?v=8.2"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=8.1"></script>
+<script type="module" src="./js/main.js?v=8.2"></script>
 </body>
 </html>
