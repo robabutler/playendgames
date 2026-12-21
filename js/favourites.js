@@ -27,7 +27,11 @@
    - From v6.5 a favourite that's taken off is kept (favourites.removed_at) rather than deleted:
      archive() lists them, with the dates they were added and removed, for Show archive in My
      endgames (Pro and admin). Favouriting one again brings the same row back (set_favourite in
-     the database), keeping its added date; it counts towards the Free limit again. */
+     the database), keeping its added date; it counts towards the Free limit again.
+   - From v8.5 a position can be saved without being a favourite (Save on Set up a position:
+     savePosition(), save_position in the database). It gets its code and a row that was never a
+     current favourite: removed_at the same moment as created_at, which is how "saved" is told from
+     "removed". Saved positions are in the archive and don't count towards the Free limit. */
 
 import { $ } from "./dom.js";
 import { TODAY } from "./positions.js";
@@ -40,7 +44,7 @@ let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}],
                           // stage: 0 New … 4 Mastered, see stageOf, undefined if not known;
                           // best: your best +score there on any day or strength, null if never played (v4.21);
                           // tries, wins: games played and won there (v5.15))
-let arch = readLocal(ARCH);   // removed favourites, newest removed first: [{id, fen, title, mine, level, added, removed}] (v6.5)
+let arch = readLocal(ARCH);   // removed favourites and saved positions, newest first: [{id, fen, title, mine, level, made, added, removed, saved}] (v6.5; saved v8.5)
 let busy = false;
 
 function readLocal(k){
@@ -62,7 +66,7 @@ export function idOf(fen){
   fen = fen === undefined ? G.fen0 : fen;
   if (!fen) return null;
   const k = key(fen);
-  const f = favourites().find(x => key(x.fen) === k);
+  const f = favourites().find(x => key(x.fen) === k) || archive().find(x => x.mine && key(x.fen) === k);   // v8.5: or your own saved position
   if (f) return f.id;
   if (TODAY.saved && k === key(TODAY.fen)) return TODAY.id;
   return null;
@@ -122,7 +126,8 @@ export async function refreshFavourites(){
     rows = (rows || []).filter(r => r.positions);
     arch = rows.filter(r => r.removed_at).map(r => ({id: r.positions.id, fen: r.positions.fen,
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine, level: r.positions.difficulty || null,
-      added: r.created_at || null, removed: r.removed_at}))
+      made: r.positions.created_at || null, added: r.created_at || null, removed: r.removed_at,
+      saved: !!r.created_at && r.created_at === r.removed_at}))   // v8.5: saved, never a favourite
       .sort((a, b) => String(b.removed).localeCompare(String(a.removed)));
     rows = rows.filter(r => !r.removed_at);
     // Your progress at each position (v4.6): tries, wins and wins in a row, from my_progress().
@@ -139,7 +144,7 @@ export async function refreshFavourites(){
     } catch (e) {}
     favs = rows.map(r => ({id: r.positions.id, fen: r.positions.fen,
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine,
-      level: r.positions.difficulty || null, made: r.positions.created_at || null, cat: r.positions.endgame_category || null,
+      level: r.positions.difficulty || null, made: r.positions.created_at || null, added: r.created_at || null, cat: r.positions.endgame_category || null,
       stage: prog ? stageOf(prog[r.positions.id]) : undefined,
       // games played and won there (v5.15, the tile's "Played 3 · won 67%"); undefined if not known
       tries: prog ? (prog[r.positions.id] || {}).tries || 0 : undefined, wins: prog ? (prog[r.positions.id] || {}).wins || 0 : undefined,
@@ -161,7 +166,8 @@ export async function renameFavourite(id, title, tip){
                           {method: "PATCH", body, prefer: "return=representation"});
   const p = Array.isArray(rows) ? rows[0] : rows;
   if (!p) { const e = new Error("not_yours"); e.status = 403; throw e; }   // no row changed: not your position
-  favs = favs.map(x => x.id === id ? Object.assign({}, x, {title: p.title || "Favourite"}) : x);
+  const named = x => x.id === id ? Object.assign({}, x, {title: p.title || "Favourite"}) : x;
+  favs = favs.map(named); arch = arch.map(named);   // v8.5: the archive too
   writeLocal();
   return p.title;
 }
@@ -183,6 +189,7 @@ async function toggle(){
   const before = favs.slice(), archBefore = arch.slice();
   const b = $("#fav");
   if (was) { const o = favs.find(x => x.id === id); favs = favs.filter(x => x.id !== id); if (o) arch = [Object.assign({}, o, {removed: new Date().toISOString()})].concat(arch.filter(x => x.id !== id)); }
+  else if (id && arch.some(x => x.id === id)) { favs = [arch.find(x => x.id === id)].concat(favs); arch = arch.filter(x => x.id !== id); }   // v8.5: your own saved position
   else if (id) favs = [{id, fen, title: id === TODAY.id ? TODAY.name : "Favourite", mine: false,
                         level: id === TODAY.id ? TODAY.difficulty : undefined}].concat(favs);
   else { b.classList.add("on"); b.setAttribute("aria-pressed", "true"); }   // set-up position: no code until the database replies
@@ -236,6 +243,26 @@ export async function favouriteFen(fen){
   if (!favs.some(x => x.id === p.id)) { favs = [{id: p.id, fen: p.fen, title: p.title || "Favourite", mine: false}].concat(favs); writeLocal(); updateHeart(); }   // not in the list yet
   return p;
 }
+/* Save a position set up in Set up a position without making it a favourite (v8.5): the database finds
+   or makes its code. Resolves with {id, fen, title, mine}; mine is false when it's already a daily
+   position or another player's (nothing is kept then). An error with status 404: the database doesn't
+   have save_position yet. */
+export async function savePosition(fen){
+  if (!signedIn()) { const e = new Error("signed_out"); e.status = 401; throw e; }
+  const rows = await rest("rpc/save_position", {method: "POST", body: {p_fen: fen}});
+  const p = Array.isArray(rows) ? rows[0] : rows;
+  if (!p || !p.id) throw new Error("no_position");
+  if (!p.mine) return p;
+  await refreshFavourites();
+  if (!savedOf(p.fen)) {   // not in the list yet
+    const now = new Date().toISOString();
+    arch = [{id: p.id, fen: p.fen, title: p.title || "Favourite", mine: true, level: null, made: now, added: now, removed: now, saved: true}].concat(arch);
+    writeLocal();
+  }
+  return p;
+}
+// A position kept on your account with these pieces, a favourite or in the archive (v8.5), or null
+export const savedOf = fen => favouriteOf(fen) || archive().find(x => key(x.fen) === key(fen)) || null;
 // Your current favourite with these pieces, or null (positions match without the move counters)
 export const favouriteOf = fen => favourites().find(x => key(x.fen) === key(fen)) || null;
 
