@@ -16,17 +16,19 @@
 
 import { $ } from "./dom.js";
 import { G } from "./state.js";
-import { rest, signedIn, proOrAdmin } from "./account.js";
+import { rest, signedIn, proOrAdmin, isAdmin } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { favourites } from "./favourites.js";
 import { progressRing, levelName } from "./level.js";
 import { returnFocus } from "./focus.js";
 import { stageBar, refreshCourses, currentCourse, knowId, playFen, courseChanged, openCourse } from "./courses.js";
-import { miniBoard } from "./controls.js";
+import { miniBoard, editOwnPosition } from "./controls.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const NAME_MAX = 30, DESC_MAX = 200, SHARE_MIN = 4;
-const KIND = id => /^D/.test(id) ? "Daily" : /^T/.test(id) ? "Training" : "Your position";
+const KIND = id => /^D/.test(id) ? "Daily" : /^T/.test(id) ? "Training" : "Your position · tap to edit";   // v8.1
+export const STATUS = st => st === "shared" ? "Shared" : st === "hidden" ? "Hidden" : "Private";   // v8.1: Private, not Draft
+const PENCIL = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
 const LEVELS = ["beginner", "intermediate", "master", "grandmaster"];
 const lvlRank = d => { const i = LEVELS.indexOf(d); return i < 0 ? 9 : i; };
 const site = () => location.host || "playendgames.com";
@@ -57,6 +59,8 @@ const ring = dbStage => progressRing(4 - dbStage);
 const stagesOf = (list, f) => [0, 1, 2, 3, 4].map(s => list.filter(x => f(x) === s).length);
 
 let mine = null;   // my_player_courses()
+// v8.3: have you made any courses? (null: not known yet), for My endgames' "Edit my courses ›" or "Make a course ›"
+export const madeCourses = () => mine ? mine.length > 0 : null;
 async function loadMine(){
   try { const r = await rpc("my_player_courses"); if (Array.isArray(r)) mine = r; } catch (e) {}
   return mine || [];
@@ -89,7 +93,7 @@ function drawAdd(list){
   $("#pcadd-list").innerHTML = list.map(c => {
     const on = (c.ids || []).includes(addPos.id);
     return `<label class="pc-tick${on ? " on" : ""}"><input type="checkbox" data-c="${esc(c.id)}"${on ? " checked" : ""}>`
-      + `<span class="pc-tt"><b>${esc(c.name)}</b><span>${c.positions} position${c.positions === 1 ? "" : "s"} · ${c.status === "shared" ? "Shared" : c.status === "hidden" ? "Hidden" : "Draft"}${c.doing ? " · " + c.doing + " doing it" : ""}</span></span>`
+      + `<span class="pc-tt"><b>${esc(c.name)}</b><span>${c.positions} position${c.positions === 1 ? "" : "s"} · ${STATUS(c.status)}${c.doing ? " · " + c.doing + " doing it" : ""}</span></span>`
       + (on ? `<span class="pc-added">Added</span>` : "") + `</label>`;
   }).join("");
 }
@@ -117,7 +121,7 @@ async function createFromSheet(){
   } catch (e) { $("#pcadd-msg").textContent = sayErr(e, "Couldn’t make the course. Check you’re online and try again."); }
   addBusy = false;
 }
-function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnFocus(addFrom); if (isOpen("#pcs")) drawMine(); }
+function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnFocus(addFrom); if (isOpen("#pcs")) drawMine(); courseChanged(); }
 
 /* ---------- My courses ---------- */
 let pcsFrom = null;
@@ -132,18 +136,32 @@ export async function openMyCourses(){
 function drawMine(){
   if (!signedIn()) { $("#pcs-list").innerHTML = ""; return; }
   if (!mine) { $("#pcs-list").innerHTML = `<p class="crs-note">Loading your courses…</p>`; return; }
+  // v8.1: every board at 96px in one row that scrolls sideways (numbered; a board opens Edit course at it);
+  // Private / Shared; Share › on a Private course with 4 or more
   $("#pcs-list").innerHTML = mine.map(c => {
-    const st = c.status === "shared" ? "Shared" : c.status === "hidden" ? "Hidden" : "Draft";
-    const more = (c.positions || 0) - (c.fens || []).length;
+    const n = c.positions || 0, fens = c.fens || [];
+    const ready = c.status === "draft" && n >= SHARE_MIN;
     const note = c.status === "hidden" ? "Hidden by playendgames+"
+      : c.official ? "A playendgames+ course"
       : c.status === "shared" ? `${c.doing} doing it · ${c.sharing} sharing progress`
-      : c.positions >= SHARE_MIN ? "Ready to share" : `Add ${SHARE_MIN - c.positions} more position${SHARE_MIN - c.positions === 1 ? "" : "s"} to share`;
-    return `<button type="button" class="pc-card" data-open="${esc(c.id)}">`
-      + `<span class="pc-ctop"><span class="pc-tt"><b>${esc(c.name)}</b><span>${c.positions} position${c.positions === 1 ? "" : "s"}${c.level ? " · " + esc(levelName(c.level)) : ""}</span></span>`
-      + `<span class="pc-st ${c.status}">${st}</span></span>`
-      + `<span class="pc-boards">${(c.fens || []).map(f => miniBoard(f)).join("")}${more > 0 ? `<span class="pc-more">+${more}</span>` : ""}</span>`
-      + `<span class="pc-note${c.status === "shared" ? " ok" : ""}">${note}</span></button>`;
+      : ready ? "Ready to share" : `Add ${SHARE_MIN - n} more position${SHARE_MIN - n === 1 ? "" : "s"} to share`;
+    return `<div class="pc-card" data-card="${esc(c.id)}">`
+      + `<button type="button" class="pc-ctop" data-open="${esc(c.id)}"><span class="pc-tt"><b>${esc(c.name)}</b><span>${n} position${n === 1 ? "" : "s"}${c.level ? " · " + esc(levelName(c.level)) : ""}</span></span>`
+      + `<span class="pc-st ${c.official ? "shared" : c.status}">${c.official ? "playendgames+" : STATUS(c.status)}</span></button>`
+      + (fens.length ? `<div class="pc-strip" role="list" aria-label="${esc(c.name)}: positions">${fens.map((f, i) =>
+          `<button type="button" class="pc-sb" role="listitem" data-open="${esc(c.id)}" data-at="${i}" aria-label="Position ${i + 1}: open in Edit course"><span class="pc-num" aria-hidden="true">${i + 1}</span><span class="pc-sbb">${miniBoard(f)}</span></button>`).join("")}</div>` : "")
+      + `<div class="pc-cbot"><span class="pc-note${c.status === "shared" ? " ok" : ""}">${note}</span>`
+      + (ready ? `<button type="button" class="pc-sharep" data-share="${esc(c.id)}">Share ›</button>`
+        : fens.length > 3 ? `<span class="pc-swipe">Swipe for all ${fens.length} ›</span>` : "") + `</div></div>`;
   }).join("") || `<p class="crs-note">No courses yet. Make one here, or from Add to course on a position.</p>`;
+}
+// v8.1: Share › on a My courses card: share it straight away (the link, then the share sheet)
+async function shareFromCard(id){
+  try {
+    await rpc("share_player_course", {p_id: id, p_share: true});
+    const c = (mine || []).find(x => x.id === id);
+    if (c) { c.status = "shared"; drawMine(); shareLinkOut({id, name: c.name, positions: c.ids || []}); }
+  } catch (e) { $("#pcs-msg").textContent = sayErr(e, "Couldn’t share the course. Check you’re online and try again."); }
 }
 async function newCourse(){
   const name = $("#pcs-name").value.trim();
@@ -154,11 +172,11 @@ async function newCourse(){
     await loadMine(); drawMine(); openEditor(id);
   } catch (e) { $("#pcs-msg").textContent = sayErr(e, "Couldn’t make the course. Check you’re online and try again."); }
 }
-function closeMine(){ hide("#pcs"); if (pcsFrom && pcsFrom.isConnected) returnFocus(pcsFrom); }
+function closeMine(){ hide("#pcs"); courseChanged(); if (pcsFrom && pcsFrom.isConnected) returnFocus(pcsFrom); }
 
 /* ---------- The course editor (yours) ---------- */
 let ed = null, edFrom = null, edBusy = false, players = null, openPlayer = null, adding = false;
-export async function openEditor(id){
+export async function openEditor(id, at){
   edFrom = document.activeElement;
   ed = {id, loading: true}; players = null; openPlayer = null; adding = false;
   $("#pce-msg").textContent = ""; $("#pce-filter").value = "";
@@ -168,8 +186,9 @@ export async function openEditor(id){
     const d = await rpc("player_course", {p_code: id});
     if (!d || !d.id) throw new Error("missing");
     ed = d;
-    $("#pce-name").value = d.name || ""; $("#pce-desc").value = d.description || ""; $("#pce-by").value = d.by || "";
+    $("#pce-title").value = d.name || ""; $("#pce-desc").value = d.description || ""; $("#pce-by").value = d.by || "";
     drawEditor();
+    if (at != null) { const r = $("#pce-list").children[at]; if (r) { r.scrollIntoView({block: "center"}); r.classList.add("pc-hl"); setTimeout(() => r.classList.remove("pc-hl"), 1600); } }   // v8.1
     if (d.status === "shared") loadPlayers();
   } catch (e) { ed = null; $("#pce-msg").textContent = "Couldn’t load the course. Check you’re online and try again."; drawEditor(); }
 }
@@ -180,15 +199,23 @@ function drawEditor(){
   const list = ed.positions || [];
   $("#pce-n").textContent = "Positions · " + list.length;
   $("#pce-sort").disabled = list.length < 2;
-  $("#pce-list").innerHTML = list.map((p, i) => `<div class="pc-row">`
-    + `<span class="pc-i">${i + 1}</span><span class="pc-mb">${miniBoard(p.fen)}</span>`
-    + `<span class="pc-tt"><b>${esc(p.title || p.id)}</b><span>${KIND(p.id)}${p.difficulty ? " · " + esc(levelName(p.difficulty)) : ""}</span></span>`
-    + `<span class="pc-ud"><button type="button" class="pc-ic" data-up="${i}" aria-label="Move ${esc(p.title || p.id)} up"${i ? "" : " disabled"}>${UP}</button>`
-    + `<button type="button" class="pc-ic" data-down="${i}" aria-label="Move ${esc(p.title || p.id)} down"${i < list.length - 1 ? "" : " disabled"}>${DOWN}</button></span>`
-    + `<button type="button" class="pc-ic pc-x" data-rm="${i}" aria-label="Take ${esc(p.title || p.id)} out of the course">${CROSS}</button></div>`).join("")
+  // v8.2: 156px boards, the number on a small line above the title; v8.1: × at the top right, up and down below it; your own positions have a pencil and open
+  // Set up a position (title and tip only), daily and training ones open full size
+  $("#pce-list").innerHTML = list.map((p, i) => {
+    const own = /^U/.test(p.id), t = esc(p.title || p.id);
+    return `<div class="pc-row pc-erow">`
+      + `<button type="button" class="pc-eb" data-big="${i}" aria-label="${own ? "Edit " + t + " in Set up a position" : "Show " + t + " full size"}">${miniBoard(p.fen)}${own ? `<span class="pc-pen">${PENCIL}</span>` : ""}</button>`
+      + `<span class="pc-tt pc-wrap"><span class="pc-ii">${i + 1}</span><b>${t}</b><span>${KIND(p.id)}${p.difficulty ? " · " + esc(levelName(p.difficulty)) : ""}</span></span>`
+      + `<span class="pc-col"><button type="button" class="pc-ic pc-x" data-rm="${i}" aria-label="Take ${t} out of the course">${CROSS}</button>`
+      + `<span class="pc-ud"><button type="button" class="pc-ic" data-up="${i}" aria-label="Move ${t} up"${i ? "" : " disabled"}>${UP}</button>`
+      + `<button type="button" class="pc-ic" data-down="${i}" aria-label="Move ${t} down"${i < list.length - 1 ? "" : " disabled"}>${DOWN}</button></span></span></div>`;
+  }).join("")
     || `<p class="crs-note">No positions yet. Add some below, or from Add to course on a position.</p>`;
   drawAdding();
   drawShare();
+  const off = $("#pce-off");   // v8.1: admins: make it a playendgames+ course, or one of yours again
+  off.hidden = !isAdmin() || ed.status === "hidden";
+  off.textContent = ed.official ? "Make it one of your courses again" : "Make it a playendgames+ course";
   $("#pce-pl").hidden = ed.status !== "shared";
   drawPlayers();
 }
@@ -216,8 +243,8 @@ async function savePositions(list, say){
   edBusy = false;
 }
 async function saveDetails(){
-  const name = $("#pce-name").value.trim();
-  if (!name) { $("#pce-msg").textContent = "A course needs a name."; $("#pce-name").focus(); return; }
+  const name = $("#pce-title").value.trim();
+  if (!name) { $("#pce-msg").textContent = "A course needs a name."; $("#pce-title").focus(); return; }
   try {
     await rpc("save_player_course", {p_id: ed.id, p_name: name, p_description: $("#pce-desc").value.trim(), p_by: $("#pce-by").value.trim()});
     ed.name = name; ed.description = $("#pce-desc").value.trim(); ed.by = $("#pce-by").value.trim() || ed.by;
@@ -227,13 +254,19 @@ async function saveDetails(){
 function drawShare(){
   const n = (ed.positions || []).length, box = $("#pce-share");
   if (ed.status === "hidden") { box.innerHTML = `<p class="crs-note">This course has been hidden by playendgames+, so its link doesn’t work. Email hello@playendgames.com if you think that’s a mistake.</p>`; return; }
+  if (ed.official) {   // v8.1: a playendgames+ course: everyone can choose it; it stays shared
+    box.innerHTML = `<div class="pc-shh"><b>A playendgames+ course</b><span class="pc-st shared">playendgames+</span></div>`
+      + `<p class="pc-link">Everyone can choose it in Choose a course. Its link still works: ${esc(courseLink(ed.id))}</p>`
+      + `<button type="button" class="st-btn st-play" id="pce-sl">Share link</button>`;
+    return;
+  }
   if (ed.status === "shared") {
     box.innerHTML = `<div class="pc-shh"><b>Shared by link</b><span class="pc-st shared">Shared</span></div>`
       + `<p class="pc-link">${esc(courseLink(ed.id))} · only people with the link can see it</p>`
       + `<div class="pc-two"><button type="button" class="st-btn st-play" id="pce-sl">Share link</button><button type="button" class="st-btn st-alt" id="pce-stop">Stop sharing</button></div>`;
     return;
   }
-  box.innerHTML = `<div class="pc-shh"><b>Share this course</b><span class="pc-st draft">Draft</span></div>`
+  box.innerHTML = `<div class="pc-shh"><b>Share this course</b><span class="pc-st draft">Private</span></div>`
     + `<p class="crs-note">${n >= SHARE_MIN ? "Anyone with the link can see and play it. Only you can change it." : `A course needs at least ${SHARE_MIN} positions to share: add ${SHARE_MIN - n} more.`}</p>`
     + `<button type="button" class="st-btn st-play" id="pce-go"${n >= SHARE_MIN ? "" : " disabled"}>Share course</button>`;
 }
@@ -245,8 +278,9 @@ export async function shareLinkOut(c = ed){
   const n = (c.positions || []).length;
   const text = ["Can you master this course?", c.name + " · " + n + " position" + (n === 1 ? "" : "s"), "https://" + courseLink(c.id)].join("\n");
   try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(text); $(isOpen("#pcp") ? "#pcp-msg" : "#pce-msg").textContent = "Link copied to the clipboard"; }
-  catch (e) { $(isOpen("#pcp") ? "#pcp-msg" : "#pce-msg").textContent = "Couldn’t share. Try again."; }
+  const out = isOpen("#pcp") ? "#pcp-msg" : isOpen("#pce") ? "#pce-msg" : "#pcs-msg";
+  try { await navigator.clipboard.writeText(text); $(out).textContent = "Link copied to the clipboard"; }
+  catch (e) { $(out).textContent = "Couldn’t share. Try again."; }
 }
 async function loadPlayers(){
   try { players = await rpc("course_players", {p_code: ed.id}); } catch (e) { players = {players: [], others: 0, err: true}; }
@@ -281,6 +315,36 @@ async function deleteCourse(){
   if (!confirm("Delete “" + ed.name + "”? Players doing it go back to King and pawn. This can’t be undone.")) return;
   try { await rpc("delete_player_course", {p_id: ed.id}); mine = null; closeEditor(); await loadMine(); drawMine(); refreshCourses(courseChanged); }
   catch (e) { $("#pce-msg").textContent = "Couldn’t delete the course. Check you’re online and try again."; }
+}
+async function setOfficial(){
+  const on = !ed.official;
+  if (on && !confirm("Make “" + ed.name + "” a playendgames+ course? Everyone can then choose it in Choose a course. Every daily and own position in it becomes a training position (a copy; an existing training copy is used), so players start it fresh.")) return;
+  if (!on && !confirm("Make it one of your courses again? Players doing it go back to King and pawn, unless they also have it as a shared course. The training positions stay in it.")) return;
+  try {
+    const r = await rpc("admin_set_course_official", {p_id: ed.id, p_on: on});
+    mine = null; refreshCourses(courseChanged);
+    await openEditor(ed.id);
+    $("#pce-msg").textContent = on ? "Now a playendgames+ course" + (r && (r.made || r.reused) ? ": " + (r.made || 0) + " training position" + (r.made === 1 ? "" : "s") + " made" + (r.reused ? ", " + r.reused + " already had one" : "") : "") : "Back to one of your courses";
+  } catch (e) { $("#pce-msg").textContent = sayErr(e, "Couldn’t change that. Check you’re online and try again."); }
+}
+/* v8.1: a daily or training board full size (view only): Previous / Next through the course, and Play */
+let bigAt = 0;
+function openBig(i){
+  const list = ed.positions || []; if (!list.length) return;
+  bigAt = Math.max(0, Math.min(i, list.length - 1));
+  const p = list[bigAt];
+  if (/^U/.test(p.id)) { hide("#pcbig"); openOwn(p); return; }
+  $("#pcbig-t").textContent = p.title || p.id;
+  $("#pcbig-s").textContent = [KIND(p.id), p.difficulty ? levelName(p.difficulty) : "", "position " + (bigAt + 1) + " of " + list.length].filter(Boolean).join(" · ");
+  $("#pcbig-b").innerHTML = miniBoard(p.fen);
+  $("#pcbig-prev").disabled = bigAt === 0; $("#pcbig-next").disabled = bigAt === list.length - 1;
+  show("#pcbig"); $("#pcbig-x").focus({preventScroll: true});
+}
+// v8.1: your own position: Set up a position (title and tip only); Back returns here
+function openOwn(p){
+  const id = ed.id, at = (ed.positions || []).indexOf(p);
+  hide("#pce"); const wasMine = isOpen("#pcs"); if (wasMine) hide("#pcs");
+  editOwnPosition({id: p.id, fen: p.fen, title: p.title}, () => { if (wasMine) show("#pcs"); openEditor(id, at); });
 }
 function closeEditor(){ hide("#pce"); if (isOpen("#pcs")) { loadMine().then(drawMine); } if (edFrom && edFrom.isConnected) returnFocus(edFrom); }
 
@@ -366,6 +430,7 @@ export function paintEndAdd(){ const b = $("#end-addc"); if (b) b.hidden = !(sig
 // Escape: the topmost of these; true if it closed one
 export function escPc(){
   if (isOpen("#pcask")) { hide("#pcask"); return true; }
+  if (isOpen("#pcbig")) { hide("#pcbig"); return true; }   // v8.1
   if (isOpen("#pcadd")) { closeAdd(); return true; }
   if (isOpen("#pce")) { closeEditor(); return true; }
   if (isOpen("#pcp")) { closePage(); return true; }
@@ -383,7 +448,11 @@ export function initPc(){
   $("#pcs-x").addEventListener("click", closeMine);
   $("#pcs-create").addEventListener("click", newCourse);
   $("#pcs-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); newCourse(); } });
-  $("#pcs-list").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openEditor(b.dataset.open); });
+  $("#pcs-list").addEventListener("click", e => {
+    const sh = e.target.closest("[data-share]"); if (sh) { shareFromCard(sh.dataset.share); return; }   // v8.1
+    const b = e.target.closest("[data-open]"); if (b) { openEditor(b.dataset.open, b.dataset.at != null ? +b.dataset.at : null); return; }
+    const card = e.target.closest("[data-card]"); if (card && !e.target.closest(".pc-strip")) openEditor(card.dataset.card);   // anywhere else on the card
+  });
   $("#pce-x").addEventListener("click", closeEditor);
   $("#pce-save").addEventListener("click", saveDetails);
   $("#pce-del").addEventListener("click", deleteCourse);
@@ -394,8 +463,15 @@ export function initPc(){
     const o = favourites().find(x => x.id === b.dataset.addid); if (!o) return;
     savePositions([...ed.positions, {id: o.id, fen: o.fen, title: o.title, difficulty: o.level}], "Added " + (o.title || o.id));
   });
+  $("#pce-off").addEventListener("click", setOfficial);   // v8.1
+  $("#pcbig-x").addEventListener("click", () => hide("#pcbig"));
+  $("#pcbig").addEventListener("click", e => { if (e.target.id === "pcbig") hide("#pcbig"); });
+  $("#pcbig-prev").addEventListener("click", () => openBig(bigAt - 1));
+  $("#pcbig-next").addEventListener("click", () => openBig(bigAt + 1));
+  $("#pcbig-play").addEventListener("click", () => { const p = ed.positions[bigAt]; ["#pcbig", "#pce", "#pcs"].forEach(hide); knowId(p.fen, p.id); playFen(p.fen); });
   $("#pce-list").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || b.disabled || !ed) return;
+    if (b.dataset.big != null) { const p = ed.positions[+b.dataset.big]; if (/^U/.test(p.id)) openOwn(p); else openBig(+b.dataset.big); return; }
     const l = [...ed.positions];
     if (b.dataset.up) { const i = +b.dataset.up; [l[i - 1], l[i]] = [l[i], l[i - 1]]; savePositions(l); }
     else if (b.dataset.down) { const i = +b.dataset.down; [l[i + 1], l[i]] = [l[i], l[i + 1]]; savePositions(l); }

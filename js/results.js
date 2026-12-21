@@ -20,6 +20,7 @@ import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
 import { updateMoments } from "./keymoments.js";
 import { enginePlay } from "./tablebase.js";
+import { slide } from "./slide.js";   // v8.4
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
 const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
@@ -301,11 +302,12 @@ export function watchStep(v){
     const m = uci ? uciMove(G.chess, uci) : null;
     G.busy = false;
     if (!m) { render(); return; }
-    G.chess.move({from: m.from, to: m.to, promotion: m.promotion});
+    const mv = G.chess.move({from: m.from, to: m.to, promotion: m.promotion});
     G.fens.push(G.chess.fen());
     G.last = [m.from, m.to];
     render();
-    watchStep(v);
+    watchStep(v);   // after the last move this draws the board again, so the slide comes after it
+    slide($("#board"), mv);   // v8.4
   });
 }
 

@@ -67,6 +67,15 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   the result screen #end-addc), My courses #pcs, the editor #pce (order, Add positions, Share at 4, Players), the ?c= page #pcp
   (Do this course, then Share / Not now #pcask). Database: player_courses, player_course_positions, player_course_saves and their
   functions (v8.0 migration); courses.js shows them in Choose a course (kind "player") and My course (#crs-pc); admin "Player courses" (Hide).
+  v8.1: My courses cards with a sideways strip of 96px boards (.pc-strip) and Share ›; editor rows .pc-erow (× over ↑↓, pencil on U);
+  full-size board #pcbig openBig(); your own position opens Set up a position locked (controls.js editOwnPosition, E.locked, #ed-code);
+  Private not Draft; admin "Make it a playendgames+ course" admin_set_course_official (copies D/U as T; kind "official").
+  v8.2: every small board a fixed 156px (style.css --thumb: My courses .pc-sbb with the number .pc-num above it, editor .pc-eb
+  with the number .pc-ii above the title, Add positions .pc-mb, My endgames tiles .pk .mb); `[hidden]{display:none !important}`.
+  v8.3: My endgames' filters in a pop-up #pick-filt under the icon #pick-fb (count #pf-num); #pick-mc "Edit my courses ›" / "Make a course ›";
+  Choose a course: MY COURSES, SHARED WITH ME (if any), playendgames+ COURSES, no buttons below; no Edit course on My course.
+  v8.4: "n favourites match" and Clear filters under the tiles while a filter is on (#pf-none, #pf-n); My course's open board is --thumb; --btnh is the usual 44px button height.
+  Any input, textarea or select needs text of 16px or more (iPhone zoom; checked).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
@@ -76,8 +85,9 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – v6.20: the heading (Today's endgame, Daily endgame, course name, Shared/My position) and the title under it (#setby unused).
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
-- js/reports.js + js/rpnav.js – My games (v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused). js/testmode.js – admin's Play. js/origin.js – back button target.
+- js/reports.js + js/rpnav.js – My games (v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game, #g-pgnbox if the clipboard is refused). js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - js/peek.js – v6.19: the Watch pill (usePeek/stopPeek): plays the line on a copy of the game, draws only the board, 3 a game, 10 off.
+- js/slide.js – v8.4: slide(board, move, back): a piece glides to its square, called after drawing the board (game review, Watch a solution, Watch pill, admin Solution).
 - js/focus.js – v6.19: returnFocus(el): focus back to a button only with keyboard use (no ring after a tap on iPhone).
 - supabase/migrations/ – every database change, by date and version.

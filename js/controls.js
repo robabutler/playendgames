@@ -22,8 +22,8 @@ import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile, recDone, recCountText } from "./training.js";   // v5.5
-import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses } from "./courses.js";   // v6.16
-import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
+import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses, ownCourses } from "./courses.js";   // v6.16
+import { escPc, openMyCourses, madeCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
@@ -244,6 +244,7 @@ document.addEventListener("keydown", e => {
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
   else if ($("#edit").classList.contains("show")) closeEditor();
+  else if ($("#pick").classList.contains("show") && filtersOpen()) { showFilters(false); returnFocus($("#pick-fb")); }   // v8.3
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
 });
@@ -398,15 +399,25 @@ function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "
 function setPickFilters(f){ try { if (f.level || f.cat) localStorage.setItem(PF, JSON.stringify(f)); else localStorage.removeItem(PF); } catch (e) {} }
 const levelKey = o => LEVEL_ORDER.includes(o.level) ? o.level : "none";
 const addcTile = id => { const o = favourites().find(x => x.id === id); if (o) openAddToCourse(o); };   // v8.0
+function showFilters(on){ $("#pick-filt").hidden = !on; $("#pick-fb").setAttribute("aria-expanded", on ? "true" : "false"); }   // v8.3
+const filtersOpen = () => !$("#pick-filt").hidden;
 export function fillPick(){
   $("#pick-mc").hidden = !signedIn();   // v8.0: My courses
+  $("#pick-mc").textContent = (madeCourses() ?? ownCourses()) === false ? "Make a course ›" : "Edit my courses ›";   // v8.3
   const all = favourites(), rec = recommendedTile(stageOf), f = pickFilters();
-  const box = $("#pick-filt");
-  box.hidden = !all.length;
+  // v8.3: the filters are in a pop-up under an icon, with how many are applied on the icon
+  const n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#pick-fb");
+  fb.hidden = !all.length; $("#pick").classList.toggle("has-fb", !fb.hidden);
+  if (fb.hidden) showFilters(false);
+  fb.setAttribute("aria-label", n ? "Filters, " + n + " applied" : "Filters");
+  $("#pf-num").hidden = !n; $("#pf-num").textContent = n || "";
+  $("#pf-clear").hidden = !n;
   $("#pf-level").value = f.level; $("#pf-cat").value = f.cat;
   const favs = all.filter(o => (!f.level || levelKey(o) === f.level) && (!f.cat || o.cat === f.cat));
-  $("#pf-none").hidden = !(all.length && !favs.length);
-  $("#pick-sub").textContent = favs.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
+  // v8.4: while a filter is on, always how many match, with Clear filters under it
+  $("#pf-none").hidden = !(n && all.length);
+  $("#pf-n").textContent = (favs.length || "No") + (favs.length === 1 ? " favourite matches " : " favourites match ") + (n === 1 ? "this filter." : "these filters.");
+  $("#pick-sub").textContent = all.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
   $("#pick-grid").innerHTML = ownTile()
     + (rec ? recTile(rec) : recDone() ? doneTile() : "") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
   fillArchive();
@@ -468,6 +479,15 @@ export function openPick(){
     pickReady = true;
     const onFilt = () => { setPickFilters({level: $("#pf-level").value, cat: $("#pf-cat").value}); fillPick(); };
     $("#pf-level").addEventListener("change", onFilt); $("#pf-cat").addEventListener("change", onFilt);
+    // v8.3: the icon opens and closes the pop-up; a tap outside only closes it (it doesn't start a game), except Home
+    $("#pick-fb").addEventListener("click", () => showFilters(!filtersOpen()));
+    const clear = () => { setPickFilters({level: "", cat: ""}); fillPick(); showFilters(false); returnFocus($("#pick-fb")); };
+    $("#pf-clear").addEventListener("click", clear); $("#pf-clear2").addEventListener("click", clear);
+    $("#pick").addEventListener("click", e => {
+      if (!filtersOpen() || e.target.closest("#pick-filt,#pick-fb")) return;
+      showFilters(false);
+      if (!e.target.closest("#pick-x")) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
     $("#pick-arch-b").addEventListener("click", () => { archOpen = !archOpen; fillArchive(); if (archOpen) refreshFavourites().then(fillArchive); });
     $("#pick-arch-grid").addEventListener("click", e => {
       const fx = e.target.closest(".fx");
@@ -499,6 +519,7 @@ export function openPick(){
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
   const before = JSON.stringify([favourites(), archive()]);
   refreshFavourites().then(() => { if ($("#pick").classList.contains("show") && !g.querySelector(".editing") && JSON.stringify([favourites(), archive()]) !== before) fillPick(); });
+  showFilters(false);   // v8.3
   G.pickFrom = document.activeElement;
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
@@ -590,9 +611,23 @@ function edRender(){
   $("#ed-play").style.opacity = pr ? ".45" : "";
   edHeart(pr);
   edKnown(fen);
+  edCode(fen, pr);   // v8.1: "Position U1234567", or not saved yet
+  $("#edit").classList.toggle("ed-locked", !!E.locked);
   tipDraw();   // [board: current] follows the pieces
   return pr;
 }
+/* v8.1: the position's code under the board when it's a saved position (a favourite with a code:
+   daily D…, training T… or your own U…); otherwise how to save it */
+function edCode(fen, pr){
+  const el = $("#ed-code"); if (!el) return;
+  if (pr || Object.keys(E.b).length < 2) { el.hidden = true; return; }
+  const f = favouriteOf(fen), id = f && /^[DTU]\d{7}$/.test(f.id || "") ? f.id : null;
+  el.hidden = false;
+  el.textContent = id ? "Position " + id : "Not saved yet: tap ♥ to save it";
+}
+/* v8.1: a saved position opened to edit (the pencil, or a course) keeps its pieces: only the title and tip change */
+const LOCKED = "Saved positions keep their pieces: you can change the title and tip.";
+const edLocked = () => { if (!E.locked) return false; edMsg(LOCKED); return true; };
 /* The heart (v6.5): an outline until the position is one of your favourites, then filled, as on the
    game screen; greyed out while the position can't be played (e.g. a king missing). */
 function edHeart(pr){
@@ -651,17 +686,27 @@ function fenBoard(f, flipped){
    favourites with its title and tip filled in */
 function openEditor(o){
   G.edFrom = document.activeElement;
+  E.locked = !!(o && o.fen && o.id);   // v8.1: a saved position of yours: pieces locked
+  E.back = o && o.back || null;        // v8.1: where Back goes (the course editor)
   E.b = o && o.fen ? fenBoard(o.fen, false) : {}; E.sel = null;   // otherwise always an empty board
   $("#ed-title").value = o && o.title && o.title !== "Favourite" ? o.title.slice(0, 30) : "";
   $("#ed-tip").value = ""; knownId = null; savedTT = null; titleCount(); $("#ed-favmsg").hidden = true;
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
   edRender();
-  edMsg(o ? "Change the title and tip, then Save" : HINT);
+  edMsg(E.locked ? LOCKED : o ? "Change the title and tip, then Save" : HINT);
   $("#ed-x").focus({preventScroll: true});
 }
-export function closeEditor(){ $("#edit").classList.remove("show"); if (G.edFrom) G.edFrom.focus(); }
+export function closeEditor(){
+  $("#edit").classList.remove("show");
+  const back = E.back; E.back = null; E.locked = false;
+  if (back) { back(); return; }   // v8.1: back to the course editor
+  if (G.edFrom) G.edFrom.focus();
+}
+// v8.1: open Set up a position on a saved position of yours from a course (js/pcourses.js); back() on closing
+export function editOwnPosition(o, back){ openEditor(Object.assign({}, o, {back})); }
 $("#ed-x").addEventListener("click", closeEditor);
 $("#ed-tray").addEventListener("click", e => {
+  if (edLocked()) return;   // v8.1
   if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared"); return; }
   const b = e.target.closest("button[data-k]"); if (!b) return;
   E.sel = E.sel === b.dataset.k ? null : b.dataset.k;
@@ -670,6 +715,7 @@ $("#ed-tray").addEventListener("click", e => {
 });
 $("#ed-board").addEventListener("click", e => {
   const b = e.target.closest("button[data-sq]"); if (!b) return;
+  if (edLocked()) return;   // v8.1
   const sq = b.dataset.sq;
   if (!E.sel) { if (E.b[sq]) { delete E.b[sq]; edRender(); } else edMsg(HINT); return; }   // no tray choice: tapping a piece removes it
   if (E.sel === "x" || E.b[sq] === E.sel) delete E.b[sq];                      // eraser, or tap the same piece again: remove
@@ -687,6 +733,7 @@ $("#ed-board").addEventListener("click", e => {
    turned round, the colours changed), so Black's side becomes White's (before v6.5 only the side
    to move was changed). */
 function edLoadFen(raw){
+  if (edLocked()) { $("#ed-fen").value = edFen(); return; }   // v8.1
   let f = String(raw || "").trim().replace(/\s+/g, " ");
   if (!f) { edMsg("Paste a FEN first.", true); return; }
   const parts = f.split(" ");

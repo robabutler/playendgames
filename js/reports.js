@@ -24,6 +24,7 @@
    ===================================================================== */
 import { returnFocus } from "./focus.js";
 import { PIMG } from "./pieces.js";
+import { slide } from "./slide.js";   // v8.4
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
@@ -326,10 +327,13 @@ function drawBoard(fen, from, to, rate){   // rate (v5.11): the squares in that 
   }
   $("#g-board").innerHTML = html;
 }
-function show(ply){
+// near (v8.4): when it is one move on or back from the move showing, the piece slides there
+function show(ply, near){
+  const was = cur.ply;
   cur.ply = Math.max(0, Math.min(cur.line.length, ply));
   const mv = cur.ply ? cur.line[cur.ply - 1] : null;
   drawBoard(cur.fens[cur.ply], mv && mv.from, mv && mv.to, mv && mv.rate);
+  if (near && Math.abs(cur.ply - was) === 1) slide($("#g-board"), cur.line[Math.min(cur.ply, was)].mv, cur.ply < was);
   const whole = Math.ceil(cur.line.length / 2), at = Math.ceil(cur.ply / 2);
   $("#g-cnt").innerHTML = cur.ply === 0 ? "Start <small>· " + whole + (whole === 1 ? " move" : " moves") + "</small>"
     : "Move " + at + " <small>of " + whole + "</small>";
@@ -354,7 +358,7 @@ function play(){
   if (cur.ply === cur.line.length) show(0);
   $("#s-play-i").setAttribute("d", "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z");
   $("#s-play").setAttribute("aria-label", "Pause");
-  cur.timer = setInterval(() => show(cur.ply + 1), PLAY_MS);
+  cur.timer = setInterval(() => show(cur.ply + 1, true), PLAY_MS);
 }
 function openGame(key){
   const g = games.find(x => x.key === key);
@@ -367,7 +371,7 @@ function openGame(key){
   for (const m of mainLine(g.pgn)) {
     const mv = c.move(m.san, {sloppy: true});
     if (!mv) break;
-    cur.line.push({san: mv.san, from: mv.from, to: mv.to, eval: m.eval, rate: m.rate});
+    cur.line.push({san: mv.san, from: mv.from, to: mv.to, eval: m.eval, rate: m.rate, mv});
     cur.fens.push(c.fen());
   }
   $("#g-t").textContent = g.title;
@@ -389,6 +393,7 @@ function openGame(key){
   $("#g-hh").textContent = same.length === 1 ? "Your only game at this position" : "Your " + same.length + " games at this position";
   $("#g-hist").innerHTML = same.map(x => rowHtml(x, true, x.key === g.key)).join("");
   drawHeart();
+  $("#g-pgnbox").hidden = true; $("#g-pgn-t").textContent = "PGN"; $("#g-pgn").classList.remove("ok");   // v8.2
   $("#list-v").hidden = true; $("#game-v").hidden = false;
   $("#reports").scrollTop = 0;
   show(0);
@@ -578,20 +583,29 @@ $("#g-hist").addEventListener("click", e => {
   goTo("#g=" + encodeURIComponent(b.dataset.key), true);
 });
 $("#g-fav").addEventListener("click", toggleFav);
+// v8.2: Copy PGN. The saved PGN as it is; if the clipboard is refused, show it in a box, selected
+let pgnT = 0;
+$("#g-pgn").addEventListener("click", async () => {
+  const pgn = cur.g && cur.g.pgn; if (!pgn) return;
+  const box = $("#g-pgnbox"), t = $("#g-pgn-t");
+  try { await navigator.clipboard.writeText(pgn); box.hidden = true; t.textContent = "Copied ✓"; $("#g-pgn").classList.add("ok");
+        clearTimeout(pgnT); pgnT = setTimeout(() => { t.textContent = "PGN"; $("#g-pgn").classList.remove("ok"); }, 2000); }
+  catch (e) { box.value = pgn; box.hidden = false; box.focus(); box.select(); }
+});
 $("#g-back").addEventListener("click", () => {
   if (history.state && history.state.from === "course") { history.back(); return; }   // v7.1: back to My course, the row still open
   if (/^#g=/.test(location.hash) && depth() > 1) history.back(); else goTo("#my-games", true);
 });
-$("#g-moves").addEventListener("click", e => { const b = e.target.closest("button[data-ply]"); if (b) { stop(); show(+b.dataset.ply); } });
+$("#g-moves").addEventListener("click", e => { const b = e.target.closest("button[data-ply]"); if (b) { stop(); show(+b.dataset.ply, true); } });
 $("#s-start").addEventListener("click", () => { stop(); show(0); });
-$("#s-back").addEventListener("click", () => { stop(); show(cur.ply - 1); });
-$("#s-fwd").addEventListener("click", () => { stop(); show(cur.ply + 1); });
+$("#s-back").addEventListener("click", () => { stop(); show(cur.ply - 1, true); });
+$("#s-fwd").addEventListener("click", () => { stop(); show(cur.ply + 1, true); });
 $("#s-end").addEventListener("click", () => { stop(); show(cur.line.length); });
 $("#s-play").addEventListener("click", play);
 document.addEventListener("keydown", e => {
   if ($("#reports").hidden || $("#game-v").hidden || e.altKey || e.ctrlKey || e.metaKey) return;
-  if (e.key === "ArrowLeft") { stop(); show(cur.ply - 1); e.preventDefault(); }
-  else if (e.key === "ArrowRight") { stop(); show(cur.ply + 1); e.preventDefault(); }
+  if (e.key === "ArrowLeft") { stop(); show(cur.ply - 1, true); e.preventDefault(); }
+  else if (e.key === "ArrowRight") { stop(); show(cur.ply + 1, true); e.preventDefault(); }
 });
 
 /* Back from a game started with "Play again" (v5.8): My games opens at the latest game at the same

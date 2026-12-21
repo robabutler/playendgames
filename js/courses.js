@@ -30,7 +30,7 @@ import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an op
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
 import { PIMG } from "./pieces.js";
-import { openMyCourses, openEditor, setSharing, paintEndAdd } from "./pcourses.js";   // v8.0: player courses
+import { setSharing, paintEndAdd, STATUS } from "./pcourses.js";   // v8.0: player courses
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 // In the bar's order, darkest first; i is the stage index of js/favourites.js stageOf (0 New … 4 Mastered)
@@ -61,6 +61,8 @@ export function refreshCourses(then){
     .catch(() => {})   // offline, or a database from before v6.16: no course line
     .then(() => { if (then) then(); });
 }
+const isOwn = c => c.kind === "player" && !!c.mine;
+export const ownCourses = () => data ? data.courses.some(c => c.mine) : null;   // v8.3: null: not known yet
 export const currentCourse = () => data ? data.courses.find(c => c.id === data.current) || null : null;
 // v6.20: the name of the course a training position is in, from the courses' rows loaded so far (the game
 // screen's heading); null if not known. fromCurrent: the Recommended tile's position is in your course
@@ -95,13 +97,13 @@ export function stageBar(stages, total, cls = ""){
 const masteredLine = c => `<b>${c.stages[0] || 0}</b> mastered of ${c.positions}`;
 
 /* The course line on the Recommended tile (inside the tile's button, so a role="button" span).
-   v7.3: a button of its own: "MY TRAINING" over the course name (up to two lines), a round blue ›,
+   v7.3: a button of its own: "MY TRAINING" ("MY COURSE" again from v8.2) over the course name (up to two lines), a round blue ›,
    and the stage bar; no "n mastered of N" line and no level pill */
 export function courseLine(){
   const c = currentCourse();
   if (!c) return "";
-  return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="My training: ${esc(c.name)}, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
-    + `<span class="crs-h"><span class="crs-t"><span class="crs-k">MY TRAINING</span><span class="crs-n">${esc(c.name)}</span></span>`
+  return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="My course: ${esc(c.name)}, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
+    + `<span class="crs-h"><span class="crs-t"><span class="crs-k">MY COURSE</span><span class="crs-n">${esc(c.name)}</span></span>`
     + `<span class="crs-a" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></span>`
     + stageBar(c.stages, c.positions) + `</span>`;
 }
@@ -115,7 +117,7 @@ function gamesHtml(id){
   const g = rowGames.get(id);
   if (!g || !g.list.length) return "";
   const show = allGames ? g.list : g.list.slice(0, SHOW_GAMES);
-  return `<div class="crs-games">${show.map(g.line).join("")}`
+  return `<p class="crs-glab">YOUR GAMES · ${g.list.length}</p><div class="crs-games">${show.map(g.line).join("")}`   // v8.1: the label
     + (g.list.length > SHOW_GAMES && !allGames ? `<button type="button" class="gl-all crs-gall">Show all ${g.list.length} games</button>` : "") + `</div>`;
 }
 function loadGames(id){
@@ -151,12 +153,10 @@ function drawCourse(c, list){
   const games = list ? list.reduce((s, r) => s + (r.tries || 0), 0) : null;
   $("#crs-meta").textContent = [levelName(c.level), c.positions + (c.positions === 1 ? " position" : " positions"),
     games === null ? "" : games + (games === 1 ? " game" : " games")].filter(Boolean).join(" · ");
-  // v8.0: a player course: who made it, and whether you share your progress with them (or Edit, if it's yours)
+  // v8.0: another player's course: who made it, and whether you share your progress with them. v8.3: nothing on your own
   const pl = $("#crs-pc");
-  pl.hidden = c.kind !== "player";
-  if (c.kind === "player") pl.innerHTML = c.mine
-    ? `<span>Your course${c.status === "shared" ? " · shared" : " · not shared yet"}</span><button type="button" class="crs-chg" id="crs-edit">Edit course ›</button>`
-    : `<span>by ${esc(c.by || "a player")} · ${c.share ? "Sharing your progress" : "Not sharing your progress"}</span><button type="button" class="crs-chg" id="crs-shr" aria-pressed="${!!c.share}">${c.share ? "Stop sharing" : "Share"}</button>`;
+  pl.hidden = c.kind !== "player" || !!c.mine;
+  pl.innerHTML = pl.hidden ? "" : `<span>by ${esc(c.by || "a player")} · ${c.share ? "Sharing your progress" : "Not sharing your progress"}</span><button type="button" class="crs-chg" id="crs-shr" aria-pressed="${!!c.share}">${c.share ? "Stop sharing" : "Share"}</button>`;
   const st = list ? countRows(list) : c.stages, n = list ? list.length : c.positions;
   $("#crs-prog").innerHTML = `<div class="crs-ph"><span class="crs-lab">YOUR PROGRESS</span><span class="crs-mm">${masteredLine({stages: st, positions: n})}</span></div>`
     + stageBar(st, n, "big")
@@ -172,8 +172,9 @@ function drawCourse(c, list){
         + `<span class="crs-g">${r.tries ? r.tries : "–"}</span>`
         + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}${open ? ": hide the board" : ": show the board"}">${open ? MINUS : PLUS}</button></div>`
         // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
-        + (open ? `<div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
-          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) : "")
+        // v8.1: the open area (board, Play and your games) shaded as one block under its row
+        + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
+          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) + `</div>` : "")
         + `</div>`;
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
@@ -213,23 +214,23 @@ function drawCourses(msg){
   const list = data ? data.courses : [];
   $("#crss-msg").textContent = msg || (signedIn() ? "" : "Sign in to choose a course. Your progress is kept on your account.");
   const card = c => {
-    const on = data.current === c.id;
+    const on = data.current === c.id, doing = on ? `<span class="cc-doing">Doing</span>` : "";   // v8.3: on your own, under the Private / Shared pill
     return `<button type="button" class="crs-card${on ? " on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${on}"${signedIn() ? "" : " disabled"}>`
-      + `<span class="cc-top"><span class="cc-n">${esc(c.name)}</span>${on ? `<span class="cc-doing">Doing</span>` : ""}</span>`
-      + `<span class="cc-sub">${c.kind === "player" && !c.mine && c.by ? `<span>by ${esc(c.by)}</span>` : ""}${c.kind === "player" && c.mine ? `<span>${c.status === "shared" ? "Shared" : "Draft"}</span>` : ""}`
-      + `${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span></span>`
+      + `<span class="cc-top"><span class="cc-n">${esc(c.name)}</span>${isOwn(c) ? `<span class="pc-st ${esc(c.status)}">${STATUS(c.status)}</span>` : doing}</span>`
+      + `<span class="cc-sub">${c.kind === "player" && !c.mine && c.by ? `<span>by ${esc(c.by)}</span>` : ""}`
+      + `${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span>${isOwn(c) ? doing : ""}</span>`
       + (c.description ? `<span class="cc-d">${esc(c.description)}</span>` : "")
       + stageBar(c.stages, c.positions)
       + `<span class="cc-key">${BAR.map(([i, nm], j) => c.stages[j] ? `<span><i class="cs${i}"></i>${nm} <b>${c.stages[j]}</b></span>` : "").join("")}</span>`
       + `</button>`;
   };
-  // v8.0: playendgames+ courses, then shared courses you do, then your own (from js/pcourses.js)
-  const off = list.filter(c => c.kind !== "player"), shared = list.filter(c => c.kind === "player" && !c.mine), own = list.filter(c => c.kind === "player" && c.mine);
+  // v8.3: your own first, then courses other players shared with you (only when there are any), then playendgames+
+  const off = list.filter(c => c.kind !== "player"), shared = list.filter(c => c.kind === "player" && !c.mine), own = list.filter(isOwn);
   const head = t => `<p class="crs-sec">${t}</p>`;
-  $("#crss-list").innerHTML = (off.map(card).join("") || `<p class="crs-note">No courses yet.</p>`)
-    + (signedIn() ? head("YOUR SHARED COURSES") + (shared.map(card).join("") || `<p class="crs-note">Courses other players share with you by link show here.</p>`)
-      + (proOrAdmin() ? "" : `<p class="crs-note">Free: one shared course at a time. Pro keeps every shared course you do here, to switch between.</p>`)
-      + head("YOUR COURSES") + own.map(card).join("") + `<button type="button" class="crs-chg crs-mc" id="crss-mc">${own.length ? "My courses ›" : "Make a course ›"}</button>` : "");
+  $("#crss-list").innerHTML = (own.length ? head("MY COURSES") + own.map(card).join("") : "")
+    + (shared.length ? head("SHARED WITH ME") + shared.map(card).join("")
+      + (proOrAdmin() ? "" : `<p class="crs-note">Free: one shared course at a time. Pro keeps every shared course you do here, to switch between.</p>`) : "")
+    + head("playendgames+ COURSES") + (off.map(card).join("") || `<p class="crs-note">No courses yet.</p>`);
 }
 async function pick(id){
   if (busy || !signedIn() || !data || data.current === id) return;
@@ -295,15 +296,12 @@ export function initCourses(){
     if (p && playHook) { $("#courses").classList.remove("show"); $("#course").classList.remove("show"); playHook(p.dataset.play); }
   });
   $("#crss-x").addEventListener("click", closeCourses);
-  $("#crss-done").addEventListener("click", closeCourses);
   $("#crss-list").addEventListener("click", e => {
-    if (e.target.closest("#crss-mc")) { openMyCourses(); return; }   // v8.0
     const b = e.target.closest("[data-pick]"); if (b) pick(b.dataset.pick);
   });
-  // v8.0: My course's line for a player course: Edit (yours), or share your progress with its maker
+  // v8.0: My course's line for another player's course: share your progress with its maker
   $("#crs-pc").addEventListener("click", async e => {
     const c = currentCourse(); if (!c) return;
-    if (e.target.closest("#crs-edit")) { openEditor(c.id); return; }
     if (e.target.closest("#crs-shr")) {
       const on = !c.share;
       if (on) { let n = ""; try { n = localStorage.getItem("pe-pname") || ""; } catch (x) {} if (!n) { $("#crs-pcm").textContent = "Set a public name first: Settings, Your profile."; return; } }

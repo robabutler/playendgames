@@ -31,7 +31,7 @@
      .pages.dev preview) uses one labelled "UAT", the admin page one labelled "Admin" (both on UAT);
      the same files go live unchanged. -->
 <script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);document.getElementById('touch-icon').href=uat?'apple-touch-icon-uat-admin.png':'apple-touch-icon-admin.png';}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=8.0">
+<link rel="stylesheet" href="style.css?v=8.4">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
 /* v6.2: the sand background is html.pe-admin in style.css (from v6.4, so the game opened from here has it too) */
@@ -171,7 +171,7 @@
 .cp-btns .btn2{flex:1;height:50px;font-size:1rem}
 .cp-btns .main{flex:2}
 .ad-fen{display:flex;gap:8px;align-items:center;margin-top:10px}
-.ad-fen input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13px;color:var(--muted)}
+.ad-fen input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:16px;color:var(--muted)}
 .ad-fen input:not([readonly]){color:var(--ink);background:var(--bg);font-size:16px}
 .btn2{flex:none;height:44px;padding:0 14px;border:1.5px solid var(--accent);border-radius:10px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none}
 .btn2 svg{width:16px;height:16px}
@@ -315,12 +315,13 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/pieces.js": "./js/pieces.js?v=8.0",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=8.0",
-    "./js/dom.js": "./js/dom.js?v=8.0",
-    "./js/engine.js": "./js/engine.js?v=8.0",
-    "./js/tablebase.js": "./js/tablebase.js?v=8.0",
-    "./js/kinds.js": "./js/kinds.js?v=8.0"
+    "./js/pieces.js": "./js/pieces.js?v=8.4",
+    "./js/slide.js": "./js/slide.js?v=8.4",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=8.4",
+    "./js/dom.js": "./js/dom.js?v=8.4",
+    "./js/engine.js": "./js/engine.js?v=8.4",
+    "./js/tablebase.js": "./js/tablebase.js?v=8.4",
+    "./js/kinds.js": "./js/kinds.js?v=8.4"
   }
 }
 </script>
@@ -367,7 +368,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <div class="sh-o" id="cp-o" hidden role="dialog" aria-modal="true"></div>
 <div class="sh-o" id="pcx-o" hidden role="dialog" aria-modal="true" aria-labelledby="pcx-h"></div>   <!-- v8.0: player courses, with Hide -->   <!-- v6.4: no bar; the game's back arrow closes it -->
 
-<script src="chess.js?v=8.0"></script>
-<script type="module" src="./js/adminpage.js?v=8.0"></script>
+<script src="chess.js?v=8.4"></script>
+<script type="module" src="./js/adminpage.js?v=8.4"></script>
 </body>
 </html>
