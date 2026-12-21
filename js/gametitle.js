@@ -8,7 +8,7 @@
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { TODAY } from "./positions.js";
-import { favourites } from "./favourites.js";
+import { favourites, archive } from "./favourites.js";
 import { recNow } from "./training.js";
 import { fromTile } from "./train-core.js";
 import { sharedNow } from "./shared.js";
@@ -31,7 +31,7 @@ export function gameInfo(){
   // Started from the Recommended tile: the training position, even when a favourite has the same pieces
   const r0 = recNow();
   if (fromTile() && r0 && key(r0.fen) === k && r0.title) return {title: r0.title, kind: "training", rec: true};
-  const f = favourites().find(x => key(x.fen) === k);
+  const f = favourites().find(x => key(x.fen) === k) || archive().find(x => x.mine && key(x.fen) === k);   // v8.5: or your own saved position
   if (f && f.title) return {title: f.title, kind: kindOf(f.id)};
   const r = recNow();
   if (r && key(r.fen) === k && r.title) return {title: r.title, kind: "training", rec: true};

@@ -584,9 +584,31 @@ $("#g-hist").addEventListener("click", e => {
 });
 $("#g-fav").addEventListener("click", toggleFav);
 // v8.2: Copy PGN. The saved PGN as it is; if the clipboard is refused, show it in a box, selected
+/* v8.5: the PGN to copy: the moves as played (taken-back ones left out) with no notes, evaluations, clock
+   times or marks, under the few headers a chess app needs (the FEN, as these games start from a set
+   position). The saved record (g.pgn) keeps everything. */
+const PGN_KEEP = ["Event", "Site", "Date", "White", "Black", "Result", "SetUp", "FEN"];
+export function plainPgn(pgn, fen, sans){
+  const hd = String(pgn || "").split("\n").filter(l => { const m = /^\[(\w+) ".*"\]\s*$/.exec(l); return m && PGN_KEEP.includes(m[1]); }).map(l => l.trim());
+  const p = String(fen || "").split(" "), out = [];
+  let n = parseInt(p[5], 10) || 1, white = p[1] !== "b";
+  sans.forEach((san, i) => {
+    if (white) out.push(n + ". " + san); else out.push((i ? "" : n + "... ") + san);
+    if (!white) n++;
+    white = !white;
+  });
+  out.push(tag(pgn, "Result") || "*");
+  const lines = [""];   // under 80 characters a line, as PGN asks
+  for (const w of out.join(" ").split(" ")) {
+    const l = lines[lines.length - 1];
+    if (l && l.length + 1 + w.length > 79) lines.push(w); else lines[lines.length - 1] = l ? l + " " + w : w;
+  }
+  return hd.join("\n") + "\n\n" + lines.join("\n");
+}
 let pgnT = 0;
 $("#g-pgn").addEventListener("click", async () => {
-  const pgn = cur.g && cur.g.pgn; if (!pgn) return;
+  if (!cur.g || !cur.g.pgn) return;
+  const pgn = plainPgn(cur.g.pgn, cur.fens[0], cur.line.map(m => m.san));
   const box = $("#g-pgnbox"), t = $("#g-pgn-t");
   try { await navigator.clipboard.writeText(pgn); box.hidden = true; t.textContent = "Copied ✓"; $("#g-pgn").classList.add("ok");
         clearTimeout(pgnT); pgnT = setTimeout(() => { t.textContent = "PGN"; $("#g-pgn").classList.remove("ok"); }, 2000); }

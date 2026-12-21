@@ -92,7 +92,7 @@
 #reports .steps button:disabled{opacity:.4;cursor:default}
 #reports .steps button svg{width:22px;height:22px}
 #reports .steps .pl{border-color:var(--accent);color:var(--accent)}
-#reports .go{box-sizing:border-box;width:min(230px,100%);height:48px;margin:0 auto;border:1.5px solid var(--accent);border-radius:999px;background:var(--accent);color:var(--onaccent);font:600 1.05rem/1 Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}   /* v5.11: Play again, the size of the start screen's buttons */
+#reports .go{box-sizing:border-box;width:min(230px,calc((100% - 32px) * .6 + 16px));height:48px;margin:0;white-space:nowrap;border:1.5px solid var(--accent);border-radius:999px;background:var(--accent);color:var(--onaccent);font:600 1.05rem/1 Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}   /* v5.11: Play again; v8.5: on the left, no further than ▶ (three of the five replay buttons and their gaps), so nothing is under › */
 #reports .go svg{width:20px;height:20px}
 /* Report picker (v4.35): the heading is a drop-down */
 #reports .rsel{position:relative;display:inline-flex;align-items:center}
