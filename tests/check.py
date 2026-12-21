@@ -532,9 +532,9 @@ def position_card(browser, url):
         own = page.inner_text("#pick-grid .pk.own .tm").strip()
         record(own == "Set up an endgame to add to favourites and practice. Add a Title and tip and share with friends",
                "my endgames: the Create tile's new wording (v7.0)", own)
-        record([r[0] for r in rings] == ["U1234567", "U1234568", "U1234569"]
-               and [r[1] for r in rings] == ["prog st4", "prog st1", "prog st0"],
-               "my endgames: progress rings; sorted by difficulty, not rated yet last (v4.14)", str(rings))
+        record([r[0] for r in rings] == ["U1234568", "U1234569", "U1234567"]
+               and [r[1] for r in rings] == ["prog st1", "prog st0", "prog st4"],
+               "my endgames: progress rings; not rated yet first (v8.5), then by difficulty (v4.14)", str(rings))
         stages = page.evaluate("""async () => { const m = await import('./js/favourites.js');
             return [null, {tries: 1, wins: 0, wins_in_row: 0}, {tries: 3, wins: 0, wins_in_row: 0},
                     {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 4, wins: 4, wins_in_row: 4}, {tries: 3, wins: 3, wins_in_row: 3},
@@ -552,8 +552,8 @@ def position_card(browser, url):
                     !!e.querySelector('.tm.st .prog'), getComputedStyle(fx, '::before').inset]; })""")
         sub = page.inner_text("#pick-sub").strip()
         record(sub == "Tap the board to play… tap the heart to remove"
-               and [t[0] for t in tiles] == ["U1234567", "U1234568", "U1234569"] and all(t[1] and t[2] and t[3] and t[5] for t in tiles)
-               and [t[4] for t in tiles] == ["Played 6 · won 67%", "Played 1 · won 0%", "Not played yet"],
+               and [t[0] for t in tiles] == ["U1234568", "U1234569", "U1234567"] and all(t[1] and t[2] and t[3] and t[5] for t in tiles)
+               and [t[4] for t in tiles] == ["Played 1 · won 0%", "Not played yet", "Played 6 · won 67%"],
                "my endgames: heart top right, a person before your own positions' titles, progress and played/won under (v5.15)", f"{sub!r} {tiles}")
         n0 = len(sent)
         page.click('#pick-grid .pk[data-id="U1234568"] .fx[data-unfav]'); page.wait_for_timeout(700)
@@ -1551,7 +1551,8 @@ def reports_page(browser, url):
         # by their rating, and the board's squares with them
         gh = page.evaluate("""(() => { const h = document.querySelector('#g-t'), r = h.getBoundingClientRect(), b = document.querySelector('#g-back').getBoundingClientRect(),
             cs = getComputedStyle(h), a = document.querySelector('#g-again').getBoundingClientRect();
-            return [Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 4, cs.fontSize, cs.whiteSpace, cs.textOverflow, Math.round(a.width),
+            return [Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 4, cs.fontSize, cs.whiteSpace, cs.textOverflow,
+                    Math.abs(a.left - document.querySelector('#s-start').getBoundingClientRect().left) < 1 && a.right <= document.querySelector('#s-play').getBoundingClientRect().right + 1,
                     document.querySelector('#g-again').textContent.trim()]; })()""")
         page.click('#g-moves button[data-ply="1"]'); page.wait_for_timeout(200)
         rated = page.evaluate("""(() => { const b = document.querySelector('#g-moves button[data-ply="1"]');
@@ -1560,8 +1561,8 @@ def reports_page(browser, url):
         coord = page.evaluate("""(() => { const c = document.querySelectorAll('#g-board i'); const t = s => (s.querySelector('.c') || {}).textContent || '';
             return [t(c[7]), t(c[0]), t(c[56]), Math.round(document.querySelector('#g-moves button').getBoundingClientRect().height)]; })()""")
         record(coord[:3] == ["8", "", "a"] and coord[3] >= 44, name + ": game board coordinates as on the game board; moves 44px tall (v5.12)", str(coord))
-        record(gh == [True, "28px", "nowrap", "ellipsis", 230, "Play again"] and rated[0] == "r-best" and rated[1] == 2,
-               name + ": game title level with the buttons, one line; Play again at the start screen's width; moves and squares in their rating's colour (v5.11)", f"{gh}, {rated}")
+        record(gh == [True, "28px", "nowrap", "ellipsis", True, "Play again"] and rated[0] == "r-best" and rated[1] == 2,
+               name + ": game title level with the buttons, one line; Play again on the left, no further than ▶ (v8.5); moves and squares in their rating's colour (v5.11)", f"{gh}, {rated}")
         page.click('#g-moves button[data-ply="33"]'); page.wait_for_timeout(200)
         again = page.get_attribute("#g-again", "href")
         page.click("#s-start"); page.click("#s-play"); page.wait_for_timeout(2000)
@@ -1894,7 +1895,7 @@ def v65_checks(browser, url):
         tiles = page.eval_on_selector_all("#pick-arch-grid .pk", "els => els.map(e => [e.dataset.id, e.querySelector('.tm').innerText])")
         cur = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => e.dataset.id)")
         n0 = len(sent)
-        page.click('#pick-arch-grid .pk[data-id="U7654321"] .fx'); page.wait_for_timeout(600)
+        page.click('#pick-arch-grid .pk[data-id="U7654321"] .fx[data-refav]'); page.wait_for_timeout(600)
         back = [(c[0], json.loads(c[1])) for c in sent[n0:] if c[0] == "set_favourite"]
         record(b and tiles and tiles[0][0] == "U7654321" and "Added 2 Dec 2026" in tiles[0][1] and "Removed 14 Dec 2026" in tiles[0][1]
                and "U7654321" not in cur and back == [("set_favourite", {"p_id": "U7654321", "p_on": True})],
@@ -2834,6 +2835,156 @@ def v84_checks(browser, base_url):
         ctx.close()
 
 
+def v85_checks(browser, base_url):
+    """v8.5: not rated yet first; Set up a position's Play, Save, heart and Add to course, with My endgames right on
+    going back; saved positions, Share, Add to course and the pencil in the archive; the play triangle; Copy PGN."""
+    import json, datetime
+    name = "v8.5"; base = base_url.rsplit("/", 1)[0] + "/"
+    NEW, OTHER, SLOW = "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1", "7k/8/8/8/8/8/8/1R2K3 w - - 0 1", "7k/8/8/8/8/8/8/2Q1K3 w - - 0 1"
+    def row(i, fen, title, mine=True, level=None, added="2026-12-01T10:00:00Z", removed=None):
+        return {"position_id": i, "created_at": added, "removed_at": removed,
+                "positions": {"id": i, "fen": fen, "title": title, "is_mine": mine, "difficulty": level, "created_at": added, "endgame_category": "queen"}}
+    def run(acct, has_fn=True):
+        db = {"sent": [], "slow": 0, "favs": [
+            row("U1000001", "8/8/8/4k3/8/8/8/R3K3 w - - 0 1", "Unrated new", added="2026-12-09T10:00:00Z"),
+            row("U1000002", "8/8/8/4k3/8/8/8/RR2K3 w - - 0 1", "Hard", level="grandmaster", added="2026-12-08T10:00:00Z"),
+            row("U1000003", "8/8/8/4k3/8/8/8/Q3K3 w - - 0 1", "Unrated old", added="2026-12-07T10:00:00Z"),
+            row("U1000004", "8/8/8/4k3/8/8/8/1NQ1K3 w - - 0 1", "Easy", level="beginner", added="2026-12-06T10:00:00Z"),
+            row("U1000005", "8/8/8/4k3/8/8/8/3RK3 w - - 0 1", "Someone's", mine=False, level="beginner", removed="2026-12-14T09:00:00Z"),
+            row("D1000006", "8/8/8/4k3/8/8/8/3QK3 w - - 0 1", "A daily", mine=False, level="beginner", removed="2026-12-13T09:00:00Z"),
+            row("U1000007", "8/8/8/4k3/8/8/8/1B1QK3 w - - 0 1", "Mine once", level="beginner", removed="2026-12-12T09:00:00Z")]}
+        def find(k, v): return next((f for f in db["favs"] if (f["position_id"] if k == "id" else f["positions"]["fen"]) == v), None)
+        def sb(route):
+            u, m = route.request.url, route.request.method
+            ok = lambda b, st=200: route.fulfill(status=st, content_type="application/json", body=json.dumps(b))
+            try: a = json.loads(route.request.post_data or "{}")
+            except Exception: a = {}
+            fn = u.split("/rpc/")[1].split("?")[0] if "/rpc/" in u else None
+            if fn or m == "PATCH": db["sent"].append((fn or "PATCH " + u.split("id=eq.")[1][:8], a))
+            if "/rest/v1/favourites" in u: return ok(sorted(db["favs"], key=lambda f: f["created_at"], reverse=True))
+            if "/rest/v1/profiles" in u: return ok([{"account_type": acct, "first_name": "Rob"}])
+            if fn == "save_position":
+                if not has_fn: return ok({"message": "Could not find the function"}, 404)
+                if a["p_fen"] == OTHER: return ok([{"id": "U9999999", "fen": OTHER, "title": "Theirs", "mine": False}])
+                f = find("fen", a["p_fen"])
+                if not f: f = row("U5555555", a["p_fen"], "Queen vs King", added="2026-12-21T19:00:00Z", removed="2026-12-21T19:00:00Z"); db["favs"].append(f)
+                return ok([{"id": f["position_id"], "fen": a["p_fen"], "title": f["positions"]["title"], "mine": True}])
+            if fn == "favourite_position":
+                if db["slow"]: page.wait_for_timeout(0); import time; time.sleep(db["slow"])
+                f = find("fen", a["p_fen"])
+                if not f: f = row("U6666666", a["p_fen"], "Queen slow", added="2026-12-21T19:05:00Z"); db["favs"].append(f)
+                f["removed_at"] = None
+                return ok([{"id": f["position_id"], "fen": a["p_fen"], "title": f["positions"]["title"]}])
+            if fn == "set_favourite":
+                f = find("id", a["p_id"]); f["removed_at"] = None if a["p_on"] else "2026-12-21T19:10:00Z"; return ok(None)
+            if fn == "my_player_courses": return ok([{"id": "C1000001", "name": "Drills", "status": "draft", "positions": 0, "ids": [], "fens": [], "doing": 0}])
+            if fn == "add_to_course": return ok(1)
+            if "/rest/v1/positions" in u and m == "PATCH":
+                f = find("id", u.split("id=eq.")[1][:8]); f["positions"]["title"] = a.get("title") or f["positions"]["title"]
+                return ok([{"id": f["position_id"], "title": f["positions"]["title"]}])
+            if "/rest/v1/positions" in u and "select=tip" in u: return ok([{"tip": None}])
+            return ok([])
+        page = open_page(browser, base_url, 390, 844)
+        page.route("**/*.supabase.co/**", sb)
+        page.evaluate("""a => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+            expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+            for (const [k, v] of [["pe-howto", "1"], ["pe-name-asked", "1"], ["pe-ed-daily-note", "1"], ["pe-acct-type", a]]) localStorage.setItem(k, v); }""", acct)
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        page.click("#st-alt"); page.wait_for_timeout(700)
+        return page, db
+    ids = lambda pg, g="#pick-grid": pg.eval_on_selector_all(g + " .pk[data-id]:not(.rec)", "e => e.map(x => x.dataset.id)")
+    on = lambda pg, q, c: pg.evaluate("([q, c]) => document.querySelector(q).classList.contains(c)", [q, c])
+    load = lambda pg, fen: (pg.fill("#ed-fen", fen), pg.click("#ed-load"), pg.wait_for_timeout(200))
+    tap = lambda pg, q: (pg.evaluate("q => document.querySelector(q).click()", q), pg.wait_for_timeout(700))   # greyed-out buttons still answer a tap
+    names = lambda db: [c[0] for c in db["sent"]]
+    page = None
+    try:
+        page, db = run("free")
+        order = ids(page)
+        record(order == ["U1000001", "U1000003", "U1000004", "U1000002"], name + ": My endgames: not rated yet first, newest first, then by difficulty", str(order))
+        page.click("#pick-edit"); page.wait_for_timeout(300)
+        lay = {}
+        for w in (375, 390):
+            page.set_viewport_size({"width": w, "height": 844}); page.wait_for_timeout(100)
+            lay[w] = page.evaluate("""() => { const b = q => document.querySelector(q).getBoundingClientRect(), p = b('#ed-play'), s = b('#ed-save'), h = b('#ed-fav'), c = b('#ed-course'), e = document.querySelector('#ed-save');
+                return p.right < s.left && s.right < h.left && Math.abs(p.top - s.top) < 1 && Math.abs(p.height - s.height) < 1 && c.top >= p.bottom && e.scrollWidth <= e.clientWidth + 1 && document.querySelector('#edit').scrollWidth <= innerWidth; }""")
+        grey = [on(page, q, "off") for q in ("#ed-save", "#ed-fav", "#ed-course")]
+        tap(page, "#ed-course"); why = page.inner_text("#ed-favmsg")
+        page.evaluate("document.querySelector('#ed-course').scrollIntoView()"); page.screenshot(path=str(OUT / "v8.5-editor-empty.png"))
+        record(all(lay.values()) and all(grey) and "king" in why and "save_position" not in names(db),
+               name + ": Set up a position: Play, Save and the heart in a row, Add to course under them; greyed out on an empty board, a tap says why", f"{lay} {grey} {why!r}")
+        load(page, NEW); c0 = page.inner_text("#ed-code")
+        page.fill("#ed-title", "My queen"); page.click("#ed-save"); page.wait_for_timeout(900)
+        st = [page.inner_text("#ed-save"), page.is_disabled("#ed-save"), on(page, "#ed-fav", "on"), page.inner_text("#ed-code"), page.inner_text("#ed-favmsg")]
+        page.screenshot(path=str(OUT / "v8.5-editor-saved.png"))
+        page.fill("#ed-title", "My queen 2"); again = page.inner_text("#ed-save"); page.click("#ed-save"); page.wait_for_timeout(500)
+        ttl = [c[1].get("title") for c in db["sent"] if c[0] == "PATCH U5555555"]
+        record(c0 == "Not saved yet: tap Save to keep it" and st[:4] == ["Saved ✓", True, False, "Position U5555555"] and "archive" in st[4] and again == "Save"
+               and ttl == ["My queen", "My queen 2"] and "favourite_position" not in names(db),
+               name + ": Save keeps a position with its title without the heart, then only changes to the title and tip", f"{c0!r} {st} {again} {ttl}")
+        page.click("#ed-x"); page.wait_for_timeout(200)
+        cur = ids(page); page.click("#pick-arch-b"); page.wait_for_timeout(500)
+        arch = ids(page, "#pick-arch-grid"); said = page.inner_text('#pick-arch-grid [data-id="U5555555"]')
+        page.evaluate("document.querySelector('#pick-arch').scrollIntoView()"); page.screenshot(path=str(OUT / "v8.5-archive.png"))
+        record(cur == order and arch == ["U5555555", "U1000007"] and "Saved 21 Dec 2026" in said and "Removed" not in said and "My queen 2" in said,
+               name + ": the archive for a Free account: saved positions with their date, and only positions you set up", f"{arch} {said!r}")
+        page.click('#pick-arch-grid [data-id="U5555555"] .pe'); page.wait_for_timeout(600)
+        lock = on(page, "#edit", "ed-locked"); page.fill("#ed-title", "Renamed"); page.click("#ed-save"); page.wait_for_timeout(500); page.click("#ed-x"); page.wait_for_timeout(200)
+        said = page.inner_text('#pick-arch-grid [data-id="U5555555"]') if page.is_visible("#pick-arch") else ""
+        page.click('#pick-arch-grid [data-id="U5555555"] [data-addc]'); page.wait_for_timeout(500)
+        sheet = page.is_visible("#pcadd"); page.click("#pcadd-list input"); page.wait_for_timeout(400); page.click("#pcadd-done"); page.wait_for_timeout(200)
+        stay = "U5555555" in ids(page, "#pick-arch-grid") and page.is_visible("#pick")
+        page.click('#pick-arch-grid [data-id="U5555555"] [data-refav]'); page.wait_for_timeout(700)
+        record(lock and "Renamed" in said and sheet and ("add_to_course", {"p_id": "C1000001", "p_position": "U5555555", "p_add": True}) in db["sent"] and stay and "U5555555" in ids(page) and "U5555555" not in ids(page, "#pick-arch-grid"),
+               name + ": the archive's pencil, Add to course (it stays there) and heart (it moves to My endgames)", f"{lock} {said!r} {sheet} {stay}")
+        # the heart: off then back, on with a slow answer
+        page.click('#pick-grid [data-id="U1000004"] .pe'); page.wait_for_timeout(500); page.click("#ed-fav"); page.wait_for_timeout(300); page.click("#ed-x"); page.wait_for_timeout(100)
+        off = "U1000004" not in ids(page)
+        page.click("#pick-edit"); page.wait_for_timeout(200); load(page, SLOW); page.fill("#ed-title", "Slow one"); db["slow"] = 1
+        page.evaluate("document.querySelector('#ed-fav').click(); document.querySelector('#ed-x').click()"); page.wait_for_timeout(2500); db["slow"] = 0
+        got = page.inner_text('#pick-grid [data-id="U6666666"]') if "U6666666" in ids(page) else ""
+        record(off and "Slow one" in got, name + ": the heart on Set up a position shows in My endgames on going back, a slow save included", f"off {off}, {got!r}")
+        # Add to course on a new position saves it first, without the heart; another player's asks
+        db["favs"] = [f for f in db["favs"] if f["position_id"] != "U5555555"]; page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(900)
+        page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); db["sent"].clear(); page.click("#ed-course"); page.wait_for_timeout(1000)
+        add = [page.is_visible("#pcadd"), on(page, "#ed-fav", "on"), "save_position" in names(db), "favourite_position" in names(db)]
+        page.click("#pcadd-done"); page.wait_for_timeout(200); db["sent"].clear(); page.click("#ed-course"); page.wait_for_timeout(500); add += [page.is_visible("#pcadd"), "save_position" in names(db)]
+        page.click("#pcadd-done"); page.wait_for_timeout(200); load(page, OTHER); page.click("#ed-save"); page.wait_for_timeout(600)
+        ask = page.is_visible("#ed-exist"); page.click("#ed-ex-amend"); page.wait_for_timeout(300)
+        record(add == [True, False, True, False, True, False] and ask and "favourite_position" not in names(db),
+               name + ": Add to course saves a new position first, without the heart; Save on another player's position asks", f"{add} ask {ask}")
+        errs = real_errors(page); record(not errs, name + ": no errors in the page", "; ".join(errs[:3])); page.close()
+        page, db = run("pro", has_fn=False)
+        page.click("#pick-arch-b"); page.wait_for_timeout(500)
+        tools = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#pick-arch-grid .pk')].map(t => { const n = q => t.querySelector(q) ? 1 : 0, r = t.getBoundingClientRect(), s = t.querySelector('[data-share]').getBoundingClientRect();
+            return [t.dataset.id, [n('[data-share]'), n('[data-addc]'), n('.pe'), s.left - r.left < 16 ? 1 : 0]]; }))""")
+        page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); page.click("#ed-save"); page.wait_for_timeout(500); m404 = page.inner_text("#ed-favmsg")
+        record(tools == {"U1000005": [1, 0, 0, 1], "D1000006": [1, 1, 0, 1], "U1000007": [1, 1, 1, 1]} and "isn’t ready" in m404,
+               name + ": the whole archive for Pro: Share on all, Add to course on your own and dailies, the pencil on your own; Save says so before the database is ready", f"{tools} {m404!r}")
+        page.click("#ed-x"); page.wait_for_timeout(200)
+    except Exception as e:
+        record(False, name + ": Set up a position and the archive stopped with an error", " ".join(str(e).split())[:400])
+    if page: page.close()
+    # The play triangle is the + sign's colour; Copy PGN is the moves alone (a promotion, castling, takebacks)
+    page = open_page(browser, base_url, 390, 844)
+    try:
+        page.click("#howto-close") if page.is_visible("#howto") else None
+        page.click("#st-alt"); page.wait_for_timeout(600); cols = []
+        for t in ("light", "dark"):
+            page.evaluate("t => document.documentElement.dataset.theme = t", t)
+            cols.append(page.evaluate("['.rec-play', '.own-plus'].map(q => getComputedStyle(document.querySelector('#pick-grid ' + q)).color)"))
+        record(cols[0] == ["rgb(255, 255, 255)"] * 2 and cols[1][0] == cols[1][1] != cols[0][0], name + ": the Recommended tile's triangle is the + sign's colour, white in light mode", str(cols))
+        out = page.evaluate("""async full => { const m = await import('./js/reports.js'), L = m.mainLine(full), fen = /\\[FEN "([^"]+)"/.exec(full)[1];
+            const c = new Chess(fen); const sans = L.map(x => c.move(x.san, {sloppy: true}).san), t = m.plainPgn(full, fen, sans), d = new Chess();
+            return {t, ok: !!d.load_pgn(t), same: d.fen() === c.fen(), n: d.history().length === sans.length}; }""", SLIDE_PGN.replace("\n\n", '\n[SetUp "1"]\n[TimeUsed "12"]\n[Accuracy "90"]\n[PlusRating "80"]\n\n', 1).replace("exd6", "exd6?! {[%eval 1.0] [%clk 0:04:29] [%rate inacc]} (1. Kf1 {Taken back})", 1))
+        body = out["t"].split("\n\n", 1)[1]; head = out["t"].split("\n\n", 1)[0]
+        record(out["ok"] and out["same"] and out["n"] and not any(x in body for x in "{}()%?!") and "1..." not in body and "[FEN " in head and not any(x in head for x in ("TimeUsed", "Accuracy", "PlusRating")),
+               name + ": Copy PGN: only the moves that stood, with the FEN; chess apps can load it", f"{out}")
+    except Exception as e:
+        record(False, name + ": the triangle and Copy PGN stopped with an error", str(e).splitlines()[0][:300])
+    page.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -2878,6 +3029,7 @@ def main():
         v73_checks(browser, new_url)
         v80_checks(browser, new_url)
         v84_checks(browser, new_url)
+        v85_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
