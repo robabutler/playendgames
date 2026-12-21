@@ -67,6 +67,9 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   the result screen #end-addc), My courses #pcs, the editor #pce (order, Add positions, Share at 4, Players), the ?c= page #pcp
   (Do this course, then Share / Not now #pcask). Database: player_courses, player_course_positions, player_course_saves and their
   functions (v8.0 migration); courses.js shows them in Choose a course (kind "player") and My course (#crs-pc); admin "Player courses" (Hide).
+  v8.1: My courses cards with a sideways strip of 96px boards (.pc-strip) and Share ›; editor rows .pc-erow (× over ↑↓, pencil on U);
+  full-size board #pcbig openBig(); your own position opens Set up a position locked (controls.js editOwnPosition, E.locked, #ed-code);
+  Private not Draft; admin "Make it a playendgames+ course" admin_set_course_official (copies D/U as T; kind "official").
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess

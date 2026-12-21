@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=8.0" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=8.1" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=8.0">
-<link rel="stylesheet" href="reports.css?v=8.0">
+<link rel="stylesheet" href="style.css?v=8.1">
+<link rel="stylesheet" href="reports.css?v=8.1">
 </head>
 
 <body>
@@ -267,6 +267,7 @@
     <div class="ed-tray" id="ed-tray" aria-label="Pieces"></div>
     <!-- v6.5: one thin line for hints and mistakes, only when there's something to say -->
     <p id="ed-msg" aria-live="polite" hidden></p>
+    <p class="ed-code" id="ed-code" hidden></p>   <!-- v8.1: "Position U1234567", or not saved yet -->
     <!-- v6.5: the title and tip, kept with the position when you tap the heart (js/edtip.js) -->
     <section class="ed-box" aria-labelledby="ed-title-l">
       <label class="ed-hd" id="ed-title-l" for="ed-title">Title</label>
@@ -604,6 +605,7 @@
       <p class="crs-note">Only players who chose Share are listed. Tap one to see their stage, games and % won on each position.</p>
     </section>
     <button type="button" class="pc-lnk pc-del" id="pce-del">Delete this course</button>
+    <button type="button" class="pc-lnk pc-del" id="pce-off" hidden>Make it a playendgames+ course</button>   <!-- v8.1: admins -->
   </div>
 </div>
 <div id="pcp" class="crs-scr pc-scr" role="dialog" aria-modal="true" aria-label="Course">
@@ -626,6 +628,17 @@
     <p class="crs-note" id="pcadd-msg" role="status" aria-live="polite"></p>
     <p class="crs-note">Your own positions, and any daily or training position, can go in a course. A position can be in more than one.</p>
     <button type="button" class="st-btn st-play" id="pcadd-done">Done</button>
+  </div>
+</div>
+<!-- v8.1: a daily or training board in the course editor, full size (view only) -->
+<div id="pcbig" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcbig-t" hidden>
+  <div class="pc-sh">
+    <span class="pc-grip" aria-hidden="true"></span>
+    <div class="pc-shh"><div><h2 id="pcbig-t"></h2><p id="pcbig-s"></p></div>
+      <button class="gear" id="pcbig-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="pc-bigb" id="pcbig-b"></div>
+    <div class="pc-two pc-eq"><button type="button" class="st-btn st-alt" id="pcbig-prev">‹ Previous</button><button type="button" class="st-btn st-alt" id="pcbig-next">Next ›</button></div>
+    <button type="button" class="st-btn st-play" id="pcbig-play">▶ Play</button>
   </div>
 </div>
 <div id="pcask" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcask-t" hidden>
@@ -894,7 +907,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=8.0"></script>
+<script src="chess.js?v=8.1"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -903,7 +916,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "8.0" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "8.1" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -922,47 +935,47 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=8.0",
-    "./js/app.js": "./js/app.js?v=8.0",
-    "./js/dom.js": "./js/dom.js?v=8.0",
-    "./js/pieces.js": "./js/pieces.js?v=8.0",
-    "./js/positions.js": "./js/positions.js?v=8.0",
-    "./js/state.js": "./js/state.js?v=8.0",
-    "./js/screen.js": "./js/screen.js?v=8.0",
-    "./js/clock.js": "./js/clock.js?v=8.0",
-    "./js/moves.js": "./js/moves.js?v=8.0",
-    "./js/engine.js": "./js/engine.js?v=8.0",
-    "./js/analysis.js": "./js/analysis.js?v=8.0",
-    "./js/results.js": "./js/results.js?v=8.0",
-    "./js/storage.js": "./js/storage.js?v=8.0",
-    "./js/controls.js": "./js/controls.js?v=8.0",
-    "./js/startup.js": "./js/startup.js?v=8.0",
-    "./js/account.js": "./js/account.js?v=8.0",
-    "./js/cloud.js": "./js/cloud.js?v=8.0",
-    "./js/favourites.js": "./js/favourites.js?v=8.0",
-    "./js/testmode.js": "./js/testmode.js?v=8.0",
-    "./js/haptics.js": "./js/haptics.js?v=8.0",
-    "./js/shared.js": "./js/shared.js?v=8.0",
-    "./js/level.js": "./js/level.js?v=8.0",
-    "./js/gamelog.js": "./js/gamelog.js?v=8.0",
-    "./js/keymoments.js": "./js/keymoments.js?v=8.0",
-    "./js/tablebase.js": "./js/tablebase.js?v=8.0",
-    "./js/par.js": "./js/par.js?v=8.0",
-    "./js/records.js": "./js/records.js?v=8.0",
-    "./js/training.js": "./js/training.js?v=8.0",
-    "./js/courses.js": "./js/courses.js?v=8.0",
-    "./js/pcourses.js": "./js/pcourses.js?v=8.0",
-    "./js/gametitle.js": "./js/gametitle.js?v=8.0",
-    "./js/kinds.js": "./js/kinds.js?v=8.0",
-    "./js/train-core.js": "./js/train-core.js?v=8.0",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=8.0",
-    "./js/edtip.js": "./js/edtip.js?v=8.0",
-    "./js/origin.js": "./js/origin.js?v=8.0",
-    "./js/rpnav.js": "./js/rpnav.js?v=8.0",
-    "./js/reports.js": "./js/reports.js?v=8.0"
+    "./js/today.js": "./js/today.js?v=8.1",
+    "./js/app.js": "./js/app.js?v=8.1",
+    "./js/dom.js": "./js/dom.js?v=8.1",
+    "./js/pieces.js": "./js/pieces.js?v=8.1",
+    "./js/positions.js": "./js/positions.js?v=8.1",
+    "./js/state.js": "./js/state.js?v=8.1",
+    "./js/screen.js": "./js/screen.js?v=8.1",
+    "./js/clock.js": "./js/clock.js?v=8.1",
+    "./js/moves.js": "./js/moves.js?v=8.1",
+    "./js/engine.js": "./js/engine.js?v=8.1",
+    "./js/analysis.js": "./js/analysis.js?v=8.1",
+    "./js/results.js": "./js/results.js?v=8.1",
+    "./js/storage.js": "./js/storage.js?v=8.1",
+    "./js/controls.js": "./js/controls.js?v=8.1",
+    "./js/startup.js": "./js/startup.js?v=8.1",
+    "./js/account.js": "./js/account.js?v=8.1",
+    "./js/cloud.js": "./js/cloud.js?v=8.1",
+    "./js/favourites.js": "./js/favourites.js?v=8.1",
+    "./js/testmode.js": "./js/testmode.js?v=8.1",
+    "./js/haptics.js": "./js/haptics.js?v=8.1",
+    "./js/shared.js": "./js/shared.js?v=8.1",
+    "./js/level.js": "./js/level.js?v=8.1",
+    "./js/gamelog.js": "./js/gamelog.js?v=8.1",
+    "./js/keymoments.js": "./js/keymoments.js?v=8.1",
+    "./js/tablebase.js": "./js/tablebase.js?v=8.1",
+    "./js/par.js": "./js/par.js?v=8.1",
+    "./js/records.js": "./js/records.js?v=8.1",
+    "./js/training.js": "./js/training.js?v=8.1",
+    "./js/courses.js": "./js/courses.js?v=8.1",
+    "./js/pcourses.js": "./js/pcourses.js?v=8.1",
+    "./js/gametitle.js": "./js/gametitle.js?v=8.1",
+    "./js/kinds.js": "./js/kinds.js?v=8.1",
+    "./js/train-core.js": "./js/train-core.js?v=8.1",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=8.1",
+    "./js/edtip.js": "./js/edtip.js?v=8.1",
+    "./js/origin.js": "./js/origin.js?v=8.1",
+    "./js/rpnav.js": "./js/rpnav.js?v=8.1",
+    "./js/reports.js": "./js/reports.js?v=8.1"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=8.0"></script>
+<script type="module" src="./js/main.js?v=8.1"></script>
 </body>
 </html>

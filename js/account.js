@@ -179,6 +179,7 @@ const ADMIN = "pe-admin";   // "1" when the account is an admin (from v3.12): sh
 const ATYPE = "pe-acct-type";   // the account type, free, pro or admin (v6.5: Show archive in My endgames)
 // Pro or admin (v6.5), as last fetched from the profile
 export const proOrAdmin = () => !!load() && ["pro", "admin"].includes(getLocal(ATYPE));
+export const isAdmin = () => !!load() && getLocal(ADMIN) === "1";   // v8.1: admin-only course options
 const getLocal = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
 const setLocal = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
 const firstName = () => getLocal(NAME);

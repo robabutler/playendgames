@@ -590,9 +590,23 @@ function edRender(){
   $("#ed-play").style.opacity = pr ? ".45" : "";
   edHeart(pr);
   edKnown(fen);
+  edCode(fen, pr);   // v8.1: "Position U1234567", or not saved yet
+  $("#edit").classList.toggle("ed-locked", !!E.locked);
   tipDraw();   // [board: current] follows the pieces
   return pr;
 }
+/* v8.1: the position's code under the board when it's a saved position (a favourite with a code:
+   daily D…, training T… or your own U…); otherwise how to save it */
+function edCode(fen, pr){
+  const el = $("#ed-code"); if (!el) return;
+  if (pr || Object.keys(E.b).length < 2) { el.hidden = true; return; }
+  const f = favouriteOf(fen), id = f && /^[DTU]\d{7}$/.test(f.id || "") ? f.id : null;
+  el.hidden = false;
+  el.textContent = id ? "Position " + id : "Not saved yet: tap ♥ to save it";
+}
+/* v8.1: a saved position opened to edit (the pencil, or a course) keeps its pieces: only the title and tip change */
+const LOCKED = "Saved positions keep their pieces: you can change the title and tip.";
+const edLocked = () => { if (!E.locked) return false; edMsg(LOCKED); return true; };
 /* The heart (v6.5): an outline until the position is one of your favourites, then filled, as on the
    game screen; greyed out while the position can't be played (e.g. a king missing). */
 function edHeart(pr){
@@ -651,17 +665,27 @@ function fenBoard(f, flipped){
    favourites with its title and tip filled in */
 function openEditor(o){
   G.edFrom = document.activeElement;
+  E.locked = !!(o && o.fen && o.id);   // v8.1: a saved position of yours: pieces locked
+  E.back = o && o.back || null;        // v8.1: where Back goes (the course editor)
   E.b = o && o.fen ? fenBoard(o.fen, false) : {}; E.sel = null;   // otherwise always an empty board
   $("#ed-title").value = o && o.title && o.title !== "Favourite" ? o.title.slice(0, 30) : "";
   $("#ed-tip").value = ""; knownId = null; savedTT = null; titleCount(); $("#ed-favmsg").hidden = true;
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
   edRender();
-  edMsg(o ? "Change the title and tip, then Save" : HINT);
+  edMsg(E.locked ? LOCKED : o ? "Change the title and tip, then Save" : HINT);
   $("#ed-x").focus({preventScroll: true});
 }
-export function closeEditor(){ $("#edit").classList.remove("show"); if (G.edFrom) G.edFrom.focus(); }
+export function closeEditor(){
+  $("#edit").classList.remove("show");
+  const back = E.back; E.back = null; E.locked = false;
+  if (back) { back(); return; }   // v8.1: back to the course editor
+  if (G.edFrom) G.edFrom.focus();
+}
+// v8.1: open Set up a position on a saved position of yours from a course (js/pcourses.js); back() on closing
+export function editOwnPosition(o, back){ openEditor(Object.assign({}, o, {back})); }
 $("#ed-x").addEventListener("click", closeEditor);
 $("#ed-tray").addEventListener("click", e => {
+  if (edLocked()) return;   // v8.1
   if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared"); return; }
   const b = e.target.closest("button[data-k]"); if (!b) return;
   E.sel = E.sel === b.dataset.k ? null : b.dataset.k;
@@ -670,6 +694,7 @@ $("#ed-tray").addEventListener("click", e => {
 });
 $("#ed-board").addEventListener("click", e => {
   const b = e.target.closest("button[data-sq]"); if (!b) return;
+  if (edLocked()) return;   // v8.1
   const sq = b.dataset.sq;
   if (!E.sel) { if (E.b[sq]) { delete E.b[sq]; edRender(); } else edMsg(HINT); return; }   // no tray choice: tapping a piece removes it
   if (E.sel === "x" || E.b[sq] === E.sel) delete E.b[sq];                      // eraser, or tap the same piece again: remove
@@ -687,6 +712,7 @@ $("#ed-board").addEventListener("click", e => {
    turned round, the colours changed), so Black's side becomes White's (before v6.5 only the side
    to move was changed). */
 function edLoadFen(raw){
+  if (edLocked()) { $("#ed-fen").value = edFen(); return; }   // v8.1
   let f = String(raw || "").trim().replace(/\s+/g, " ");
   if (!f) { edMsg("Paste a FEN first.", true); return; }
   const parts = f.split(" ");
