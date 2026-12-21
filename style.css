@@ -1091,3 +1091,49 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 :is(.pc-sh,.pc-scr) .pc-two .st-btn{width:auto;flex:none;padding:0 18px;margin:0;height:44px}
 :is(.pc-sh,.pc-scr) .pc-eq .st-btn{flex:1 1 0;height:48px}
 .pc-two input{flex:1 1 auto;min-width:0;width:100%}
+
+/* ---------- v8.1 ---------- */
+/* My courses: 96px boards in a row that scrolls sideways; numbers; Share › */
+.pc-card{cursor:default;gap:10px;padding:12px 0 12px 12px}
+.pc-card .pc-ctop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;width:100%;padding:0 12px 0 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pc-strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-right:12px;-webkit-overflow-scrolling:touch}
+.pc-strip::-webkit-scrollbar{display:none}
+.pc-sb{position:relative;flex:none;width:96px;height:96px;padding:0;border:0;border-radius:4px;overflow:hidden;scroll-snap-align:start;cursor:pointer;background:none}
+.pc-sb .mb,.pc-eb .mb,.pc-bigb .mb{display:grid;grid-template-columns:repeat(8,1fr);width:100%;height:100%}
+:is(.pc-sb,.pc-eb,.pc-bigb) .mb i{position:relative;display:block} :is(.pc-sb,.pc-eb,.pc-bigb) .mb i.l{background:var(--light)} :is(.pc-sb,.pc-eb,.pc-bigb) .mb i.d{background:var(--dark)}
+:is(.pc-sb,.pc-eb,.pc-bigb) .mb img{position:absolute;inset:0;width:100%;height:100%}
+:root[data-board="news"] :is(.pc-sb,.pc-eb,.pc-bigb) .mb i.d{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
+.pc-num{position:absolute;left:4px;top:4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:rgba(17,24,31,.78);color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center}
+.pc-cbot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:12px;min-height:32px}
+.pc-sharep{flex:none;height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--accent);color:var(--onaccent);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer}
+.pc-swipe{flex:none;font:600 .78rem Inter,system-ui,sans-serif;color:var(--accent)}
+/* The course editor: 96px boards; × at the top right, up and down below; a pencil on your own positions */
+.pc-erow{align-items:stretch;padding:10px 4px 10px 10px}
+.pc-erow .pc-i{align-self:center}
+.pc-eb{position:relative;flex:none;width:96px;height:96px;padding:0;border:0;border-radius:4px;overflow:hidden;cursor:pointer;background:none}
+.pc-pen{position:absolute;right:4px;bottom:4px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.pc-wrap{align-self:center}
+.pc-wrap b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.pc-col{flex:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+.pc-col .pc-ud{display:flex;flex-direction:column}
+.pc-col .pc-ic{width:40px;height:32px}
+.pc-erow.pc-hl{background:color-mix(in srgb,var(--accent) 16%,transparent);transition:background .6s}
+/* Full size (view only) */
+.pc-bigb{width:min(100%,420px);aspect-ratio:1;align-self:center;border-radius:6px;overflow:hidden}
+.pc-sh .pc-two .st-btn:disabled{opacity:.4}
+/* Set up a position: the position's code; a saved position's pieces locked */
+.ed-code{margin:6px 0 0;font-size:.85rem;color:var(--muted);text-align:center}
+#edit.ed-locked #ed-board button,#edit.ed-locked #ed-tray button{cursor:not-allowed}
+#edit.ed-locked #ed-tray{opacity:.45}
+/* My endgames: space under My courses */
+.pk-mc{margin:-4px 0 16px}
+/* My course: the open area shaded as one block, "YOUR GAMES · n", each game a card */
+.crs-r.open .crs-row{background:var(--panel)}
+.crs-drawer{background:color-mix(in srgb,var(--accent) 8%,var(--panel));border-top:1.5px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-bottom:1.5px solid color-mix(in srgb,var(--accent) 22%,var(--line));padding:12px 0 6px}
+.crs-drawer .crs-det{padding:2px 12px 10px}
+.crs-glab{margin:4px 14px 8px;font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
+.crs-drawer .crs-games{border-top:0;gap:8px;padding:0 12px 8px}
+.crs-drawer .crs-games .row{border:1px solid var(--line);border-radius:12px;background:var(--card,#fff);padding:10px 12px}
+.crs-drawer .crs-games .row:last-of-type{border-bottom:1px solid var(--line)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#26343F}}
+:root[data-theme="dark"]{--card:#26343F}

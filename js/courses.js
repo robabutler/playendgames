@@ -115,7 +115,7 @@ function gamesHtml(id){
   const g = rowGames.get(id);
   if (!g || !g.list.length) return "";
   const show = allGames ? g.list : g.list.slice(0, SHOW_GAMES);
-  return `<div class="crs-games">${show.map(g.line).join("")}`
+  return `<p class="crs-glab">YOUR GAMES · ${g.list.length}</p><div class="crs-games">${show.map(g.line).join("")}`   // v8.1: the label
     + (g.list.length > SHOW_GAMES && !allGames ? `<button type="button" class="gl-all crs-gall">Show all ${g.list.length} games</button>` : "") + `</div>`;
 }
 function loadGames(id){
@@ -172,8 +172,9 @@ function drawCourse(c, list){
         + `<span class="crs-g">${r.tries ? r.tries : "–"}</span>`
         + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}${open ? ": hide the board" : ": show the board"}">${open ? MINUS : PLUS}</button></div>`
         // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
-        + (open ? `<div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
-          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) : "")
+        // v8.1: the open area (board, Play and your games) shaded as one block under its row
+        + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
+          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) + `</div>` : "")
         + `</div>`;
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
@@ -216,7 +217,7 @@ function drawCourses(msg){
     const on = data.current === c.id;
     return `<button type="button" class="crs-card${on ? " on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${on}"${signedIn() ? "" : " disabled"}>`
       + `<span class="cc-top"><span class="cc-n">${esc(c.name)}</span>${on ? `<span class="cc-doing">Doing</span>` : ""}</span>`
-      + `<span class="cc-sub">${c.kind === "player" && !c.mine && c.by ? `<span>by ${esc(c.by)}</span>` : ""}${c.kind === "player" && c.mine ? `<span>${c.status === "shared" ? "Shared" : "Draft"}</span>` : ""}`
+      + `<span class="cc-sub">${c.kind === "player" && !c.mine && c.by ? `<span>by ${esc(c.by)}</span>` : ""}${c.kind === "player" && c.mine ? `<span>${c.status === "shared" ? "Shared" : "Private"}</span>` : ""}`
       + `${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span></span>`
       + (c.description ? `<span class="cc-d">${esc(c.description)}</span>` : "")
       + stageBar(c.stages, c.positions)

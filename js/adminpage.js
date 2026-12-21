@@ -1415,11 +1415,11 @@ async function openPcx(){
 }
 function closePcx(){ $("#pcx-o").hidden = true; document.body.style.overflow = ""; const b = $("#pcx-open"); if (b) b.focus({preventScroll: true}); }
 function drawPcx(msg, bad){
-  const st = {shared: "Shared", draft: "Draft", hidden: "Hidden"};
+  const st = {shared: "Shared", draft: "Private", hidden: "Hidden"};   // v8.1: Private, not Draft
   $("#pcx-o").innerHTML = `<div class="sh" role="document">
     <div class="sh-hd"><h2 id="pcx-h">Player courses</h2><button type="button" class="gear" id="pcx-x" aria-label="Close">${XICON}</button></div>
     ${pcx === null ? `<p class="hint">Loading…</p>` : `<ul class="pcx-list">${pcx.map(c => `<li>
-      <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "shared" ? " solid" : ""}">${st[c.status] || c.status}</span></span>
+      <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "shared" ? " solid" : ""}">${st[c.status] || c.status}</span>${c.official ? ` <span class="pill solid">playendgames+</span>` : ""}</span>
       <span class="cr-ds">${esc(c.id)} · by ${esc(c.by || "–")} (${esc(c.owner)}) · ${c.positions} position${c.positions === 1 ? "" : "s"} · ${c.doing} doing it</span>
       ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}
       ${c.status === "shared" ? `<a href="./?c=${esc(c.id)}" target="_blank" rel="noopener">Open its page</a>` : ""}</span>

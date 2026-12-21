@@ -2321,6 +2321,8 @@ def v616_checks(browser, base):
         except Exception: pass
         glines = page.locator("#course .crs-r.open .crs-games .row.gl").count()
         gtext = page.inner_text("#course .crs-r.open .crs-games") if glines else ""
+        drawer = page.evaluate("(() => { const d = document.querySelector('#course .crs-drawer'); return d ? [getComputedStyle(d).backgroundColor, !!d.querySelector('.crs-glab')] : null; })()")
+        record(bool(drawer) and drawer[0] not in ("rgba(0, 0, 0, 0)", "transparent") and drawer[1], "v8.1: My course: the open position sits in a tinted drawer with a YOUR GAMES label", str(drawer))
         rev = back_open = False
         if glines:
             page.click("#course .crs-r.open .crs-games .row.gl"); page.wait_for_timeout(1500)
@@ -2384,7 +2386,7 @@ def v80_checks(browser, base):
                     positions=[pos(next(f for f in favs if f[0] == x)) for x in c["ids"]])
     def mine_list():
         return [dict(id=c["id"], name=c["name"], description=c.get("description"), by="Rob", status=c["status"], level="beginner",
-                     positions=len(c["ids"]), fens=[next(f for f in favs if f[0] == x)[1] for x in c["ids"][:4]], ids=c["ids"],
+                     positions=len(c["ids"]), fens=[next(f for f in favs if f[0] == x)[1] for x in c["ids"]], ids=c["ids"], official=c.get("official", False),
                      doing=3 if c["status"] == "shared" else 0, sharing=1 if c["status"] == "shared" else 0) for c in db["courses"].values()]
     def ok(route, body): route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
     def supabase(route):
@@ -2457,8 +2459,8 @@ def v80_checks(browser, base):
         page.click("#pcadd-done")
         page.click("#pick-mc"); page.wait_for_selector("#pcs-list .pc-card", timeout=5000)
         card = page.inner_text("#pcs-list")
-        record("Club drills" in card and "Draft" in card and "Add 3 more positions to share" in card, name + ": My courses: the course, Draft, how many more to share", card)
-        page.click("#pcs-list .pc-card"); page.wait_for_selector("#pce-list .pc-row", timeout=5000)
+        record("Club drills" in card and "Private" in card and "Draft" not in card and "Add 3 more positions to share" in card, name + ": My courses: the course, Private (v8.1), how many more to share", card)
+        page.click("#pcs-list .pc-ctop"); page.wait_for_selector("#pce-list .pc-erow", timeout=5000)
         page.click("#pce-add"); page.wait_for_selector("#pce-cands .pc-cand", timeout=3000)
         cands = page.eval_on_selector_all("#pce-cands [data-addid]", "e => e.map(x => x.dataset.addid)")
         for i in ["U1000001", "T1000003", "D1000004"]:
@@ -2468,7 +2470,33 @@ def v80_checks(browser, base):
         go = page.locator("#pce-go")
         record("U1000005" not in cands and order == ["U1000001", "D1000002", "T1000003", "D1000004"] and go.is_enabled(),
                name + ": editor: Add positions (never another player's), order with up/down, Share once there are 4", f"cands {cands}, order {order}")
-        go.click(); page.wait_for_selector("#pce-players .pc-pl", timeout=5000); page.wait_for_timeout(200)
+        # v8.1: 96px boards; × above the arrows in one column; a pencil on your own position only
+        lay = page.evaluate("""() => { const r = document.querySelectorAll('#pce-list .pc-erow')[1], b = r.querySelector('.pc-eb').getBoundingClientRect(),
+            x = r.querySelector('[data-rm]').getBoundingClientRect(), u = r.querySelector('[data-up]').getBoundingClientRect();
+            return [Math.round(b.width), x.bottom <= u.top + 1, Math.abs((x.left + x.right) / 2 - (u.left + u.right) / 2) < 3,
+                    document.querySelectorAll('#pce-list .pc-pen').length, !!document.querySelector('#pce-list .pc-erow .pc-pen')]; }""")
+        page.click('#pce-list [data-big="1"]'); page.wait_for_selector("#pcbig:not([hidden])", timeout=3000)
+        big = [page.inner_text("#pcbig-t"), page.inner_text("#pcbig-s")]
+        page.click("#pcbig-next"); page.wait_for_timeout(150)
+        big.append(page.inner_text("#pcbig-s")); page.click("#pcbig-x"); page.wait_for_timeout(150)
+        record(lay[0] == 96 and lay[1] and lay[2] and lay[3] == 1 and "Rook mate" in big[0] and "position 2 of 4" in big[1] and "position 3 of 4" in big[2],
+               "v8.1: editor: 96px boards, × above the arrows in one column, a pencil only on your own position; a daily board opens full size with Next", f"{lay} {big}")
+        page.click('#pce-list [data-big="0"]'); page.wait_for_selector("#edit.show", timeout=3000); page.wait_for_timeout(200)
+        locked = page.evaluate("document.querySelector('#edit').classList.contains('ed-locked')")
+        before = page.evaluate("document.querySelector('#ed-fen').value")
+        page.click('#ed-board [data-sq="a1"]'); page.wait_for_timeout(150)
+        after = page.evaluate("document.querySelector('#ed-fen').value"); msg = page.inner_text("#ed-msg"); code = page.inner_text("#ed-code")
+        page.click("#ed-x"); page.wait_for_selector("#pce.show", timeout=3000)
+        record(locked and before == after and "keep their pieces" in msg and code == "Position U1000001" and page.is_hidden("#edit.show"),
+               "v8.1: your own position opens Set up a position with its pieces locked and \"Position U1000001\"; Back returns to the course editor", f"{locked} {msg!r} {code!r}")
+        page.click("#pce-x"); page.wait_for_selector("#pcs-list .pc-sb", timeout=5000); page.wait_for_timeout(200)
+        strip = page.evaluate("[document.querySelectorAll('#pcs-list .pc-sb').length, Math.round(document.querySelector('#pcs-list .pc-sb').getBoundingClientRect().width), getComputedStyle(document.querySelector('#pcs-list .pc-strip')).overflowX]")
+        shp = page.locator("#pcs-list [data-share]").count()
+        page.click("#pcs-list [data-share]"); page.wait_for_timeout(400)
+        card2 = page.inner_text("#pcs-list")
+        record(strip == [4, 96, "auto"] and shp == 1 and db["courses"][cid]["status"] == "shared" and "Shared" in card2,
+               "v8.1: My courses: every board 96px in a row that scrolls sideways; Share › on a Private course with 4 shares it", f"{strip} {shp} {card2[:120]!r}")
+        page.click('#pcs-list [data-at="2"]'); page.wait_for_selector("#pce-players .pc-pl", timeout=5000); page.wait_for_timeout(200)
         pl = page.inner_text("#pce-pl")
         page.fill("#pce-filter", "knight"); page.wait_for_timeout(150)
         filt = page.locator("#pce-players .pc-pl").count()
@@ -2479,6 +2507,8 @@ def v80_checks(browser, base):
                and "/?c=" + cid in page.inner_text("#pce-share"),
                name + ": shared: the link, Players listed with a filter and each position's detail, the rest counted", f"{pl!r}, filter {filt}, detail {det}")
         page.click("#pce-x"); page.click("#pcs-x"); page.wait_for_timeout(200)
+        gap = page.evaluate("(() => { const p = document.querySelector('#pick-mc').getBoundingClientRect(), l = document.querySelector('#pick-filt').getBoundingClientRect(); return Math.round(l.top - p.bottom); })()")
+        record(gap >= 8, "v8.1: My endgames: space under My courses", str(gap))
         # A shared course from someone else, by its link
         page.goto(base.split("?")[0] + "?c=C7000001"); page.wait_for_selector("#pcp-do", timeout=8000)
         top = page.inner_text("#pcp-body")
