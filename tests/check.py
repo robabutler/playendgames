@@ -1975,15 +1975,26 @@ def v66_checks(browser, url):
         box = page.evaluate("""() => { const q = s => document.querySelector(s).getBoundingClientRect(), h = q('#pick-x'), b = q('#pick-fb'), p = q('#pick-filt'), t = q('#pick-t .ht');
             return [Math.round(h.left - b.right), Math.round(b.top - h.top), p.left >= 0 && p.right <= innerWidth, p.top >= b.bottom, t.right <= b.left]; }""")
         page.select_option("#pf-level", "beginner"); page.wait_for_timeout(150); lv = ids(); num = [page.inner_text("#pf-num")]
-        page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(100); num.append(page.inner_text("#pf-num")); num.append(page.get_attribute("#pick-fb", "aria-label"))
+        line = lambda: page.inner_text("#pf-n") if page.is_visible("#pf-none") and page.is_visible("#pf-clear2") else None   # v8.4
+        said = [line()]
+        page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(100); said.append(line()); num.append(page.inner_text("#pf-num")); num.append(page.get_attribute("#pick-fb", "aria-label"))
         page.screenshot(path=str(OUT / "v8.3-filters.png"))
         page.select_option("#pf-level", ""); page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(150); ct = ids()
-        page.select_option("#pf-cat", "queen"); page.wait_for_timeout(150); none = (ids(), page.is_visible("#pf-none"))
+        page.select_option("#pf-cat", "queen"); page.wait_for_timeout(150); none = (ids(), page.is_visible("#pf-none")); said.append(line())
         kept = page.evaluate("localStorage.getItem('pe-pick-f')")
         page.locator('#pick-grid .pk').first.click(); page.wait_for_timeout(150)
         out = page.is_hidden("#pick-filt") and page.is_visible("#pick") and page.is_hidden("#edit") and page.inner_text("#pf-num") == "1"
         page.click("#pick-fb"); page.keyboard.press("Escape"); esc = page.is_hidden("#pick-filt") and page.is_visible("#pick")
         page.click("#pick-fb"); page.click("#pf-clear"); page.wait_for_timeout(150)
+        said.append(line())
+        page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: '', cat: 'pawn'}))"); favs[0]["positions"]["endgame_category"] = "pawn"
+        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(900); said.append(line())
+        under = page.evaluate("document.querySelector('#pf-none').getBoundingClientRect().top >= Math.max(...[...document.querySelectorAll('#pick-grid .pk')].map(e => e.getBoundingClientRect().bottom))")
+        page.screenshot(path=str(OUT / "v8.4-matches.png"), full_page=True)
+        favs[0]["positions"]["endgame_category"] = "rook"; page.click("#pf-clear2"); page.wait_for_timeout(150)
+        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(900)
+        record(said == ["1 favourite matches this filter.", "No favourites match these filters.", "No favourites match this filter.", None, "2 favourites match this filter."] and under,
+               "v8.4: My endgames: while a filter is on, how many favourites match and Clear filters, under the tiles", f"{said} under {under}")
         cleared = sorted(ids()) == ["U1234567", "U2345678"] and page.is_hidden("#pf-num") and page.is_hidden("#pick-filt")
         record(shut and box == [8, 0, True, True, True] and num == ["1", "2", "Filters, 2 applied"] and out and esc and cleared,
                "v8.3: My endgames: the filters open from an icon left of Home showing how many are applied; a tap outside or Escape closes them; Clear filters", f"{shut} {box} {num} {out} {esc} {cleared}")
@@ -2352,6 +2363,13 @@ def v616_checks(browser, base):
             back_open = not page.is_visible("#reports") and page.is_visible("#course") and page.locator("#course .crs-r.open .crs-games").count() == 1
         record(glines == 3 and "Won · Checkmate" in gtext and "+80" in gtext and rev and back_open,
                name + ": My course's open row lists your games there; one opens the review, back returns with the row open (v7.1)", f"lines {glines}, review {rev}, back {back_open}, {gtext[:80]!r}")
+        sizes = []
+        for w in (390, 375):   # v8.4: the small board size, and Play beside it at the usual button height
+            page.set_viewport_size({"width": w, "height": 844}); page.wait_for_timeout(100)
+            sizes.append(page.evaluate("""() => { const q = s => document.querySelector('#course .crs-r.open ' + s).getBoundingClientRect(), b = q('.crs-bd'), p = q('.crs-play'), d = q('.crs-det');
+                return [Math.round(b.width), Math.round(b.height), Math.round(p.height), Math.round(p.left - b.right), Math.round(d.right - p.right), Math.abs((p.top + p.bottom) - (b.top + b.bottom)) < 2]; }"""))
+        page.set_viewport_size({"width": 390, "height": 844})
+        record(sizes == [[156, 156, 44, 12, 12, True]] * 2, "v8.4: My course: the open board is 156px, with Play filling the space beside it, 44px tall", str(sizes))
         minus = page.get_attribute("#course .crs-r.open .crs-more", "aria-expanded") == "true" and "hide" in page.get_attribute("#course .crs-r.open .crs-more", "aria-label")
         page.screenshot(path=str(OUT / "v6.18-course-row.png"))
         page.click("#crs-chg"); page.wait_for_selector("#courses.show .crs-card", timeout=5000)
@@ -2733,6 +2751,89 @@ def v72_checks(browser, url):
     ctx.close()
 
 
+# v8.4: pieces slide from square to square in the game review, Watch a solution and the Watch pill;
+# "Mate in 5" sits in the middle of its pill. The game has an en passant capture, both castlings, a
+# promotion with a capture and an ordinary capture.
+SLIDE_PGN = '[Result "1-0"]\n[FEN "r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1"]\n[Difficulty "Master"]\n[PlusRating "80"]\n\n1. exd6 {[%eval 8.9]} O-O {[%eval #5]} 2. bxa8=Q Rxa8 3. O-O-O Kf8 1-0'
+def v84_checks(browser, base_url):
+    import datetime, json
+    name = "v8.4"
+    base = base_url.rsplit("/", 1)[0] + "/"
+    day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    fen = "r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1"
+    rows = json.dumps([{"day": day, "position_id": "D5412935", "strength": "2200",
+                        "games": [{"try": 1, "played_at": day + "T00:01:00Z", "result": "1-0", "termination": "Checkmate", "pgn": SLIDE_PGN}],
+                        "positions": {"title": "Slides", "difficulty": "master", "fen": fen}}])
+    def sb(r):
+        u = r.request.url
+        if "/rest/v1/positions" in u: r.abort()
+        elif "/rest/v1/results" in u and "games" in u: r.fulfill(status=200, content_type="application/json", body=rows)
+        else: r.fulfill(status=200, content_type="application/json", body="[]")
+    for reduced in (False, True):
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce" if reduced else "no-preference")
+        page = ctx.new_page(); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.route("**/*.supabase.co/**", sb)
+        page.add_init_script("""try { localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');
+            localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + 3600, email: 't@example.com', id: 'u1'})); } catch (e) {}
+            // every piece that starts sliding: the board, the square it ends on, and the pieces on the board then
+            const _an = Element.prototype.animate; window.__sl = [];
+            Element.prototype.animate = function(k, o) { const b = this.tagName === 'IMG' && this.closest('#g-board, #board');
+              if (b) window.__sl.push([b.id, [...b.children].indexOf(this.parentElement)]); return _an.call(this, k, o); };""")
+        try:
+            page.goto(base + "#my-games"); page.wait_for_selector("#rp-list .row", timeout=8000)
+            page.click("#rp-list .row"); page.wait_for_timeout(1200)
+            # Steps the review on and back; after each, one piece at most on a square and the board as the game has it
+            res = page.evaluate("""async ({fen, reduced}) => {
+              const q = s => document.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms)), P = (await import('./js/pieces.js')).PIMG, bad = [];
+              const c = new Chess(fen), sans = ['exd6', 'O-O', 'bxa8=Q', 'Rxa8', 'O-O-O', 'Kf8'], fens = [c.fen()]; sans.forEach(s => { c.move(s); fens.push(c.fen()); });
+              const want = f => { const d = new Chess(f), o = []; for (let r = 8; r; r--) for (const x of 'abcdefgh') { const p = d.get(x + r); o.push(p ? p.color + p.type : ''); } return o.join(); };
+              const has = () => [...q('#g-board').children].map(i => [...i.querySelectorAll('img')].map(m => Object.keys(P).find(k => P[k] === m.getAttribute('src'))).join('+')).join();
+              const n = () => window.__sl.splice(0).length, slides = [], extra = [];
+              const y = q('.steps').getBoundingClientRect().top; let still = true;
+              n();
+              for (let i = 1; i <= 6; i++) { q('#s-fwd').click(); slides.push(n()); extra.push(q('#g-board').querySelectorAll('.slide-cap').length); still = still && q('.steps').getBoundingClientRect().top === y; await wait(320); if (has() !== want(fens[i])) bad.push('on ' + i + ' ' + has()); }
+              const back = [];
+              for (let i = 5; i >= 0; i--) { q('#s-back').click(); back.push(n()); await wait(320); if (has() !== want(fens[i])) bad.push('back ' + i); }
+              for (let i = 0; i < 5; i++) q('#s-fwd').click();   // quick taps
+              if (q('#g-board').querySelectorAll('.slide-cap').length || q('#g-moves [aria-current=true]').dataset.ply !== '5') bad.push('quick');
+              await wait(320); if (has() !== want(fens[5])) bad.push('quick end');
+              n(); q('#s-start').click(); q('#s-end').click(); q('#g-moves [data-ply="2"]').click(); const jumps = n();
+              q('#g-moves [data-ply="3"]').click(); const next = n(); await wait(320);
+              // the words in the middle of their pill
+              const mid = []; for (const p of [1, 2]) { q('#g-moves [data-ply="' + p + '"]').click(); const e = q('#g-ev'), r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); mid.push([e.textContent, Math.abs((a.top - b.top) - (b.bottom - a.bottom)) <= 2 /* the line's box; the letters are within 1px */, Math.abs((a.left - b.left) - (b.right - a.right)) <= 1]); }
+              return {bad, slides, back, extra, jumps, next, mid, still}; }""", {"fen": fen, "reduced": reduced})
+            if reduced:
+                record(not res["bad"] and sum(res["slides"]) == 0 and sum(res["back"]) == 0 and sum(res["extra"]) == 0, name + ": no slides with Reduce Motion", str(res))
+            else:
+                record(not res["bad"] and res["slides"] == [1, 2, 1, 1, 2, 1] and res["back"] == [1, 2, 1, 1, 2, 1] and res["extra"] == [1, 0, 1, 1, 0, 0]
+                       and res["jumps"] == 0 and res["next"] == 1 and res["still"],
+                       name + ": the game review slides each move on and back (captures, castling, promotion), quick taps included; start, end and far moves jump", str(res))
+                record([m[0] for m in res["mid"]] == ["+8.9", "Mate in 5"] and all(m[1] and m[2] for m in res["mid"]), name + ": Mate in … in the middle of its pill", str(res["mid"]))
+                page.screenshot(path=str(OUT / "v8.4-review.png"))
+                # Watch a solution: each move slides, the last (mate) included; the Watch pill too, then your position again
+                page.goto(base); page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1000)
+                page.click("#st-play"); page.wait_for_timeout(1200)
+                page.evaluate("f => import('./js/state.js').then(m => m.loadFen(f))", MATE_IN_ONE); page.wait_for_timeout(300); page.evaluate("window.__sl = []")
+                page.evaluate("import('./js/results.js').then(m => m.watchSolution())")
+                page.wait_for_function("window.__sl.length > 0", timeout=20000)
+                live = page.evaluate("document.querySelector('#board').getAnimations({subtree: true}).length"); page.wait_for_timeout(400)
+                sol = (page.evaluate("window.__sl.length"), app(page, "G.chess.in_checkmate()"), live)
+                page.evaluate("f => import('./js/state.js').then(m => m.loadFen(f))", "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"); page.wait_for_timeout(500); page.evaluate("window.__sl = []")
+                page.click("#watchp"); page.wait_for_function("window.__sl.length > 1", timeout=20000)
+                page.click("#board .sq[data-sq='a1']"); page.wait_for_timeout(300)
+                n = page.evaluate("window.__sl.length")
+                back = app(page, "!G.peek && G.chess.fen()") == "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" and page.locator("#board img.pc").count() == 3 and n == page.evaluate("window.__sl.length")
+                page.evaluate("window.__sl = []"); page.click("#board .sq[data-sq='e2']"); page.click("#board .sq[data-sq='e4']"); page.wait_for_timeout(2500)
+                own = page.evaluate("window.__sl.length")
+                record(sol[0] == 1 and sol[1] and sol[2] >= 1 and back and own == 0,
+                       name + ": Watch a solution and the Watch pill slide; your own moves and Black's replies don't", f"solution {sol}, back {back}, own {own}")
+        except Exception as e:
+            record(False, name + ": the slides stopped with an error", str(e).splitlines()[0][:300])
+        record(not page.errors, name + ": no errors in the page", "; ".join(page.errors[:3]))
+        ctx.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -2776,6 +2877,7 @@ def main():
         v72_checks(browser, new_url)
         v73_checks(browser, new_url)
         v80_checks(browser, new_url)
+        v84_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

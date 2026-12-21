@@ -494,7 +494,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end #ende b{font-weight:800}
 #end #ende .stk-link{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent);cursor:pointer}   /* opens the streak screen (v4.11) */
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
-#end .st-btn{height:44px}
+#end .st-btn{height:var(--btnh)}
 #end #endagain{margin-top:0}
 #endshare,#endagain,#st-alt,#st-play{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
 .st-btn .bi,.st-btn .shi{width:22px;height:22px;flex:none}
@@ -527,7 +527,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .ab-lic summary::marker{color:var(--accent)}
 .ab-lic pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;font:400 .72rem/1.45 Inter,system-ui,sans-serif;color:var(--muted)}
 #about .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
-#about .st-btn{height:44px}
+#about .st-btn{height:var(--btnh)}
 
 /* --- How to play screen: same layout as About. Opened from the "?" button on the
    start screen and the link on About; opens by itself on the first visit ("pe-howto") --- */
@@ -539,7 +539,7 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #howto h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
 #howto .ab-cred{margin-top:8px}
 #howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
-#howto .st-btn{height:44px}
+#howto .st-btn{height:var(--btnh)}
 /* "?" button: top-left of the start screen, opposite the account button */
 #start .rep{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
 #about .ab-howto{width:100%;text-align:left}   /* How to play inside About (v5.4) */
@@ -611,7 +611,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 /* Settings: one setting per line */
 #settings .opts{grid-template-columns:1fr;gap:12px}
 #settings > .card > .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
-#settings .st-btn{height:44px}
+#settings .st-btn{height:var(--btnh)}
 
 /* --- Position picker: a small board for each example position (from "Choose a position") --- */
 #pick{position:fixed;inset:0;z-index:65;display:none;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 20px) max(18px,calc(50% - var(--sq) * 4)) max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
@@ -952,13 +952,13 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-more{width:40px;height:40px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
 .crs-pl{width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center}
 .crs-det{display:flex;align-items:center;gap:12px;padding:2px 12px 14px 12px}   /* v6.18: the board and Play */
-.crs-bd{flex:none;display:grid;grid-template-columns:repeat(8,1fr);width:calc(var(--sq) * 6);aspect-ratio:1;border-radius:6px;overflow:hidden}
+.crs-bd{flex:none;display:grid;grid-template-columns:repeat(8,1fr);width:var(--thumb);aspect-ratio:1;border-radius:6px;overflow:hidden}
 .crs-bd i{position:relative;display:block}
 .crs-bd i.l{background:var(--light)} .crs-bd i.d{background:var(--dark)}
 .crs-bd img{position:absolute;inset:0;width:100%;height:100%}
 :root[data-board="news"] .crs-bd i.d{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 4px)}
 :root[data-board="news"] .crs-bd{box-shadow:inset 0 0 0 1px var(--hatch)}
-.crs-play{flex:1;min-width:0;height:64px;padding:0;border:0;border-radius:10px;background:var(--accent);color:var(--onaccent);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}   /* v6.18: 64px, beside the board */
+.crs-play{flex:1;min-width:0;height:var(--btnh);padding:0 12px;border:0;border-radius:10px;background:var(--accent);color:var(--onaccent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}   /* v8.4: beside the 156px board, filling the space, the usual button height */
 .crs-all{width:100%;height:52px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer}
 .crs-intro{margin:-6px 0 0;color:var(--muted);font-size:.92rem;line-height:1.45}
 #crss-list{display:flex;flex-direction:column;gap:12px}
@@ -1145,7 +1145,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* Anything hidden stays hidden, whatever its class says (Add positions list, v8.2) */
 [hidden]{display:none !important}
 /* Small boards: one size everywhere, 156px (shrinks only where there isn't room) */
-:root{--thumb:156px}
+:root{--thumb:156px;--btnh:44px}   /* v8.4: --btnh, the usual button height */
 .pk .mb{width:min(var(--thumb),100%);align-self:flex-start}
 #pick-grid,#pick-arch-grid{grid-template-columns:repeat(auto-fill,minmax(min(140px,calc(50% - 7px)),min(calc(var(--thumb) + 18px),calc(50% - 7px))))}   /* always two across on a phone; on a laptop as many 174px tiles as fit */
 /* My courses: the number above each board */
@@ -1159,3 +1159,5 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-mb .mb{width:var(--thumb);height:var(--thumb);border-radius:6px}
 .pc-cand{align-items:center}
 .pc-cand .pc-tt b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+/* v8.4: a captured piece while the piece taking it slides in (js/slide.js) */
+.sq .slide-cap{position:absolute;inset:0}

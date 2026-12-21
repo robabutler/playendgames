@@ -28,6 +28,7 @@
      fixed once used or played).
    ===================================================================== */
 import { PIMG } from "./pieces.js";
+import { slide, SLIDE_MS } from "./slide.js";   // v8.4
 import { tipHtml, tipCheck } from "./tipfmt.js";
 import { kindSvg } from "./kinds.js";
 
@@ -1029,7 +1030,8 @@ async function tStep(v){
   const r = fullRatings.get(cur && cur.id), total = r && !r.error && key(r.fen) === key(T.start) && r.white_moves ? " of " + r.white_moves : "";
   T.msg = "Solution: move " + whiteMoves(c) + total;
   tPaint();
-  T.t = setTimeout(() => tStep(v), 0);
+  slide($("#bd"), m);   // v8.4; the last move finishes its slide before the result redraws the board
+  T.t = setTimeout(() => tStep(v), tOver(c) ? SLIDE_MS + 50 : 0);
 }
 async function tTap(sq){
   if (T.mode === "sol") { tStop(); return; }
