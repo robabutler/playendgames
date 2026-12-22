@@ -15,7 +15,6 @@
    - Tips in player courses only show when Tip is tapped (as everywhere from v7.2). */
 
 import { $ } from "./dom.js";
-import { G } from "./state.js";
 import { rest, signedIn, proOrAdmin, isAdmin } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { favourites } from "./favourites.js";
@@ -438,14 +437,6 @@ async function answerShare(yes){
 // My course's line for a shared course you're doing (js/courses.js)
 export async function setSharing(code, on){ await rpc("set_course_sharing", {p_course: code, p_share: on}); }
 
-// The result screen's Add to course (js/courses.js endCourseCard): a daily, training or your own position
-function endPos(){
-  const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null; if (!id) return null;
-  const f = favourites().find(x => x.id === id);
-  return {id, fen: G.fen0, title: f ? f.title : (G.title || ""), level: f ? f.level : null, mine: f ? !!f.mine : false};
-}
-export function paintEndAdd(){ const b = $("#end-addc"); if (b) b.hidden = !(signedIn() && courseable(endPos())); }
-
 // Escape: the topmost of these; true if it closed one
 export function escPc(){
   if (isOpen("#pcask")) { hide("#pcask"); return true; }
@@ -458,7 +449,6 @@ export function escPc(){
   return false;
 }
 export function initPc(){
-  $("#end-addc").addEventListener("click", () => { const o = endPos(); if (o) openAddToCourse(o); });
   $("#pcadd-x").addEventListener("click", closeAdd);
   $("#pcadd-done").addEventListener("click", closeAdd);
   $("#pcadd").addEventListener("click", e => { if (e.target.id === "pcadd") closeAdd(); });

@@ -1071,7 +1071,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pk-mc{align-self:flex-start;margin:-4px 0 4px}
 #pick .card>.pk-mc{display:inline-flex;align-items:center}
 .pk .pk-tl{display:inline-flex;gap:2px}
-.end-addc{align-self:center;margin-top:8px}
 .pc-sheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,9,13,.55)}
 .pc-sheet[hidden]{display:none}
 .pc-sh{box-sizing:border-box;width:min(560px,100%);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:10px 16px max(24px,env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1.5px solid var(--line);border-radius:18px 18px 0 0;color:var(--ink);text-align:left}
@@ -1184,10 +1183,16 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #ed-ask .pc-two,#pce-ask .pc-two{display:flex;gap:10px}
 #ed-ask .pc-two .st-btn,#pce-ask .pc-two .st-btn{flex:1 1 0;margin:0;height:var(--btnh)}
 #pce-ask{z-index:5}
-/* Endgames played: the filters icon left of Home, its pop-up under it */
+/* The reports: the filters icon left of Home, its pop-up under it */
 #reports .rp-top{position:relative}
 #reports .rp-fb{position:relative;flex:none;margin-left:auto}
 #reports .rp-fb + .pk-filt + .gear{margin-left:0}
 #reports .rp-filt{position:absolute;top:52px;right:0}
-#reports #ended-r .crs-play{text-decoration:none}
-#reports #ended-r .crs-games .row{width:100%}
+.crs-play{box-sizing:border-box;text-decoration:none}
+/* ---------- v8.7 ---------- */
+/* A tip always opens at its start: nothing drawn later may shift it */
+#tip-t{overflow-anchor:none}
+/* A file fetched on first use didn't load (js/version.js) */
+#pe-upd{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);z-index:95;box-sizing:border-box;width:min(420px,calc(100% - 32px));display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28);font:500 .95rem/1.35 Inter,system-ui,sans-serif;text-align:left}
+#pe-upd span{flex:1;min-width:0}
+#pe-upd button{flex:none;height:var(--btnh);padding:0 16px;border:0;border-radius:10px;background:var(--accent);color:var(--onaccent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer}

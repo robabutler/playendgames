@@ -30,7 +30,8 @@ import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an op
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
 import { PIMG } from "./pieces.js";
-import { setSharing, paintEndAdd, STATUS } from "./pcourses.js";   // v8.0: player courses
+import { setSharing, STATUS } from "./pcourses.js";   // v8.0: player courses
+import { loadFailed } from "./version.js";   // v8.7
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 // In the bar's order, darkest first; i is the stage index of js/favourites.js stageOf (0 New … 4 Mastered)
@@ -122,7 +123,7 @@ function gamesHtml(id){
 }
 function loadGames(id){
   if (!signedIn() || PE_TEST_C()) return;
-  import("./reports.js").then(m => m.gamesAt(id).then(list => {
+  import("./reports.js").catch(e => { loadFailed(); throw e; }).then(m => m.gamesAt(id).then(list => {   // v8.7: says so if it can't load
     rowGames.set(id, {list, line: m.gameLineHtml});
     if (openRow === id && $("#course").classList.contains("show")) { const c = currentCourse(); drawCourse(c, rows.get(c.id)); }
   })).catch(() => {});
@@ -250,7 +251,6 @@ export function onCourseChange(f){ onChange = f; }
 let gen = 0;
 export async function endCourseCard(){
   const box = $("#end-course"); if (!box) return;
-  paintEndAdd();   // v8.0: Add to course on the result screen
   const me = ++gen;
   box.hidden = true; box.innerHTML = "";
   const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null;

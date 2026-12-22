@@ -17,6 +17,7 @@
 import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { flip } from "./state.js";
+import { newerLive, reloadIfSafe, loadFailed } from "./version.js";   // v8.7
 
 export const isRp = h => /^#(my-games$|g=|lv=)/.test(h || "");
 const el = () => $("#reports");
@@ -30,8 +31,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // start screen underneath, so closing My games lands there); key: open at the latest game at the
 // same position as this game ("Play again" then the game's corner button)
 async function open({turn = true, before, key} = {}){
-  let m;
-  try { m = await load(); } catch (e) { mod = null; return; }   // couldn't load (offline): stay put, try again next time
+  // v8.7: the first time, ask for the live version as the code loads: if this page is older it reloads
+  // (from the start screen; the address already says #my-games, so it opens there)
+  const ask = !mod && turn ? newerLive() : null;
+  let m = null;
+  try { m = await load(); } catch (e) { mod = null; }
+  if (ask && await ask && reloadIfSafe()) return;
+  if (!m) { loadFailed(); return; }   // couldn't load: stay put and say so
   const ready = m.refresh();
   if (turn) await Promise.race([ready, wait(700)]);   // turn once the games are in, if they're quick
   const swap = () => {

@@ -106,7 +106,10 @@ export function initTraining(){
     card.querySelector(".tc-ic").innerHTML = BULB;
     // v5.10: the tip opens in a card near the bottom of the screen; tapping anywhere closes it
     const close = () => { if (card.hidden) return; card.hidden = true; returnFocus(b); };
-    b.addEventListener("click", () => { if (b.disabled) return; markTipOpened(); $("#tip-t").scrollTop = 0; card.hidden = false; moreBelow(); card.focus({preventScroll: true}); });   // v6.2: 5 off the +score today
+    b.addEventListener("click", () => { if (b.disabled) return; markTipOpened(); card.hidden = false; toTop(); card.focus({preventScroll: true}); requestAnimationFrame(toTop); });   // v6.2: 5 off the +score today
+    // v8.7: always at the start of the tip. Once the card shows: a hidden element can't be scrolled, and the
+    // browser puts back where it was; again on the next frame, once the boards are laid out
+    const toTop = () => { $("#tip-t").scrollTop = 0; moreBelow(); };
     // v6.4: "More below" and the fade while there is more of the tip under the card's edge
     const moreBelow = () => { const t = $("#tip-t"), more = t.scrollHeight - t.clientHeight - t.scrollTop > 4; t.classList.toggle("more", more); $("#tip-more").hidden = !more; };
     $("#tip-t").addEventListener("scroll", moreBelow, {passive: true});

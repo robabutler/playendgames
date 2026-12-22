@@ -32,6 +32,7 @@ import { initCourses } from "./courses.js";   // v6.16: courses for players (My 
 import { initPc } from "./pcourses.js";   // v8.0: player courses (My courses, the editor, ?c= links)
 import "./keymoments.js";   // key moments on the result screen (from v4.16)
 import { initReportsNav } from "./rpnav.js";   // My games on this page (from v6.9; js/reports.js loads when it first opens)
+import { initVersion } from "./version.js";   // v8.7: reloads an old page once a newer version is live
 
 /* A few parts of the app, reachable from the browser's developer console and used by the
    automatic checks (tests/check.py): PE.G is the game in progress, PE.TODAY today's position,
@@ -50,3 +51,4 @@ initPar();     // par for the move score (js/par.js, from v4.21)
 initRecords(); // your records at the position (js/records.js, from v5.1)
 initShared();  // opens a position from a shared link, if the address has one
 initReportsNav();   // My games: the start screen button, Back and Home (js/rpnav.js, from v6.9)
+initVersion();   // js/version.js, from v8.7
