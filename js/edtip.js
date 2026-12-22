@@ -9,20 +9,24 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
-import { tipHtml, tipCheck } from "./tipfmt.js";
+import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, endOfBoard } from "./tipfmt.js";
 
-export const TIP_MAX = 1000;   // positions.tip's limit, as on admin.html
+export const TIP_MAX = 1500;   // positions.tip's limit, as on admin.html
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 let fen = () => "", changed = () => {};
 
 // Redraw the count, the check, the line numbers and the preview
-export function tipDraw(){
+let opened = 0, last = "";   // v8.8: Show mores tapped in the preview: kept while typing, back to the start for another tip
+export function tipDraw(typed){
   const t = $("#ed-tip"); if (!t) return;
+  if (!t.value.trim() || (typed !== true && t.value !== last)) opened = 0;
+  last = t.value;
   const v = t.value, c = tipCheck(v, fen());
   $("#ed-tip-n").textContent = v.length + " of " + TIP_MAX + " characters";
   $("#ed-tip-c").textContent = v.trim() ? c.text : "";
   $("#ed-tip-c").classList.toggle("bad", !c.ok);
-  $("#ed-tip-p").innerHTML = v.trim() ? tipHtml(v, fen()) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+  $("#ed-tip-p").innerHTML = !tipEmpty(v) ? tipHtml(v, fen(), opened) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+  tipHeading(document.querySelector("#edit .tprev .tc-head"), tipStudy(v));   // v8.8
   lines(c.lines || []);
   showPicks();
   more();
@@ -70,7 +74,7 @@ function insert(kind){
   t.setRangeText(text, a, z, "end");
   if (pick) t.setSelectionRange(pick[0], pick[1]);
   t.focus();
-  tipDraw();
+  tipDraw(true);
 }
 /* Tap squares on the preview's boards (v6.6, as on admin.html v6.3) */
 let picks = [];   // squares tapped, in order: {board: which board in the preview (0 = the first), sq}
@@ -101,16 +105,13 @@ function addPicked(kind){
   const t = $("#ed-tip"), sqs = picks.map(p => p.sq), hint = $("#ed-tip-pick");
   if (kind !== "square" && sqs.length < 2) { hint.textContent = "Tap a second square for the arrow."; return; }
   const code = kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
-  const ls = t.value.split("\n"), boardsAt = ls.map((l, i) => /^\s*\[board\s*:/i.test(l) ? i : -1).filter(i => i >= 0);
-  const next = boardsAt[picks[0].board + 1];
-  let at = next === undefined ? ls.length : next;
-  while (at > 0 && !ls[at - 1].trim() && next !== undefined) at--;   // before the blank lines ahead of the next board
+  const ls = t.value.split("\n"), at = endOfBoard(ls, picks[0].board);
   ls.splice(at, 0, code + " ");
   if (ls.join("\n").length > TIP_MAX) return;
   t.value = ls.join("\n").replace(/^\n/, "");
   picks = [];
   hint.textContent = "Added " + code + ". Type its line for the key after it.";
-  tipDraw();
+  tipDraw(true);
   const pos = t.value.split("\n").slice(0, at + 1).join("\n").length;
   t.focus({preventScroll: true}); t.setSelectionRange(pos, pos);
   setTimeout(() => { hint.textContent = "Tap two squares on the board above (one for an area), then Arrow, Dotted or Area."; }, 4000);
@@ -119,13 +120,14 @@ function addPicked(kind){
 export function initTipBox(getFen, onChange){
   fen = getFen;
   if (onChange) changed = onChange;
-  $("#ed-tip").addEventListener("input", tipDraw);
+  $("#ed-tip").addEventListener("input", () => tipDraw(true));
   document.querySelector("#edit .tbar").addEventListener("click", e => {
     const b = e.target.closest("button[data-ins]"); if (!b) return;
     const k = b.dataset.ins;
     if (picks.length && k !== "bold" && k !== "board") addPicked(k); else insert(k);
   });
   $("#ed-tip-p").addEventListener("click", e => {
+    const m = e.target.closest(".tf-more"); if (m) { opened = tipMore(m); more(); return; }   // v8.8
     const r = e.target.closest("rect[data-sq]");
     if (r) pickSquare(r.ownerSVGElement, r.dataset.sq);
   });

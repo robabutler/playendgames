@@ -161,7 +161,7 @@ const won = () => !!(G.chess && G.chess.in_checkmate() && G.chess.turn() === "b"
 // from the pieces by the database. Resolves with the saved title.
 export async function renameFavourite(id, title, tip){
   const body = {title: title.trim() || null};
-  if (tip !== undefined) body.tip = String(tip).trim().slice(0, 1000) || null;   // v5.5: a tip for your own position (up to 1000 from v6.5, as on admin.html)
+  if (tip !== undefined) body.tip = String(tip).trim().slice(0, 1500) || null;   // v5.5: a tip for your own position (up to 1500 from v8.8, as on admin.html)
   const rows = await rest("positions?id=eq." + encodeURIComponent(id) + "&select=id,title",
                           {method: "PATCH", body, prefer: "return=representation"});
   const p = Array.isArray(rows) ? rows[0] : rows;

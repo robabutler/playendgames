@@ -31,11 +31,11 @@
 #reports .chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 4px 8px;text-align:center}
 #reports .chip .n{font:800 1.35rem/1 Inter,system-ui,sans-serif;margin-top:6px}
 #reports .chip .l{font-size:.75rem;color:var(--muted);margin-top:3px}
-/* v8.7: a row's result icon: the size of My course's progress ring, on all three reports. (The games in an
+/* v8.7: a row's result icon: the size of My course's progress ring (28px from v8.8), on all three reports. (The games in an
    opened endgame are My course's cards, style.css .crs-games: nothing here may reach them) */
-#reports :is(.list,.chip,.crs-row,.enm) .ic{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
-#reports :is(.list,.crs-row,.enm) .ic svg{width:15px;height:15px}
-#reports :is(.list,.crs-row,.enm) .ic .half{font:800 12px/1 Inter,system-ui,sans-serif}
+#reports :is(.list,.chip,.crs-row,.enm) .ic{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
+#reports :is(.list,.crs-row,.enm) .ic svg{width:20px;height:20px}
+#reports :is(.list,.crs-row,.enm) .ic .half{font:800 15px/1 Inter,system-ui,sans-serif}
 #reports .chip .ic .half{font:800 21px/1 Inter,system-ui,sans-serif}
 #reports .chip .ic{width:42px;height:42px}
 #reports .chip .ic svg{width:28px;height:28px}

@@ -94,6 +94,9 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – v6.20: the heading (Today's endgame, Daily endgame, course name, Shared/My position) and the title under it (#setby unused).
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
+  v8.8: [show more] (sections .tf-s, buttons .tf-more; tipShow(), tipMore()) and [study] (tipStudy(), tipHeading(): Study and a book, the icons BULB and BOOK are here);
+  tipEmpty() = only those codes, no tip; endOfBoard() places a tapped code. updateTip() draws the card only when the tip changes. Tips to 1500 characters: TIP_MAX (edtip.js,
+  adminpage.js), #ed-tip in index.html, favourites.js renameFavourite(), positions_tip_check.
 - js/reports.js + js/rpnav.js – My games (v8.6: a third report, Endgames played #ended-r: drawEnded(), its filters #rp-filt "pe-ended-f", 10 at a time; v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game (v8.5: plainPgn(), the moves only), #g-pgnbox if the clipboard is refused).
   v8.7: the reports are Endgames, My games, My level; one set of filters (rpFilters(), still "pe-ended-f", line #rp-fl, none #rp-none); an endgame's icon is its last result
   lastIcon(); drawer() is the opened endgame on Endgames and My level, with My course's styles (.crs-drawer in style.css: keep reports.css list rules under .list so they can't reach it).

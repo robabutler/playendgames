@@ -24,6 +24,7 @@ import { G } from "./state.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { rest, session, signedIn } from "./account.js";
 import { dayKey } from "./storage.js";
+import { tipShow, tipMore } from "./tipfmt.js";   // v8.8
 import { LADDER, key, known, updateTip, markTipOpened } from "./train-core.js";
 
 export { LADDER, isTrainingId, isTraining, strength, playingFromTile, fromTile, updateTip } from "./train-core.js";
@@ -71,7 +72,6 @@ export function refreshRecommended(then){
   return asking;
 }
 /* ---------- tips ---------- */
-const BULB = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>';
 export async function fetchTip(){
   G.tip = PE_TEST ? (G.testTip || null) : null; updateTip();   // v6.4: admin's Play shows the tip as typed there (js/testmode.js)
   if (PE_TEST || !G.fen0 || typeof fetch === "undefined") return;
@@ -102,11 +102,10 @@ export function initTraining(){
   };
   const b = $("#tip-b"), card = $("#tipcard");
   if (b && card) {
-    b.innerHTML = BULB + "<span>Tip</span>";   // v6.20: one of the row of three under the board
-    card.querySelector(".tc-ic").innerHTML = BULB;
+    updateTip();   // v8.8: the button's and card's word and icon (Tip or Study) are drawn there
     // v5.10: the tip opens in a card near the bottom of the screen; tapping anywhere closes it
     const close = () => { if (card.hidden) return; card.hidden = true; returnFocus(b); };
-    b.addEventListener("click", () => { if (b.disabled) return; markTipOpened(); card.hidden = false; toTop(); card.focus({preventScroll: true}); requestAnimationFrame(toTop); });   // v6.2: 5 off the +score today
+    b.addEventListener("click", () => { if (b.disabled) return; markTipOpened(); tipShow($("#tip-t"), 0); card.hidden = false; toTop(); card.focus({preventScroll: true}); requestAnimationFrame(toTop); });   // v6.2: 5 off the +score today
     // v8.7: always at the start of the tip. Once the card shows: a hidden element can't be scrolled, and the
     // browser puts back where it was; again on the next frame, once the boards are laid out
     const toTop = () => { $("#tip-t").scrollTop = 0; moreBelow(); };
@@ -115,7 +114,8 @@ export function initTraining(){
     $("#tip-t").addEventListener("scroll", moreBelow, {passive: true});
     addEventListener("resize", () => { if (!card.hidden) moreBelow(); });
     card.tabIndex = -1;
-    card.addEventListener("click", close);
+    // v8.8: Show more opens the next section and the card stays; anywhere else closes it, as before
+    card.addEventListener("click", e => { const m = e.target.closest(".tf-more"); if (m) { tipMore(m); moreBelow(); return; } close(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { e.stopPropagation(); close(); } }, true);
   }
   const onLoad = G.onLoad;

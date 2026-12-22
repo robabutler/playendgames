@@ -1872,7 +1872,7 @@ def v65_checks(browser, url):
         page.fill("#ed-tip", "Use your **king**.\n[board: current]\n[arrow: b1-b7 green] Cut off the king")
         page.dispatch_event("#ed-tip", "input"); page.wait_for_timeout(200)
         prev = page.evaluate("[!!document.querySelector('#ed-tip-p b'), !!document.querySelector('#ed-tip-p .tf-b svg'), document.querySelectorAll('#ed-tip-g div').length, document.querySelector('#ed-tip-n').textContent]")
-        record(outline and prev[0] and prev[1] and prev[2] == 3 and prev[3].endswith("of 1000 characters"),
+        record(outline and prev[0] and prev[1] and prev[2] == 3 and prev[3].endswith("of 1500 characters"),
                name + ": a playable position has an outline heart; the tip box numbers its lines and the preview draws bold and the board", f"outline {outline}, preview {prev}")
         page.click("#ed-fav"); page.wait_for_timeout(300)
         note = page.is_visible("#ed-note")
@@ -3367,6 +3367,158 @@ def v87_checks(browser, base_url):
     record(not real_errors(page), name + ": no errors in the page (filters)", "; ".join(page.errors[:3])); page.close()
 
 
+def v88_checks(browser, base_url):
+    """v8.8: 28px row icons; [show more] and [study] in tips (the game, both previews, Edit course); tips to 1,500 characters."""
+    import json, datetime
+    name = "v8.8"; base = base_url.rsplit("/", 1)[0] + "/"
+    ok = lambda route, body: route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    LONG = "Pawn on 6th, king beside it"
+    long_lines = "\n".join("A line of the tip, number %d, long enough to wrap on a phone." % i for i in range(9))
+    TIP3 = ("[study]\nFirst **part**\n[board: current]\n[arrow: a1-a8 green] Cut it off\n\n[show more]\n[show more]\n**Next**\n" + long_lines
+            + "\n[board: 8/8/8/4k3/8/8/8/R3K3]\n[square: e4 blue] Key square\n[show more]\n**The finish**\nMate\n[show more]")
+    tip_now = {"t": TIP3}; saved = []
+    rows = [{"day": now.strftime("%Y-%m-%d"), "position_id": "T300000%d" % i, "strength": "2200",
+             "games": [{"try": 1, "played_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "result": r, "termination": t, "pgn": '[Result "%s"]\n[Termination "%s"]\n[FEN "%s"]\n[PlusRating "70"]\n\n1. Kd2 %s' % (r, t, f, r)}],
+             "positions": {"title": LONG if i == 1 else "Game %d" % i, "difficulty": "beginner", "fen": f, "endgame_category": "rook"}}
+            for i, r, t, f in ((1, "1-0", "Checkmate", "7k/8/8/8/8/8/8/R3K3 w - - 0 1"), (2, "1/2-1/2", "Stalemate", "7k/8/8/8/8/8/8/1R2K3 w - - 0 1"), (3, "0-1", "Resigned", "7k/8/8/8/8/8/8/2R1K3 w - - 0 1"))]
+    row = {"id": "D1000002", "fen": "8/5k2/8/3K4/8/8/4P3/8 w - - 0 1", "title": "Pawn ending", "difficulty": "master", "daily_date": (now + datetime.timedelta(days=1)).strftime("%Y-%m-%d"),
+           "start_eval": 2.5, "source": "", "notes": "", "set_by_name": "Rob", "material": "", "endgame_category": "pawn", "based_on": None, "created_by": "u1", "created_at": "2026-12-01T10:00:00Z",
+           "status": "provisional", "num": None, "fen_key": None, "is_daily": True, "theme": None, "tip": "Use the opposition.", "training_course": None}
+    course = {"id": "C1000001", "name": "Drills", "description": "", "by": "Rob", "status": "draft", "official": False, "mine": True, "level": "beginner", "positions": [
+        {"id": "U100000%d" % i, "fen": "8/8/8/4k3/8/8/8/%s3K3 w - - 0 1" % pc, "title": "P%d" % i, "difficulty": "beginner", "tries": 0, "wins": 0, "wins_in_row": 0, "tip": t}
+        for i, pc, t in ((1, "R", "[study]\n[board: current]\n**Cut off** the king\n[show more]\nMore"), (2, "Q", "Plain"), (3, "N", "[study]"), (4, "B", None))]}
+    def sb(route):
+        u = route.request.url
+        if "/rpc/position_tip" in u: return ok(route, tip_now["t"])
+        if "/rpc/admin_save_position" in u or ("/rest/v1/positions" in u and route.request.method == "PATCH"):
+            b = json.loads(route.request.post_data or "{}"); saved.append(b.get("p_tip", b.get("tip"))); return ok(route, dict(row, tip=b.get("p_tip")) if "p_tip" in b else [{"id": "U1", "title": "x"}])
+        if "/rpc/admin_position_stats" in u: return ok(route, None)
+        if "/rest/v1/positions" in u and "or=" in u: return ok(route, [row])
+        if "/rest/v1/profiles" in u: return ok(route, [{"account_type": "admin", "first_name": "Rob"}])
+        if "/rest/v1/results" in u and "games" in u: return ok(route, rows)
+        if "/rpc/player_course" in u: return ok(route, course)
+        if "/rpc/my_player_courses" in u: return ok(route, [{"id": "C1000001", "name": "Drills", "status": "draft", "positions": 4, "ids": [p["id"] for p in course["positions"]], "fens": [p["fen"] for p in course["positions"]], "doing": 0, "sharing": 0, "level": "beginner"}])
+        if "/rpc/my_courses" in u: return ok(route, {"current": "c1", "courses": [{"id": "c1", "name": "Rooks", "status": "live", "kind": "official", "mine": False, "level": "beginner", "positions": 5, "stages": [1, 1, 1, 1, 1]}]})
+        if "/rpc/my_course_positions" in u:
+            return ok(route, [{"id": "T300000%d" % i, "fen": rows[0]["positions"]["fen"].replace("R3K3", "R3K%d" % 3) if i == 1 else "7k/8/8/8/8/8/P7/%dK%d w - - 0 1" % (i, 7 - i), "title": LONG, "tries": t, "wins": w, "wins_in_row": s} for i, t, w, s in ((1, 0, 0, 0), (2, 1, 0, 0), (3, 2, 0, 0), (4, 3, 1, 0), (5, 5, 4, 3))])
+        return ok(route, [])
+    def new_page(theme="light", signed=True, w=393, h=844):
+        page = browser.new_page(viewport={"width": w, "height": h}); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
+        page.route("**/*.supabase.co/**", sb); page.route("**/stockfish-*", lambda r: r.abort()); page.route("**/tablebase.lichess.ovh/**", lambda r: r.abort())
+        page.add_init_script("try { localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-theme', '%s');" % theme
+            + ("localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + 3600, email: 't@example.com', id: 'u1'}));" if signed else "") + "} catch (e) {}")
+        return page
+    def ready(page):
+        page.goto(base); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(700)
+
+    # 1: the icons, centred in rows of the same height as before
+    icons = """([row, ic]) => [...document.querySelectorAll(row)].map(r => { const a = r.getBoundingClientRect(), b = r.querySelector(ic).getBoundingClientRect(), t = r.querySelector('.crs-tt,.nm');
+        return [Math.round(b.width), Math.round(b.height), Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, Math.round(a.height), t.scrollWidth <= t.clientWidth, t.clientWidth, (() => { const g = document.createRange(); g.selectNodeContents(t); return Math.round(g.getBoundingClientRect().width * 10) / 10; })()]; })"""
+    for theme in ("light", "dark"):
+        page = new_page(theme)
+        try:
+            ready(page)
+            page.evaluate("import('./js/courses.js').then(m => m.openCourse())"); page.wait_for_selector("#crs-tab .crs-more", timeout=6000); page.wait_for_timeout(400)
+            mine = page.evaluate(icons, ["#crs-tab .crs-row", ".prog"]); page.screenshot(path=str(OUT / f"v8.8-my-course-{theme}.png"))
+            page.click("#crs-x"); page.wait_for_timeout(200); page.evaluate("document.querySelector('#st-rep').click()"); page.wait_for_timeout(1500)
+            page.select_option("#rp-rep", "ended"); page.wait_for_timeout(200); er = page.evaluate(icons, ["#er-tab .crs-row", ".ic"])
+            page.select_option("#rp-rep", "games"); page.wait_for_timeout(200); mg = page.evaluate(icons, ["#rp-list .row", ".ic"]); chip = page.evaluate("Math.round(document.querySelector('#reports .chip .ic').getBoundingClientRect().width)")
+            page.screenshot(path=str(OUT / f"v8.8-my-games-{theme}.png"))
+            page.select_option("#rp-rep", "level"); page.wait_for_timeout(200); page.click('#lt-body tr[data-lv="beginner"] .crs-more'); page.wait_for_timeout(150)
+            lv = page.evaluate("[...document.querySelectorAll('#lt-body .enm .ic')].map(e => Math.round(e.getBoundingClientRect().width))"); page.screenshot(path=str(OUT / f"v8.8-my-level-{theme}.png"))
+            record(len(mine) == 5 and all(x[:4] == [28, 28, True, 54] or x[:4] == [28, 28, True, 55] for x in mine + er) and all(x[4] for x in mine) and len(er) == 3 and len(mg) == 3 and all(x[:3] == [28, 28, True] and x[3] in (71, 72) for x in mg) and lv == [28] * 3 and chip == 42,
+                   name + f": 28px icons on My course, Endgames, My games and My level ({theme}), centred, rows no taller, a long title in full", f"{mine} {er} {mg} {lv} {chip}")
+        except Exception as e:
+            record(False, name + f": the icons ({theme}) stopped with an error", " ".join(str(e).split())[:300])
+        record(not real_errors(page), name + f": no errors in the page (icons, {theme})", "; ".join(page.errors[:3])); page.close()
+
+    # 3 and 5: the tip card
+    look = """() => { const t = document.querySelector('#tip-t'), vis = e => e.offsetParent !== null; return {secs: [...t.querySelectorAll('.tf-s')].map(vis), btns: [...t.querySelectorAll('.tf-more')].filter(vis).length,
+        top: t.scrollTop, more: !document.querySelector('#tip-more').hidden, over: t.scrollHeight - t.clientHeight - t.scrollTop > 4, code: /\\[/.test(t.textContent),
+        marks: [...t.querySelectorAll('.tf-b')].map(b => b.querySelectorAll('line').length + b.querySelectorAll('rect[rx]').length), h: document.querySelector('#tip-h').textContent, b: document.querySelector('#tip-b').innerText.trim(), a: document.querySelector('#tip-b').getAttribute('aria-label'), i: document.querySelector('#tip-b svg').innerHTML === document.querySelector('#tipcard .tc-ic svg').innerHTML && document.querySelector('#tip-b svg').innerHTML.includes('M22 4h-6')}; }"""
+    for theme in ("light", "dark"):
+        page = new_page(theme, signed=False, w=360, h=700)
+        try:
+            tip_now["t"] = TIP3; ready(page); page.click("#st-play"); page.wait_for_timeout(900)
+            row1 = page.evaluate("(() => { const b = [...document.querySelectorAll('#helprow .hb,.helprow .hb')].map(x => x.getBoundingClientRect()); return b.every(x => Math.abs(x.top - b[0].top) < 1 && x.height < 60) && document.querySelector('#tip-b').scrollWidth <= document.querySelector('#tip-b').clientWidth; })()")
+            page.screenshot(path=str(OUT / f"v8.8-study-row-{theme}.png"))
+            page.click("#tip-b"); page.wait_for_timeout(250); a = page.evaluate(look); page.screenshot(path=str(OUT / f"v8.8-study-1-{theme}.png"))
+            page.evaluate("document.querySelector('#tip-t').scrollTop = 9999"); page.wait_for_timeout(100); t0 = page.evaluate("document.querySelector('#tip-t').scrollTop")
+            page.click("#tip-t .tf-more:visible"); page.wait_for_timeout(150); b = page.evaluate(look); open1 = page.is_visible("#tipcard"); page.screenshot(path=str(OUT / f"v8.8-study-2-{theme}.png"))
+            page.evaluate("PE.G.onLoad && 0; import('./js/train-core.js').then(m => m.updateTip())"); page.wait_for_timeout(100); keep = page.evaluate(look)["secs"]
+            foc = page.evaluate("document.activeElement.classList.contains('tf-s')"); page.keyboard.press("Tab"); page.keyboard.press("Enter"); page.wait_for_timeout(200); c = page.evaluate(look)
+            page.evaluate("document.querySelector('#tip-t').scrollTop = 9999"); page.wait_for_timeout(100); end = page.evaluate(look)
+            page.mouse.click(180, 12); page.wait_for_timeout(200); shut = not page.is_visible("#tipcard")
+            page.click("#tip-b"); page.wait_for_timeout(250); again = page.evaluate(look); page.keyboard.press("Escape")
+            record(a["secs"] == [True, False, False] and a["btns"] == 1 and a["more"] == a["over"] and b["secs"] == [True, True, False] and b["btns"] == 1 and abs(b["top"] - t0) < 2 and b["more"] == b["over"] == True and open1 and keep == b["secs"] and foc
+                   and c["secs"] == [True] * 3 and c["btns"] == 0 and c["more"] == c["over"] and not end["more"] and shut and again["secs"] == a["secs"] and again["btns"] == 1 and again["top"] == 0 and a["marks"] == [1, 1],
+                   name + f": [show more] ({theme}): one section a tap, no empty buttons, the card stays put, More below right, by keyboard too, back to the start when opened again", f"{a} | {b} t0 {t0} | {keep} {foc} | {c} | {end['more']} {shut} | {again}")
+            record(a["h"] == a["b"] == "Study" and a["a"] == "Show study" and a["i"] and not a["code"] and row1, name + f": [study] ({theme}): Study and the book on the button and card, the code never shown, one line at 360px", f"{a} {row1}")
+            # another game with an ordinary tip, and one with only [study]
+            tip_now["t"] = "Plain words\nand more"; page.evaluate("PE.G.onLoad()"); page.wait_for_timeout(400); p1 = page.evaluate("[document.querySelector('#tip-b').innerText.trim(), document.querySelector('#tip-h').textContent, document.querySelector('#tip-t').innerHTML, document.querySelector('#tip-b').getAttribute('aria-label'), document.querySelector('#tip-b svg').innerHTML.includes('M9.5 18h5')]")
+            tip_now["t"] = "[study]\n"; page.evaluate("PE.G.onLoad()"); page.wait_for_timeout(400); p2 = [page.is_disabled("#tip-b"), page.inner_text("#tip-b").strip()]
+            tip_now["t"] = TIP3; page.evaluate("PE.G.onLoad()"); page.wait_for_timeout(400); p3 = page.inner_text("#tip-b").strip()
+            record(p1 == ["Tip", "Tip", '<p class="tf-p">Plain words<br>and more</p>', "Show tip", True] and p2 == [True, "Tip"] and p3 == "Study", name + f": Tip and Study change both ways; a tip without the codes as before; only [study] is no tip ({theme})", f"{p1} {p2} {p3}")
+        except Exception as e:
+            record(False, name + f": the tip card ({theme}) stopped with an error", " ".join(str(e).split())[:300])
+        record(not real_errors(page), name + f": no errors in the page (tip card, {theme})", "; ".join(page.errors[:3])); page.close()
+
+    # 4: a 1500-character tip scrolls to its end in the card; the two boxes: 1500 at most, saved whole, previews
+    full = ("[study]\nStart\n[show more]\n" + "Word and " * 200)[:1495] + "final"; assert len(full) == 1500
+    page = new_page(signed=False)
+    try:
+        tip_now["t"] = full; ready(page); page.click("#st-play"); page.wait_for_timeout(900); page.click("#tip-b"); page.click("#tip-t .tf-more"); page.wait_for_timeout(200)
+        m0 = page.evaluate(look)["more"]; page.evaluate("document.querySelector('#tip-t').scrollTop = 9999"); page.wait_for_timeout(100)
+        record(m0 and not page.evaluate(look)["more"] and page.inner_text("#tip-t").strip().endswith("final"), name + ": a 1,500-character tip scrolls to its end, with More below until then", str(m0))
+    except Exception as e:
+        record(False, name + ": the long tip stopped with an error", " ".join(str(e).split())[:300])
+    page.close()
+    page = new_page()
+    try:
+        for where in ("admin", "edit"):
+            if where == "admin": page.goto(base + "admin.html#p=D1000002"); page.wait_for_selector("#tip", timeout=15000); box, prev, cnt, chk, wrap = "#tip", "#tip-p", "#tip-n", "#tip-c", "#fm"
+            else: ready(page); page.click("#st-alt"); page.wait_for_timeout(500); page.click("#pick-edit"); page.wait_for_timeout(300); box, prev, cnt, chk, wrap = "#ed-tip", "#ed-tip-p", "#ed-tip-n", "#ed-tip-c", "#edit"
+            head = lambda: page.inner_text(wrap + " .tprev h3").strip()
+            shown = lambda: page.eval_on_selector_all(prev + " .tf-s", "e => e.map(x => !x.hidden)")
+            page.fill(box, full); page.focus(box); page.evaluate("s => { const t = document.querySelector(s); t.setSelectionRange(t.value.length, t.value.length); }", box); page.keyboard.type("x")
+            n = page.evaluate("s => document.querySelector(s).value.length", box); said = page.inner_text(cnt)
+            if where == "admin":
+                page.click("#save-tip"); page.wait_for_timeout(500); whole = saved[-1:] == [full]
+            else:
+                whole = page.evaluate("t => import('./js/favourites.js').then(m => m.renameFavourite('U1', 'x', t)).catch(() => {})", full) is not False and saved[-1:] == [full]
+            page.fill(box, TIP3); page.wait_for_timeout(150); h1, s1 = head(), shown()
+            page.click(prev + " .tf-more:visible"); page.wait_for_timeout(100); s2 = shown()
+            page.focus(box); page.evaluate("s => { const t = document.querySelector(s); t.setSelectionRange(t.value.length, t.value.length); }", box); page.keyboard.type("z"); page.wait_for_timeout(100); s3 = shown()
+            page.locator(prev).screenshot(path=str(OUT / f"v8.8-preview-{where}.png"))
+            # a tapped square's code goes before the next [show more], with its own board
+            page.fill(box, "One\n[board: current]\n\n[show more]\nTwo\n[board: 8/8/8/4k3/8/8/8/R3K3]"); page.wait_for_timeout(100)
+            page.locator(prev + ' .tf-b').first.locator('rect[data-sq="e4"]').dispatch_event("click"); page.click(wrap + ' .tbar [data-ins="square"]'); page.wait_for_timeout(100)
+            ls = page.input_value(box).split("\n")
+            page.fill(box, "Words\n[study]"); page.wait_for_timeout(100); bad = page.inner_text(chk); page.fill(box, "Words [show more]"); page.wait_for_timeout(100); bad2 = page.inner_text(chk)
+            page.fill(box, "[show more]\nWords\n[show more]\n[arrow: a1-a2]"); page.wait_for_timeout(100); bad3 = page.inner_text(chk)
+            page.fill(box, "Plain"); page.wait_for_timeout(100); h2 = head(); page.fill(box, "[study]"); page.wait_for_timeout(100); none = page.inner_text(prev)
+            helps = page.evaluate("w => { const t = document.querySelector(w + ' details.more').textContent; return t.includes('[show more]') && t.includes('[study]'); }", wrap)
+            record(n == 1500 and said.startswith("1500 of 1500 characters") and whole, name + f": tips to 1,500 characters ({where}): a 1,501st isn't taken, saved whole", f"{n} {said!r} {whole} {[len(x or '') for x in saved]}")
+            record(h1 == "Study" and h2 == "Tip" and s1 == [True, False, False] and s2 == s3 == [True, True, False] and ls[2].startswith("[square: e4") and "move [study] to the top" in bad and "line of its own" in bad2 and "put a [board" in bad3 and "No tip" in none and helps,
+                   name + f": the live preview ({where}): Study, Show more works and typing keeps it open; codes land before [show more]; mistakes named; the help explains both", f"{h1} {h2} {s1} {s2} {s3} {ls} {bad!r} {bad2!r} {bad3!r} {none!r} {helps}")
+            if where == "admin": page.evaluate("window.onbeforeunload = null"); page.on("dialog", lambda d: d.accept())
+    except Exception as e:
+        record(False, name + ": the tip boxes stopped with an error", " ".join(str(e).split())[:400])
+    record(not real_errors(page), name + ": no errors in the page (tip boxes)", "; ".join(page.errors[:3])); page.close()
+
+    # 5: Edit course
+    page = new_page()
+    try:
+        ready(page); page.click("#st-alt"); page.wait_for_timeout(600); page.click("#pick-mc"); page.wait_for_selector("#pcs-list .pc-card", timeout=5000)
+        page.click("#pcs-list .pc-ctop"); page.wait_for_selector("#pce-list .pc-erow", timeout=5000); page.wait_for_timeout(200)
+        tips = page.eval_on_selector_all("#pce-list .pc-tip", "e => e.map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
+        record(tips == ["STUDY Cut off the king", "TIP Plain", "TIP Blank", "TIP Blank"], name + ": Edit course says Study, without the codes; only [study] is Blank", str(tips))
+    except Exception as e:
+        record(False, name + ": Edit course stopped with an error", " ".join(str(e).split())[:300])
+    record(not real_errors(page), name + ": no errors in the page (Edit course)", "; ".join(page.errors[:3])); page.close()
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -3414,6 +3566,7 @@ def main():
         v85_checks(browser, new_url)
         v86_checks(browser, new_url)
         v87_checks(browser, new_url)
+        v88_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

@@ -20,6 +20,7 @@ import { SB_URL, SB_KEY } from "./today.js";
 import { favourites } from "./favourites.js";
 import { progressRing, levelName } from "./level.js";
 import { returnFocus } from "./focus.js";
+import { tipEmpty, tipStudy } from "./tipfmt.js";   // v8.8
 import { stageBar, refreshCourses, currentCourse, knowId, playFen, courseChanged, openCourse } from "./courses.js";
 import { miniBoard, editOwnPosition } from "./controls.js";
 
@@ -206,7 +207,7 @@ function drawEditor(){
       + `<button type="button" class="pc-eb" data-big="${i}" aria-label="${own ? "Edit " + t + " in Set up a position" : "Show " + t + " full size"}">${miniBoard(p.fen)}${own ? `<span class="pc-pen">${PENCIL}</span>` : ""}</button>`
       + `<span class="pc-tt pc-wrap"><span class="pc-ii">${i + 1}</span><b>${t}</b><span>${KIND(p.id)}${p.difficulty ? " · " + esc(levelName(p.difficulty)) : ""}</span>`
       // v8.6: the tip's first line, or Blank (sent to the course's maker from v8.6's database change)
-      + ("tip" in p ? `<span class="pc-tip"><i>Tip</i><span class="${p.tip ? "" : "pc-blank"}">${p.tip ? esc(tipLine(p.tip)) : "Blank"}</span></span>` : "") + `</span>`
+      + ("tip" in p ? `<span class="pc-tip"><i>${tipStudy(p.tip) && !tipEmpty(p.tip) ? "Study" : "Tip"}</i><span class="${tipEmpty(p.tip) ? "pc-blank" : ""}">${tipEmpty(p.tip) ? "Blank" : esc(tipLine(p.tip))}</span></span>` : "") + `</span>`
       + `<span class="pc-col"><button type="button" class="pc-ic pc-x" data-rm="${i}" aria-label="Take ${t} out of the course">${CROSS}</button>`
       + `<span class="pc-ud"><button type="button" class="pc-ic" data-up="${i}" aria-label="Move ${t} up"${i ? "" : " disabled"}>${UP}</button>`
       + `<button type="button" class="pc-ic" data-down="${i}" aria-label="Move ${t} down"${i < list.length - 1 ? "" : " disabled"}>${DOWN}</button></span></span></div>`;
