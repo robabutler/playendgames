@@ -135,7 +135,7 @@ def layout_v512(browser, url):
 def open_page(browser, url, w, h, stockfish=False):
     page = browser.new_page(viewport={"width": w, "height": h})
     page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
     page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
     if not stockfish:
         page.route("**/stockfish-*", lambda route: route.abort())
@@ -669,7 +669,7 @@ def level_badges(browser, url):
            "set_by_name": "Rob", "source": None, "difficulty": "grandmaster"}
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page(); page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
     ctx.route("**/stockfish-*", lambda route: route.abort())
     ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
               body=json.dumps([row]) if "/rest/v1/positions" in route.request.url and "daily_date=not.is.null" in route.request.url else "[]"))
@@ -747,7 +747,7 @@ def streak_from_start(browser, url):
     name = "streak from the start screen"
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page(); page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
     ctx.route("**/stockfish-*", lambda route: route.abort())
     ctx.route("**/*.supabase.co/**", lambda route: route.abort())
     ctx.add_init_script('localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps({"n": 3, "last": y})) + ');')
@@ -784,7 +784,7 @@ def streak_screen(browser, url):
     def run(name, streak, wins, checks, rating=None):   # rating (v6.10): {"r": before, "after": after a save, "n": rated games}
         ctx = browser.new_context(viewport={"width": 390, "height": 844})
         page = ctx.new_page(); page.errors = []
-        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
         ctx.route("**/stockfish-*", lambda route: route.abort())
         def supabase(route):
             u = route.request.url
@@ -919,7 +919,7 @@ def flip_no_jump(browser, url):
            "set_by_name": None, "source": None, "difficulty": "grandmaster"}
     ctx = browser.new_context(viewport={"width": 390, "height": 760})
     page = ctx.new_page(); page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
     ctx.route("**/stockfish-*", lambda route: route.abort())
     ctx.route("**/*.supabase.co/**", lambda route: route.fulfill(status=200, content_type="application/json",
               body=json.dumps([row]) if "daily_date=not.is.null" in route.request.url else "[]"))
@@ -1481,7 +1481,7 @@ def reports_page(browser, url):
                         "positions": {"title": "Fri 11 Dec 2026", "difficulty": "master", "fen": "8/4r1k1/8/1K6/3P4/8/8/R7 w - - 0 1"}}])
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
     page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
     # v6.9: My games is on the main page, so the rest of the app asks the database too: today's
     # position is left out (the built-in one), anything else but the games answers empty
@@ -1630,7 +1630,7 @@ def reports_page(browser, url):
         opts = page.locator("#rp-rep option").evaluate_all("els => els.map(e => e.value)")
         page.focus("#rp-home"); page.keyboard.press("Enter"); page.wait_for_timeout(1400)
         kb = page.evaluate("document.activeElement && document.activeElement.id")
-        record(ring == "" and kb == "st-rep" and opts == ["level", "games"],
+        record(ring == "" and kb == "st-rep" and opts == ["level", "games", "ended"],
                name + ": v6.19: no focus ring after a tap, focus back on My games by keyboard; My level first in the list", f"ring {ring!r}, keyboard focus {kb!r}, options {opts}")
         page.mouse.click(5, 5)
         # The phone's Back: from a game to the list, then to the start screen
@@ -1866,8 +1866,8 @@ def v65_checks(browser, url):
                f"order {[round(x) for x in order]}, wide {wide}, gone {gone}, grey {grey}, hint {hint!r}")
         page.screenshot(path=str(OUT / "set-up-v65-phone.png"), full_page=True)
         page.fill("#ed-fen", "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
+        page.fill("#ed-title", "My queen")   # v8.6: a new position needs a title before ♥
         outline = not page.evaluate("document.querySelector('#ed-fav').classList.contains('off') || document.querySelector('#ed-fav').classList.contains('on')")
-        page.fill("#ed-title", "My queen")
         page.fill("#ed-tip", "Use your **king**.\n[board: current]\n[arrow: b1-b7 green] Cut off the king")
         page.dispatch_event("#ed-tip", "input"); page.wait_for_timeout(200)
         prev = page.evaluate("[!!document.querySelector('#ed-tip-p b'), !!document.querySelector('#ed-tip-p .tf-b svg'), document.querySelectorAll('#ed-tip-g div').length, document.querySelector('#ed-tip-n').textContent]")
@@ -2035,6 +2035,7 @@ def v66_checks(browser, url):
         tip = page.input_value("#ed-tip")
         record("[arrow: a1-a7 green]" in tip, name + ": tapping two squares on the preview's board, then Arrow, adds the arrow", repr(tip))
         page.click("#ed-x"); page.wait_for_timeout(400)
+        if page.is_visible("#ed-ask"): page.click("#ed-ask-n"); page.wait_for_timeout(300)   # v8.6: the tip changed, not saved
         # the heart finds the position already saved by another player: Amend takes it off again
         page.click("#pick-edit"); page.wait_for_timeout(300)
         page.fill("#ed-fen", "7k/8/8/8/8/8/8/1R2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
@@ -2689,7 +2690,7 @@ def v72_checks(browser, url):
         route.fulfill(status=200, content_type="application/json", body="[]")
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page(); page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
     ctx.route("**/stockfish-*", lambda route: route.abort())
     ctx.route("**/*.supabase.co/**", supabase)
     ctx.add_init_script('if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-streak", ' + json.dumps(json.dumps({"n": 3, "last": y})) + '); }')
@@ -2773,7 +2774,7 @@ def v84_checks(browser, base_url):
     for reduced in (False, True):
         ctx = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce" if reduced else "no-preference")
         page = ctx.new_page(); page.errors = []
-        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
         page.route("**/*.supabase.co/**", sb)
         page.add_init_script("""try { localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');
             localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + 3600, email: 't@example.com', id: 'u1'})); } catch (e) {}
@@ -2919,7 +2920,7 @@ def v85_checks(browser, base_url):
         page.screenshot(path=str(OUT / "v8.5-editor-saved.png"))
         page.fill("#ed-title", "My queen 2"); again = page.inner_text("#ed-save"); page.click("#ed-save"); page.wait_for_timeout(500)
         ttl = [c[1].get("title") for c in db["sent"] if c[0] == "PATCH U5555555"]
-        record(c0 == "Not saved yet: tap Save to keep it" and st[:4] == ["Saved ✓", True, False, "Position U5555555"] and "archive" in st[4] and again == "Save"
+        record(c0 == "Not saved yet: tap Save to keep it" and st[:4] == ["Saved ✓", True, False, "Position U5555555"] and "Saved positions" in st[4] and again == "Save"
                and ttl == ["My queen", "My queen 2"] and "favourite_position" not in names(db),
                name + ": Save keeps a position with its title without the heart, then only changes to the title and tip", f"{c0!r} {st} {again} {ttl}")
         page.click("#ed-x"); page.wait_for_timeout(200)
@@ -2946,10 +2947,10 @@ def v85_checks(browser, base_url):
         record(off and "Slow one" in got, name + ": the heart on Set up a position shows in My endgames on going back, a slow save included", f"off {off}, {got!r}")
         # Add to course on a new position saves it first, without the heart; another player's asks
         db["favs"] = [f for f in db["favs"] if f["position_id"] != "U5555555"]; page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(900)
-        page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); db["sent"].clear(); page.click("#ed-course"); page.wait_for_timeout(1000)
+        page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); page.fill("#ed-title", "Queen vs King"); db["sent"].clear(); page.click("#ed-course"); page.wait_for_timeout(1000)
         add = [page.is_visible("#pcadd"), on(page, "#ed-fav", "on"), "save_position" in names(db), "favourite_position" in names(db)]
         page.click("#pcadd-done"); page.wait_for_timeout(200); db["sent"].clear(); page.click("#ed-course"); page.wait_for_timeout(500); add += [page.is_visible("#pcadd"), "save_position" in names(db)]
-        page.click("#pcadd-done"); page.wait_for_timeout(200); load(page, OTHER); page.click("#ed-save"); page.wait_for_timeout(600)
+        page.click("#pcadd-done"); page.wait_for_timeout(200); load(page, OTHER); page.fill("#ed-title", "Theirs"); page.click("#ed-save"); page.wait_for_timeout(600)
         ask = page.is_visible("#ed-exist"); page.click("#ed-ex-amend"); page.wait_for_timeout(300)
         record(add == [True, False, True, False, True, False] and ask and "favourite_position" not in names(db),
                name + ": Add to course saves a new position first, without the heart; Save on another player's position asks", f"{add} ask {ask}")
@@ -2958,10 +2959,11 @@ def v85_checks(browser, base_url):
         page.click("#pick-arch-b"); page.wait_for_timeout(500)
         tools = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#pick-arch-grid .pk')].map(t => { const n = q => t.querySelector(q) ? 1 : 0, r = t.getBoundingClientRect(), s = t.querySelector('[data-share]').getBoundingClientRect();
             return [t.dataset.id, [n('[data-share]'), n('[data-addc]'), n('.pe'), s.left - r.left < 16 ? 1 : 0]]; }))""")
-        page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); page.click("#ed-save"); page.wait_for_timeout(500); m404 = page.inner_text("#ed-favmsg")
+        page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); page.fill("#ed-title", "Queen"); page.click("#ed-save"); page.wait_for_timeout(500); m404 = page.inner_text("#ed-favmsg")
         record(tools == {"U1000005": [1, 0, 0, 1], "D1000006": [1, 1, 0, 1], "U1000007": [1, 1, 1, 1]} and "isn’t ready" in m404,
                name + ": the whole archive for Pro: Share on all, Add to course on your own and dailies, the pencil on your own; Save says so before the database is ready", f"{tools} {m404!r}")
         page.click("#ed-x"); page.wait_for_timeout(200)
+        if page.is_visible("#ed-ask"): page.click("#ed-ask-n"); page.wait_for_timeout(200)
     except Exception as e:
         record(False, name + ": Set up a position and the archive stopped with an error", " ".join(str(e).split())[:400])
     if page: page.close()
@@ -2982,6 +2984,178 @@ def v85_checks(browser, base_url):
                name + ": Copy PGN: only the moves that stood, with the FEN; chess apps can load it", f"{out}")
     except Exception as e:
         record(False, name + ": the triangle and Copy PGN stopped with an error", str(e).splitlines()[0][:300])
+    page.close()
+
+
+def v86_checks(browser, base_url):
+    """v8.6: the filters on Saved positions; the avatar and tick from the first moment; Wood brown second; "Save changes?"
+    and a title on Set up a position and Edit course; TIP for U…; tips in Edit course; My course's description; Endgames played."""
+    import json, datetime
+    name = "v8.6"; base = base_url.rsplit("/", 1)[0] + "/"
+    signin = """a => { localStorage.setItem("pe-auth", JSON.stringify({access_token: "t.e30.x", refresh_token: "r1",
+        expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
+        for (const [k, v] of Object.entries(a)) localStorage.setItem(k, v); }"""
+    ok = lambda route, b: route.fulfill(status=200, content_type="application/json", body=json.dumps(b))
+    # 2, 3: before the app's scripts run
+    page = open_page(browser, base_url, 390, 844)
+    try:
+        d = datetime.date.today().isoformat()
+        page.evaluate(signin, {"pe-howto": "1", "pe-av-html": '<span class="av" style="background:#24507A"></span>', "pe-avatar": "rook-blue", "pe-won-day": d})
+        page.route("**/js/main.js*", lambda r: r.abort())
+        page.reload(); page.wait_for_timeout(500)
+        first = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), !!document.querySelector('#acct .av'), getComputedStyle(document.querySelector('#st-tick')).display !== 'none', getComputedStyle(document.querySelector('#st-cal')).display]")
+        page.evaluate("localStorage.setItem('pe-won-day', '2020-01-01'); localStorage.removeItem('pe-auth')"); page.reload(); page.wait_for_timeout(500)
+        none = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), getComputedStyle(document.querySelector('#st-tick')).display]")
+        opts = page.eval_on_selector_all("#board-col option", "o => o.map(x => x.textContent)")
+        record(first == [True, True, True, "none"] and none == [False, "none"] and opts[:3] == ["Slate blue", "Wood brown", "Newspaper"] and "Brown" not in opts,
+               name + ": the avatar and today's tick show before the app has loaded (not signed out, not another day); board colours Slate blue, Wood brown, Newspaper first", f"{first} {none} {opts}")
+    except Exception as e:
+        record(False, name + ": the first moment stopped with an error", " ".join(str(e).split())[:300])
+    page.close()
+    # 1, 5, 8, 10: My endgames and Set up a position
+    favs = [{"position_id": "U1000001", "created_at": "2026-12-09T10:00:00Z", "removed_at": None,
+             "positions": {"id": "U1000001", "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1", "title": "Mine", "is_mine": True, "difficulty": "beginner", "created_at": "2026-12-09T10:00:00Z", "endgame_category": "rook"}},
+            {"position_id": "U1000002", "created_at": "2026-12-08T10:00:00Z", "removed_at": "2026-12-08T10:00:00Z",
+             "positions": {"id": "U1000002", "fen": "8/8/8/4k3/8/8/8/Q3K3 w - - 0 1", "title": "Saved queen", "is_mine": True, "difficulty": "master", "created_at": "2026-12-08T10:00:00Z", "endgame_category": "queen"}},
+            {"position_id": "U1000003", "created_at": "2026-12-07T10:00:00Z", "removed_at": "2026-12-12T10:00:00Z",
+             "positions": {"id": "U1000003", "fen": "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", "title": "Old pawn", "is_mine": True, "difficulty": "beginner", "created_at": "2026-12-07T10:00:00Z", "endgame_category": "pawn"}}]
+    sent = []
+    def sb(route):
+        u, m = route.request.url, route.request.method
+        fn = u.split("/rpc/")[1].split("?")[0] if "/rpc/" in u else None
+        if fn or m == "PATCH": sent.append(fn or "PATCH")
+        if "/rest/v1/favourites" in u: return ok(route, favs)
+        if "/rest/v1/profiles" in u: return ok(route, [{"account_type": "free", "first_name": "Rob"}])
+        if fn == "save_position": return ok(route, [{"id": "U5555555", "fen": "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1", "title": "Mine new", "mine": True}])
+        if "select=tip" in u: return ok(route, [{"tip": "Old tip"}])
+        if "/rest/v1/positions" in u and m == "PATCH": return ok(route, [{"id": "U1000001", "title": "Mine"}])
+        return ok(route, [])
+    page = open_page(browser, base_url, 390, 844); page.route("**/*.supabase.co/**", sb)
+    try:
+        page.evaluate(signin, {"pe-howto": "1", "pe-name-asked": "1", "pe-ed-daily-note": "1", "pe-acct-type": "free"})
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        page.click("#st-alt"); page.wait_for_timeout(800)
+        page.click("#pick-arch-b"); page.wait_for_timeout(400)
+        words = [page.inner_text("#pick-arch-b"), page.inner_text("#pick-arch-t"), page.inner_text("#pick-arch .pk-sub")]
+        arch = lambda: page.eval_on_selector_all("#pick-arch-grid .pk", "e => e.map(x => x.dataset.id)")
+        all_ = arch(); page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: 'master', cat: ''}))")
+        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(700)
+        if not page.is_visible("#pick-arch"): page.click("#pick-arch-b"); page.wait_for_timeout(300)
+        lv = arch(); page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: '', cat: 'rook'}))")
+        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(700)
+        if not page.is_visible("#pick-arch"): page.click("#pick-arch-b"); page.wait_for_timeout(300)
+        nonemsg = page.inner_text("#pick-arch-grid")
+        record(words == ["Hide saved positions", "Saved positions", "Positions you’ve saved that aren’t in My endgames. Tap the heart to add one."]
+               and sorted(all_) == ["U1000002", "U1000003"] and lv == ["U1000002"] and "No saved positions match these filters." in nonemsg,
+               name + ": Saved positions (was the archive) follows the level and category filters", f"{words} {all_} {lv} {nonemsg!r}")
+        page.evaluate("localStorage.removeItem('pe-pick-f')")
+        page.click("#pick-edit"); page.wait_for_timeout(300)
+        page.fill("#ed-fen", "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
+        head0 = page.inner_text("#ed-tip-h"); shown = page.locator("#edit", has_text="Shown before the first move").count()
+        grey = [page.evaluate("q => document.querySelector(q).classList.contains('off')", q) for q in ("#ed-save", "#ed-fav")]
+        page.evaluate("document.querySelector('#ed-save').click()"); page.wait_for_timeout(300); need = page.inner_text("#ed-favmsg")
+        page.click("#ed-x"); page.wait_for_timeout(200); ask = page.is_visible("#ed-ask")
+        page.click("#ed-ask-y"); page.wait_for_timeout(300); stay = page.is_visible("#edit") and "Add a title" in page.inner_text("#ed-favmsg")
+        n0 = len(sent); page.fill("#ed-title", "Mine new"); page.click("#ed-x"); page.wait_for_timeout(200); page.click("#ed-ask-y"); page.wait_for_timeout(900)
+        saved = "save_position" in sent[n0:] and not page.is_visible("#edit")
+        page.screenshot(path=str(OUT / "v8.6-saved-positions.png"))
+        record(head0.upper() == "TIP" and shown == 0 and grey == [True, True] and need == "Add a title to save this position." and ask and stay and saved and "save_position" not in sent[:n0],
+               name + ": Set up a position: Save and ♥ need a title; back asks Save changes?, Yes without a title stays, with one saves and leaves", f"{head0!r} {shown} {grey} {need!r} {ask} {stay} {saved}")
+        page.click('#pick-grid [data-id="U1000001"] .pe'); page.wait_for_timeout(700)
+        head = page.inner_html("#ed-tip-h")
+        page.click("#ed-x"); page.wait_for_timeout(300); quiet = not page.is_visible("#ed-edit") and not page.is_visible("#ed-ask") and not page.is_visible("#edit")
+        page.click('#pick-grid [data-id="U1000001"] .pe'); page.wait_for_timeout(700)
+        page.fill("#ed-tip", "New tip"); page.dispatch_event("#ed-tip", "input"); page.click("#ed-x"); page.wait_for_timeout(200)
+        ask2 = page.is_visible("#ed-ask"); page.keyboard.press("Escape"); page.wait_for_timeout(150); esc = not page.is_visible("#ed-ask") and page.is_visible("#edit")
+        n1 = len(sent); page.click("#ed-x"); page.click("#ed-ask-n"); page.wait_for_timeout(300)
+        record("Tip" in head and "for U1000001" in head and "ed-hd-c" in head and quiet and ask2 and esc and not page.is_visible("#edit") and "PATCH" not in sent[n1:],
+               name + ": TIP for U1000001; nothing changed leaves at once; a changed tip asks, Escape stays, No leaves without saving", f"{head!r} {quiet} {ask2} {esc}")
+    except Exception as e:
+        record(False, name + ": Set up a position stopped with an error", " ".join(str(e).split())[:300])
+    errs = real_errors(page); record(not errs, name + ": no errors in the page (Set up a position)", "; ".join(errs[:3])); page.close()
+    # 6, 7, 9: Edit course and My course
+    course = {"id": "C1000001", "name": "Drills", "description": "Basic patterns", "by": "Rob", "status": "draft", "official": False, "mine": True, "level": "beginner",
+              "positions": [{"id": "U1000001", "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1", "title": "Rook mate", "difficulty": "beginner", "tries": 0, "wins": 0, "wins_in_row": 0, "tip": "[board: current]\n**Cut off** the king"},
+                            {"id": "D1000002", "fen": "8/8/8/4k3/8/8/8/Q3K3 w - - 0 1", "title": "Queen", "difficulty": "beginner", "tries": 0, "wins": 0, "wins_in_row": 0, "tip": None}]}
+    def sb2(route):
+        u = route.request.url
+        fn = u.split("/rpc/")[1].split("?")[0] if "/rpc/" in u else None
+        if fn: sent.append(fn)
+        if fn == "player_course": return ok(route, course)
+        if fn == "my_player_courses": return ok(route, [{"id": "C1000001", "name": "Drills", "status": "draft", "positions": 2, "ids": ["U1000001", "D1000002"], "fens": [p["fen"] for p in course["positions"]], "doing": 0, "sharing": 0, "level": "beginner"}])
+        if fn == "save_player_course": return ok(route, "C1000001")
+        if fn == "my_courses": return ok(route, {"current": "C1000001", "courses": [{"id": "C1000001", "name": "Drills", "description": "Basic patterns for juniors", "status": "draft", "kind": "player", "mine": True, "level": "beginner", "positions": 2, "stages": [0, 0, 0, 0, 2]}]})
+        if fn == "my_course_positions": return ok(route, [{"id": p["id"], "fen": p["fen"], "title": p["title"], "tries": 0, "wins": 0, "wins_in_row": 0} for p in course["positions"]])
+        if "/rest/v1/profiles" in u: return ok(route, [{"account_type": "free", "first_name": "Rob"}])
+        return ok(route, [])
+    page = open_page(browser, base_url, 390, 844); page.route("**/*.supabase.co/**", sb2)
+    try:
+        page.evaluate(signin, {"pe-howto": "1", "pe-name-asked": "1", "pe-pname": "Rob_B"})
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
+        page.click("#st-alt"); page.wait_for_timeout(600); page.click("#pick-mc"); page.wait_for_selector("#pcs-list .pc-card", timeout=5000)
+        page.click("#pcs-list .pc-ctop"); page.wait_for_selector("#pce-list .pc-erow", timeout=5000); page.wait_for_timeout(200)
+        tips = page.eval_on_selector_all("#pce-list .pc-tip", "e => e.map(x => x.innerText.replace(/\s+/g, ' ').trim())")
+        top = page.evaluate("(() => { const r = document.querySelector('#pce-list .pc-erow'), b = r.querySelector('.pc-eb').getBoundingClientRect(), t = r.querySelector('.pc-ii').getBoundingClientRect(); return Math.abs(t.top - b.top) < 6; })()")
+        page.screenshot(path=str(OUT / "v8.6-edit-course.png"))
+        page.click("#pce-x"); page.wait_for_timeout(200); noask = not page.is_visible("#pce-ask") and not page.is_visible("#pce")
+        page.click("#pcs-list .pc-ctop"); page.wait_for_selector("#pce-list .pc-erow", timeout=5000); page.wait_for_timeout(200)
+        page.fill("#pce-title", "Drills 2"); page.click("#pce-x"); page.wait_for_timeout(200); ask = page.is_visible("#pce-ask")
+        n0 = len(sent); page.click("#pce-ask-y"); page.wait_for_timeout(500)
+        yes = "save_player_course" in sent[n0:] and not page.is_visible("#pce")
+        record(tips == ["TIP Cut off the king", "TIP Blank"] and top and noask and ask and yes,
+               name + ": Edit course: text at the top beside the board, each tip's first line or Blank; back asks Save changes? only after a change, Yes saves", f"{tips} {top} {noask} {ask} {yes}")
+        page.click("#pcs-x"); page.wait_for_timeout(200); page.click("#pick-x"); page.wait_for_timeout(500)
+        page.evaluate("import('./js/courses.js').then(m => m.openCourse())"); page.wait_for_selector("#course.show", timeout=5000); page.wait_for_timeout(800)
+        dpos = page.evaluate("(() => { const m = document.querySelector('#crs-meta').getBoundingClientRect(), d = document.querySelector('#crs-desc'), c = document.querySelector('#crs-chg').getBoundingClientRect(); const r = d.getBoundingClientRect(); return [d.textContent, r.top >= m.bottom - 1, c.top >= r.bottom - 1]; })()")
+        record(dpos == ["Basic patterns for juniors", True, True], name + ": My course: the description under the meta line, above Change course", str(dpos))
+    except Exception as e:
+        record(False, name + ": Edit course stopped with an error", " ".join(str(e).split())[:300])
+    errs = real_errors(page); record(not errs, name + ": no errors in the page (courses)", "; ".join(errs[:3])); page.close()
+    # 11: Endgames played
+    now = datetime.datetime.now(datetime.timezone.utc)
+    rows = []
+    for i in range(13):
+        pid = "U%07d" % (2000000 + i); fen = "7k/8/8/8/8/8/%dP%d/4K3 w - - 0 1" % (i % 7, 7 - i % 7) if i < 7 else "7k/8/8/8/8/8/8/%dQ%dK w - - 0 1" % (i - 7, 6 - (i - 7))
+        at = (now - datetime.timedelta(minutes=10 * i)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        res = "1-0" if i % 3 else "0-1"
+        pgn = '[Result "%s"]\n[Termination "%s"]\n[FEN "%s"]\n[PlusRating "70"]\n\n1. Kd2 %s' % (res, "Checkmate" if res == "1-0" else "Resigned", fen, res)
+        rows.append({"day": now.strftime("%Y-%m-%d"), "position_id": pid, "strength": "2200", "games": [{"try": 1, "played_at": at, "result": res, "termination": "Checkmate", "pgn": pgn}],
+                     "positions": {"title": "End %d" % i, "difficulty": "beginner" if i % 2 else "master", "fen": fen, "endgame_category": "pawn" if i < 7 else "queen"}})
+    def sb3(route):
+        u = route.request.url
+        if "/rest/v1/positions" in u: return route.abort()
+        if "/rest/v1/results" in u: return ok(route, rows)
+        if "my_progress" in u: return ok(route, [{"position_id": "U2000000", "tries": 5, "wins": 4, "wins_in_row": 3}])
+        return ok(route, [])
+    page = browser.new_page(viewport={"width": 390, "height": 844}); page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
+    page.route("**/*.supabase.co/**", sb3); page.route("**/stockfish-*", lambda r: r.abort())
+    page.add_init_script("""try { localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-report', 'ended');
+        localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + 3600, email: 't@example.com', id: 'u1'})); } catch (e) {}""")
+    try:
+        page.goto(base + "#my-games"); page.wait_for_selector("#rp-in:not([hidden])", timeout=8000); page.wait_for_timeout(300)
+        page.click('#reports .seg button[data-span="all"]'); page.wait_for_selector("#er-tab .crs-r", timeout=8000); page.wait_for_timeout(300)   # All: the games may cross midnight
+        titles = lambda: page.eval_on_selector_all("#er-tab .crs-tt", "e => e.map(x => x.textContent)")
+        first = titles(); opts = page.eval_on_selector_all("#rp-rep option", "o => o.map(x => x.textContent)")
+        counts = [page.inner_text(s) for s in ("#n-win", "#n-draw", "#n-loss")]
+        ring = page.evaluate("document.querySelector('#er-tab .crs-row .prog').getAttribute('class')")
+        more = page.inner_text("#er-more"); page.click("#er-more"); page.wait_for_timeout(200); after = len(titles())
+        page.click('#er-tab [data-er="U2000001"]'); page.wait_for_timeout(200)
+        drawer = [page.locator("#er-tab .crs-drawer .crs-bd img").count(), page.get_attribute("#er-tab .crs-play", "href"), page.inner_text("#er-tab .crs-glab")]
+        page.screenshot(path=str(OUT / "v8.6-endgames-played.png"))
+        page.click("#rp-fb"); page.select_option("#rpf-cat", "queen"); page.wait_for_timeout(200)
+        q = titles(); qc = [page.inner_text(s) for s in ("#n-win", "#n-loss")]; num = page.inner_text("#rpf-num")
+        page.select_option("#rpf-level", "grandmaster"); page.wait_for_timeout(200); none = page.is_visible("#er-none")
+        page.click("#er-clear"); page.wait_for_timeout(200); back = len(titles())
+        tabs = page.locator("#reports .seg button").count()
+        record(opts == ["My level", "My games", "Endgames played"] and first[:3] == ["End 0", "End 1", "End 2"] and len(first) == 10 and more == "Show 3 more" and after == 13
+               and counts == ["8", "0", "5"] and ring.endswith("st4") and drawer[0] == 3 and drawer[1].startswith("./?p=U2000001") and drawer[2] == "YOUR GAMES · 1"
+               and q == ["End %d" % i for i in range(7, 13)] and qc == ["4", "2"] and num == "1" and none and back == 10 and tabs == 4,
+               name + ": Endgames played: latest first, 10 then Show 3 more, rings, board/Play/your games, won-lost counts, level and category filters, period tabs kept",
+               f"{opts} {first[:3]} {len(first)} {more!r} {after} {counts} {ring} {drawer} {q} {qc} {num} {none} {back} {tabs}")
+    except Exception as e:
+        record(False, name + ": Endgames played stopped with an error", " ".join(str(e).split())[:300])
+    record(not page.errors, name + ": no errors in the page (reports)", "; ".join(page.errors[:3]))
     page.close()
 
 
@@ -3030,6 +3204,7 @@ def main():
         v80_checks(browser, new_url)
         v84_checks(browser, new_url)
         v85_checks(browser, new_url)
+        v86_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

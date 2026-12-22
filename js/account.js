@@ -74,7 +74,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); } catch (e) {} profDirty = false; profFetched = false; }
+function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); localStorage.removeItem("pe-av-html"); } catch (e) {} profDirty = false; profFetched = false; }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -323,11 +323,13 @@ function show(state){
   // Signed in, the account button shows the player's avatar instead of the person icon (v4.25);
   // a pawn on grey until one is chosen. Signed out: the person icon again.
   const btn = $("#acct");
-  if (!ACCT_ICON) ACCT_ICON = btn.innerHTML;
+  if (!ACCT_ICON) ACCT_ICON = window.PE_ACCT_ICON || btn.innerHTML;   // v8.6: the page may already show the avatar (index.html)
   const want = s ? "av:" + getLocal(AVATAR) : "icon";
+  if (s && btn.dataset.shows === want && !getLocal("pe-av-html")) setLocal("pe-av-html", avatarHtml(getLocal(AVATAR)));
   if (btn.dataset.shows !== want) {
     btn.dataset.shows = want;
     btn.innerHTML = s ? avatarHtml(getLocal(AVATAR)) : ACCT_ICON;
+    if (s) setLocal("pe-av-html", btn.innerHTML);   // v8.6: for the next visit's first moment
     btn.classList.toggle("has-av", !!s);
   }
 }

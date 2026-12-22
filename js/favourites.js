@@ -126,7 +126,7 @@ export async function refreshFavourites(){
     rows = (rows || []).filter(r => r.positions);
     arch = rows.filter(r => r.removed_at).map(r => ({id: r.positions.id, fen: r.positions.fen,
       title: r.positions.title || "Favourite", mine: !!r.positions.is_mine, level: r.positions.difficulty || null,
-      made: r.positions.created_at || null, added: r.created_at || null, removed: r.removed_at,
+      made: r.positions.created_at || null, added: r.created_at || null, removed: r.removed_at, cat: r.positions.endgame_category || null,
       saved: !!r.created_at && r.created_at === r.removed_at}))   // v8.5: saved, never a favourite
       .sort((a, b) => String(b.removed).localeCompare(String(a.removed)));
     rows = rows.filter(r => !r.removed_at);
