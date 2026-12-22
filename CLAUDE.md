@@ -79,6 +79,10 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   but tappable); Save = favourites.js savePosition() → save_position in the database (a favourites row with removed_at = created_at: "Saved", in the
   archive, never a favourite); savedOf()/edSaved() find a kept position; archive tiles have Share, Add to course and the pencil, Free players see their
   own positions there; not rated yet first in byLevel(); closing the editor redraws My endgames (redrawPick()).
+  v8.6: "Archive" is now "Saved positions" in the wording (ids unchanged, #pick-arch), and follows the filters; "Save changes?" boxes #ed-ask
+  (controls.js backEditor/edDirty; Save and ♥ need a title, needTitle()) and #pce-ask (pcourses.js leaveEditor/edDirtyC); Edit course shows each
+  tip's first line (tipLine(), 'tip' from player_course for the owner); My course #crs-desc; avatar and Today's tick drawn by small scripts in
+  index.html from "pe-av-html" and "pe-won-day" before the app loads.
   Any input, textarea or select needs text of 16px or more (iPhone zoom; checked).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
@@ -89,7 +93,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – v6.20: the heading (Today's endgame, Daily endgame, course name, Shared/My position) and the title under it (#setby unused).
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
-- js/reports.js + js/rpnav.js – My games (v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game (v8.5: plainPgn(), the moves only), #g-pgnbox if the clipboard is refused). js/testmode.js – admin's Play. js/origin.js – back button target.
+- js/reports.js + js/rpnav.js – My games (v8.6: a third report, Endgames played #ended-r: drawEnded(), its filters #rp-filt "pe-ended-f", 10 at a time; v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game (v8.5: plainPgn(), the moves only), #g-pgnbox if the clipboard is refused). js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - js/peek.js – v6.19: the Watch pill (usePeek/stopPeek): plays the line on a copy of the game, draws only the board, 3 a game, 10 off.
 - js/slide.js – v8.4: slide(board, move, back): a piece glides to its square, called after drawing the board (game review, Watch a solution, Watch pill, admin Solution).

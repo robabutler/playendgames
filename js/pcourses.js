@@ -205,7 +205,9 @@ function drawEditor(){
     const own = /^U/.test(p.id), t = esc(p.title || p.id);
     return `<div class="pc-row pc-erow">`
       + `<button type="button" class="pc-eb" data-big="${i}" aria-label="${own ? "Edit " + t + " in Set up a position" : "Show " + t + " full size"}">${miniBoard(p.fen)}${own ? `<span class="pc-pen">${PENCIL}</span>` : ""}</button>`
-      + `<span class="pc-tt pc-wrap"><span class="pc-ii">${i + 1}</span><b>${t}</b><span>${KIND(p.id)}${p.difficulty ? " · " + esc(levelName(p.difficulty)) : ""}</span></span>`
+      + `<span class="pc-tt pc-wrap"><span class="pc-ii">${i + 1}</span><b>${t}</b><span>${KIND(p.id)}${p.difficulty ? " · " + esc(levelName(p.difficulty)) : ""}</span>`
+      // v8.6: the tip's first line, or Blank (sent to the course's maker from v8.6's database change)
+      + ("tip" in p ? `<span class="pc-tip"><i>Tip</i><span class="${p.tip ? "" : "pc-blank"}">${p.tip ? esc(tipLine(p.tip)) : "Blank"}</span></span>` : "") + `</span>`
       + `<span class="pc-col"><button type="button" class="pc-ic pc-x" data-rm="${i}" aria-label="Take ${t} out of the course">${CROSS}</button>`
       + `<span class="pc-ud"><button type="button" class="pc-ic" data-up="${i}" aria-label="Move ${t} up"${i ? "" : " disabled"}>${UP}</button>`
       + `<button type="button" class="pc-ic" data-down="${i}" aria-label="Move ${t} down"${i < list.length - 1 ? "" : " disabled"}>${DOWN}</button></span></span></div>`;
@@ -242,14 +244,30 @@ async function savePositions(list, say){
   catch (e) { ed.positions = before; drawEditor(); $("#pce-msg").textContent = sayErr(e, "Couldn’t save the order. Check you’re online and try again."); }
   edBusy = false;
 }
+// v8.6: a tip's first line of words, as the player reads it: codes ([board: …], [arrow: …]) left out, **bold** as plain text
+export function tipLine(tip){
+  for (const l of String(tip || "").split(/\n/)) {
+    const t = l.replace(/\[[^\]]*\]/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+    if (t) return t;
+  }
+  return "";
+}
+// v8.6: Name, Description or "by" changed and not saved
+const edDirtyC = () => !!ed && !ed.loading && ed.id && ($("#pce-title").value.trim() !== (ed.name || "") || $("#pce-desc").value.trim() !== (ed.description || "")
+  || $("#pce-by").value.trim() !== (ed.by || ""));
+let askThen = null;
+function askC(then){ askThen = then; const b = $("#pce-ask"); b.hidden = !then; if (then) $("#pce-ask-y").focus(); }
+// Leave Edit course (back, Escape, or the pencil on a position): asks first when there are unsaved changes
+function leaveEditor(then){ if (edDirtyC()) askC(then); else then(); }
 async function saveDetails(){
   const name = $("#pce-title").value.trim();
-  if (!name) { $("#pce-msg").textContent = "A course needs a name."; $("#pce-title").focus(); return; }
+  if (!name) { $("#pce-msg").textContent = "A course needs a name."; $("#pce-title").focus(); return false; }
   try {
     await rpc("save_player_course", {p_id: ed.id, p_name: name, p_description: $("#pce-desc").value.trim(), p_by: $("#pce-by").value.trim()});
     ed.name = name; ed.description = $("#pce-desc").value.trim(); ed.by = $("#pce-by").value.trim() || ed.by;
     $("#pce-msg").textContent = "Saved"; mine = null;
-  } catch (e) { $("#pce-msg").textContent = sayErr(e, "Couldn’t save. Check you’re online and try again."); }
+    return true;
+  } catch (e) { $("#pce-msg").textContent = sayErr(e, "Couldn’t save. Check you’re online and try again."); return false; }
 }
 function drawShare(){
   const n = (ed.positions || []).length, box = $("#pce-share");
@@ -341,7 +359,8 @@ function openBig(i){
   show("#pcbig"); $("#pcbig-x").focus({preventScroll: true});
 }
 // v8.1: your own position: Set up a position (title and tip only); Back returns here
-function openOwn(p){
+function openOwn(p){ leaveEditor(() => goOwn(p)); }
+function goOwn(p){
   const id = ed.id, at = (ed.positions || []).indexOf(p);
   hide("#pce"); const wasMine = isOpen("#pcs"); if (wasMine) hide("#pcs");
   editOwnPosition({id: p.id, fen: p.fen, title: p.title}, () => { if (wasMine) show("#pcs"); openEditor(id, at); });
@@ -432,7 +451,8 @@ export function escPc(){
   if (isOpen("#pcask")) { hide("#pcask"); return true; }
   if (isOpen("#pcbig")) { hide("#pcbig"); return true; }   // v8.1
   if (isOpen("#pcadd")) { closeAdd(); return true; }
-  if (isOpen("#pce")) { closeEditor(); return true; }
+  if (!$("#pce-ask").hidden) { askC(null); return true; }   // v8.6
+  if (isOpen("#pce")) { leaveEditor(closeEditor); return true; }
   if (isOpen("#pcp")) { closePage(); return true; }
   if (isOpen("#pcs")) { closeMine(); return true; }
   return false;
@@ -453,7 +473,11 @@ export function initPc(){
     const b = e.target.closest("[data-open]"); if (b) { openEditor(b.dataset.open, b.dataset.at != null ? +b.dataset.at : null); return; }
     const card = e.target.closest("[data-card]"); if (card && !e.target.closest(".pc-strip")) openEditor(card.dataset.card);   // anywhere else on the card
   });
-  $("#pce-x").addEventListener("click", closeEditor);
+  $("#pce-x").addEventListener("click", () => leaveEditor(closeEditor));   // v8.6: may ask "Save changes?"
+  $("#pce-ask-y").addEventListener("click", async () => { const t = askThen; askC(null); if (await saveDetails() && t) t(); });
+  $("#pce-ask-n").addEventListener("click", () => { const t = askThen; askC(null);
+    $("#pce-title").value = ed.name || ""; $("#pce-desc").value = ed.description || ""; $("#pce-by").value = ed.by || ""; if (t) t(); });
+  $("#pce-ask").addEventListener("click", e => { if (e.target.id === "pce-ask") askC(null); });
   $("#pce-save").addEventListener("click", saveDetails);
   $("#pce-del").addEventListener("click", deleteCourse);
   $("#pce-sort").addEventListener("click", () => savePositions([...ed.positions].map((p, i) => [p, i]).sort((a, b) => lvlRank(a[0].difficulty) - lvlRank(b[0].difficulty) || a[1] - b[1]).map(x => x[0]), "Sorted by level, easiest first"));
