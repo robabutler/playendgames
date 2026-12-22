@@ -3415,7 +3415,7 @@ def v88_checks(browser, base_url):
 
     # 1: the icons, centred in rows of the same height as before
     icons = """([row, ic]) => [...document.querySelectorAll(row)].map(r => { const a = r.getBoundingClientRect(), b = r.querySelector(ic).getBoundingClientRect(), t = r.querySelector('.crs-tt,.nm');
-        return [Math.round(b.width), Math.round(b.height), Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, Math.round(a.height), t.scrollWidth <= t.clientWidth]; })"""
+        return [Math.round(b.width), Math.round(b.height), Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 1.5, Math.round(a.height), t.scrollWidth <= t.clientWidth, t.clientWidth, (() => { const g = document.createRange(); g.selectNodeContents(t); return Math.round(g.getBoundingClientRect().width * 10) / 10; })()]; })"""
     for theme in ("light", "dark"):
         page = new_page(theme)
         try:

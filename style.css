@@ -953,6 +953,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-row{min-height:54px;padding:0 10px 0 12px;grid-template-columns:28px minmax(0,1fr) 30px 40px}   /* v7.0: no % won column */
 .crs-row .prog{width:28px;height:28px}   /* v8.8: 22px before */
 .crs-tt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crs-row>.crs-tt{margin-right:-6px}   /* v8.8: the room the bigger icon took, from the empty left of the # column */
 .crs-g{text-align:right;color:var(--muted)}
 .crs-w{text-align:right;font-weight:700}
 .crs-more{width:40px;height:40px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
