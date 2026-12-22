@@ -1517,14 +1517,15 @@ def reports_page(browser, url):
         pluses = page.eval_on_selector_all("#rp-list .row .pr", "els => els.map(e => e.textContent)")
         hows = page.eval_on_selector_all("#rp-list .row .meta", "els => els.map(e => e.textContent)")
         # v6.19: title alone on the first row; level, how it ended and the +score at the right end on the second; no time
-        row2 = page.evaluate("""(() => { const r = document.querySelector('#rp-list .row'); if (!r) return 'none'; const m = r.querySelector('.meta'), pr = m && m.querySelector('.pr'), nm = r.querySelector('.nm');
-          const right = pr && Math.abs(pr.getBoundingClientRect().right - m.getBoundingClientRect().right) < 2; const noTime = !/\d\d:\d\d/.test(m.textContent);
+        row2 = page.evaluate("""(() => { const r = document.querySelector('#rp-list .row'); if (!r) return 'none'; const m = r.querySelector('.meta'), nm = r.querySelector('.nm');
+          const mid = s => { const b = r.querySelector(s).getBoundingClientRect(); return (b.top + b.bottom) / 2; }, near = (a, b) => Math.abs(mid(a) - mid(b)) < 1;
+          const right = near('.pr', '.crs-pl') && near('.pr', '.ic') && near('.lvl', '.how') && r.querySelector('.pr').getBoundingClientRect().left >= nm.getBoundingClientRect().right; const noTime = !/\d\d:\d\d/.test(m.textContent);
           return right && noTime && getComputedStyle(nm).whiteSpace === 'nowrap' ? 'ok' : 'right ' + right + ', no time ' + noTime })()""")
-        record(row2 == "ok", name + ": v6.19: My games: score at the right of the second row, no time, title on one row", row2)
+        record(row2 == "ok", name + ": v8.7: My games: +score level with the + and the result icon, the pill level with how it ended; no time, title on one row, before the score", row2)
         page.screenshot(path=str(OUT / "my-games-phone.png"), full_page=True)
         record(out and counts == ["1", "1", "1"] and pluses == ["+0", "+99", "+23"] and "MASTER" in hows[0].upper() and "Resigned" in hows[0],
                name + ": lists today's games, newest first, with counts, levels and +score (resignation +0)", f"signed out {out}, counts {counts}, +score {pluses}, {hows}")
-        info = page.locator("#rp-list .row .inf circle[fill]").count()   # v5.10: a solid blue circle with a white +
+        info = page.locator("#rp-list .row .crs-pl").count()   # v5.10: a solid blue circle with a white + (v8.7: the same one on every report)
         no_logo = page.locator("#reports .logo").count() == 0   # v5.10: no logo on the report pages
         page.click('#rp-list .row:nth-child(2)'); page.wait_for_timeout(1000)   # the card turns on a phone (v5.3)
         start = page.inner_text("#g-cnt"); pieces = page.locator("#g-board img").count()
@@ -1595,7 +1596,7 @@ def reports_page(browser, url):
         page.click("#lt-body tr.lt-go .go-c button"); page.wait_for_timeout(300)
         ends = page.eval_on_selector_all("#lt-body tr.lt-e2", "els => els.map(e => Array.from(e.cells, c => c.innerText.trim()).slice(1, 4).join('|'))")   # v6.19: the figures on the row under the title
         # v6.19: the endgame's title on one row, its figures under their headings
-        lay = page.evaluate("""(() => { const t = document.querySelector('#lt-body tr.lt-e1 .enm span:last-child'), f = document.querySelectorAll('#lt-body tr.lt-e2 td'), h = document.querySelectorAll('#level-r thead th');
+        lay = page.evaluate("""(() => { const t = document.querySelector('#lt-body tr.lt-e1 .enm .crs-tt'), f = document.querySelectorAll('#lt-body tr.lt-e2 td'), h = document.querySelectorAll('#level-r thead th');
           if (!t || f.length < 4) return 'missing'; const one = t.getBoundingClientRect().height < 26 && getComputedStyle(t).whiteSpace === 'nowrap';
           const under = [1, 2, 3].every(i => Math.abs(f[i].getBoundingClientRect().right - h[i].getBoundingClientRect().right) < 2); return one && under ? 'ok' : 'one ' + one + ', under ' + under })()""")
         record(lay == "ok", name + ": v6.19: My level: an endgame's title on one row, its figures under their headings", lay)
@@ -1630,8 +1631,8 @@ def reports_page(browser, url):
         opts = page.locator("#rp-rep option").evaluate_all("els => els.map(e => e.value)")
         page.focus("#rp-home"); page.keyboard.press("Enter"); page.wait_for_timeout(1400)
         kb = page.evaluate("document.activeElement && document.activeElement.id")
-        record(ring == "" and kb == "st-rep" and opts == ["level", "games", "ended"],
-               name + ": v6.19: no focus ring after a tap, focus back on My games by keyboard; My level first in the list", f"ring {ring!r}, keyboard focus {kb!r}, options {opts}")
+        record(ring == "" and kb == "st-rep" and opts == ["ended", "games", "level"],
+               name + ": v6.19: no focus ring after a tap, focus back on My games by keyboard; Endgames, My games, My level in the list (v8.7)", f"ring {ring!r}, keyboard focus {kb!r}, options {opts}")
         page.mouse.click(5, 5)
         # The phone's Back: from a game to the list, then to the start screen
         page.click("#st-rep"); page.wait_for_timeout(1200)
@@ -3111,7 +3112,7 @@ def v86_checks(browser, base_url):
     except Exception as e:
         record(False, name + ": Edit course stopped with an error", " ".join(str(e).split())[:300])
     errs = real_errors(page); record(not errs, name + ": no errors in the page (courses)", "; ".join(errs[:3])); page.close()
-    # 11: Endgames played
+    # 11: Endgames (Endgames played until v8.7)
     now = datetime.datetime.now(datetime.timezone.utc)
     rows = []
     for i in range(13):
@@ -3138,25 +3139,232 @@ def v86_checks(browser, base_url):
         titles = lambda: page.eval_on_selector_all("#er-tab .crs-tt", "e => e.map(x => x.textContent)")
         first = titles(); opts = page.eval_on_selector_all("#rp-rep option", "o => o.map(x => x.textContent)")
         counts = [page.inner_text(s) for s in ("#n-win", "#n-draw", "#n-loss")]
-        ring = page.evaluate("document.querySelector('#er-tab .crs-row .prog').getAttribute('class')")
+        ring = page.evaluate("[document.querySelectorAll('#er-tab .prog').length, ...[...document.querySelectorAll('#er-tab .crs-row .ic')].slice(0, 2).map(e => e.getAttribute('aria-label'))]")   # v8.7: the last result, no rings
         more = page.inner_text("#er-more"); page.click("#er-more"); page.wait_for_timeout(200); after = len(titles())
         page.click('#er-tab [data-er="U2000001"]'); page.wait_for_timeout(200)
         drawer = [page.locator("#er-tab .crs-drawer .crs-bd img").count(), page.get_attribute("#er-tab .crs-play", "href"), page.inner_text("#er-tab .crs-glab")]
         page.screenshot(path=str(OUT / "v8.6-endgames-played.png"))
         page.click("#rp-fb"); page.select_option("#rpf-cat", "queen"); page.wait_for_timeout(200)
         q = titles(); qc = [page.inner_text(s) for s in ("#n-win", "#n-loss")]; num = page.inner_text("#rpf-num")
-        page.select_option("#rpf-level", "grandmaster"); page.wait_for_timeout(200); none = page.is_visible("#er-none")
-        page.click("#er-clear"); page.wait_for_timeout(200); back = len(titles())
+        page.select_option("#rpf-level", "grandmaster"); page.wait_for_timeout(200); none = page.is_visible("#rp-none") and page.inner_text("#rp-none-t") == "No endgames match these filters."
+        page.click("#rp-none-x"); page.wait_for_timeout(200); back = len(titles())
         tabs = page.locator("#reports .seg button").count()
-        record(opts == ["My level", "My games", "Endgames played"] and first[:3] == ["End 0", "End 1", "End 2"] and len(first) == 10 and more == "Show 3 more" and after == 13
-               and counts == ["8", "0", "5"] and ring.endswith("st4") and drawer[0] == 3 and drawer[1].startswith("./?p=U2000001") and drawer[2] == "YOUR GAMES · 1"
+        record(opts == ["Endgames", "My games", "My level"] and first[:3] == ["End 0", "End 1", "End 2"] and len(first) == 10 and more == "Show 3 more" and after == 13
+               and counts == ["8", "0", "5"] and ring == [0, "Last game: lost", "Last game: won"] and drawer[0] == 3 and drawer[1].startswith("./?p=U2000001") and drawer[2] == "YOUR GAMES · 1"
                and q == ["End %d" % i for i in range(7, 13)] and qc == ["4", "2"] and num == "1" and none and back == 10 and tabs == 4,
-               name + ": Endgames played: latest first, 10 then Show 3 more, rings, board/Play/your games, won-lost counts, level and category filters, period tabs kept",
+               name + ": Endgames: latest first, 10 then Show 3 more, the last result on each (v8.7), board/Play/your games, won-lost counts, level and category filters, period tabs kept",
                f"{opts} {first[:3]} {len(first)} {more!r} {after} {counts} {ring} {drawer} {q} {qc} {num} {none} {back} {tabs}")
     except Exception as e:
-        record(False, name + ": Endgames played stopped with an error", " ".join(str(e).split())[:300])
+        record(False, name + ": Endgames stopped with an error", " ".join(str(e).split())[:300])
     record(not page.errors, name + ": no errors in the page (reports)", "; ".join(page.errors[:3]))
     page.close()
+
+
+def v87_checks(browser, base_url):
+    """v8.7: an old page and new code (version.json, the reload, a failed load); a tip opens at its start; one set of
+    filters and one style on the three reports; no Add to course on the result screen."""
+    import json, re, datetime
+    name = "v8.7"; base = base_url.rsplit("/", 1)[0] + "/"
+    ok = lambda route, body: route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    # The games: Alpha (rook, beginner) won then lost last; Beta (rook, intermediate) drawn last; Gamma (queen, beginner) won
+    now = datetime.datetime.now(datetime.timezone.utc)
+    ends = [("T3000001", "Alpha with a very long title indeed", "beginner", "rook", "7k/8/8/8/8/8/8/R3K3 w - - 0 1", ["0-1", "1-0", "1-0", "1-0", "1-0", "1-0", "1-0"]),
+            ("U3000002", "Beta", "intermediate", "rook", "7k/8/8/8/8/8/8/1R2K3 w - - 0 1", ["1/2-1/2", "1-0"]),
+            ("D3000003", "Gamma", "beginner", "queen", "7k/8/8/8/8/8/8/Q3K3 w - - 0 1", ["1-0"])]
+    rows, mins = [], 0
+    for pid, title, lv, cat, fen, res in ends:
+        gs = []
+        for i, r in enumerate(res):
+            term = {"1-0": "Checkmate", "0-1": "Resigned", "1/2-1/2": "Stalemate"}[r]
+            gs.append({"try": len(res) - i, "played_at": (now - datetime.timedelta(minutes=mins)).strftime("%Y-%m-%dT%H:%M:%SZ"), "result": r, "termination": term,
+                       "pgn": '[Result "%s"]\n[Termination "%s"]\n[FEN "%s"]\n[PlusRating "70"]\n\n1. Kd2 %s' % (r, term, fen, r)}); mins += 1
+        rows.append({"day": now.strftime("%Y-%m-%d"), "position_id": pid, "strength": "2200", "games": gs, "positions": {"title": title, "difficulty": lv, "fen": fen, "endgame_category": cat}})
+    def sb(route):
+        u = route.request.url
+        if "/rest/v1/positions" in u: return route.abort()
+        if "/rest/v1/results" in u and "games" in u: return ok(route, rows)
+        if "/rpc/my_courses" in u: return ok(route, {"current": "c1", "courses": [{"id": "c1", "name": "Rooks", "status": "live", "kind": "official", "mine": False, "level": "beginner", "positions": 1, "stages": [0, 1, 0, 0, 0]}]})
+        if "/rpc/my_course_positions" in u: return ok(route, [{"id": "T3000001", "fen": ends[0][4], "title": ends[0][1], "tries": 7, "wins": 6, "wins_in_row": 0}])
+        return ok(route, [])
+    def new_page(theme="light", signed=True, w=390):
+        page = browser.new_page(viewport={"width": w, "height": 844}); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
+        page.route("**/*.supabase.co/**", sb); page.route("**/stockfish-*", lambda r: r.abort()); page.route("**/tablebase.lichess.ovh/**", lambda r: r.abort())
+        page.add_init_script("try { localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-theme', '%s');" % theme
+            + ("localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + 3600, email: 't@example.com', id: 'u1'}));" if signed else "") + "} catch (e) {}")
+        return page
+    def ready(page, url=base):
+        page.goto(url); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(700)
+
+    # 1: version.json matches APP_VERSION
+    page = new_page()
+    try:
+        ready(page)
+        got = page.evaluate("fetch('version.json').then(r => r.json()).then(d => [d.version, APP_VERSION.split(' ')[0]])")
+        stale = [x for x in set(re.findall(r"\?v=([\d.]+)", page.evaluate("fetch('index.html').then(r => r.text())") + page.evaluate("fetch('admin.html').then(r => r.text())"))) if x != got[1]]
+        after = page.evaluate("import('./js/version.js').then(m => [m.isAfter('8.10', '8.9'), m.isAfter('9.0', '8.10'), m.isAfter('8.7', '8.7'), m.isAfter('8.6', '8.7'), m.isAfter('x', '8.7')])")
+        record(got[0] == got[1] and not stale and after == [True, True, False, False, False], name + ": version.json matches APP_VERSION and every ?v=", f"{got} {stale} {after}")
+        # a newer version live: not in a game; back on the start screen it reloads, once
+        page.route("**/version.json*", lambda r: ok(r, {"version": "99.0"}))
+        page.evaluate("window.__same = 1")
+        page.click("#st-play"); page.wait_for_timeout(900)
+        page.evaluate("import('./js/version.js').then(m => m.newerLive())"); page.wait_for_timeout(1300)
+        in_game = page.evaluate("window.__same === 1")
+        page.click("#home"); page.wait_for_timeout(500)
+        if page.is_visible("#rsc"): page.evaluate("document.querySelector('#rsc button').click()")
+        page.wait_for_function("window.__same !== 1", timeout=6000); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
+        on_start = page.is_visible("#start"); page.evaluate("window.__same = 1")
+        page.evaluate("import('./js/version.js').then(m => m.newerLive())"); page.wait_for_timeout(1200)
+        once = page.evaluate("window.__same === 1")
+        # My endgames: it reloads there, and opens there again; not while typing in Settings
+        page.evaluate("sessionStorage.removeItem('pe-reloaded')")
+        page.click("#acct"); page.wait_for_timeout(500)
+        page.evaluate("import('./js/version.js').then(m => m.newerLive())"); page.wait_for_timeout(1200)
+        in_set = page.evaluate("window.__same === 1")
+        page.evaluate("sessionStorage.setItem('pe-reloaded', '99.0')"); page.click("#set-x"); page.wait_for_timeout(100)
+        ready(page); page.click("#st-alt"); page.wait_for_timeout(900)
+        page.evaluate("sessionStorage.removeItem('pe-reloaded'); window.__same = 1")
+        page.evaluate("import('./js/version.js').then(m => { m.newerLive(); })")
+        page.wait_for_function("window.__same !== 1", timeout=6000); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1200)
+        pick = page.is_visible("#pick")
+        # the reports button on an older page: it reloads, straight into the reports
+        page.evaluate("sessionStorage.removeItem('pe-reloaded')"); page.click("#pick-x"); page.wait_for_timeout(500)
+        page.evaluate("window.__same = 1"); page.click("#st-rep")
+        page.wait_for_function("window.__same !== 1", timeout=6000); page.wait_for_selector("#rp-list .row, #er-tab .crs-r", timeout=10000, state="attached"); page.wait_for_timeout(300)
+        rep = page.is_visible("#reports")
+        record(in_game and on_start and once and in_set and pick and rep, name + ": a newer version live: no reload in a game or Settings; reloads on the start screen, My endgames (and opens there again) and the reports button, once a version",
+               f"game {in_game} start {on_start} once {once} settings {in_set} pick {pick} reports {rep}")
+        # coming back into view: asks only after 10 minutes
+        asks = []; page.unroute("**/version.json*"); page.route("**/version.json*", lambda r: (asks.append(1), ok(r, {"version": got[0]})))
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(300); a0 = len(asks)
+        page.evaluate("(() => { const n = Date.now.bind(Date); Date.now = () => n() + 11 * 60000; document.dispatchEvent(new Event('visibilitychange')); })()"); page.wait_for_timeout(400)
+        record(a0 == 0 and len(asks) == 1, name + ": back in view, the live version is asked for at most every 10 minutes", f"{a0} {len(asks)}")
+    except Exception as e:
+        record(False, name + ": the version check stopped with an error", " ".join(str(e).split())[:300])
+    record(not real_errors(page), name + ": no errors in the page (version)", "; ".join(page.errors[:3])); page.close()
+
+    # 1: this version's reports code on an older page (without the parts v8.6 and v8.7 added), and a load that fails
+    page = new_page()
+    try:
+        html = (Path(__file__).parent.parent / "index.html").read_text(encoding="utf8")
+        for pat in (r'<p class="rp-fl".*?</p>', r'<div class="pk-none" id="rp-none".*?</div>', r'<div id="ended-r" hidden>.*?</div>', r'<button class="gear rp-fb".*?</button>', r'<div class="pk-filt rp-filt".*?</div>', r'<option value="ended">.*?</option>'):
+            html, n = re.subn(pat, "", html, flags=re.S); assert n == 1, pat
+        page.route(base, lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+        page.add_init_script("localStorage.setItem('pe-report', 'ended')")
+        ready(page); page.click("#st-rep"); page.wait_for_timeout(1500)
+        page.click('#reports .seg button[data-span="all"]'); page.wait_for_timeout(300)
+        n = page.locator("#rp-list .row").count(); page.select_option("#rp-rep", "level"); page.wait_for_timeout(200)
+        record(n == 10 and page.is_visible("#level-r") and not real_errors(page), name + ": this version's reports code on an older page: the reports open without errors", f"{n} {page.errors[:2]}")
+    except Exception as e:
+        record(False, name + ": an older page stopped with an error", " ".join(str(e).split())[:300])
+    page.close()
+    page = new_page()
+    try:
+        ready(page); page.route("**/js/reports.js*", lambda r: r.abort())
+        page.click("#st-rep"); page.wait_for_selector("#pe-upd", timeout=5000)
+        said = page.inner_text("#pe-upd span"); btn = page.inner_text("#pe-upd button")
+        page.screenshot(path=str(OUT / "v8.7-reload-line.png"))
+        record(said == "playendgames+ has been updated: reload to carry on" and btn == "Reload" and page.is_visible("#start"), name + ": the reports code can't load: the Reload line", f"{said!r} {btn!r}")
+    except Exception as e:
+        record(False, name + ": a failed load stopped with an error", " ".join(str(e).split())[:300])
+    page.close()
+
+    # 2: a tip opens at its start, every time
+    page = new_page(signed=False)
+    tip = "Cut it off\n[board: current]\n" + "\n".join("A line of the tip, number %d, long enough to wrap on a phone." % i for i in range(14))
+    page.route("**/rest/v1/rpc/position_tip*", lambda r: ok(r, tip))
+    try:
+        ready(page); page.click("#st-play"); page.wait_for_timeout(900)
+        def fill():
+            page.evaluate("t => import('./js/tipfmt.js').then(() => { const b = document.querySelector('#tip-b'); b.disabled = false; document.querySelector('#tip-t').innerHTML = '<p>' + t.replace(/\\n/g, '</p><p>') + '</p>'.repeat(1) + '<svg viewBox=\"0 0 8 8\" style=\"display:block;width:300px\"></svg><p>The end</p>'; })", tip)
+        look = lambda: page.evaluate("[document.querySelector('#tip-t').scrollTop, !document.querySelector('#tip-more').hidden, document.querySelector('#tip-t').scrollHeight > document.querySelector('#tip-t').clientHeight]")
+        fill(); page.evaluate("document.querySelector('#tip-b').click()"); page.wait_for_timeout(200); a = look()
+        page.evaluate("(() => { const t = document.querySelector('#tip-t'); t.scrollTop = t.scrollHeight; })()"); page.wait_for_timeout(150); end = look()
+        page.mouse.click(195, 60); page.wait_for_timeout(200); shut = not page.is_visible("#tipcard")
+        page.evaluate("document.querySelector('#tip-b').click()"); page.wait_for_timeout(250); b = look()
+        record(a == [0, True, True] and end[0] > 0 and not end[1] and shut and b == [0, True, True], name + ": a tip scrolled to its end opens at its start again, with More below", f"{a} {end} {shut} {b}")
+    except Exception as e:
+        record(False, name + ": the tip stopped with an error", " ".join(str(e).split())[:300])
+    page.close()
+
+    # 3 to 8: the reports
+    card_js = """sel => { const r = document.querySelector(sel); if (!r) return null; const d = r.getBoundingClientRect(), g = r.querySelectorAll('.row.gl'), w = r.querySelector('.crs-play').getBoundingClientRect(), b = r.querySelector('.crs-bd').getBoundingClientRect();
+        return {n: g.length, h: Math.round(d.height), board: [Math.round(b.left - d.left), Math.round(b.width)], play: [Math.round(d.right - w.right), Math.round(w.height)], label: r.querySelector('.crs-glab').textContent, lab: getComputedStyle(r.querySelector('.crs-glab')).font,
+          cards: [...g].slice(0, 2).map(c => { const s = getComputedStyle(c), x = c.getBoundingClientRect(), i = c.querySelector('.ic').getBoundingClientRect(), nm = getComputedStyle(c.querySelector('.nm')), me = getComputedStyle(c.querySelector('.meta')), pr = getComputedStyle(c.querySelector('.pr'));
+            return [s.backgroundColor, s.borderTop, s.borderBottom, s.borderLeft, s.borderRadius, s.padding, Math.round(x.left - d.left), Math.round(d.right - x.right), Math.round(x.height), Math.round(i.left - x.left), Math.round(i.width), nm.font, me.font, pr.font].join(' | '); })}; }"""
+    for theme in ("light", "dark"):
+        page = new_page(theme)
+        try:
+            ready(page)
+            page.evaluate("import('./js/courses.js').then(m => m.openCourse())"); page.wait_for_selector("#crs-tab .crs-more", timeout=6000); page.wait_for_timeout(500)
+            page.click("#crs-tab .crs-more"); page.wait_for_selector("#crs-tab .crs-games .row", timeout=6000)
+            mine = page.evaluate(card_js, "#course .crs-drawer"); ring = page.locator("#crs-tab .prog").count()
+            page.screenshot(path=str(OUT / f"v8.7-my-course-{theme}.png"))
+            page.click("#crs-x"); page.wait_for_timeout(200)
+            page.evaluate("document.querySelector('#st-rep').click()"); page.wait_for_timeout(1500); page.select_option("#rp-rep", "ended")
+            page.click('#reports .seg button[data-span="all"]'); page.wait_for_selector("#er-tab .crs-r"); page.wait_for_timeout(200)
+            icons = page.eval_on_selector_all("#er-tab .crs-row .ic", "e => e.map(x => x.getAttribute('aria-label') + ' ' + x.className)")
+            size = lambda row, t: page.evaluate("([row, t]) => { const r = document.querySelector(row), w = s => Math.round(r.querySelector(s).getBoundingClientRect().width); const f = getComputedStyle(r.querySelector(t)); return [w('.ic'), w('.crs-pl'), f.fontSize, f.fontWeight]; }", [row, t])
+            s1 = size("#er-tab .crs-row", ".crs-tt")
+            page.click("#er-tab .crs-more"); page.wait_for_timeout(200)
+            er = page.evaluate(card_js, "#er-tab .crs-drawer")
+            page.screenshot(path=str(OUT / f"v8.7-endgames-{theme}.png"))
+            same = lambda a, b: all(a[k] == b[k] for k in ("board", "play", "lab", "cards"))
+            record(bool(er) and same(mine, er) and ring == 1 and icons == ["Last game: lost ic loss", "Last game: drawn ic draw", "Last game: won ic win"],
+                   name + f": Endgames ({theme}): the last result on each row; an opened row's cards, board and Play are My course's", f"{icons} mine {mine} report {er}")
+            page.select_option("#rp-rep", "games"); page.wait_for_timeout(200); s2 = size("#rp-list .row", ".nm")
+            page.screenshot(path=str(OUT / f"v8.7-my-games-{theme}.png"))
+            page.select_option("#rp-rep", "level"); page.wait_for_timeout(200)
+            page.click('#lt-body tr[data-lv="beginner"] .crs-more'); page.wait_for_timeout(150); s3 = size("#lt-body tr.lt-e1", ".crs-tt")
+            edges = "(() => { const a = document.querySelector('#level-r .lt').getBoundingClientRect(), b = document.querySelector('#reports .seg').getBoundingClientRect(); return Math.abs(a.left - b.left) < 1 && Math.abs(a.right - b.right) < 1; })()"
+            e1 = page.evaluate(edges); page.click('#lt-body tr.lt-e1 .crs-more'); page.wait_for_timeout(150); e2 = page.evaluate(edges)
+            lv = page.evaluate(card_js, "#lt-body .crs-drawer")
+            under = page.evaluate("""(() => { const h = [...document.querySelectorAll('#level-r thead th')].map(x => x.getBoundingClientRect().right - parseFloat(getComputedStyle(x).paddingRight));
+                const rows = [...document.querySelectorAll('#level-r :is(tbody,tfoot) tr:not(.lt-e1,.lt-gm)')]; const pill = document.querySelector('#lt-body tr[data-lv] .lvl').getBoundingClientRect(), row = document.querySelector('#lt-body tr[data-lv]').getBoundingClientRect();
+                return [rows.every(r => [1, 2, 3].every(i => Math.abs(r.cells[i].getBoundingClientRect().right - parseFloat(getComputedStyle(r.cells[i]).paddingRight) - h[i]) < 1)), Math.abs((pill.top + pill.bottom) / 2 - (row.top + row.bottom) / 2) < 1.5]; })()""")
+            page.screenshot(path=str(OUT / f"v8.7-my-level-{theme}.png"), full_page=True)
+            all5 = page.locator("#lt-body .crs-games .row").count(); page.click("#lt-body .gl-all"); page.wait_for_timeout(150); all7 = page.locator("#lt-body .crs-games .row").count()
+            play = page.get_attribute("#lt-body .crs-play", "href")
+            record(s1 == s2 == s3 and e1 and e2 and under == [True, True] and same(er, lv) and [all5, all7] == [5, 7] and play.startswith("./?p=T3000001"),
+                   name + f": the three reports ({theme}): the same icon, + and title sizes; My level as wide as the period tabs, figures under their headings, an opened endgame as on Endgames, 5 games then all",
+                   f"{s1} {s2} {s3} edges {e1} {e2} under {under} level {lv} {all5}/{all7} {play}")
+        except Exception as e:
+            record(False, name + f": the reports ({theme}) stopped with an error", " ".join(str(e).split())[:300])
+        record(not real_errors(page), name + f": no errors in the page (reports, {theme})", "; ".join(page.errors[:3])); page.close()
+
+    # 4 and 5: the heading in full, the filters on all three
+    page = new_page(w=360)
+    try:
+        ready(page); page.evaluate("localStorage.setItem('pe-report', 'ended')"); page.click("#st-rep"); page.wait_for_timeout(1500)
+        page.click('#reports .seg button[data-span="all"]'); page.wait_for_timeout(200)
+        head = page.evaluate("(() => { const s = document.querySelector('#rp-rep'), h = s.closest('h2'); return [s.options[s.selectedIndex].text, h.scrollWidth <= h.clientWidth + 1, s.getBoundingClientRect().right <= document.querySelector('#rp-fb').getBoundingClientRect().left]; })()")
+        nogap = not page.is_visible("#rp-fl")
+        page.click("#rp-fb"); page.select_option("#rpf-cat", "rook"); page.wait_for_timeout(150); page.keyboard.press("Escape")
+        see = lambda: [page.inner_text("#rp-sub"), page.inner_text("#rp-fl").replace("\xa0", " "), page.is_visible("#rp-fb"), page.inner_text("#rpf-num")]
+        rook = []
+        for r in ("ended", "games", "level"): page.select_option("#rp-rep", r); page.wait_for_timeout(150); rook.append(see())
+        total = page.inner_text("#lt-foot tr").split()[:3]
+        page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(1200)
+        page.click('#reports .seg button[data-span="all"]'); page.wait_for_timeout(150); kept = see()
+        page.click("#rp-fb"); page.select_option("#rpf-level", "intermediate"); page.wait_for_timeout(150); page.keyboard.press("Escape")
+        two = see(); lt = page.eval_on_selector_all("#level-r :is(tbody,tfoot) tr", "e => e.map(r => [...r.cells].slice(0, 4).map(c => c.textContent.trim()).join('|'))")
+        page.screenshot(path=str(OUT / "v8.7-filters-my-level.png"))
+        page.select_option("#rp-rep", "games"); page.wait_for_timeout(150); mg = [page.locator("#rp-list .row").count()] + [page.inner_text(s) for s in ("#n-win", "#n-draw", "#n-loss")]
+        page.click("#rp-fb"); page.select_option("#rpf-level", "master"); page.wait_for_timeout(150); page.keyboard.press("Escape")
+        said = []
+        for r in ("ended", "games", "level"): page.select_option("#rp-rep", r); page.wait_for_timeout(120); said.append(page.inner_text("#rp-none-t") if page.is_visible("#rp-none") and page.is_visible("#rp-none-x") else "")
+        page.click("#rp-fl-x"); page.wait_for_timeout(150); off = [page.is_visible("#rp-fl"), page.inner_text("#rp-sub"), page.is_visible("#rp-none"), page.evaluate("localStorage.getItem('pe-ended-f')")]
+        want = ["9 games · 2 endgames", "Rook · Clear", True, "1"]
+        record(head == ["Endgames", True, True] and nogap and rook == [want] * 3 and total == ["Total", "9", "7"] and kept == want and two[1] == "Rook · Intermediate · Clear" and lt == ["Intermediate|2|1|50%", "Total|2|1|50%"]
+               and mg == [2, "1", "1", "0"] and said == ["No endgames match these filters.", "No games match these filters.", "No games match these filters."] and off == [False, "10 games · 3 endgames", False, None],
+               name + ": one set of filters on Endgames, My games and My level, in words with Clear, kept after a reload; the counts agree; the heading in full on a narrow phone",
+               f"{head} {nogap} {rook} {total} {kept} {two} {lt} {mg} {said} {off}")
+        ready(page); page.wait_for_timeout(100)
+        gone = page.evaluate("[!document.querySelector('#end-addc'), !document.documentElement.innerHTML.includes('Endgames played<')]")
+        record(gone == [True, True], name + ": no Add to course on the result screen; \"Endgames played\" gone", str(gone))
+    except Exception as e:
+        record(False, name + ": the filters stopped with an error", " ".join(str(e).split())[:300])
+    record(not real_errors(page), name + ": no errors in the page (filters)", "; ".join(page.errors[:3])); page.close()
 
 
 def main():
@@ -3205,6 +3413,7 @@ def main():
         v84_checks(browser, new_url)
         v85_checks(browser, new_url)
         v86_checks(browser, new_url)
+        v87_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

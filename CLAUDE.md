@@ -24,7 +24,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - "Workers Builds" checks on PR branches always fail (only uat and main deploy): ignore them; the
   `checks` run must pass.
 - Version bump: every `?v=X.Y"` and `APP_VERSION = "X.Y"` in index.html and admin.html
-  (`sed -i 's/?v=6\.13"/?v=6.14"/g; s/"6\.13" + (UAT/"6.14" + (UAT/' index.html admin.html`).
+  (`sed -i 's/?v=6\.13"/?v=6.14"/g; s/"6\.13" + (UAT/"6.14" + (UAT/' index.html admin.html`),
+  and version.json (v8.7: an open older page reloads itself once this says a newer version; the checks fail if it doesn't match).
 - Database changes: a new file supabase/migrations/YYYYMMDD_vX.Y_name.sql. Only add things, so the
   version on live keeps working; the app falls back when a new parameter or column isn't there yet
   (see the drop list in js/cloud.js send()). record_try is changed by editing its definition with
@@ -64,7 +65,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play;
   v7.1: your games there under it (reports.js gamesAt/gameLineHtml), a game's review over it (rpnav.js openGameFrom, #reports.over).
 - js/pcourses.js – v8.0: player courses: Add to course sheet #pcadd (openAddToCourse; from tiles' course icon, Set up a position #ed-course,
-  the result screen #end-addc), My courses #pcs, the editor #pce (order, Add positions, Share at 4, Players), the ?c= page #pcp
+  not the result screen from v8.7), My courses #pcs, the editor #pce (order, Add positions, Share at 4, Players), the ?c= page #pcp
   (Do this course, then Share / Not now #pcask). Database: player_courses, player_course_positions, player_course_saves and their
   functions (v8.0 migration); courses.js shows them in Choose a course (kind "player") and My course (#crs-pc); admin "Player courses" (Hide).
   v8.1: My courses cards with a sideways strip of 96px boards (.pc-strip) and Share ›; editor rows .pc-erow (× over ↑↓, pencil on U);
@@ -93,9 +94,13 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – v6.20: the heading (Today's endgame, Daily endgame, course name, Shared/My position) and the title under it (#setby unused).
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
-- js/reports.js + js/rpnav.js – My games (v8.6: a third report, Endgames played #ended-r: drawEnded(), its filters #rp-filt "pe-ended-f", 10 at a time; v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game (v8.5: plainPgn(), the moves only), #g-pgnbox if the clipboard is refused). js/testmode.js – admin's Play. js/origin.js – back button target.
+- js/reports.js + js/rpnav.js – My games (v8.6: a third report, Endgames played #ended-r: drawEnded(), its filters #rp-filt "pe-ended-f", 10 at a time; v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game (v8.5: plainPgn(), the moves only), #g-pgnbox if the clipboard is refused).
+  v8.7: the reports are Endgames, My games, My level; one set of filters (rpFilters(), still "pe-ended-f", line #rp-fl, none #rp-none); an endgame's icon is its last result
+  lastIcon(); drawer() is the opened endgame on Endgames and My level, with My course's styles (.crs-drawer in style.css: keep reports.css list rules under .list so they can't reach it).
+  reports.js can load into an older page: its $ stands in for missing parts, and it mustn't import names the other files didn't have before. js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - js/peek.js – v6.19: the Watch pill (usePeek/stopPeek): plays the line on a copy of the game, draws only the board, 3 a game, 10 off.
 - js/slide.js – v8.4: slide(board, move, back): a piece glides to its square, called after drawing the board (game review, Watch a solution, Watch pill, admin Solution).
+- js/version.js – v8.7: version.json (newerLive()), reload at a safe moment (reloadIfSafe(): start screen or My endgames), the Reload line loadFailed().
 - js/focus.js – v6.19: returnFocus(el): focus back to a button only with keyboard use (no ring after a tap on iPhone).
 - supabase/migrations/ – every database change, by date and version.
