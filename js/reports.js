@@ -26,9 +26,12 @@ import { returnFocus } from "./focus.js";
 import { PIMG } from "./pieces.js";
 import { slide } from "./slide.js";   // v8.4
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
-import { progressRing } from "./level.js";   // v8.6: Endgames played
 
-const $ = s => document.querySelector(s);
+/* v8.7: this file is fetched when a report first opens, so it can be newer than the page (a version went live
+   while the page was open). A part the page doesn't have is stood in for by an empty element that isn't on
+   the page: setting it does nothing, and the rest carries on. Don't import anything new here for the same
+   reason: the page's other files may be the older version's. */
+const $ = s => document.querySelector(s) || document.createElement("div");
 /* v6.8.1: the test copy (uat.playendgames.com, or a .pages.dev preview) has its own database,
    playendgames-uat, so testing never touches live players' data. Same rule as UAT in index.html. */
 const SB_UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
@@ -167,7 +170,7 @@ function period(span, back){
 /* ---------- the games ---------- */
 let games = [];   // newest first: {key, at, id, fen, title, level, plus, kind, how, pgn}
 const view = {span: "day", back: 0, rep: "games"};
-try { const r = localStorage.getItem("pe-report"); if (r === "level" || r === "ended") view.rep = r; } catch (e) {}   // v8.6: ended, Endgames played
+try { const r = localStorage.getItem("pe-report"); if ((r === "level" || r === "ended") && document.querySelector(`#rp-rep option[value="${r}"]`)) view.rep = r; } catch (e) {}   // v8.6: ended, the Endgames report (v8.7: only one this page has)
 // A daily position the player can no longer read (e.g. a past one on a Free account) is named
 // as the database names it: "Fri 11 Dec 2026" (from v5.12; "Daily endgame Fri 11 Dec 2026" before)
 function title(r, g){
@@ -177,7 +180,7 @@ function title(r, g){
 }
 async function fetchGames(){
   let rows;
-  try { rows = await rest("results?select=day,position_id,strength,games,positions(title,difficulty,fen,endgame_category)&order=updated_at.desc"); }   // v8.6: the category, for Endgames played
+  try { rows = await rest("results?select=day,position_id,strength,games,positions(title,difficulty,fen,endgame_category)&order=updated_at.desc"); }   // v8.6: the category, for the Endgames report
   catch (e) {
     if (e.status !== 400) throw e;
     try { rows = await rest("results?select=day,position_id,strength,games,positions(title,difficulty,fen)&order=updated_at.desc"); }
@@ -208,39 +211,44 @@ const WORD = {win: "Won", draw: "Drawn", loss: "Lost"};
 const lvlPill = lv => lv ? `<span class="lvl lvl-${lv}">${LEVELS[lv]}</span>` : "";
 const plusText = p => p === null ? "–" : "+" + p;
 
-// v5.10: a solid blue circle with a white + (the playendgames+ plus) in place of the ⓘ; the whole row opens the game
-const INFO = '<svg class="inf" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--accent)"/><path d="M12 6.5v11M6.5 12h11" stroke="var(--onaccent)" stroke-width="2.8" stroke-linecap="round"/></svg>';
-// One game in a list: icon, name, level, (day,) time, how it ended, +score and the + mark (v5.3; a blue + from v5.10)
+// v8.7: the three reports share these: the round blue + and − (My course's), and a result icon
+const PLUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>';
+const MINUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>';
+// An endgame's icon: how its latest game in the period ended (games are newest first)
+const lastIcon = list => `<span class="ic ${list[0].kind}" role="img" aria-label="Last game: ${WORD[list[0].kind].toLowerCase()}">${ICON[list[0].kind]}</span>`;
+// One game in a list: icon, title over level and how it ended, +score and the + mark; the whole row opens the game
 function rowHtml(g, withDay, current){
   return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
     + `<span class="ic ${g.kind}">${ICON[g.kind]}</span>`
     + `<span class="mid"><span class="nm" style="display:block">${esc(g.title)}</span>`
-    // v6.19: title alone on the first row; level, how it ended and the +score (right) on the second; no time
-    + `<span class="meta">${lvlPill(g.level)}<span class="how">${esc(g.how)}</span><span class="pr">${plusText(g.plus)}</span></span></span>`
-    + `${INFO}</button>`;
+    + `<span class="meta">${lvlPill(g.level)}<span class="how">${esc(g.how)}</span></span></span>`
+    + `<span class="pr">${plusText(g.plus)}</span>${PLUS_C}</button>`;   // v8.7: the +score level with the + (on the second row from v6.19)
 }
 
 function drawList(){
-  const p = period(view.span, view.back);
-  const shown = p.f ? games.filter(g => g.at >= p.f && g.at < p.to) : games;
+  const {p, list: all} = inPeriod(), f = rpFilters();
+  const shown = all.filter(g => (!f.level || (g.level || "none") === f.level) && (!f.cat || g.cat === f.cat));   // v8.7: the filters, on all three reports
   $("#dstep").hidden = view.span === "all";
   $("#d-label").textContent = p.label;
   $("#d-next").disabled = view.back === 0;
   const oldest = games.length ? games[games.length - 1].at : new Date();
   $("#d-prev").disabled = !p.f || p.f <= dayStart(oldest);
   document.querySelectorAll("#reports .seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === view.span ? "true" : "false"));
-  const ends = new Set(shown.map(g => g.id));
+  const ends = new Set(shown.map(posKey));   // v8.7: as the reports group them
   $("#rp-sub").textContent = shown.length === 1 ? "1 game · 1 endgame" : shown.length + " games · " + ends.size + (ends.size === 1 ? " endgame" : " endgames");
   $("#rp-rep").value = view.rep;
   fitPicker();
-  $("#games-r").hidden = view.rep !== "games";
-  $("#level-r").hidden = view.rep !== "level";
-  $("#ended-r").hidden = view.rep !== "ended";   // v8.6
+  paintFilters(f);
+  const none = !shown.length && all.length > 0;   // games in the period, but none match the filters
+  $("#rp-none").hidden = !none;
+  $("#rp-none-t").textContent = view.rep === "ended" ? "No endgames match these filters." : "No games match these filters.";
+  $("#games-r").hidden = none || view.rep !== "games";
+  $("#level-r").hidden = none || view.rep !== "level";
+  $("#ended-r").hidden = none || view.rep !== "ended";   // v8.6
   $("#rp-sum").hidden = view.rep === "level";
-  paintFilters();
-  if (view.rep === "level") drawLevels(shown);
-  const counted = view.rep === "ended" ? drawEnded(shown) : shown;
-  ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = counted.filter(g => g.kind === k).length; });
+  if (view.rep === "level") drawLevels(shown, f.level);
+  if (view.rep === "ended") drawEnded(shown);
+  ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = shown.filter(g => g.kind === k).length; });
   $("#rp-list").innerHTML = shown.length ? shown.map(g => rowHtml(g, view.span !== "day", false)).join("")
     : `<p class="empty">${games.length ? "No games in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
 }
@@ -248,6 +256,7 @@ function drawList(){
 // The drop-down is as wide as the report's name (plus room for the arrow), not its longest option
 function fitPicker(){
   const sel = $("#rp-rep"), m = document.createElement("span");
+  if (!sel.options || !sel.options[sel.selectedIndex]) return;
   m.textContent = sel.options[sel.selectedIndex].text;
   m.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:" + getComputedStyle(sel).font + ";letter-spacing:" + getComputedStyle(sel).letterSpacing;
   document.body.appendChild(m);
@@ -255,23 +264,14 @@ function fitPicker(){
   m.remove();
 }
 
-/* ---------- Endgames played (v8.6) ----------
-   Every endgame played in the period, laid out like My course: progress ring, title, games (#) and a + that
-   opens the board, Play and YOUR GAMES (each game opens its review; back comes here with it still open).
-   Latest game first, 10 at a time ("Show 10 more"). Filters: level and category, remembered ("pe-ended-f"). */
+/* ---------- Endgames (v8.6; "Endgames played" until v8.7) ----------
+   Every endgame played in the period, laid out like My course: how your last game there ended (v8.7, in
+   place of the progress ring), title, games (#) and a + that opens the board, Play and YOUR GAMES (each
+   game opens its review; back comes here with it still open). Latest game first, 10 at a time.
+   The filters, level and category, cover all three reports from v8.7 and are remembered ("pe-ended-f"). */
 const ER = {open: null, n: 10}, ERF = "pe-ended-f", ER_STEP = 10;
-let prog = null;   // my_progress(): position id → {tries, wins, wins_in_row}
-function erFilters(){ try { const f = JSON.parse(localStorage.getItem(ERF) || "{}"); return {level: f.level || "", cat: f.cat || ""}; } catch (e) { return {level: "", cat: ""}; } }
-function setErFilters(f){ try { if (f.level || f.cat) localStorage.setItem(ERF, JSON.stringify(f)); else localStorage.removeItem(ERF); } catch (e) {} }
-// The same stages as My endgames' rings (js/favourites.js stageOf), from your progress; from the games here if it isn't known
-function stageAt(id, list){
-  const p = prog && prog[id] || {tries: list.length, wins: list.filter(g => g.kind === "win").length,
-    wins_in_row: (() => { let n = 0; for (const g of list) { if (g.kind !== "win") break; n++; } return n; })()};
-  if (!p.tries) return 0;
-  if (p.wins_in_row >= 3 && p.tries >= 4) return 4;
-  if (p.tries >= 3 && p.wins > 0) return 3;
-  return p.tries > 1 ? 2 : 1;
-}
+function rpFilters(){ try { const f = JSON.parse(localStorage.getItem(ERF) || "{}"); return {level: f.level || "", cat: f.cat || ""}; } catch (e) { return {level: "", cat: ""}; } }
+function setRpFilters(f){ try { if (f.level || f.cat) localStorage.setItem(ERF, JSON.stringify(f)); else localStorage.removeItem(ERF); } catch (e) {} }
 function erBoard(fen){
   let h = "", i = 0;
   for (const ch of String(fen).split(" ")[0].replace(/\//g, "")) {
@@ -280,53 +280,58 @@ function erBoard(fen){
   }
   return `<div class="crs-bd" role="img" aria-label="The position's board">${h}</div>`;
 }
-const PLUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>';
-const MINUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>';
-// Draws the list; returns the games it counts (the period and filters), for the won/drawn/lost counts
-function drawEnded(shown){
-  const f = erFilters();
-  const sel = shown.filter(g => (!f.level || (g.level || "none") === f.level) && (!f.cat || g.cat === f.cat));
+// The games by endgame, each {k, id, fen, title, games}; games are newest first, so in order of their latest game
+function byEndgame(list){
   const by = new Map();
-  sel.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, fen: g.fen, title: g.title, games: []}); by.get(k).games.push(g); });
-  const ends = [...by.values()];   // games are newest first, so the endgames are in order of their latest game
-  const filtered = !!(f.level || f.cat);
-  $("#er-none").hidden = !(filtered && !ends.length && shown.length);
+  list.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, fen: g.fen, title: g.title, games: []}); by.get(k).games.push(g); });
+  return [...by.values()];
+}
+// v8.7: an opened endgame, on Endgames and My level: the board, Play, then your games as cards (My course's
+// styles, style.css .crs-drawer). first: only this many games, then "Show all n games"
+function drawer(x, first){
+  const link = /^[DUT]\d{7}$/.test(x.id) ? "./?p=" + x.id : "./?fen=" + String(x.fen).split(" ").slice(0, 2).join("_");
+  const list = first ? x.games.slice(0, first) : x.games;
+  return `<div class="crs-drawer"><div class="crs-det">${erBoard(x.fen)}`
+    + `<a class="crs-play" href="${esc(link + "&from=games")}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</a></div>`
+    + `<p class="crs-glab">YOUR GAMES · ${x.games.length}</p><div class="crs-games">${list.map(g => gameLine(g, true)).join("")}`
+    + (list.length < x.games.length ? `<button type="button" class="gl-all crs-gall">Show all ${x.games.length} games</button>` : "") + `</div></div>`;
+}
+function drawEnded(shown){
+  const ends = byEndgame(shown);
   if (!ends.length) {
-    $("#er-tab").hidden = filtered && !!shown.length;
     $("#er-tab").innerHTML = `<p class="crs-note">${games.length ? "No endgames played in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
-    return sel;
+    return;
   }
-  $("#er-tab").hidden = false;
-  const show = ends.slice(0, ER.n);
   $("#er-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`
-    + show.map(x => {
-      const open = ER.open === x.k, link = /^[DUT]\d{7}$/.test(x.id) ? "./?p=" + x.id : "./?fen=" + String(x.fen).split(" ").slice(0, 2).join("_");
-      return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${progressRing(stageAt(x.id, x.games))}<span class="crs-tt">${esc(x.title)}</span>`
+    + ends.slice(0, ER.n).map(x => {
+      const open = ER.open === x.k;
+      return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${lastIcon(x.games)}<span class="crs-tt">${esc(x.title)}</span>`
         + `<span class="crs-g">${x.games.length}</span>`
         + `<button type="button" class="crs-more" data-er="${esc(x.k)}" aria-expanded="${open}" aria-label="${esc(x.title)}${open ? ": hide the board" : ": show the board and your games"}">${open ? MINUS_C : PLUS_C}</button></div>`
-        + (open ? `<div class="crs-drawer"><div class="crs-det">${erBoard(x.fen)}`
-          + `<a class="crs-play" href="${esc(link + "&from=games")}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</a></div>`
-          + `<p class="crs-glab">YOUR GAMES · ${x.games.length}</p><div class="crs-games">${x.games.map(g => gameLine(g, true)).join("")}</div></div>` : "")
-        + `</div>`;
+        + (open ? drawer(x) : "") + `</div>`;
     }).join("")
     + (ends.length > ER.n ? `<button type="button" class="crs-all" id="er-more">Show ${Math.min(ER_STEP, ends.length - ER.n)} more</button>` : "");
-  return sel;
 }
-function paintFilters(){
-  const on = view.rep === "ended", f = erFilters(), n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#rp-fb");
-  fb.hidden = !on; if (!on) showRpFilt(false);
+const optText = (sel, v) => { const o = [...(sel.options || [])].find(x => x.value === v); return o ? o.textContent : ""; };
+function paintFilters(f){
+  const n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#rp-fb");
+  fb.hidden = false;   // v8.7: on all three reports
   fb.setAttribute("aria-label", n ? "Filters, " + n + " applied" : "Filters");
   $("#rpf-num").hidden = !n; $("#rpf-num").textContent = n || "";
   $("#rpf-clear").hidden = !n;
   $("#rpf-level").value = f.level; $("#rpf-cat").value = f.cat;
+  // v8.7: the filters in words under the count: "Rook · Intermediate · Clear"
+  $("#rp-fl").hidden = !n;
+  $("#rp-fl-t").textContent = [f.cat && optText($("#rpf-cat"), f.cat), f.level && optText($("#rpf-level"), f.level)].filter(Boolean).join(" · ");
 }
 function showRpFilt(on){ $("#rp-filt").hidden = !on; $("#rp-fb").setAttribute("aria-expanded", on ? "true" : "false"); }
-function erFiltChange(){ setErFilters({level: $("#rpf-level").value, cat: $("#rpf-cat").value}); ER.open = null; ER.n = ER_STEP; drawList(); }
-function erClear(){ setErFilters({level: "", cat: ""}); ER.open = null; ER.n = ER_STEP; showRpFilt(false); drawList(); returnFocus($("#rp-fb")); }
-$("#rpf-level").addEventListener("change", erFiltChange);
-$("#rpf-cat").addEventListener("change", erFiltChange);
-$("#rpf-clear").addEventListener("click", erClear);
-$("#er-clear").addEventListener("click", erClear);
+function rpFiltChange(){ setRpFilters({level: $("#rpf-level").value, cat: $("#rpf-cat").value}); closeRows(); drawList(); }
+function rpClear(){ setRpFilters({level: "", cat: ""}); closeRows(); showRpFilt(false); drawList(); returnFocus($("#rp-fb")); }
+$("#rpf-level").addEventListener("change", rpFiltChange);
+$("#rpf-cat").addEventListener("change", rpFiltChange);
+$("#rpf-clear").addEventListener("click", rpClear);
+$("#rp-none-x").addEventListener("click", rpClear);
+$("#rp-fl-x").addEventListener("click", rpClear);
 $("#rp-fb").addEventListener("click", () => showRpFilt($("#rp-filt").hidden));
 document.addEventListener("click", e => { if (!$("#rp-filt").hidden && !e.target.closest("#rp-filt,#rp-fb")) showRpFilt(false); }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#rp-filt").hidden) { showRpFilt(false); returnFocus($("#rp-fb")); } });
@@ -338,24 +343,19 @@ $("#ended-r").addEventListener("click", e => {
   drawList();
   const nb = $(`#er-tab [data-er="${CSS.escape(b.dataset.er)}"]`); if (nb) returnFocus(nb);
 });
-async function loadProgress(){
-  try { const m = {}; ((await rest("rpc/my_progress", {method: "POST", body: {}})) || []).forEach(x => m[x.position_id] = x); prog = m; }
-  catch (e) { prog = null; }
-  if (view.rep === "ended") drawList();
-}
 
 /* ---------- My level (v4.35) ---------- */
 // One row per level (always all four), then "Not rated" if any game has no level, then Total
 const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
 /* v6.18 (Rob, 18 December 2026, mock-up "My level: open in place"): the rows open where they are, in place
-   of the drill-down pages (v5.14–v5.15). The + on a level opens its endgames underneath (kind icon, title,
-   played, won, % won and a +); the + on an endgame opens its games underneath (result icon, how it ended,
-   time, +score and ›, which opens the game review; back comes here with the same rows open). The + shows −
+   of the drill-down pages (v5.14–v5.15). The + on a level opens its endgames underneath (v8.7: how your last
+   game there ended, title, played, won, % won and a +); the + on an endgame opens the same block as Endgames
+   (v8.7, drawer(): board, Play and your games; a game opens its review and back comes here with the same rows
+   open). Every row, button and card has the same sizes on the three reports (reports.css, v8.7). The + shows −
    while open. One level and one endgame open at a time; more than 5 games: the first 5, then "Show all".
    Changing the period or the report closes them. */
 const open = {lv: null, end: null, all: false};
-export function closeRows(){ open.lv = null; open.end = null; open.all = false; ER.open = null; ER.n = ER_STEP; }   // v8.6: Endgames played too
-const MINUS = '<svg class="inf" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--accent)"/><path d="M6.5 12h11" stroke="var(--onaccent)" stroke-width="2.8" stroke-linecap="round"/></svg>';
+export function closeRows(){ open.lv = null; open.end = null; open.all = false; ER.open = null; ER.n = ER_STEP; }   // v8.6: Endgames too
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SHOW_GAMES = 5;
 // One game under an endgame: result icon, how it ended, (day and) time, +score and ›
@@ -365,34 +365,27 @@ function gameLine(g, withDay){
     + `<span class="ic ${g.kind}">${ICON[g.kind]}</span><span class="mid"><span class="nm" style="display:block">${esc(WORD[g.kind] + " · " + g.how)}</span>`
     + `<span class="meta">${esc(when)}</span></span><span class="pr">${plusText(g.plus)}</span>${CHEV}</button>`;
 }
-function drawLevels(shown){
+function drawLevels(shown, only){   // only (v8.7): the level filter: just that level's row
   const won = l => l.filter(g => g.kind === "win").length;
-  const btn = (isOpen, say) => `<td class="go-c"><button type="button" aria-expanded="${isOpen}" aria-label="${esc(say)}">${isOpen ? MINUS : INFO}</button></td>`;
+  const btn = (isOpen, say) => `<td class="go-c"><button type="button" class="crs-more" aria-expanded="${isOpen}" aria-label="${esc(say)}">${isOpen ? MINUS_C : PLUS_C}</button></td>`;
   const row = (label, list, lv, name) => {
     const n = list.length, isOpen = !!lv && open.lv === lv && n > 0, go = n && lv;
     let h = `<tr${go ? ` class="lt-go" data-lv="${lv}"` : ""}><td>${label}</td><td${n ? "" : ' class="none"'}>${n}</td><td${n ? "" : ' class="none"'}>${won(list)}</td><td class="${n ? "pc" : "none"}">${pct(won(list), n)}</td>`
       + (go ? btn(isOpen, name + (isOpen ? ": hide its endgames" : ": show its endgames")) : `<td class="go-c"></td>`) + `</tr>`;
     if (!isOpen) return h;
     // the level's endgames, most played first
-    const by = new Map();
-    list.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, title: g.title, games: []}); by.get(k).games.push(g); });
-    const ends = [...by.values()].sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
+    const ends = byEndgame(list).sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
     for (const x of ends) {
       const eo = open.end === x.k;
       // v6.19: the title on one row across the figures' columns, the figures underneath; the + spans both
-      h += `<tr class="lt-go lt-end lt-e1" data-end="${esc(x.k)}"><td class="en" colspan="4"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
+      h += `<tr class="lt-go lt-end lt-e1" data-end="${esc(x.k)}"><td class="en" colspan="4"><span class="enm">${lastIcon(x.games)}<span class="crs-tt">${esc(x.title)}</span></span></td>`
         + btn(eo, x.title + (eo ? ": hide its games" : ": show its games")).replace('<td class="go-c">', '<td class="go-c" rowspan="2">') + `</tr>`
         + `<tr class="lt-go lt-end lt-e2" data-end="${esc(x.k)}"><td></td><td class="pl">${x.games.length}</td><td class="pl">${won(x.games)}</td><td class="pc">${pct(won(x.games), x.games.length)}</td></tr>`;
-      if (eo) {
-        const list2 = open.all ? x.games : x.games.slice(0, SHOW_GAMES);
-        h += `<tr class="lt-gm"><td colspan="5"><div class="gl-list">${list2.map(g => gameLine(g, view.span !== "day")).join("")}`
-          + (x.games.length > SHOW_GAMES && !open.all ? `<button type="button" class="gl-all">Show all ${x.games.length} games</button>` : "")
-          + `</div></td></tr>`;
-      }
+      if (eo) h += `<tr class="lt-gm"><td colspan="5">${drawer(x, open.all ? 0 : SHOW_GAMES)}</td></tr>`;
     }
     return h;
   };
-  const rows = Object.keys(LEVELS).map(lv => row(lvlPill(lv), shown.filter(g => g.level === lv), lv, LEVELS[lv]));
+  const rows = Object.keys(LEVELS).filter(lv => !only || only === lv).map(lv => row(lvlPill(lv), shown.filter(g => g.level === lv), lv, LEVELS[lv]));
   const unrated = shown.filter(g => !g.level);
   if (unrated.length) rows.push(row("Not rated", unrated, "none", "Not rated"));
   $("#lt-body").innerHTML = rows.join("");
@@ -590,7 +583,7 @@ function drawDrill(lv, e){
       + " · " + (ends.length === 1 ? "1 endgame" : ends.length + " endgames");
     const row = x => `<tr class="lt-go" data-href="#lv=${lv}&e=${encodeURIComponent(x.k)}"><td class="en"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
       + `<td class="pl">${x.games.length}</td><td class="pc">${pct(won(x.games), x.games.length)}</td>`
-      + `<td class="go-c"><button type="button" aria-label="${esc(x.title)}: see the games">${INFO}</button></td></tr>`;
+      + `<td class="go-c"><button type="button" aria-label="${esc(x.title)}: see the games">${PLUS_C}</button></td></tr>`;
     $("#dr-body").innerHTML = ends.length
       ? `<table class="lt" aria-label="${esc(lvName)} endgames"><thead><tr><th scope="col">Endgame</th><th scope="col" class="pl"><span class="sr-only">Played</span></th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Games</span></th></tr></thead>`
         + `<tbody>${ends.map(row).join("")}</tbody>`
@@ -760,7 +753,6 @@ async function fetchAll(){
   }
   drawList();
   loadFavs();
-  loadProgress();   // v8.6: the rings on Endgames played
   fitPicker();
   if (document.fonts) document.fonts.ready.then(fitPicker);   // again once Inter has loaded
 }

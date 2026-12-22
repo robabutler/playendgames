@@ -31,29 +31,31 @@
 #reports .chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 4px 8px;text-align:center}
 #reports .chip .n{font:800 1.35rem/1 Inter,system-ui,sans-serif;margin-top:6px}
 #reports .chip .l{font-size:.75rem;color:var(--muted);margin-top:3px}
-#reports .ic{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
-#reports .ic svg{width:24px;height:24px}
-#reports .ic .half{font:800 17px/1 Inter,system-ui,sans-serif}
+/* v8.7: a row's result icon: the size of My course's progress ring, on all three reports. (The games in an
+   opened endgame are My course's cards, style.css .crs-games: nothing here may reach them) */
+#reports :is(.list,.chip,.crs-row,.enm) .ic{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
+#reports :is(.list,.crs-row,.enm) .ic svg{width:15px;height:15px}
+#reports :is(.list,.crs-row,.enm) .ic .half{font:800 12px/1 Inter,system-ui,sans-serif}
+#reports .chip .ic .half{font:800 21px/1 Inter,system-ui,sans-serif}
 #reports .chip .ic{width:42px;height:42px}
 #reports .chip .ic svg{width:28px;height:28px}
-#reports .chip .ic .half{font-size:21px}
 #reports .win{background:rgba(46,125,79,.12);color:#2E7D4F}
 #reports .draw{background:rgba(234,186,0,.22);color:#9A7400}
 #reports .loss{background:rgba(179,38,30,.11);color:#B3261E}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #reports .win{color:#7BD3A0}:root:not([data-theme="light"]) #reports .draw{color:#E8C547}:root:not([data-theme="light"]) #reports .loss{color:#FF8A80}}
 :root[data-theme="dark"] #reports .win{color:#7BD3A0}:root[data-theme="dark"] #reports .draw{color:#E8C547}:root[data-theme="dark"] #reports .loss{color:#FF8A80}
 /* the list */
-#reports .list{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-#reports .row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
-#reports .row:first-child{border-top:0}
-#reports .row:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
-#reports .mid{flex:1;min-width:0}
-#reports .nm{font-weight:600;font-size:.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#reports .meta{display:flex;align-items:center;white-space:nowrap;overflow:hidden;font-size:.8rem;color:var(--muted);margin-top:3px}
-#reports .meta .lvl{font-size:10px;padding:4px 7px;border-radius:6px;margin-right:6px}
-#reports .pr{font:800 1.05rem/1 Inter,system-ui,sans-serif;min-width:42px;text-align:right}
-#reports .meta .how{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#reports .meta .pr{margin-left:auto;padding-left:8px;flex:none;color:var(--ink)}   /* v6.19: +score at the right end of the second row */
+#reports .list{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+#reports .list .row{box-sizing:border-box;min-height:71px;display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px 8px 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+#reports .list .row:first-child{border-top:0}
+#reports .list .row:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#reports .list .mid{flex:1;min-width:0}
+#reports .list .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* v8.7: the size of .crs-tt */
+#reports .list .meta{display:flex;align-items:center;white-space:nowrap;overflow:hidden;font-size:.8rem;line-height:19px;color:var(--muted);margin-top:3px}
+#reports .list .meta .lvl{flex:none;font-size:10px;padding:5px 7px 4px;border-radius:6px;margin:0 6px 0 0}
+#reports .list .meta .how{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#reports .list .pr{flex:none;font:800 1.05rem/1 Inter,system-ui,sans-serif;min-width:42px;text-align:right}   /* v8.7: level with the +, the title stops before it */
+#reports .list .crs-pl{flex:none}
 #reports .empty{padding:22px 16px;text-align:center;color:var(--muted)}
 /* one game */
 #reports .gh{font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:0}   /* v5.11: the same size as My games, level with the corner buttons */
@@ -99,27 +101,36 @@
 #reports .rsel select{appearance:none;-webkit-appearance:none;border:0;background:none;color:var(--ink);font:inherit;line-height:1.3;letter-spacing:inherit;height:auto;padding:2px 34px 4px 0;margin:0;cursor:pointer;border-radius:8px;max-width:100%;text-overflow:ellipsis}   /* v5.11: room under the line for y and g */
 #reports .rsel select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #reports .rsel .chev{position:absolute;right:4px;top:50%;width:22px;height:22px;margin-top:-10px;color:var(--accent);pointer-events:none}
+/* v8.7: the filters in words, under the count */
+#reports .rp-sub:has(+.rp-fl:not([hidden])){margin-bottom:2px}
+#reports .rp-fl{text-align:center;color:var(--muted);font-size:.95rem;margin:0 0 14px}
+#reports .rp-fl span{color:var(--ink);font-weight:600}
+#reports .rp-fl button{padding:8px 6px;margin:-8px -6px;border:0;background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer}
 /* My level table */
-#reports .lt{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.95rem}
-#reports .lt th,#reports .lt td{padding:12px 12px;text-align:right;border-top:1px solid var(--line)}
-#reports .lt th:first-child,#reports .lt td:first-child{text-align:left}
+#reports .lt{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;overflow:hidden;font-size:.95rem}
+#reports .lt th,#reports .lt td{padding:12px 4px;text-align:right;border-top:1px solid var(--line)}
+#reports .lt th:first-child,#reports .lt td:first-child{text-align:left;padding-left:12px}
+#reports #level-r .lt{table-layout:fixed}
+/* v8.7: fixed columns, so the table is always as wide as the period tabs and every figure is under its heading */
+#reports #level-r .lt th:nth-child(2){width:58px}#reports #level-r .lt th:nth-child(3){width:42px}#reports #level-r .lt th:nth-child(4){width:56px}
 #reports .lt thead th{border-top:0;font:600 .75rem Inter,system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:10px;padding-bottom:10px}
 #reports .lt td{font-variant-numeric:tabular-nums;font-weight:600}
-#reports .lt td .lvl{font-size:10px;padding:5px 8px 4px;border-radius:6px;margin:0}
+#reports .lt td .lvl{display:block;width:max-content;font-size:10px;padding:5px 8px 4px;border-radius:6px;margin:0}   /* v8.7: a block, so it sits on the figures' centre line */
 #reports .lt td.pc{font-weight:800}
 #reports .lt td.none{color:var(--muted);font-weight:500}
 #reports .lt tfoot td{font-weight:800;background:color-mix(in srgb,var(--accent) 6%,transparent)}
 #reports .lt-note{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 0}
 /* v5.14: a blue + at the end of each level with games (and each endgame), opening the next list; the whole row taps */
-#reports .lt th.go-c,#reports .lt td.go-c{width:28px;padding-left:4px;text-align:right}
+#reports .lt th.go-c,#reports .lt td.go-c{width:52px;padding:0 10px 0 2px;text-align:right}   /* the + as far from the edge as on Endgames */
+@media (max-width:350px){#reports #level-r .lt th:nth-child(2){width:50px}#reports #level-r .lt th:nth-child(3){width:38px}#reports #level-r .lt th:nth-child(4){width:50px}#reports .lt th:first-child,#reports .lt td:first-child{padding-left:8px}#reports .lt td .lvl{font-size:9px;letter-spacing:0;padding:5px 6px 4px}#reports .lt thead th{letter-spacing:0;font-size:.7rem}}
+#reports #level-r .lt :is(tbody,tfoot) tr:not(.lt-end,.lt-gm) td{height:54px;box-sizing:border-box;padding-top:0;padding-bottom:0}   /* v8.7: as an Endgames row */
 #reports .lt tr.lt-go{cursor:pointer}
 #reports .lt tr.lt-go:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
-#reports .lt td.go-c button{display:grid;place-items:center;width:28px;height:28px;margin:-6px 0 -6px auto;padding:0;border:0;background:none;cursor:pointer}
-#reports .lt td.go-c .inf{width:26px;height:26px;margin:0}
+#reports .lt td.go-c .crs-more{margin-left:auto}
 #reports .lt td.en{max-width:0;width:100%}
-#reports .lt td.en .enm{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600}
-#reports .lt td.en .enm span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#reports .lt td.en svg{flex:none;width:18px;height:18px}
+#reports .lt td.en .enm{display:flex;align-items:center;gap:8px;min-width:0}
+#reports .lt td.en .enm>svg{flex:none;width:18px;height:18px}
+#reports .lt td.en .crs-tt{min-width:0;font-size:1rem}
 #reports .dr-sub{text-align:left;margin:4px 0 14px}
 #reports #dr-t{display:flex;align-items:center;gap:8px}
 #reports #dr-t .dk{display:grid;flex:none}
@@ -131,32 +142,24 @@
 #reports #dr-body .lt td:first-child,#reports #dr-body .lt th:first-child{padding-right:4px}
 #reports #dr-body .lt td.pl{color:var(--muted);font-weight:500}   /* v5.15: games played, a plain grey number beside the bold % won */
 #reports .lt thead th{white-space:nowrap}
-/* v5.6: the "more" mark at the end of each game, the history under a game, the heart */
-#reports .inf{flex:none;width:26px;height:26px;margin-left:-2px}   /* v5.10: blue circle with a white + */
-#reports .row[aria-current="true"]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+/* v5.6: the history under a game, the heart */
+#reports .list .row[aria-current="true"]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #reports .hh{font:700 1rem Inter,system-ui,sans-serif;margin:26px 0 10px}
 #reports .rp-top .tr{position:relative;display:flex;gap:8px}
 #reports .rp-top .favmsg{width:max-content;max-width:min(300px,80vw)}
 #reports [hidden]{display:none!important}
 /* v6.18: My level opens in place – an endgame under its level, its games under it (js/reports.js drawLevels) */
 #reports .lt tr.lt-end td{background:color-mix(in srgb,var(--bg) 60%,var(--panel));font-weight:500}
-#reports .lt tr.lt-end td.en{padding-left:22px;max-width:0;width:100%}
-#reports .lt tr.lt-end td.pl{color:var(--muted);padding-left:5px;padding-right:5px}
-#reports .lt tr.lt-end td.pc{font-weight:800;padding-left:5px}
+#reports .lt tr.lt-end td.en{max-width:0;width:100%}
+#reports .lt tr.lt-end td.pl{color:var(--muted)}
+#reports .lt tr.lt-end td.pc{font-weight:800}
 /* v6.19: an endgame's title on one row (ellipsis), its figures on a second row under their headings; the + spans both */
 #reports .lt tr.lt-e1 td.en{padding-bottom:2px;max-width:0;width:auto}
 #reports .lt tr.lt-e2 td{border-top:0;padding-top:2px}
 #reports .lt tr.lt-e1 td.go-c{vertical-align:middle}
 #reports .lt tr.lt-e1:hover+tr.lt-e2 td,#reports .lt tr.lt-e1:has(+tr.lt-e2:hover) td{background:color-mix(in srgb,var(--accent) 6%,transparent)}   /* the two rows highlight together */
-#reports .lt tr.lt-gm>td{padding:0;background:var(--panel)}
-#reports .gl-list{display:flex;flex-direction:column}
-#reports .row.gl{padding:8px 10px 8px 30px;gap:10px}
-#reports .row.gl .ic{width:28px;height:28px}
-#reports .row.gl .ic svg{width:20px;height:20px}
-#reports .row.gl .nm{font-size:.9rem}
-#reports .row.gl .pr{font-size:.95rem;min-width:36px}
-#reports .chev{flex:none;width:20px;height:20px}
-#reports .gl-all{height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
+/* v8.7: an opened endgame is the same block as on Endgames and My course (style.css .crs-drawer): the table's own type doesn't reach it */
+#reports .lt tr.lt-gm>td{padding:0;border-top:0;font-size:1rem;font-weight:400;font-variant-numeric:normal}
 /* v8.2: Copy PGN beside the game's level, result and date, under the heart and back buttons */
 #reports .gi-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:6px}
 #reports .gi-row .gi{margin-top:0;flex:1;min-width:0}
