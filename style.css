@@ -1168,3 +1168,26 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #edit #ed-save:disabled{opacity:.6;cursor:default}
 #edit #ed-course{margin-top:0}
 #edit :is(#ed-save,#ed-course).off{opacity:.4;border-color:var(--muted);color:var(--muted);cursor:default}
+/* ---------- v8.6 ---------- */
+/* Set up a position: "TIP for U4244692", the code as typed */
+.ed-hd .ed-hd-c{text-transform:none;letter-spacing:0}
+/* My course: the course's description on its own line under the meta line */
+.crs-desc{flex-basis:100%;order:0;line-height:1.4}
+.crs-sub #crs-chg{order:1}
+/* Edit course: the text at the top beside the board; each position's tip */
+.pc-erow .pc-wrap{align-self:flex-start}
+.pc-tip{display:flex;flex-direction:column;gap:1px;margin-top:6px;min-width:0}
+.pc-tip i{font:700 .68rem Inter,system-ui,sans-serif;font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pc-tip span{font-size:.8rem;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.pc-tip .pc-blank{color:var(--muted)}
+/* The "Save changes?" boxes */
+#ed-ask .pc-two,#pce-ask .pc-two{display:flex;gap:10px}
+#ed-ask .pc-two .st-btn,#pce-ask .pc-two .st-btn{flex:1 1 0;margin:0;height:var(--btnh)}
+#pce-ask{z-index:5}
+/* Endgames played: the filters icon left of Home, its pop-up under it */
+#reports .rp-top{position:relative}
+#reports .rp-fb{position:relative;flex:none;margin-left:auto}
+#reports .rp-fb + .pk-filt + .gear{margin-left:0}
+#reports .rp-filt{position:absolute;top:52px;right:0}
+#reports #ended-r .crs-play{text-decoration:none}
+#reports #ended-r .crs-games .row{width:100%}

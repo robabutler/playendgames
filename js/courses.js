@@ -153,6 +153,7 @@ function drawCourse(c, list){
   const games = list ? list.reduce((s, r) => s + (r.tries || 0), 0) : null;
   $("#crs-meta").textContent = [levelName(c.level), c.positions + (c.positions === 1 ? " position" : " positions"),
     games === null ? "" : games + (games === 1 ? " game" : " games")].filter(Boolean).join(" · ");
+  const ds = $("#crs-desc"); ds.textContent = c.description || ""; ds.hidden = !c.description;   // v8.6: the course's description
   // v8.0: another player's course: who made it, and whether you share your progress with them. v8.3: nothing on your own
   const pl = $("#crs-pc");
   pl.hidden = c.kind !== "player" || !!c.mine;

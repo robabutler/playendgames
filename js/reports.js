@@ -26,6 +26,7 @@ import { returnFocus } from "./focus.js";
 import { PIMG } from "./pieces.js";
 import { slide } from "./slide.js";   // v8.4
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
+import { progressRing } from "./level.js";   // v8.6: Endgames played
 
 const $ = s => document.querySelector(s);
 /* v6.8.1: the test copy (uat.playendgames.com, or a .pages.dev preview) has its own database,
@@ -166,7 +167,7 @@ function period(span, back){
 /* ---------- the games ---------- */
 let games = [];   // newest first: {key, at, id, fen, title, level, plus, kind, how, pgn}
 const view = {span: "day", back: 0, rep: "games"};
-try { if (localStorage.getItem("pe-report") === "level") view.rep = "level"; } catch (e) {}
+try { const r = localStorage.getItem("pe-report"); if (r === "level" || r === "ended") view.rep = r; } catch (e) {}   // v8.6: ended, Endgames played
 // A daily position the player can no longer read (e.g. a past one on a Free account) is named
 // as the database names it: "Fri 11 Dec 2026" (from v5.12; "Daily endgame Fri 11 Dec 2026" before)
 function title(r, g){
@@ -176,10 +177,11 @@ function title(r, g){
 }
 async function fetchGames(){
   let rows;
-  try { rows = await rest("results?select=day,position_id,strength,games,positions(title,difficulty,fen)&order=updated_at.desc"); }
+  try { rows = await rest("results?select=day,position_id,strength,games,positions(title,difficulty,fen,endgame_category)&order=updated_at.desc"); }   // v8.6: the category, for Endgames played
   catch (e) {
     if (e.status !== 400) throw e;
-    rows = await rest("results?select=day,position_id,strength,games&order=updated_at.desc");   // without the positions link
+    try { rows = await rest("results?select=day,position_id,strength,games,positions(title,difficulty,fen)&order=updated_at.desc"); }
+    catch (e1) { if (e1.status !== 400) throw e1; rows = await rest("results?select=day,position_id,strength,games&order=updated_at.desc"); }   // without the positions link
   }
   const out = [];
   (rows || []).forEach(r => (Array.isArray(r.games) ? r.games : []).forEach(g => {
@@ -191,7 +193,7 @@ async function fetchGames(){
     const lv = (tag(g.pgn, "Difficulty") || (r.positions && r.positions.difficulty) || "").toLowerCase();
     out.push({key: [r.position_id, r.day, r.strength, g.try].join("."), at, id: r.position_id,
               fen: tag(g.pgn, "FEN") || (r.positions && r.positions.fen) || "", title: title(r, g),
-              level: LEVELS[lv] ? lv : "", plus: isNaN(plus) ? null : plus, kind, how, pgn: g.pgn});
+              level: LEVELS[lv] ? lv : "", plus: isNaN(plus) ? null : plus, kind, how, pgn: g.pgn, cat: (r.positions && r.positions.endgame_category) || ""});
   }));
   return out.sort((a, b) => b.at - a.at);
 }
@@ -233,8 +235,12 @@ function drawList(){
   fitPicker();
   $("#games-r").hidden = view.rep !== "games";
   $("#level-r").hidden = view.rep !== "level";
+  $("#ended-r").hidden = view.rep !== "ended";   // v8.6
+  $("#rp-sum").hidden = view.rep === "level";
+  paintFilters();
   if (view.rep === "level") drawLevels(shown);
-  ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = shown.filter(g => g.kind === k).length; });
+  const counted = view.rep === "ended" ? drawEnded(shown) : shown;
+  ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = counted.filter(g => g.kind === k).length; });
   $("#rp-list").innerHTML = shown.length ? shown.map(g => rowHtml(g, view.span !== "day", false)).join("")
     : `<p class="empty">${games.length ? "No games in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
 }
@@ -249,6 +255,95 @@ function fitPicker(){
   m.remove();
 }
 
+/* ---------- Endgames played (v8.6) ----------
+   Every endgame played in the period, laid out like My course: progress ring, title, games (#) and a + that
+   opens the board, Play and YOUR GAMES (each game opens its review; back comes here with it still open).
+   Latest game first, 10 at a time ("Show 10 more"). Filters: level and category, remembered ("pe-ended-f"). */
+const ER = {open: null, n: 10}, ERF = "pe-ended-f", ER_STEP = 10;
+let prog = null;   // my_progress(): position id → {tries, wins, wins_in_row}
+function erFilters(){ try { const f = JSON.parse(localStorage.getItem(ERF) || "{}"); return {level: f.level || "", cat: f.cat || ""}; } catch (e) { return {level: "", cat: ""}; } }
+function setErFilters(f){ try { if (f.level || f.cat) localStorage.setItem(ERF, JSON.stringify(f)); else localStorage.removeItem(ERF); } catch (e) {} }
+// The same stages as My endgames' rings (js/favourites.js stageOf), from your progress; from the games here if it isn't known
+function stageAt(id, list){
+  const p = prog && prog[id] || {tries: list.length, wins: list.filter(g => g.kind === "win").length,
+    wins_in_row: (() => { let n = 0; for (const g of list) { if (g.kind !== "win") break; n++; } return n; })()};
+  if (!p.tries) return 0;
+  if (p.wins_in_row >= 3 && p.tries >= 4) return 4;
+  if (p.tries >= 3 && p.wins > 0) return 3;
+  return p.tries > 1 ? 2 : 1;
+}
+function erBoard(fen){
+  let h = "", i = 0;
+  for (const ch of String(fen).split(" ")[0].replace(/\//g, "")) {
+    if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, i++) h += `<i class="${(Math.floor(i / 8) + i % 8) % 2 ? "d" : "l"}"></i>`; }
+    else { h += `<i class="${(Math.floor(i / 8) + i % 8) % 2 ? "d" : "l"}"><img src="${PIMG[(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase()]}" alt=""></i>`; i++; }
+  }
+  return `<div class="crs-bd" role="img" aria-label="The position's board">${h}</div>`;
+}
+const PLUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>';
+const MINUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>';
+// Draws the list; returns the games it counts (the period and filters), for the won/drawn/lost counts
+function drawEnded(shown){
+  const f = erFilters();
+  const sel = shown.filter(g => (!f.level || (g.level || "none") === f.level) && (!f.cat || g.cat === f.cat));
+  const by = new Map();
+  sel.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, fen: g.fen, title: g.title, games: []}); by.get(k).games.push(g); });
+  const ends = [...by.values()];   // games are newest first, so the endgames are in order of their latest game
+  const filtered = !!(f.level || f.cat);
+  $("#er-none").hidden = !(filtered && !ends.length && shown.length);
+  if (!ends.length) {
+    $("#er-tab").hidden = filtered && !!shown.length;
+    $("#er-tab").innerHTML = `<p class="crs-note">${games.length ? "No endgames played in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
+    return sel;
+  }
+  $("#er-tab").hidden = false;
+  const show = ends.slice(0, ER.n);
+  $("#er-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`
+    + show.map(x => {
+      const open = ER.open === x.k, link = /^[DUT]\d{7}$/.test(x.id) ? "./?p=" + x.id : "./?fen=" + String(x.fen).split(" ").slice(0, 2).join("_");
+      return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${progressRing(stageAt(x.id, x.games))}<span class="crs-tt">${esc(x.title)}</span>`
+        + `<span class="crs-g">${x.games.length}</span>`
+        + `<button type="button" class="crs-more" data-er="${esc(x.k)}" aria-expanded="${open}" aria-label="${esc(x.title)}${open ? ": hide the board" : ": show the board and your games"}">${open ? MINUS_C : PLUS_C}</button></div>`
+        + (open ? `<div class="crs-drawer"><div class="crs-det">${erBoard(x.fen)}`
+          + `<a class="crs-play" href="${esc(link + "&from=games")}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</a></div>`
+          + `<p class="crs-glab">YOUR GAMES · ${x.games.length}</p><div class="crs-games">${x.games.map(g => gameLine(g, true)).join("")}</div></div>` : "")
+        + `</div>`;
+    }).join("")
+    + (ends.length > ER.n ? `<button type="button" class="crs-all" id="er-more">Show ${Math.min(ER_STEP, ends.length - ER.n)} more</button>` : "");
+  return sel;
+}
+function paintFilters(){
+  const on = view.rep === "ended", f = erFilters(), n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#rp-fb");
+  fb.hidden = !on; if (!on) showRpFilt(false);
+  fb.setAttribute("aria-label", n ? "Filters, " + n + " applied" : "Filters");
+  $("#rpf-num").hidden = !n; $("#rpf-num").textContent = n || "";
+  $("#rpf-clear").hidden = !n;
+  $("#rpf-level").value = f.level; $("#rpf-cat").value = f.cat;
+}
+function showRpFilt(on){ $("#rp-filt").hidden = !on; $("#rp-fb").setAttribute("aria-expanded", on ? "true" : "false"); }
+function erFiltChange(){ setErFilters({level: $("#rpf-level").value, cat: $("#rpf-cat").value}); ER.open = null; ER.n = ER_STEP; drawList(); }
+function erClear(){ setErFilters({level: "", cat: ""}); ER.open = null; ER.n = ER_STEP; showRpFilt(false); drawList(); returnFocus($("#rp-fb")); }
+$("#rpf-level").addEventListener("change", erFiltChange);
+$("#rpf-cat").addEventListener("change", erFiltChange);
+$("#rpf-clear").addEventListener("click", erClear);
+$("#er-clear").addEventListener("click", erClear);
+$("#rp-fb").addEventListener("click", () => showRpFilt($("#rp-filt").hidden));
+document.addEventListener("click", e => { if (!$("#rp-filt").hidden && !e.target.closest("#rp-filt,#rp-fb")) showRpFilt(false); }, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#rp-filt").hidden) { showRpFilt(false); returnFocus($("#rp-fb")); } });
+$("#ended-r").addEventListener("click", e => {
+  const g = e.target.closest(".gl"); if (g) { goTo("#g=" + encodeURIComponent(g.dataset.key)); return; }
+  if (e.target.closest("#er-more")) { ER.n += ER_STEP; drawList(); return; }
+  const b = e.target.closest("[data-er]"); if (!b) return;
+  ER.open = ER.open === b.dataset.er ? null : b.dataset.er;
+  drawList();
+  const nb = $(`#er-tab [data-er="${CSS.escape(b.dataset.er)}"]`); if (nb) returnFocus(nb);
+});
+async function loadProgress(){
+  try { const m = {}; ((await rest("rpc/my_progress", {method: "POST", body: {}})) || []).forEach(x => m[x.position_id] = x); prog = m; }
+  catch (e) { prog = null; }
+  if (view.rep === "ended") drawList();
+}
+
 /* ---------- My level (v4.35) ---------- */
 // One row per level (always all four), then "Not rated" if any game has no level, then Total
 const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
@@ -259,7 +354,7 @@ const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
    while open. One level and one endgame open at a time; more than 5 games: the first 5, then "Show all".
    Changing the period or the report closes them. */
 const open = {lv: null, end: null, all: false};
-export function closeRows(){ open.lv = null; open.end = null; open.all = false; }
+export function closeRows(){ open.lv = null; open.end = null; open.all = false; ER.open = null; ER.n = ER_STEP; }   // v8.6: Endgames played too
 const MINUS = '<svg class="inf" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--accent)"/><path d="M6.5 12h11" stroke="var(--onaccent)" stroke-width="2.8" stroke-linecap="round"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SHOW_GAMES = 5;
@@ -549,7 +644,7 @@ function goTo(hash, replace){
 /* ---------- set-up ---------- */
 document.querySelectorAll("#reports .seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; closeRows(); drawList(); }));
 $("#rp-rep").addEventListener("change", e => {
-  view.rep = e.target.value === "level" ? "level" : "games"; closeRows();
+  view.rep = ["level", "ended"].includes(e.target.value) ? e.target.value : "games"; closeRows();   // v8.6: ended
   try { localStorage.setItem("pe-report", view.rep); } catch (e2) {}
   drawList();
 });
@@ -665,6 +760,7 @@ async function fetchAll(){
   }
   drawList();
   loadFavs();
+  loadProgress();   // v8.6: the rings on Endgames played
   fitPicker();
   if (document.fonts) document.fonts.ready.then(fitPicker);   // again once Inter has loaded
 }

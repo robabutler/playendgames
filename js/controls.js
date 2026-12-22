@@ -120,6 +120,7 @@ export function paintToday(){
   const won = !!TODAY.fen && readWins(TODAY.fen) > 0, b = $("#st-play");
   $("#st-cal").style.display = won ? "none" : "";
   $("#st-tick").style.display = won ? "" : "none";
+  try { if (won) localStorage.setItem("pe-won-day", dayKey(new Date())); else if (TODAY.saved) localStorage.removeItem("pe-won-day"); } catch (e) {}   // v8.6: index.html shows the tick at once next time
   if (won) b.setAttribute("aria-label", "Today’s endgame, won"); else b.removeAttribute("aria-label");
 }
 export function ratingLine(){}   // v6.14: no rating line on the start screen (kept so callers still work)
@@ -243,7 +244,7 @@ document.addEventListener("keydown", e => {
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
   else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
   else if ($("#settings").classList.contains("show")) closeSettings();
-  else if ($("#edit").classList.contains("show")) closeEditor();
+  else if ($("#edit").classList.contains("show")) backEditor();   // v8.6: may ask "Save changes?"
   else if ($("#pick").classList.contains("show") && filtersOpen()) { showFilters(false); returnFocus($("#pick-fb")); }   // v8.3
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
@@ -439,14 +440,15 @@ function archTile(o){
     + `<span class="tm">${o.saved ? "Saved " + esc(shortDate(o.added)) : `Added ${esc(shortDate(o.added))}<br>Removed ${esc(shortDate(o.removed))}`}</span><span class="pk-bot">${tileBadge(o.level, o.made || o.added)}</span></button>`;
 }
 function fillArchive(){
-  const b = $("#pick-arch-b"), box = $("#pick-arch"), list = archive().filter(o => proOrAdmin() || ownU(o));   // v8.5
+  const b = $("#pick-arch-b"), box = $("#pick-arch"), mine = archive().filter(o => proOrAdmin() || ownU(o));   // v8.5
+  const f = pickFilters(), list = mine.filter(o => (!f.level || levelKey(o) === f.level) && (!f.cat || o.cat === f.cat));   // v8.6: the filters too
   if (!b || !box) return;
   b.hidden = !signedIn();
   if (b.hidden) archOpen = false;
-  b.textContent = archOpen ? "Hide archive" : "Show archive";
+  b.textContent = archOpen ? "Hide saved positions" : "Show saved positions";   // v8.6: was the archive
   b.setAttribute("aria-expanded", archOpen ? "true" : "false");
   box.hidden = !archOpen;
-  if (archOpen) $("#pick-arch-grid").innerHTML = list.length ? list.map(archTile).join("") : `<p class="pk-none">Nothing in your archive yet.</p>`;
+  if (archOpen) $("#pick-arch-grid").innerHTML = list.length ? list.map(archTile).join("") : `<p class="pk-none">${mine.length ? "No saved positions match these filters." : "Nothing saved yet."}</p>`;
 }
 const archTool = fx => { if (fx.dataset.addc) addcTile(fx.dataset.addc); else if (fx.dataset.share) shareTile(fx.dataset.share); else reFavourite(fx.dataset.refav); };   // v8.5
 async function reFavourite(id){
@@ -626,11 +628,14 @@ const edSaved = fen => savedOf(fen) || (E.own && key4(E.own.fen) === key4(fen) ?
    your own U…); otherwise how to save it */
 function edCode(fen, pr){
   const el = $("#ed-code"); if (!el) return;
-  if (pr || Object.keys(E.b).length < 2) { el.hidden = true; return; }
+  if (pr || Object.keys(E.b).length < 2) { el.hidden = true; tipHead(null); return; }
   const f = edSaved(fen), id = f && /^[DTU]\d{7}$/.test(f.id || "") ? f.id : null;
   el.hidden = false;
   el.textContent = id ? "Position " + id : "Not saved yet: tap Save to keep it";
+  tipHead(id);
 }
+// v8.6: the Tip box's heading names the position: "TIP for U4244692" (the code as typed, not in capitals)
+function tipHead(id){ const h = $("#ed-tip-h"); if (h) h.innerHTML = "Tip" + (id ? ` <span class="ed-hd-c">for ${esc(id)}</span>` : ""); }
 /* v8.1: a saved position opened to edit (the pencil, or a course) keeps its pieces: only the title and tip change */
 const LOCKED = "Saved positions keep their pieces: you can change the title and tip.";
 const edLocked = () => { if (!E.locked) return false; edMsg(LOCKED); return true; };
@@ -638,10 +643,10 @@ const edLocked = () => { if (!E.locked) return false; edMsg(LOCKED); return true
    game screen; greyed out while the position can't be played (e.g. a king missing). */
 function edHeart(pr){
   const b = $("#ed-fav"); if (!b) return;
-  const fen = edFen(), on = !pr && !!favouriteOf(fen);
+  const fen = edFen(), on = !pr && !!favouriteOf(fen), grey = !!pr || (!on && !savedOf(fen) && !$("#ed-title").value.trim());   // v8.6: a new position needs a title
   b.classList.toggle("on", on);
-  b.classList.toggle("off", !!pr);
-  b.setAttribute("aria-disabled", pr ? "true" : "false");
+  b.classList.toggle("off", grey);
+  b.setAttribute("aria-disabled", grey ? "true" : "false");
   b.setAttribute("aria-pressed", on ? "true" : "false");
   b.setAttribute("aria-label", on ? "Remove from favourites" : "Add to favourites");
   b.title = pr ? "Set up a position that can be played first" : on ? "Remove from favourites" : "Add to favourites";
@@ -677,10 +682,11 @@ function edSaveBtn(){
   const off = (el, on) => { el.classList.toggle("off", on); el.setAttribute("aria-disabled", on ? "true" : "false"); };
   b.textContent = kept && !pr ? "Saved ✓" : "Save";
   b.disabled = kept && !pr;
-  off(b, !!pr || (!!f && !knownId));
+  const noTitle = !$("#ed-title").value.trim();   // v8.6: a title is needed to save
+  off(b, !!pr || (!!f && !knownId) || noTitle);
   off(c, !!pr || (!!f && !courseable(f)));
 }
-const titleCount = () => { $("#ed-title-n").textContent = $("#ed-title").value.length + " of 30 characters"; edSaveBtn(); };
+const titleCount = () => { $("#ed-title-n").textContent = $("#ed-title").value.length + " of 30 characters"; edSaveBtn(); edHeart(edProblem(edFen())); };
 // The pieces of a FEN as E.b ({e1: "wk", …}); flipped: White and Black swapped (a Black-to-move FEN)
 function fenBoard(f, flipped){
   const b = {};
@@ -712,7 +718,29 @@ function openEditor(o){
   edMsg(E.locked ? LOCKED : o ? "Change the title and tip, then Save" : HINT);
   $("#ed-x").focus({preventScroll: true});
 }
+/* v8.6: back with something not saved asks "Save changes?": a new, playable position of your own not saved yet,
+   or a change to your own saved position's title or tip. Yes saves (a title needed) and leaves; No leaves. */
+function edDirty(){
+  if (!signedIn() || edBusy || E.locked && !knownId) return false;   // a save already under way finishes by itself
+  const fen = edFen(); if (edProblem(fen) || Object.keys(E.b).length < 2) return false;
+  const f = edSaved(fen);
+  if (!f) return true;
+  if (!ownU(f) || !knownId) return false;
+  return !savedTT ? false : savedTT.title !== $("#ed-title").value.trim() || savedTT.tip !== $("#ed-tip").value.trim();
+}
+const edAskOpen = () => !$("#ed-ask").hidden;
+function edAsk(on){ $("#ed-ask").hidden = !on; if (on) $("#ed-ask-y").focus(); }
+export function backEditor(){
+  if (edAskOpen()) { edAsk(false); return; }
+  if (!$("#ed-exist").hidden || !$("#ed-note").hidden) return;
+  if (edDirty()) { edAsk(true); return; }
+  closeEditor();
+}
+$("#ed-ask-y").addEventListener("click", async () => { edAsk(false); if (await edSave()) closeEditor(); });
+$("#ed-ask-n").addEventListener("click", () => { edAsk(false); closeEditor(); });
+$("#ed-ask").addEventListener("click", e => { if (e.target.id === "ed-ask") edAsk(false); });
 export function closeEditor(){
+  edAsk(false);
   $("#edit").classList.remove("show");
   const back = E.back; E.back = null; E.locked = false; E.own = null;
   redrawPick();   // v8.5: what was added, saved, renamed or taken off shows straight away
@@ -724,7 +752,7 @@ export function closeEditor(){
 const redrawPick = () => { if ($("#pick").classList.contains("show")) fillPick(); };
 // v8.1: open Set up a position on a saved position of yours from a course (js/pcourses.js); back() on closing
 export function editOwnPosition(o, back){ openEditor(Object.assign({}, o, {back})); }
-$("#ed-x").addEventListener("click", closeEditor);
+$("#ed-x").addEventListener("click", backEditor);
 $("#ed-tray").addEventListener("click", e => {
   if (edLocked()) return;   // v8.1
   if (e.target.closest("#ed-clear")) { E.b = {}; edRender(); edMsg("Board cleared"); return; }
@@ -829,6 +857,8 @@ async function existingChoice(load){
 function edState(){ const fen = edFen(), pr = edProblem(fen); edHeart(pr); edKnown(fen); edCode(fen, pr); }
 $("#ed-ex-load").addEventListener("click", () => existingChoice(true));
 $("#ed-ex-amend").addEventListener("click", () => existingChoice(false));
+const NEED_TITLE = "Add a title to save this position.";
+function needTitle(){ edFavMsg(NEED_TITLE); $("#ed-title").focus(); }
 /* Save (v8.5): resolves with the position kept on your account, or null (the message says why) */
 async function edSave(){
   const fen = edFen(), pr = edProblem(fen);
@@ -837,6 +867,7 @@ async function edSave(){
   if (edBusy) return null;
   const f = edSaved(fen);
   if (f && !ownU(f)) { edFavMsg(/^[DT]/.test(f.id) ? "This position is already saved. Its title and tip can’t be changed." : "This is another player’s position, so its title and tip can’t be changed."); return null; }
+  if (!$("#ed-title").value.trim()) { needTitle(); return null; }   // v8.6
   const t = tipOk(); if (!t.ok) { edFavMsg(t.text); $("#ed-tip").focus(); return null; }
   const tt = typedTT();
   edBusy = true; $("#ed-save").disabled = true;
@@ -845,7 +876,7 @@ async function edSave(){
     if (!f && !p.mine) { askExisting(p, false, true); return null; }
     try { await saveTitleTip(fen, !!f, tt); }
     catch (e) { edFavMsg((f ? "" : "Saved, but the title and tip weren’t. ") + (/title_long/.test(e.message) ? "Keep the title to 30 characters." : "Couldn’t save them. Check you’re online and try again.")); return null; }
-    edFavMsg(f ? "Saved" : "Saved: it’s in the archive, at the end of My endgames");
+    edFavMsg(f ? "Saved" : "Saved: it’s in Saved positions, at the end of My endgames");
     return edSaved(fen) || p;
   } catch (e) {
     edFavMsg(e.status === 404 ? "Saving isn’t ready yet. Tap ♥ to keep this position." : /invalid_fen/.test(e.message) ? e.details || "That position can’t be saved." : "Couldn’t save. Check you’re online and try again.");
@@ -890,6 +921,7 @@ async function edFav(){
   if (pr) { edMsg(pr, true); return; }
   if (!signedIn()) { edFavMsg("Sign in to keep favourites: Settings, at the top."); return; }
   if (edBusy) return;
+  if (!favouriteOf(fen) && !savedOf(fen) && !$("#ed-title").value.trim()) { needTitle(); return; }   // v8.6
   let seen = ""; try { seen = localStorage.getItem(NOTE_SEEN) || ""; } catch (e) {}
   if (!seen) {
     try { localStorage.setItem(NOTE_SEEN, "1"); } catch (e) {}
@@ -897,6 +929,7 @@ async function edFav(){
     return;   // OK on the note carries on
   }
   const was = favouriteOf(fen), archived = archive().some(x => x.id && key4(x.fen) === key4(fen));
+  if (!was && !savedOf(fen) && !$("#ed-title").value.trim()) { needTitle(); return; }   // v8.6: a new position needs a title
   if (!was) { const t = tipOk(); if (!t.ok) { edFavMsg(t.text); $("#ed-tip").focus(); return; } }
   const tt = typedTT();   // as typed now: the boxes may have been cleared before the database answers
   edBusy = true;
