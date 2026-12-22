@@ -29,7 +29,7 @@
    ===================================================================== */
 import { PIMG } from "./pieces.js";
 import { slide, SLIDE_MS } from "./slide.js";   // v8.4
-import { tipHtml, tipCheck } from "./tipfmt.js";
+import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, endOfBoard } from "./tipfmt.js";
 import { kindSvg } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
@@ -43,7 +43,7 @@ const FILTERS = "pe-admin-f";
 // v6.21: Solution / Play on the page's own board (tStart, tStop, tTap below)
 const T = {mode: null, c: null, last: null, sel: null, msg: "", ver: 0, t: null, start: "", busy: false};
 const T_PACE = 900, T_MAX = 200;
-const TIP_MAX = 1000;
+const TIP_MAX = 1500;
 const TITLE_MAX = 30;   // v6.6: a typed title up to 30 characters everywhere (60 before); one made from the pieces can be longer
 function titleCount(){
   const t = document.querySelector('#fm [name="title"]'), n = $("#title-n"); if (!t || !n) return;
@@ -478,6 +478,8 @@ function drawEdit0(){
         <dt>[arrow: b5-b8 green]</dt><dd>an arrow from one square to another</dd>
         <dt>[square: b5-e8 blue]</dt><dd>a shaded area between two corners, or one square: [square: b5]</dd>
         <dt>Key</dt><dd>words after an arrow or square code are its line in the key</dd>
+        <dt>[show more]</dt><dd>on its own line: what follows is hidden until Show more is tapped (use as many as you like)</dd>
+        <dt>[study]</dt><dd>on the first line: the button and heading say Study, with a book, for a longer walk-through</dd>
       </dl>
       <h4 class="cols-h">Colours</h4>
       <ul class="cols">
@@ -654,12 +656,15 @@ async function loadStats(id){
 }
 
 /* the tip: counter, check and the live preview */
+let opened = 0, openedIn = null;   // v8.8: Show mores tapped in the preview: kept while typing, back to the start for another position
 function tipDraw(){
   const t = $("#tip"); if (!t) return;
+  if (openedIn !== t || !t.value.trim()) { openedIn = t; opened = 0; }
   const v = t.value, c = tipCheck(v, liveFen());
   $("#tip-n").textContent = v.length + " of " + TIP_MAX + " characters";
   $("#tip-c").textContent = c.text; $("#tip-c").classList.toggle("bad", !c.ok);
-  $("#tip-p").innerHTML = v.trim() ? tipHtml(v, liveFen()) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+  $("#tip-p").innerHTML = !tipEmpty(v) ? tipHtml(v, liveFen(), opened) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+  tipHeading(document.querySelector("#fm .tprev .tc-head"), tipStudy(v));   // v8.8
   lines(c.lines || []);
   showPicks();
   previewMore();
@@ -713,10 +718,7 @@ function addPicked(kind){
   const t = $("#tip"), sqs = picks.map(p => p.sq);
   if (kind !== "square" && sqs.length < 2) { say(sqs.length ? "Tap a second square for the arrow." : "", sqs.length ? "bad" : ""); return; }
   const code = kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
-  const ls = t.value.split("\n"), boardsAt = ls.map((l, i) => /^\s*\[board\s*:/i.test(l) ? i : -1).filter(i => i >= 0);
-  const next = boardsAt[picks[0].board + 1];
-  let at = next === undefined ? ls.length : next;
-  while (at > 0 && !ls[at - 1].trim() && next !== undefined) at--;   // before the blank lines ahead of the next board
+  const ls = t.value.split("\n"), at = endOfBoard(ls, picks[0].board);
   ls.splice(at, 0, code + " ");
   t.value = ls.join("\n").replace(/^\n/, "");
   picks = [];
@@ -1130,6 +1132,7 @@ ev.addEventListener("click", e => {
   if (t.closest("#cp-open")) { openCopy(); return; }
   const ins = t.closest(".tbar [data-ins]");
   if (ins) { if (picks.length && ins.dataset.ins !== "bold" && ins.dataset.ins !== "board") addPicked(ins.dataset.ins); else insert(ins.dataset.ins); return; }
+  const tm = t.closest("#tip-p .tf-more"); if (tm) { opened = tipMore(tm); previewMore(); return; }   // v8.8
   const tsq = t.closest("#tip-p rect[data-sq]");
   if (tsq) { pickSquare(tsq.ownerSVGElement, tsq.dataset.sq); return; }
   if (t.closest("#d-btn")) { $("#cal").hidden ? openCal() : closeCal(); return; }

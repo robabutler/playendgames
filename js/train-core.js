@@ -5,7 +5,7 @@
 
 import { $ } from "./dom.js";
 import { G } from "./state.js";
-import { tipHtml } from "./tipfmt.js";   // richer tips: bold, a board with arrows and squares (v6.1)
+import { tipHtml, tipEmpty, tipStudy, tipHeading, BULB, BOOK } from "./tipfmt.js";   // richer tips: bold, a board with arrows and squares (v6.1)
 
 // The first training position, and the tile for signed-out players
 export const LADDER = {id: "T7671630", fen: "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1", title: "Ladder mate",
@@ -59,14 +59,20 @@ export function solutionWatchedToday(id = codeNow()){ return !!id && readSols().
 // The Show tip button: only before the first move, and only when the position has a tip.
 // From v5.10 tapping it opens the tip in a card near the bottom of the screen (js/training.js);
 // the button stays until the first move, so the tip can be opened again
+let drawn = null;   // v8.8: the tip as last drawn: only drawn again when it changes, so an open Show more stays open
 export function updateTip(){
   // v6.20: the Tip button in the row under the board, greyed out (not hidden) when it can't be used
   const b = $("#tip-b");
   if (!b) return;
   const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch && !G.peek;
-  const ok = !!(G.tip && before && tipAllowed());   // v7.2: from the first try for every position
+  const has = !!G.tip && !tipEmpty(G.tip), study = has && tipStudy(G.tip);   // v8.8: Study in place of Tip
+  const ok = !!(has && before && tipAllowed());   // v7.2: from the first try for every position
   b.disabled = !ok;
-  b.setAttribute("aria-label", ok ? "Show tip" : "Tip: none for this position right now");
-  $("#tip-t").innerHTML = tipHtml(G.tip || "", G.fen0);   // v6.1: drawn by js/tipfmt.js (plain tips look as before); G.fen0 for [board: current] (v6.2)
+  b.setAttribute("aria-label", ok ? (study ? "Show study" : "Show tip") : (study ? "Study: not right now" : "Tip: none for this position right now"));
+  const says = study ? "Study" : "Tip";
+  if (b.dataset.is !== says) { b.dataset.is = says; b.innerHTML = (study ? BOOK : BULB) + "<span>" + says + "</span>"; }
+  tipHeading(document.querySelector("#tipcard .tc-head"), study);
+  const now = [G.tip || "", G.fen0, document.documentElement.dataset.board].join("\n");
+  if (now !== drawn) { drawn = now; $("#tip-t").innerHTML = tipHtml(G.tip || "", G.fen0); }   // v6.1: drawn by js/tipfmt.js (plain tips look as before); G.fen0 for [board: current] (v6.2)
   if (!ok) $("#tipcard").hidden = true;   // never left open into a game
 }
