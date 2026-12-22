@@ -17,6 +17,10 @@
    Arrows and squares belong to the board before them; with no board yet they are ignored.
    tipHtml(text, fen) gives the HTML; tipCheck(text, fen) gives {ok, text} for the admin page's line under
    the box. fen is the position the tip belongs to, for [board: current].
+   From v8.8, each on a line of its own:
+     [show more]                 what follows is hidden until Show more is tapped (more than one is fine: each tap
+                                 opens as far as the next). An arrow or square after it needs a board of its own
+     [study]                     on the first line: the button and the card say Study, with a book, not Tip
    A tip with none of this comes out exactly as before (its words, escaped).
    From v6.3: areas have a solid outline with rounded corners ("dotted" for a dotted one); the board shows
    its coordinates as the game board does; each square of the board carries data-sq (the admin page's
@@ -25,14 +29,27 @@
 
 import { PIMG } from "./pieces.js";
 
+// The button's and card's icons (v8.8: here, for the game, admin.html and Set up a position)
+const icon = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const BULB = icon('<path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/>');
+export const BOOK = icon('<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>');
+
 const COLOURS = {green: "#2F7D4F", orange: "#E08A00", blue: "#2F6FD6", red: "#B3261E"};   // v6.3: orange more yellow (was #C2410C, too close to red)
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 const SQ = /^[a-h][1-8]$/;
 const xy = s => [s.charCodeAt(0) - 97, 8 - +s[1]];   // a8 = [0, 0]
 
+// v8.8: [study] and [show more]: alone on the line, or not
+const ALONE = /^\[\s*(study|show\s+more)\s*\]$/i, INSIDE = /\[\s*(study|show\s+more)\s*\]/i;
+const wordOf = m => /^study$/i.test(m[1]) ? "study" : "more";
+
 // One line → a code ({kind, …, key, bad}) or null for ordinary text
 function code(line, fen){
+  const w = ALONE.exec(line.trim());
+  if (w) return {kind: wordOf(w)};
+  const inside = INSIDE.exec(line);
+  if (inside) return {kind: wordOf(inside), bad: "put " + (wordOf(inside) === "study" ? "[study]" : "[show more]") + " on a line of its own"};
   const m = /^\[(board|arrow|square)\s*:\s*([^\]]*)\]\s*(.*)$/i.exec(line.trim());
   if (!m) return null;
   const kind = m[1].toLowerCase(), arg = m[2].trim(), key = m[3].trim();
@@ -59,9 +76,10 @@ function code(line, fen){
 // Split a tip into blocks: {text: [lines]} paragraphs and {board, marks: []} boards
 function parse(text, fen){
   const blocks = [], bad = [], badLines = [];
-  let para = null, board = null;
+  let para = null, board = null, study = false, any = false;   // any: a line with something on it has gone by
   String(text || "").replace(/\r/g, "").split("\n").forEach((line, i) => {
-    const c = code(line, fen);
+    const c = code(line, fen), first = !any;
+    if (line.trim()) any = true;
     if (!c) {
       if (!line.trim()) { para = null; return; }
       if (!para) { para = {text: []}; blocks.push(para); }
@@ -70,11 +88,17 @@ function parse(text, fen){
     }
     para = null;
     if (c.bad) { bad.push("Line " + (i + 1) + ": " + c.bad + "."); badLines.push(i + 1); return; }
+    if (c.kind === "study") {
+      if (first) study = true;
+      else { bad.push("Line " + (i + 1) + ": move [study] to the top of the tip."); badLines.push(i + 1); }
+      return;
+    }
+    if (c.kind === "more") { blocks.push({more: true}); board = null; return; }   // marks after it never land on a board already showing
     if (c.kind === "board") { board = {board: c.board, marks: []}; blocks.push(board); return; }
     if (!board) { bad.push("Line " + (i + 1) + ": put a [board: …] line before this " + c.kind + "."); badLines.push(i + 1); return; }
     board.marks.push(c);
   });
-  return {blocks, bad, badLines};
+  return {blocks, bad, badLines, study};
 }
 
 let uid = 0;   // marker ids must be unique on the page (the admin preview and the tip card can both be there)
@@ -126,18 +150,61 @@ function boardSvg(b){
   return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip">${defs ? `<defs>${defs}</defs>` : ""}${sq}${co}${areas}${pc}${arrows}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
 }
 
-export function tipHtml(text, fen){
-  const {blocks} = parse(text, fen);
-  return blocks.map(b => b.text ? `<p class="tf-p">${b.text.map(bold).join("<br>")}</p>` : boardSvg(b)).join("");
+// The blocks between the [show more] lines; a section with nothing in it is left out, so no empty buttons
+function sections(blocks){
+  const out = [[]];
+  for (const b of blocks) { if (b.more) out.push([]); else out[out.length - 1].push(b); }
+  return out.filter(x => x.length);
+}
+// opened (v8.8): how many Show mores have been tapped already (the live previews, while typing)
+export function tipHtml(text, fen, opened = 0){
+  const secs = sections(parse(text, fen).blocks)
+    .map(x => x.map(b => b.text ? `<p class="tf-p">${b.text.map(bold).join("<br>")}</p>` : boardSvg(b)).join(""));
+  if (secs.length < 2) return secs.join("");
+  return secs.map((h, i) => (i ? `<button type="button" class="tf-more"${i === opened + 1 ? "" : " hidden"}>Show more</button>` : "")
+    + `<div class="tf-s" tabindex="-1"${i > opened ? " hidden" : ""}>${h}</div>`).join("");
+}
+// Show the first `opened` + 1 sections of a drawn tip, and the button for the next
+export function tipShow(el, opened){
+  el.querySelectorAll(".tf-s").forEach((s, i) => { s.hidden = i > opened; });
+  el.querySelectorAll(".tf-more").forEach((b, i) => { b.hidden = i !== opened; });
+}
+// A Show more button was tapped: opens its section where the button was. Gives how many have been opened now
+export function tipMore(btn){
+  const el = btn.parentElement, n = [...el.querySelectorAll(".tf-more")].indexOf(btn) + 1, top = el.scrollTop;
+  tipShow(el, n);
+  el.querySelectorAll(".tf-s")[n].focus({preventScroll: true});   // the button has gone: keyboards and screen readers carry on from the new section
+  el.scrollTop = top;
+  return n;
+}
+export const tipEmpty = text => !parse(text, "").blocks.some(b => !b.more) && !parse(text, "").bad.length;   // nothing but [study] or [show more]: no tip
+export const tipStudy = text => parse(text, "").study;
+// The heading of the card, or of a preview of it: Tip and the lightbulb, or Study and the book
+export function tipHeading(head, study){
+  const ic = head.querySelector(".tc-ic"), h = head.querySelector("h2,h3"), want = study ? "Study" : "Tip";
+  if (!ic.dataset.is) { ic.dataset.is = "Tip"; if (!ic.innerHTML.trim()) ic.innerHTML = BULB; ic._tip = ic.innerHTML; }
+  if (ic.dataset.is === want) return;
+  ic.dataset.is = want; h.textContent = want; ic.innerHTML = study ? BOOK : ic._tip;
 }
 
 // For the admin page: what the codes came to, or what's wrong with them
 export function tipCheck(text, fen){
-  const {blocks, bad, badLines} = parse(text, fen);
+  const {blocks, bad, badLines, study} = parse(text, fen);
   if (bad.length) return {ok: false, text: bad.join(" "), lines: badLines};
   const boards = blocks.filter(b => b.board), marks = boards.flatMap(b => b.marks);
   const arrows = marks.filter(m => m.kind === "arrow").length, areas = marks.length - arrows;
-  if (!boards.length) return {ok: true, text: "", lines: []};
   const n = (k, w) => k + " " + w + (k === 1 ? "" : "s");
-  return {ok: true, lines: [], text: "Codes read fine · " + [n(boards.length, "board"), n(arrows, "arrow"), n(areas, "area")].join(", ")};
+  const mores = Math.max(0, sections(blocks).length - 1);
+  const extra = [study ? "Study" : "", mores ? mores + " Show more" : ""].filter(Boolean);   // v8.8
+  if (!boards.length) return {ok: true, text: extra.length ? "Codes read fine · " + extra.join(", ") : "", lines: []};
+  return {ok: true, lines: [], text: "Codes read fine · " + [n(boards.length, "board"), n(arrows, "arrow"), n(areas, "area"), ...extra].join(", ")};
+}
+
+// After which lines a code for the preview's nth board goes (v6.3, v6.6): before the next board, or (v8.8) the next [show more]
+export function endOfBoard(ls, n){
+  const at = ls.map((l, i) => /^\s*\[board\s*:/i.test(l) ? i : -1).filter(i => i >= 0);
+  const next = ls.findIndex((l, i) => i > at[n] && (/^\s*\[board\s*:/i.test(l) || ALONE.test(l.trim())));
+  let end = next < 0 ? ls.length : next;
+  while (next >= 0 && end > 0 && !ls[end - 1].trim()) end--;   // before the blank lines ahead of it
+  return end;
 }
