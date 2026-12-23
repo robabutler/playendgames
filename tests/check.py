@@ -387,6 +387,7 @@ def play_throughs(browser, url):
         page.evaluate("localStorage.removeItem('pe-share')")
 
         # v8.9: Daily endgames in place of Watch a solution; closed again, the result is still there
+        page.route("**/rpc/past_dailies", lambda r: r.fulfill(status=200, content_type="application/json", body="[]"))   # the live database may not have it yet
         page.click("#enddaily"); page.wait_for_timeout(400); on = page.is_visible("#dhist")
         page.click("#dh-x"); page.wait_for_timeout(200)
         check("the result screen links to Daily endgames, not Watch a solution (v8.9)", on and not page.is_visible("#dhist") and page.is_visible("#end") and page.locator("#endwatch").count() == 0, str(on))
