@@ -3,6 +3,7 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { setOrigin } from "./origin.js";   // v5.8
+import { playingAs } from "./train-core.js";   // v8.9.1
 import { $ } from "./dom.js";
 import { POSITION_LEVEL, POSITION_NAME, POSITION_SET_BY, POSITION_SOURCE, TODAY } from "./positions.js";
 import { weekStrip } from "./level.js";
@@ -39,6 +40,7 @@ import { showRecords } from "./records.js";
     if (G.chess && G.chess.history().length && !G.endShown && !over()) { saveTry(true); recordAttempt(); }
     $("#end").classList.remove("show");
     setOrigin("home");   // v5.8
+    playingAs(null);   // v8.9.1: today's endgame itself, not a course's copy
     loadFen(daily);
     close();
   });

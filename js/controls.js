@@ -21,7 +21,7 @@ import { origin, setOrigin } from "./origin.js";   // v5.8
 import { showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf, savePosition, savedOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
-import { recommendedTile, refreshRecommended, playingFromTile, recDone, recCountText } from "./training.js";   // v5.5
+import { recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses, ownCourses } from "./courses.js";   // v6.16
 import { escPc, openMyCourses, madeCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
@@ -118,7 +118,7 @@ export function startMeta(){
 // v7.1: Today's endgame shows a calendar, or a plain tick once today's position has been won today
 // (this browser's wins, "pe-wins", which the account's results top up: js/cloud.js winsAtLeast)
 export function paintToday(){
-  const won = !!TODAY.fen && readWins(TODAY.fen) > 0, b = $("#st-play");
+  const won = !!TODAY.fen && readWins(TODAY.fen, TODAY.saved ? TODAY.id : null) > 0, b = $("#st-play");
   $("#st-cal").style.display = won ? "none" : "";
   $("#st-tick").style.display = won ? "" : "none";
   try { if (won) localStorage.setItem("pe-won-day", dayKey(new Date())); else if (TODAY.saved) localStorage.removeItem("pe-won-day"); } catch (e) {}   // v8.6: index.html shows the tick at once next time
@@ -534,7 +534,7 @@ export function openPick(){
 // A tile starts the game straight away (training positions from v5.9, favourites from v5.10, when the
 // position card was removed), so the Show tip button is the first thing under the board
 function playTile(b){
-  G.fromRec = null;
+  G.fromRec = null; playingAs(null);
   setOrigin("pick");
   if (b.dataset.rec) playingFromTile(b.dataset.fen);   // saved as played from the Recommended tile
   loadFen(b.dataset.fen);
@@ -543,8 +543,9 @@ function playTile(b){
   window.scrollTo(0, 0);
 }
 // v6.16: Play on My course (opened from My endgames or the result screen) starts the position; back goes to My endgames
-onPlay(fen => {
-  G.fromRec = null; setOrigin("pick");
+// v8.9.1: p is the course's own position {fen, id, title, course}
+onPlay((fen, p) => {
+  G.fromRec = null; playingAs(p); setOrigin("pick");
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
@@ -552,7 +553,7 @@ onPlay(fen => {
 });
 // v8.9: Play on Daily endgames (opened from the result screen): Home goes to the start screen, as for a shared link
 onHistoryPlay(fen => {
-  G.fromRec = null; setOrigin("home");
+  G.fromRec = null; playingAs(null); setOrigin("home");
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
@@ -818,6 +819,7 @@ $("#ed-play").addEventListener("click", () => {
   if (pr) { edMsg(pr, true); return; }
   saveTitleTip(fen).catch(() => {});   // a favourite of your own: keep any change to its title and tip
   setOrigin("pick");   // Set up a position is opened from My endgames (v5.8)
+  playingAs(null);   // v8.9.1
   loadFen(fen);
   if (!G.err) toBoard(); else edMsg(G.err, true);
 });

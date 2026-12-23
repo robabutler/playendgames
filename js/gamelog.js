@@ -22,7 +22,7 @@
                 move rating: best, exc, good, inacc, mist, blun); ?! ? ?? after an
                 inaccuracy, mistake or blunder. Chess apps ignore [%rate] and [%used]. */
 
-import { strength as opponentStrength, tipOpenedToday } from "./train-core.js";
+import { isTodays, strength as opponentStrength, tipOpenedToday } from "./train-core.js";
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { TODAY } from "./positions.js";
@@ -125,7 +125,7 @@ export function gamePgn(resigned, extra){
 
   const now = new Date();
   const id = G.idOf ? G.idOf(G.fen0) : null;
-  const daily = G.fen0 === TODAY.fen && TODAY.saved;
+  const daily = isTodays() && TODAY.saved;
   let name = "";
   try { name = localStorage.getItem("pe-name") || ""; } catch (e) {}
   const lvl = $("#lvl"), strength = lvl ? opponentStrength() : "";   // master for training positions (v5.5)

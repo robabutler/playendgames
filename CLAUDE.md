@@ -95,6 +95,10 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   only Today's endgame ends at 0:00, others count +0:01 … for 10 off; an open study holds the clock, and can be opened part-way through a game.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().
+  v8.9.1: with 6 or 7 pieces and lost or drawn, Stockfish picks among the moves that keep the result: tbKeep(), analyseBoth(), Engine.play/analyse(fen, …, only).
+- v8.9.1: Play on a course is that course's own copy: train-core.js playingAs({fen, id, title, course}) sets G.playAs, idOf() gives its code; any new way of
+  starting a game must call playingAs(null). isTodays() = today's endgame itself. Admin: status 'archived' for a played training position (archiveIt(),
+  admin_archive_position; Restore = admin_confirm_position); players' lists use only 'confirmed', player courses keep archived ones.
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
 - js/favourites.js – hearts, My endgames tiles, archive, stageOf() (stage rules from v6.17; v7.0: Mastered needs 4 games; Mastered stays: mastered_on). js/records.js – Best / Fastest on the result.
 - js/gamelog.js – the game record and PGN. js/keymoments.js – Key moments. js/par.js – par.

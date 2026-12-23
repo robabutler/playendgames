@@ -66,6 +66,7 @@ export function idOf(fen){
   fen = fen === undefined ? G.fen0 : fen;
   if (!fen) return null;
   const k = key(fen);
+  if (G.playAs && G.playAs.k === k) return G.playAs.id;   // v8.9.1: played from a course: the course's own copy
   const f = favourites().find(x => key(x.fen) === k) || archive().find(x => x.mine && key(x.fen) === k);   // v8.5: or your own saved position
   if (f) return f.id;
   if (TODAY.saved && k === key(TODAY.fen)) return TODAY.id;
