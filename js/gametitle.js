@@ -10,7 +10,7 @@ import { G } from "./state.js";
 import { TODAY } from "./positions.js";
 import { favourites, archive } from "./favourites.js";
 import { recNow } from "./training.js";
-import { fromTile } from "./train-core.js";
+import { courseGame, fromTile } from "./train-core.js";
 import { sharedNow } from "./shared.js";
 import { kindOf, kindSvg } from "./kinds.js";
 import { courseNameOf } from "./courses.js";   // v6.20
@@ -22,11 +22,16 @@ const key = fen => String(fen || "").split(" ").slice(0, 2).join(" ");
 // title's colour, so it reads as part of the heading rather than as a button. The icons are in
 // js/kinds.js (from v5.15 a person, not a pencil, for your own)
 
+// The course position being played (v8.9.1), unless it is today's endgame itself
+const notToday = () => { const a = courseGame(); return a && a.id !== TODAY.id ? a : null; };
 // {title, kind} of the position being played
 // v6.20: also where it came from: today (today's position), rec (the Recommended tile), shared (a shared link)
 export function gameInfo(){
   const k = key(G.fen0);
   if (!k) return {title: "", kind: "own"};
+  // v8.9.1: played from a course: the course's name and the position's own title
+  const a = notToday();
+  if (a) return {title: a.title || a.id, kind: kindOf(a.id), course: a.course};
   if (TODAY.saved && k === key(TODAY.fen)) return {title: TODAY.name || "Today’s endgame", kind: "daily", today: true};
   // Started from the Recommended tile: the training position, even when a favourite has the same pieces
   const r0 = recNow();
@@ -42,6 +47,7 @@ export function gameInfo(){
 }
 // v6.20: the game screen's heading says what you're playing; the title goes on the line under it
 function heading(i){
+  if (i.course) return i.course;   // v8.9.1
   if (i.kind === "daily") return i.today ? "Today’s endgame" : "Daily endgame";
   if (i.kind === "training") return courseNameOf(G.fen0, i.rec) || "Training position";
   return i.shared ? "Shared position" : "My position";
@@ -63,13 +69,13 @@ export function showTitle(){
   // (the start screen's line). Only today's position carries these, so other positions show none
   const sb = $("#setby");
   if (sb) {
-    const today = TODAY.saved && key(G.fen0) === key(TODAY.fen);
+    const today = TODAY.saved && key(G.fen0) === key(TODAY.fen) && !notToday();
     const by = today ? (TODAY.source || (TODAY.setBy ? "Today’s endgame set up by " + TODAY.setBy : "")) : "";
     if (sb.textContent !== by) sb.textContent = by;
     sb.hidden = true;   // v6.20: on the line under the heading instead
   }
   // v6.20: heading, then the title (a daily: its date, then who set it up or its source)
-  const today = TODAY.saved && key(G.fen0) === key(TODAY.fen);
+  const today = TODAY.saved && key(G.fen0) === key(TODAY.fen) && !notToday();
   const by = today ? (TODAY.source || (TODAY.setBy ? "Set up by " + TODAY.setBy : "")) : "";
   const head = heading(info), shown = thisYear(title) + (by ? " · " + by : "");
   if (el.textContent !== head) el.textContent = head;

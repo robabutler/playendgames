@@ -398,7 +398,7 @@ function drawPage(){
     + (signedIn() ? `<section class="crs-box"><div class="crs-ph"><span class="crs-lab">YOUR PROGRESS</span><span class="crs-mm"><b>${st[0]}</b> mastered of ${list.length}</span></div>${stageBar(st, list.length, "big")}</section>` : "")
     + lead
     + `<section class="crs-box crs-tab pc-tab"><div class="crs-hd"><span>POSITION</span><span>GAMES</span><span>WON</span></div>`
-    + list.map(x => `<button type="button" class="pc-prow" data-pfen="${esc(x.fen)}" aria-label="Play ${esc(x.title || x.id)}">${progressRing(4 - stageOfRow(x))}`
+    + list.map(x => `<button type="button" class="pc-prow" data-pfen="${esc(x.fen)}" data-pid="${esc(x.id)}" aria-label="Play ${esc(x.title || x.id)}">${progressRing(4 - stageOfRow(x))}`
       + `<span class="crs-tt">${esc(x.title || x.id)}</span><span>${x.tries || "–"}</span><span>${x.tries ? Math.round(100 * (x.wins || 0) / x.tries) + "%" : "–"}</span></button>`).join("")
     + `</section><p class="crs-note">Tap a position to play it, signed in or not. Tips show only when you tap Tip.</p>`
     + `<div class="pc-foot"><button type="button" class="pc-lnk" id="pcp-share">Share this course</button>`
@@ -483,7 +483,7 @@ export function initPc(){
   $("#pcbig").addEventListener("click", e => { if (e.target.id === "pcbig") hide("#pcbig"); });
   $("#pcbig-prev").addEventListener("click", () => openBig(bigAt - 1));
   $("#pcbig-next").addEventListener("click", () => openBig(bigAt + 1));
-  $("#pcbig-play").addEventListener("click", () => { const p = ed.positions[bigAt]; ["#pcbig", "#pce", "#pcs"].forEach(hide); knowId(p.fen, p.id); playFen(p.fen); });
+  $("#pcbig-play").addEventListener("click", () => { const p = ed.positions[bigAt]; ["#pcbig", "#pce", "#pcs"].forEach(hide); knowId(p.fen, p.id); playFen(p.fen, {fen: p.fen, id: p.id, title: p.title, course: ed.name}); });
   $("#pce-list").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || b.disabled || !ed) return;
     if (b.dataset.big != null) { const p = ed.positions[+b.dataset.big]; if (/^U/.test(p.id)) openOwn(p); else openBig(+b.dataset.big); return; }
@@ -506,7 +506,8 @@ export function initPc(){
     if (e.target.closest("#pcp-mc")) { openCourse(); return; }
     if (e.target.closest("#pcp-share")) { shareLinkOut(page); return; }
     const r = e.target.closest("[data-pfen]");
-    if (r) { ["#pcp", "#pcs", "#pce"].forEach(hide); playFen(r.dataset.pfen); }
+    if (r) { ["#pcp", "#pcs", "#pce"].forEach(hide); const x = (page.positions || []).find(y => y.id === r.dataset.pid);
+      playFen(r.dataset.pfen, x ? {fen: x.fen, id: x.id, title: x.title, course: page.name} : null); }   // v8.9.1
   });
   $("#pcask-yes").addEventListener("click", () => answerShare(true));
   $("#pcask-no").addEventListener("click", () => answerShare(false));

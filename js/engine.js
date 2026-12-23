@@ -61,6 +61,9 @@ export function parseSearch(res){
   return {s, mate, best: b && b !== "(none)" ? b : null};
 }
 
+// A search limited to certain moves (v8.9.1): "searchmoves" has to come last in the command
+const among = only => only && only.length ? " searchmoves " + only.join(" ") : "";
+
 export const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
 (function startEngine(){
   try {
@@ -71,13 +74,14 @@ export const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
     // Beginner / Intermediate / Master: limited to the chosen Elo (Stockfish allows 1320–3190).
     // Grandmaster: no limit. Stockfish can't go below 1320, so Beginner (1200) plays at
     // 1320 with a tenth of the thinking time (100 ms), which makes it a little weaker again.
-    Engine.play = (fen, elo) => Engine.ready.then(() => play.run((elo === Infinity
+    // only (v8.9.1): the moves it may choose from (UCI), or none for any move
+    Engine.play = (fen, elo, only) => Engine.ready.then(() => play.run((elo === Infinity
         ? ["setoption name UCI_LimitStrength value false"]
         : ["setoption name UCI_LimitStrength value true", "setoption name UCI_Elo value " + Math.max(1320, Math.min(3190, elo))])
-      .concat(["position fen " + fen, "go movetime " + (elo < 1320 ? 100 : SF_PLAY_MS)])))
-      .then(r => parseSearch(r).best, () => builtinPlay(fen, elo));
-    Engine.analyse = fen => Engine.ready.then(() => an.run(["position fen " + fen, SF_ANALYSE]))
-      .then(parseSearch, () => builtinAnalyse(fen));
+      .concat(["position fen " + fen, "go movetime " + (elo < 1320 ? 100 : SF_PLAY_MS) + among(only)])))
+      .then(r => parseSearch(r).best, () => builtinPlay(fen, elo, only));
+    Engine.analyse = (fen, only) => Engine.ready.then(() => an.run(["position fen " + fen, SF_ANALYSE + among(only)]))
+      .then(parseSearch, () => builtinAnalyse(fen, only));
     Engine.ready.catch(() => { play.terminate(); an.terminate(); useBuiltin(); });
   } catch (e) { useBuiltin(); }
 })();
@@ -86,8 +90,8 @@ export const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
 export function useBuiltin(){
   Engine.kind = "builtin"; Engine.name = "built-in engine";
   Engine.ready = Promise.resolve();
-  Engine.play = (fen, elo) => Promise.resolve(builtinPlay(fen, elo));
-  Engine.analyse = fen => new Promise(r => setTimeout(() => r(builtinAnalyse(fen)), 0));
+  Engine.play = (fen, elo, only) => Promise.resolve(builtinPlay(fen, elo, only));
+  Engine.analyse = (fen, only) => new Promise(r => setTimeout(() => r(builtinAnalyse(fen, only)), 0));
   showEngine();
 }
 export function showEngine(){ const e = $("#ab-eng"); if (e) e.textContent = Engine.kind === "builtin" ? "built-in (Stockfish not loaded)" : Engine.name; }
@@ -128,9 +132,10 @@ export function search(c, d, a, b){
 }
 
 // Best move and score (side to move) at a given depth, with optional random noise
-export function builtinSearch(fen, depth, noise){
+export function builtinSearch(fen, depth, noise, only){
   const c = new Chess(fen); let best = null, bs = -Infinity, raw = 0;
   for (const m of c.moves({verbose:true})) {
+    if (only && only.length && !only.includes(m.from + m.to + (m.promotion || ""))) continue;   // v8.9.1
     c.move({from:m.from, to:m.to, promotion:m.promotion});
     const s = -search(c, depth - 1, -Infinity, Infinity);
     c.undo();
@@ -139,6 +144,6 @@ export function builtinSearch(fen, depth, noise){
   }
   return {s: raw, best: best ? best.from + best.to + (best.promotion || "") : null};
 }
-export function builtinAnalyse(fen){ return builtinSearch(fen, 3, 0); }
+export function builtinAnalyse(fen, only){ return builtinSearch(fen, 3, 0, only); }
 // Elo → depth and noise: under 1800 depth 1 (lots of noise), under 2300 depth 2, else depth 3
-export function builtinPlay(fen, elo){ const d = elo < 1800 ? 1 : elo < 2300 ? 2 : 3; return builtinSearch(fen, d, [0, 160, 30, 0][d]).best; }
+export function builtinPlay(fen, elo, only){ const d = elo < 1800 ? 1 : elo < 2300 ? 2 : 3; return builtinSearch(fen, d, [0, 160, 30, 0][d], only).best; }

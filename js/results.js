@@ -2,7 +2,7 @@
    End of game and the share text.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { strength } from "./train-core.js";
+import { isTodays, strength } from "./train-core.js";
 import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -20,7 +20,7 @@ import { levelName, setBadge, weekdayName } from "./level.js";
 import { updateMoments } from "./keymoments.js";
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
-const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
+const dailyLevel = () => isTodays() && TODAY.difficulty ? TODAY.difficulty : null;
 
 /* =====================================================================
    8. END OF GAME
@@ -92,7 +92,7 @@ export function showEnd(c){
   // Daily wins (v4.9): the first win of the day at today's daily position adds one. The count is
   // the account's (profiles.daily_wins, fetched when a game starts: js/cloud.js); the database adds
   // the same one itself when the try is saved (record_try)
-  const wonDaily = t === "Win" && G.fen0 === TODAY.fen && TODAY.saved;
+  const wonDaily = t === "Win" && isTodays() && TODAY.saved;
   let winsUp = false;
   if (G.dw && wonDaily && G.dw.last !== TODAY.day) { G.dw = {n: G.dw.n + 1, last: TODAY.day}; winsUp = true; }
   const o = {streak: sr.n, streakUp: !!up, dw: G.dw, winsUp, rateP};
