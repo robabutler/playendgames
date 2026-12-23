@@ -8,7 +8,7 @@ import { paintMine, refreshArrow, updateAcc, updateEval, updateRow, updateStatus
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { updateMoments } from "./keymoments.js";
-import { tbSize, tbProbe, withTablebase } from "./tablebase.js";
+import { tbSize, analyseBoth } from "./tablebase.js";
 
 /* =====================================================================
    7. ANALYSIS AND MOVE RATING
@@ -26,7 +26,7 @@ export const clampCp = x => Math.max(-1500, Math.min(1500, x));   // cap mate sc
 export function analyse(fen){
   const k = fenKey(fen);
   if (!G.anP[k]) {
-    const run = tbSize(fen) ? Promise.all([Engine.analyse(fen), tbProbe(fen)]).then(([sf, j]) => withTablebase(sf, j)) : Engine.analyse(fen);
+    const run = tbSize(fen) ? analyseBoth(fen) : Engine.analyse(fen);
     G.anP[k] = run.then(a => { G.an[k] = a; onAnalysis(); return a; });
   }
   return G.anP[k];

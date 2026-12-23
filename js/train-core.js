@@ -6,6 +6,7 @@
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { clockEnds } from "./clock.js";   // v8.9
+import { TODAY } from "./positions.js";   // v8.9.1
 import { tipHtml, tipEmpty, tipStudy, tipHeading, BULB, BOOK } from "./tipfmt.js";   // richer tips: bold, a board with arrows and squares (v6.1)
 
 // The first training position, and the tile for signed-out players
@@ -24,6 +25,15 @@ export const strength = () => isTraining() ? "2200" : $("#lvl").value || "2200";
 // A position started from the Recommended tile (js/controls.js): its try is saved as played from the tile
 export function playingFromTile(fen){ G.fromRec = key(fen); }
 export const fromTile = () => !!G.fromRec && G.fromRec === key(G.fen0);
+
+/* v8.9.1: a position played from a course is the course's own copy, even when the same pieces are also a
+   favourite or today's endgame (Rob, 23 December 2026). G.playAs = {k, id, title, course}, set by Play on a
+   course and kept for Play again; every other way of starting a game clears it. js/favourites.js idOf()
+   gives its code, so the tip or study, strength, heart, share link and saved result all follow it */
+export function playingAs(p){ G.playAs = p && p.id && p.fen ? {k: key(p.fen), id: p.id, title: p.title || "", course: p.course || ""} : null; }
+export const courseGame = () => G.playAs && G.playAs.k === key(G.fen0) ? G.playAs : null;
+// The game is today's endgame itself, not a course's copy of the same pieces
+export const isTodays = () => { const a = courseGame(); return !!G.fen0 && G.fen0 === TODAY.fen && !(a && a.id !== TODAY.id); };
 
 /* ---------- tips (v6.2) ---------- */
 // v7.2: every position's tip from the first try, daily positions included (v6.2–v7.1: dailies from the second try)

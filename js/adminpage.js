@@ -17,6 +17,7 @@
        Theme: a training position's theme up to its colon ("Rook endings: Lucena" → "Rook endings");
        a daily position's endgame category, in the same words where they match.
        Status: Provisional, Confirmed, Used (a daily position whose day has come: date and pieces fixed)
+       (v8.9.1: Archived, a training position deleted after it was played: only under that filter),
        and Check failed (a check in the rating failed, or the rating was done on other pieces).
    - A position (#p=D1234567; #new for a new one): the board; Edit pieces (a tray of pieces, the
      eraser and Clear, or paste a FEN; a Black-to-move FEN with Black winning is turned round and the
@@ -197,13 +198,13 @@ function readFilters(){
 function keepFilters(){ try { localStorage.setItem(FILTERS, JSON.stringify(F)); } catch (e) {} }
 // The drop-downs offer only what fits the chosen type (v6.2)
 function themes(){
-  const of = all.filter(p => kindOf(p) === F.type);
+  const of = all.filter(p => kindOf(p) === F.type && (F.status === "archived") === (p.status === "archived"));
   const s = $("#f-theme"), have = [...new Set(of.map(p => facts(p).theme))].sort();
   s.innerHTML = `<option value="all">All</option>` + have.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
   if (F.theme !== "all" && !have.includes(F.theme)) F.theme = "all";
   const st = F.type === "daily"
     ? [["all", "All"], ["provisional", "Provisional"], ["confirmed", "Confirmed"], ["used", "Used"], ["check", "Check failed"]]
-    : [["all", "All"], ["provisional", "Provisional"], ["confirmed", "Confirmed"], ["check", "Check failed"]];
+    : [["all", "All"], ["provisional", "Provisional"], ["confirmed", "Confirmed"], ["check", "Check failed"], ["archived", "Archived"]];   // v8.9.1: a played training position that was deleted
   $("#f-status").innerHTML = st.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
   if (!st.some(([v]) => v === F.status)) F.status = "all";
   const c = $("#f-course");
@@ -232,6 +233,7 @@ function shown(){
       && (F.type !== "training" || F.course === "all" || (F.course === "none" ? !p.training_course : p.training_course === F.course))
       && (F.level === "all" || (F.level === "none" ? !f.level : f.level === F.level))
       && (F.theme === "all" || f.theme === F.theme)
+      && (F.status === "archived") === (f.status === "archived")   // v8.9.1: archived ones only under Archived
       && (F.status === "all" || (F.status === "check" ? !!f.warn : f.status === F.status));
   });
 }
@@ -250,6 +252,7 @@ function tile(p){
   const f = facts(p);
   const mark = f.status === "used" ? `<span class="mk-used">${p.daily_date === today ? "TODAY" : "USED"}</span>`
     : f.status === "provisional" ? `<span class="mk prov" title="Provisional" aria-label="Provisional">${TICK}</span>`
+    : f.status === "archived" ? `<span class="mk-used">ARCHIVED</span>`
     : `<span class="mk conf" title="Confirmed" aria-label="Confirmed">${TICK}</span>`;
   const sub = [p.id, f.n ? "rating " + f.n : "", kindOf(p) === "training" ? (p.theme || "") : f.theme].filter(Boolean).join(" · ");
   return `<button type="button" class="ad-t" data-id="${esc(p.id)}">
@@ -398,6 +401,7 @@ const TRAY = ["wk", "wq", "wr", "wb", "wn", "wp", "x", "bk", "bq", "br", "bb", "
 function statusPill(){
   if (cur.new) return `<span class="pill green">New</span>`;
   if (isUsed(cur) && !isBack(cur)) return `<span class="pill none">${cur.daily_date === today ? "Today" : "Used"}</span>`;
+  if (cur.status === "archived") return `<span class="pill none">Archived</span>`;   // v8.9.1
   return cur.status === "provisional" ? `<span class="pill">Provisional</span>` : `<span class="pill solid">Confirmed</span>`;
 }
 function heading(){
@@ -442,11 +446,11 @@ function drawEdit0(){
   </div>`}
 
   <div class="acts" role="toolbar" aria-label="This position">
-    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || T.mode || (used && !isBack(p)) ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : "Confirm"}</button>
+    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || T.mode || (used && !isBack(p)) ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : p.status === "archived" ? "Restore" : "Confirm"}</button>
     <button type="button" id="t-play"${T.mode === "sol" ? " disabled" : ""}>${T.mode === "play" ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>Reset` : `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play`}</button>
     <button type="button" id="t-sol"${T.mode === "play" ? " disabled" : ""}>${T.mode === "sol" ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>Solution`}</button>
     <button type="button" id="t-rate" disabled title="Coming later in v6. Until then positions are rated overnight."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Rate now</button>
-    <button type="button" id="t-del" class="del"${p.new || T.mode || (used && !isBack(p)) ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
+    <button type="button" id="t-del" class="del"${p.new || T.mode || p.status === "archived" || (used && !isBack(p)) ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
   </div>
   <div class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="btn2 yes" type="button" id="ask-yes"></button><button class="btn2" type="button" id="ask-no">Cancel</button></div>
   <p class="msg" id="msg" aria-live="polite"></p>
@@ -454,7 +458,7 @@ function drawEdit0(){
   <form id="fm" novalidate>
   <!-- v6.21: the Tip box first, above Details -->
   <section class="card" aria-labelledby="h-tip">
-    <div class="hr"><h2 id="h-tip">Tip</h2><span>Shown before the first move</span></div>
+    <div class="hr"><h2 id="h-tip">Tip${p.new ? "" : " for " + esc(p.id)}</h2></div>
     <div class="tbar" role="toolbar" aria-label="Add to the tip">
       <button type="button" class="b" data-ins="bold" aria-label="Bold" title="Bold: **words**">B</button>
       <button type="button" data-ins="board" title="A board with this position’s pieces: [board: current]"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Board</button>
@@ -938,7 +942,8 @@ async function save(){
 async function confirmIt(){
   if (busy || !cur || cur.new) return;
   if (cur.status === "confirmed") { say("Already confirmed."); return; }
-  busy = true; say("Confirming…");
+  const back0 = cur.status === "archived";   // v8.9.1: Restore
+  busy = true; say(back0 ? "Restoring…" : "Confirming…");
   try {
     const r = await rest("rpc/admin_confirm_position", {method: "POST", body: {p_id: cur.id}});
     const row = Array.isArray(r) ? r[0] : r;
@@ -946,6 +951,11 @@ async function confirmIt(){
     if (i >= 0) all[i].status = row.status;
     cur.status = row.status;
     const keep = dirty;
+    if (back0) {   // v8.9.1: stay here, with anything typed kept
+      themes(); drawEdit(); dirty = keep;
+      say("Restored " + cur.id + "." + (keep ? " Other changes aren’t saved yet: tap Save." : ""), "good");
+      return;
+    }
     // v7.2: on to the next Provisional position in the list's order and filters (unless there are
     // unsaved changes here); none left: back to the list
     const next = keep ? null : nextProvisional(cur.id);
@@ -962,6 +972,19 @@ async function confirmIt(){
     say(e.details || e.message || "Couldn’t confirm. Check you’re online and try again.", "bad");
   } finally { busy = false; paintSave(); }
 }
+// v8.9.1: a training position someone has played can't be deleted (its games would go), so it's archived:
+// out of its playendgames+ course and not recommended, with players' games, results and favourites kept
+async function archiveIt(id){
+  try {
+    const r = await rest("rpc/admin_archive_position", {method: "POST", body: {p_id: id}});
+    const row = Array.isArray(r) ? r[0] : r, x = all.find(y => y.id === id);
+    if (x) x.status = (row && row.status) || "archived";
+    dirty = false; themes();
+    location.hash = "";
+    $("#list-msg").textContent = id + " has been played, so it was archived, not deleted.";
+    return true;
+  } catch (e) { return false; }   // a database without it yet: the message as before
+}
 async function deleteIt(){
   if (busy || !cur || cur.new) return;
   const id = cur.id;
@@ -973,6 +996,7 @@ async function deleteIt(){
     location.hash = "";
     $("#list-msg").textContent = "Deleted " + id + ".";
   } catch (e) {
+    if (/in_use/.test(e.message || "") && /^T/.test(id) && await archiveIt(id)) return;   // v8.9.1
     say(e.details || e.message || "Couldn’t delete. Check you’re online and try again.", "bad");
   } finally { busy = false; }
 }
@@ -1131,7 +1155,7 @@ ev.addEventListener("click", e => {
   if (t.closest("#t-sol")) { if (T.mode === "sol") tStop(); else if (!T.mode) tStart("sol"); return; }
   const tq = t.closest("#bd [data-tsq]");
   if (tq) { tTap(tq.dataset.tsq); return; }
-  if (t.closest("#t-del")) { ask("Delete " + cur.id + "? This can’t be undone.", "Delete", deleteIt); return; }
+  if (t.closest("#t-del")) { ask("Delete " + cur.id + "? This can’t be undone." + (kindOf(cur) === "training" ? " If anyone has played it, it’s archived instead." : ""), "Delete", deleteIt); return; }
   if (t.closest("#ev-go")) { workOut(); return; }
   if (t.closest("#crs-open")) { openCourses("edit"); return; }
   if (t.closest("#cp-open")) { openCopy(); return; }

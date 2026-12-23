@@ -6,7 +6,8 @@
 
    What uses it
    - The opponent at Master and Grandmaster (TB_FROM_ELO and up), and Watch a solution: the
-     tablebase's best move, so Black always puts up the best defence. Beginner and Intermediate stay
+     tablebase's best move, so Black always puts up the best defence (v8.9.1: when it only knows the
+     result, Stockfish picks the toughest of the moves that keep it, see tbKeep). Beginner and Intermediate stay
      Stockfish at their Elo (a weaker Black is meant).
    - The analysis behind the evaluation, the move ratings, accuracy, White's best move and the key
      moments (js/analysis.js): the exact result, the best move, and the moves to mate where the
@@ -52,7 +53,7 @@ function ask(fen){
 export function tbProbe(fen){
   if (typeof fetch === "undefined" || !tbSize(fen)) return Promise.resolve(null);
   const k = key(fen);
-  if (!(k in TB_CACHE)) TB_CACHE[k] = ask(fen).then(j => { if (!j) delete TB_CACHE[k]; return j; });   // a failed ask is tried again next time
+  if (!(k in TB_CACHE)) TB_CACHE[k] = ask(fen).then(j => { if (j) j.men = tbPieces(fen); else delete TB_CACHE[k]; return j; });   // a failed ask is tried again next time
   return TB_CACHE[k];
 }
 
@@ -75,24 +76,50 @@ export function tbMate(j){
 // The best move (UCI, e.g. "h7h8q"), or null. Lichess lists the moves best first.
 export const tbBest = j => j && j.moves && j.moves.length ? j.moves[0].uci : null;
 
+/* v8.9.1: the moves to choose from when the tablebase's first move isn't good enough by itself, or null
+   to play its first move. With 6 or 7 pieces it has no distance to mate, only the result and how soon a
+   pawn moves or a piece is taken, so in a lost or drawn position its first move can simply give a piece
+   away (Rob, 23 December 2026: ...Re1, one of 16 moves that tied). These are all the moves that keep the
+   best result: never a draw thrown away. Winning, or with 5 pieces or fewer (where it knows the distance to mate), its first move is right:
+   the win always makes progress. A move's category is the other side's result after it. */
+export function tbKeep(j){
+  const r = tbResult(j);
+  if (!r || r === "win" || tbMate(j) || !(j.men > 5) || !j.moves || j.moves.length < 2) return null;
+  const top = tbResult(j.moves[0]);
+  if (!top) return null;
+  const keep = j.moves.filter(m => tbResult(m) === top).map(m => m.uci);
+  return keep.length > 1 ? keep : null;
+}
+
 /* Analysis with the tablebase's exact answer (from the side to move's view, as Stockfish's):
    sf is Stockfish's own analysis of the same position ({s, mate, best}).
    - draw: 0
    - win or loss with a known distance to mate: a forced mate, e.g. mate in 9
    - win or loss without one (7 pieces): Stockfish's score, but never short of a clear win
      (±10 pawns) or past a mate it hasn't found
-   The best move is always the tablebase's. Stockfish's own figures are kept as sf ({s, mate}), for
+   The best move is the tablebase's, or Stockfish's among those that keep the result (tbKeep, v8.9.1). Stockfish's own figures are kept as sf ({s, mate}), for
    showing a long mate as Stockfish's evaluation (see shownEval). */
 export function withTablebase(sf, j){
   const r = tbResult(j);
   if (!r) return sf;
-  const best = tbBest(j) || (sf && sf.best) || null, own = sf ? {s: sf.s, mate: sf.mate} : null;
+  const keep = tbKeep(j);   // v8.9.1: Stockfish's move, if it keeps the result
+  const best = (keep && sf && keep.includes(sf.best) ? sf.best : tbBest(j)) || (sf && sf.best) || null, own = sf ? {s: sf.s, mate: sf.mate} : null;
   if (r === "draw") return {s: 0, mate: null, best, tb: "draw", sf: own};
   const m = tbMate(j);
   if (m) return {s: m > 0 ? 100000 - m : -100000 - m, mate: m, best, tb: r, sf: own};
   const s0 = sf ? sf.s : 0;
   if (r === "win") return {s: Math.max(1000, s0), mate: sf && sf.mate > 0 ? sf.mate : null, best, tb: r, sf: own};
   return {s: Math.min(-1000, s0), mate: sf && sf.mate < 0 ? sf.mate : null, best, tb: r, sf: own};
+}
+
+/* Stockfish's and the tablebase's answers together (a Promise). v8.9.1: if Stockfish's own move would
+   throw a draw away, it looks again at only the moves that keep it. */
+export function analyseBoth(fen){
+  return Promise.all([Engine.analyse(fen), tbProbe(fen)]).then(([sf, j]) => {
+    const keep = tbKeep(j);
+    if (!keep || (sf && keep.includes(sf.best))) return withTablebase(sf, j);
+    return Engine.analyse(fen, keep).then(s2 => withTablebase({...sf, best: s2 && s2.best}, j), () => withTablebase(sf, j));
+  });
 }
 
 /* What the evaluation shows for an analysis (v4.22): the same {s, mate} figures, except that a
@@ -107,9 +134,14 @@ export function shownEval(a){
 }
 
 /* The opponent's move (a Promise of a UCI move, or null): at Master and Grandmaster (and Watch a
-   solution) with 7 or fewer pieces, the tablebase's best move; otherwise, or if the tablebase
+   solution) with 7 or fewer pieces, the tablebase's best move, or (v8.9.1) full-strength Stockfish's
+   pick of the moves that keep the best result (tbKeep); otherwise, or if the tablebase
    doesn't answer, Stockfish's (Engine.play). */
 export function enginePlay(fen, elo){
   if (!(elo >= TB_FROM_ELO) || !tbSize(fen)) return Engine.play(fen, elo);
-  return tbProbe(fen).then(j => tbBest(j) || Engine.play(fen, elo));
+  return tbProbe(fen).then(j => {
+    const keep = tbKeep(j);
+    if (keep) return Engine.play(fen, Infinity, keep).then(m => keep.includes(m) ? m : tbBest(j), () => tbBest(j));
+    return tbResult(j) && tbBest(j) || Engine.play(fen, elo);
+  });
 }

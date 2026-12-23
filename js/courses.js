@@ -43,7 +43,7 @@ const rows = new Map();       // course ID → my_course_positions() rows, in co
 let playHook = null;          // set by js/controls.js: start a game from a position
 export function onPlay(f){ playHook = f; }
 // v8.0 (js/pcourses.js): start a game; a position's code for its pieces (tries saved against it); the course changed
-export const playFen = fen => { if (playHook) playHook(fen); };
+export const playFen = (fen, p) => { if (playHook) playHook(fen, p); };   // p (v8.9.1): {fen, id, title, course}
 export const knowId = (fen, id) => { if (fen && id) known.set(key(fen), id); };
 export const courseChanged = () => { if (onChange) onChange(); };
 
@@ -176,7 +176,7 @@ function drawCourse(c, list){
         // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
         // v8.1: the open area (board, Play and your games) shaded as one block under its row
         + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
-          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) + `</div>` : "")
+          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}" data-pid="${esc(r.id)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) + `</div>` : "")
         + `</div>`;
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
@@ -294,7 +294,8 @@ export function initCourses(){
     if (e.target.closest(".crs-gall")) { allGames = true; const c = currentCourse(); drawCourse(c, rows.get(c.id)); return; }
     if (e.target.closest("#crs-all")) { all = true; const c = currentCourse(); drawCourse(c, rows.get(c.id)); return; }
     const p = e.target.closest("[data-play]");
-    if (p && playHook) { $("#courses").classList.remove("show"); $("#course").classList.remove("show"); playHook(p.dataset.play); }
+    if (p && playHook) { $("#courses").classList.remove("show"); $("#course").classList.remove("show"); const c = currentCourse(), r = ((c && rows.get(c.id)) || []).find(x => x.id === p.dataset.pid);
+      playHook(p.dataset.play, r ? {fen: r.fen, id: r.id, title: r.title, course: c.name} : null); }   // v8.9.1: this copy, by its code
   });
   $("#crss-x").addEventListener("click", closeCourses);
   $("#crss-list").addEventListener("click", e => {

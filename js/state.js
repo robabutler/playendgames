@@ -27,6 +27,7 @@ import { readAttempts } from "./storage.js";
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
    fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
+   playAs  – the course position this game is, kept for Play again (v8.9.1, js/train-core.js)
    held    – Black's reply held back while the Oops box shows its arrow (v6.11, js/moves.js) */
 export const G = {chess:null, sel:null, human:"w", busy:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position

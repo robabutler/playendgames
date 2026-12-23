@@ -27,7 +27,7 @@ import { dayKey } from "./storage.js";
 import { tipShow, tipMore } from "./tipfmt.js";   // v8.8
 import { LADDER, key, known, updateTip, markTipOpened } from "./train-core.js";
 
-export { LADDER, isTrainingId, isTraining, strength, playingFromTile, fromTile, updateTip } from "./train-core.js";
+export { LADDER, isTrainingId, isTraining, strength, playingFromTile, playingAs, fromTile, updateTip } from "./train-core.js";
 
 /* ---------- the Recommended tile ---------- */
 let rec = null, recLoaded = false, asking = null;

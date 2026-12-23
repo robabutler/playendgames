@@ -1920,7 +1920,8 @@ def v65_checks(browser, url):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
         page.add_init_script("try { localStorage.setItem('pe-howto', '1'); } catch (e) {}")
-        page.goto(url.rsplit("/", 1)[0] + "/reports.html"); page.wait_for_timeout(1500)   # v6.9: sends you to ./#my-games
+        page.goto(url.rsplit("/", 1)[0] + "/reports.html")   # v6.9: sends you to ./#my-games
+        page.wait_for_function("(() => { const r = document.querySelector('#reports'); return !!r && r.getClientRects().length > 0 && !!r.querySelector('.ctr'); })()", timeout=20000); page.wait_for_timeout(500)   # v8.9.1: a slow run needed more than 1.5 s
         h = page.evaluate("""() => { const c = document.querySelector('#reports .ctr'), e = document.querySelector('#g-ev'), g = document.querySelector('#game-v');
             if (g) g.hidden = false; e.textContent = ''; const a = c.getBoundingClientRect().height; e.textContent = 'Mate in 1'; const b = c.getBoundingClientRect().height; return [a, b]; }""")
         record(h[0] == h[1] and h[0] > 0, name + ": My games: the move row keeps its height with and without Mate in …, so the replay buttons never move", str(h))
@@ -3687,6 +3688,154 @@ def v89_checks(browser, base_url):
             record(False, name + f": Daily endgames ({who}) stopped with an error", " ".join(str(e).split())[:400])
         done(page, "Daily endgames " + who)
 
+
+def v891_checks(browser, base_url):
+    """v8.9.1: Black's toughest defence with 6 or 7 pieces, a course's own copy of a position, the admin Tip heading, archiving."""
+    import json, datetime, urllib.parse
+    name = "v8.9.1"; base = base_url.rsplit("/", 1)[0] + "/"
+    ok = lambda route, body, s=200: route.fulfill(status=s, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(body))
+    D0 = datetime.date.today().isoformat(); AT = D0 + "T09:00:00Z"
+    auth = "localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + 3600, email: 't@example.com', id: 'u1'}));"
+    def start(url, sb, signed=True, sf=False, tb=None):
+        page = browser.new_page(viewport={"width": 360, "height": 800}); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e) + " @ " + (e.stack or "")[:300]))
+        page.route("**/*.supabase.co/**", sb); page.route("**/tablebase.lichess.ovh/**", tb or (lambda r: r.abort()))
+        if not sf: page.route("**/stockfish-*", lambda r: r.abort())
+        page.add_init_script("try { localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');" + (auth if signed else "") + "} catch (e) {}")
+        page.goto(url); return page
+
+    # 1: a tied list goes to Stockfish, limited to the moves that keep the result
+    LOST = "8/6k1/4r1p1/8/7Q/3P4/3K3P/8 b - - 0 1"; DRAWN = "8/8/4k3/8/3r4/3P1K2/3R3P/8 b - - 0 1"; WON = "8/6k1/4r1p1/8/8/3P4/3K3P/8 b - - 0 1"; FIVE = "8/6k1/4r3/8/7Q/8/3K3P/8 b - - 0 1"; WHITE = "8/8/8/3k4/3R4/3p1K2/3r3p/8 w - - 0 1"
+    down = [False]
+    def tb(route):
+        if down[0]: return route.abort()
+        fen = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)["fen"][0]; k = fen.split(" ")[0]
+        mv = lambda c, *us: [{"uci": u, "san": u, "category": c, "dtm": None, "dtz": 1} for u in us]
+        if k == LOST.split(" ")[0]: return ok(route, {"category": "loss", "dtm": None, "moves": mv("win", "e6e1", "e6e2", "e6e3", "g7f7", "g7f8", "g7g8", "e6a6", "e6f6", "e6e5", "e6e4", "e6d6", "e6c6", "e6b6", "e6e7", "e6e8", "g6g5")})
+        if k == DRAWN.split(" ")[0]: return ok(route, {"category": "draw", "dtm": None, "moves": mv("draw", "d4d8", "d4d7") + mv("win", "e6e5", "d4d3")})
+        if k == WON.split(" ")[0]: return ok(route, {"category": "win", "dtm": None, "moves": mv("loss", "g6g5", "e6e5")})
+        if k == FIVE.split(" ")[0]: return ok(route, {"category": "loss", "dtm": -20, "moves": [{"uci": "e6e1", "san": "Re1", "category": "win", "dtm": 19}, {"uci": "g7f7", "san": "Kf7", "category": "win", "dtm": 15}]})
+        if k == WHITE.split(" ")[0]: return ok(route, {"category": "draw", "dtm": None, "moves": mv("draw", "d4d8", "d4d7") + mv("win", "d4d3")})
+        return ok(route, {"category": "unknown", "moves": []})
+    page = start(base, lambda r: ok(r, []), False, True, tb)
+    try:
+        page.wait_for_function("typeof PE !== 'undefined' && PE.Engine.kind === 'stockfish'", timeout=30000)
+        play = lambda fen, elo: page.evaluate("([f, e]) => import('./js/tablebase.js').then(t => t.enginePlay(f, e === 'full' ? Infinity : e))", [fen, elo])
+        an = lambda fen: page.evaluate("f => import('./js/tablebase.js').then(t => t.analyseBoth(f))", fen)
+        lost = [play(LOST, 2800), play(LOST, "full")]; safe = ("g7f7", "e6a6", "e6f6", "e6e5", "e6d6", "e6c6", "e6b6", "g7g8", "g7f8")
+        record(all(m in safe for m in lost), name + ": 7 pieces and lost: Black doesn't give the rook away with the tablebase's first move, at Master and Grandmaster", str(lost))
+        dr = [play(DRAWN, 2800), play(DRAWN, "full")]; w = an(WHITE)
+        record(all(m in ("d4d8", "d4d7") for m in dr) and w["best"] in ("d4d8", "d4d7") and w["s"] == 0, name + ": a draw is never thrown away: only the moves that keep it, for Black and for your hints", f"{dr} {w}")
+        rest = [play(WON, 2800), play(FIVE, 2800), an(FIVE)["best"], an(LOST)["best"]]
+        record(rest[:3] == ["g6g5", "e6e1", "e6e1"] and rest[3] in safe, name + ": winning, or 5 pieces, plays the tablebase's own move; the analysis follows the same rule", str(rest))
+        down[0] = True; off = play("8/6k1/4r1p1/8/6Q1/3P4/3K3P/8 b - - 0 1", 2800)
+        record(bool(off), name + ": without the tablebase, Stockfish still moves", str(off))
+    except Exception as e: record(False, name + ": the tablebase and Stockfish stopped with an error", " ".join(str(e).split())[:300])
+    record(not real_errors(page), name + ": no errors in the page (tablebase)", "; ".join(page.errors[:3])); page.close()
+
+    # 2: a course's own copy, with the same pieces as a favourite daily, or as today's endgame
+    F = "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"; TF = "4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1"
+    st = {"today": TF, "sent": [], "tips": [], "fav": []}
+    pos = lambda i, t: {"id": i, "fen": F, "title": t, "theme": "", "difficulty": "grandmaster", "tries": 0, "wins": 0, "wins_in_row": 0}
+    def sb(route):
+        u = route.request.url; body = json.loads(route.request.post_data or "{}") if route.request.method == "POST" and "/rpc/" in u else {}
+        if "/rpc/my_courses" in u: return ok(route, {"current": "tough", "courses": [{"id": "tough", "name": "Tough ones", "description": "", "status": "live", "kind": "official", "level": "grandmaster", "positions": 1, "stages": [0, 0, 0, 0, 1]}]})
+        if "/rpc/my_course_positions" in u: return ok(route, [pos("T8000001", "Course copy")])
+        if "/rpc/player_course" in u: return ok(route, {"id": "C1000001", "name": "Shared set", "by": "Rob", "status": "shared", "mine": False, "level": "master", "positions": [pos("T8000001", "Course copy")]})
+        if "/rpc/position_tip" in u: st["tips"].append(body.get("p_id")); return ok(route, "[study]\n**Evaluate**\nLook." if str(body.get("p_id")).startswith("T") else "A short tip")
+        if "/rpc/record_try" in u: st["sent"].append(body); return ok(route, {})
+        if "/rpc/set_favourite" in u: st["fav"].append((body.get("p_id"), body.get("p_on"))); return ok(route, None)
+        if "/rest/v1/favourites" in u: return ok(route, [{"position_id": "D8000001", "created_at": AT, "removed_at": None, "positions": {"id": "D8000001", "fen": F, "title": "Sun 20 Dec 2026", "is_mine": False, "difficulty": "grandmaster", "created_at": AT, "endgame_category": "queen"}}])
+        if "/rest/v1/positions" in u: return ok(route, [{"id": "D8000002" if st["today"] == TF else "D8000001", "fen": st["today"], "title": "Today", "daily_date": D0, "difficulty": "master", "set_by_name": "Rob", "source": None}])
+        if "/rest/v1/profiles" in u: return ok(route, [{"account_type": "free", "first_name": "Rob"}])
+        return ok(route, [])
+    look = "() => ({head: document.querySelector('#gt .ht').textContent, sub: document.querySelector('#gt .hs').textContent, kind: document.querySelector('#gt .gi').dataset.kind, tip: document.querySelector('#tip-b').textContent.trim(), id: PE.G.idOf(PE.G.fen0), heart: document.querySelector('#fav').getAttribute('aria-pressed')})"
+    COPY = {"head": "Tough ones", "sub": "Course copy", "kind": "training", "tip": "Study", "id": "T8000001", "heart": "false"}
+    def mate(page):
+        page.click('[data-sq="f7"]'); page.click('[data-sq="f8"]')
+    for today in (TF, F):
+        st.update(today=today, sent=[], tips=[], fav=[]); what = "a favourite daily" if today == TF else "today's endgame"
+        page = start(base, sb)
+        try:
+            page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(700)
+            page.evaluate("() => { const l = document.querySelector('#lvl'); l.value = 'full'; l.dispatchEvent(new Event('change')); }")
+            page.click("#st-alt"); page.wait_for_selector("#pick-grid .crs-l", timeout=8000); page.click("#pick-grid .crs-l"); page.wait_for_selector('#course [data-row="T8000001"]', timeout=8000)
+            page.click('#course [data-row="T8000001"]'); page.click("#course .crs-play"); page.wait_for_timeout(900)
+            one = page.evaluate(look); page.screenshot(path=str(OUT / f"v8.9.1-course-{'fav' if today == TF else 'today'}.png"))
+            daily = page.evaluate("import('./js/clock.js').then(c => c.clockEnds())")
+            mate(page)
+            for _ in range(60):
+                if st["sent"]: break
+                page.wait_for_timeout(500)
+            s = [(x.get("p_position_id"), x.get("p_strength"), x.get("p_result")) for x in st["sent"]]
+            pgn = page.evaluate("PE.gamePgn ? 1 : 0")
+            page.wait_for_selector("#endagain", state="visible", timeout=15000) if not page.is_visible("#streak") else page.click("#streak")
+            page.wait_for_timeout(600); page.evaluate("document.querySelector('#endagain').click()"); page.wait_for_timeout(1500); again = page.evaluate(look)
+            page.click("#fav"); page.wait_for_timeout(400)
+            record(one == COPY and again == dict(COPY) and s == [("T8000001", "2200", "win")] and daily is False and st["fav"][:1] == [("T8000001", True)] and pgn,
+                   name + f": Play on a course opens the course's own copy when the pieces are also {what}: heading, Study, Master, saved result, Play again, heart", f"{one} again {again} sent {s} clock ends {daily} fav {st['fav']}")
+            page.click("#home"); page.wait_for_timeout(900)
+            if page.is_visible("#pick"): page.click("#pick-x"); page.wait_for_timeout(900)
+            tick = page.evaluate("import('./js/storage.js').then(s => [s.readWins(PE.TODAY.fen, PE.TODAY.id), localStorage.getItem('pe-won-day')])")
+            page.click("#st-play"); page.wait_for_timeout(1300); t = page.evaluate(look)
+            record(tick == [0, None] and t["head"] == "Today’s endgame" and t["kind"] == "daily" and t["id"] == ("D8000002" if today == TF else "D8000001") and t["tip"] == "Tip", name + f": Today's endgame afterwards is still the daily, not ticked by the course game ({what})", f"{tick} {t}")
+            page.click("#home"); page.wait_for_timeout(900); page.click("#st-alt"); page.wait_for_timeout(1300); page.click('#pick-grid .pk[data-fen="%s"]:not(.rec)' % F); page.wait_for_timeout(900); f = page.evaluate(look)
+            record(f["id"] == "D8000001" and f["kind"] == "daily" and f["heart"] == "true", name + f": the favourite still opens the daily ({what})", str(f))
+        except Exception as e: record(False, name + f": a course's own copy ({what}) stopped with an error", " ".join(str(e).split())[:300])
+        record(not real_errors(page), name + f": no errors in the page ({what})", "; ".join(page.errors[:3])); page.close()
+    for signed in (True, False):
+        page = start(base + "?c=C1000001", sb, signed)
+        try:
+            page.wait_for_selector("#pcp .pc-prow", timeout=10000); page.wait_for_timeout(500); page.click("#pcp .pc-prow"); page.wait_for_timeout(1200); one = page.evaluate(look)
+            record((one["head"], one["sub"], one["id"], one["tip"]) == ("Shared set", "Course copy", "T8000001", "Study"), name + f": the same from a shared course's page ({'signed in' if signed else 'signed out'})", str(one))
+        except Exception as e: record(False, name + ": a shared course's page stopped with an error", " ".join(str(e).split())[:300])
+        record(not real_errors(page), name + ": no errors in the page (shared course)", "; ".join(page.errors[:3])); page.close()
+
+    # 3, 4: the admin page
+    row = lambda i, t, **k: {**{"id": i, "fen": "8/5k2/8/3K4/8/8/3P4/8 w - - 0 1", "title": t, "difficulty": "master", "daily_date": None, "start_eval": None, "source": None, "notes": "", "set_by_name": None, "material": "", "endgame_category": "pawn", "based_on": None,
+        "created_by": "u1", "created_at": "2026-12-01T10:00:00Z", "status": "confirmed", "num": None, "fen_key": None, "is_daily": i[0] == "D", "theme": "", "tip": None, "training_course": None}, **k}
+    ROWS = [row("D1000001", "Day", daily_date=(datetime.date.today() + datetime.timedelta(days=2)).isoformat()), row("T1000001", "Played"), row("T1000002", "Fresh"), row("T1000003", "Other")]
+    calls = []; has = [True]
+    def adm(route):
+        u = route.request.url; b = json.loads(route.request.post_data or "{}") if route.request.method == "POST" and "/rpc/" in u else {}
+        fn = u.split("/rpc/")[1].split("?")[0] if "/rpc/" in u else ""
+        if fn: calls.append((fn, b.get("p_id")))
+        if fn == "admin_delete_position":
+            if b["p_id"] in ("T1000001", "D1000001"): return ok(route, {"code": "P0001", "message": "in_use", "details": "Someone has already played this position, so it can’t be deleted."}, 400)
+            return route.fulfill(status=204, body="")
+        if fn == "admin_archive_position": return ok(route, row(b["p_id"], "Played", status="archived")) if has[0] else ok(route, {"message": "not there"}, 404)
+        if fn == "admin_confirm_position": return ok(route, row(b["p_id"], "Played"))
+        if "/rest/v1/positions" in u and "or=" in u: return ok(route, ROWS)
+        if "/rest/v1/profiles" in u: return ok(route, [{"account_type": "admin"}])
+        return ok(route, [])
+    page = start(base + "admin.html", adm)
+    try:
+        ids = lambda: page.locator("#grid .ad-t[data-id]").evaluate_all("e => e.map(x => x.dataset.id)")
+        def go(i): page.evaluate("i => { location.hash = '#p=' + i; }", i); page.wait_for_timeout(400)
+        def delete(): page.click("#t-del"); a = page.inner_text("#ask-t"); page.click("#ask-yes"); page.wait_for_timeout(600); return a
+        page.wait_for_selector("#grid .ad-t[data-id]", timeout=15000); page.click('#f-type button[data-v="training"]')
+        heads = []
+        for i in ("D1000001", "T1000001"):
+            go(i); heads.append(page.evaluate("(() => { const h = document.querySelector('#h-tip'); return [h.textContent, h.parentNode.textContent.includes('Shown before'), h.getClientRects().length, h.offsetHeight < 30]; })()"))
+        page.screenshot(path=str(OUT / "v8.9.1-admin-tip.png"), full_page=True)
+        page.evaluate("location.hash = '#new-training'"); page.wait_for_timeout(400); heads.append(page.text_content("#h-tip"))
+        record(heads == [["Tip for D1000001", False, 1, True], ["Tip for T1000001", False, 1, True], "Tip"], name + ": admin: Tip for and the position's code, nothing to its right; Tip for a new one", str(heads))
+        has[0] = False; go("T1000001"); delete(); old = page.inner_text("#msg"); has[0] = True
+        asked = delete(); said = page.inner_text("#list-msg"); left = ids()
+        page.select_option("#f-status", "archived"); page.wait_for_timeout(100); arch = ids(); page.screenshot(path=str(OUT / "v8.9.1-admin-archived.png"))
+        go("T1000001"); pill = [page.inner_text("#edit-v .ad-eh2 .pill").lower(), page.inner_text("#t-conf").strip(), page.is_disabled("#t-del")]; page.screenshot(path=str(OUT / "v8.9.1-admin-restore.png"))
+        page.click("#t-conf"); page.wait_for_timeout(500); back = [page.inner_text("#msg"), page.inner_text("#edit-v .ad-eh2 .pill").lower(), page.inner_text("#t-conf").strip()]
+        page.click("#ed-back"); page.wait_for_timeout(300); page.select_option("#f-status", "all"); page.wait_for_timeout(100); all3 = ids()
+        record("archived instead" in asked and said == "T1000001 has been played, so it was archived, not deleted." and left == ["T1000002", "T1000003"] and arch == ["T1000001"] and pill == ["archived", "Restore", True]
+               and back == ["Restored T1000001.", "confirmed", "Confirmed"] and all3 == ["T1000001", "T1000002", "T1000003"] and "can’t be deleted" in old,
+               name + ": admin: deleting a played training position archives it (only under Archived), Restore brings it back; before the database change, the message as before", f"{asked!r} {said!r} {left} {arch} {pill} {back} {all3} {old!r}")
+        go("T1000002"); delete(); gone = [page.inner_text("#list-msg"), ids()]
+        page.click('#f-type button[data-v="daily"]'); opts = page.locator("#f-status option").evaluate_all("e => e.map(x => x.value)"); go("D1000001"); calls.clear(); delete(); d = page.inner_text("#msg")
+        record(gone == ["Deleted T1000002.", ["T1000001", "T1000003"]] and "archived" not in opts and "can’t be deleted" in d and not any(c[0] == "admin_archive_position" for c in calls), name + ": admin: an unplayed one is deleted; a played daily is still refused", f"{gone} {opts} {d!r} {calls}")
+    except Exception as e: record(False, name + ": admin stopped with an error", " ".join(str(e).split())[:300])
+    record(not real_errors(page), name + ": no errors in the page (admin)", "; ".join(page.errors[:3])); page.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -3736,6 +3885,7 @@ def main():
         v87_checks(browser, new_url)
         v88_checks(browser, new_url)
         v89_checks(browser, new_url)
+        v891_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

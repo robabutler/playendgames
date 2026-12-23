@@ -5,8 +5,7 @@
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { render, updatePlus } from "./screen.js";
-import { TODAY } from "./positions.js";
-import { isTraining } from "./train-core.js";
+import { isTodays, isTraining } from "./train-core.js";
 import { buzz } from "./haptics.js";
 
 /* =====================================================================
@@ -40,7 +39,7 @@ export const CLOCK_PAUSE_FOR_BLACK = true;
 // Time limit for a new game, in seconds (0 = no limit), from Settings > Time
 export function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
 // v8.9: only Today's endgame ends when the clock runs out
-export const clockEnds = () => !!G.fen0 && G.fen0 === TODAY.fen && !isTraining();
+export const clockEnds = () => !!G.fen0 && isTodays() && !isTraining();
 // v8.9: a study is open over the game (not a tip): the clock waits
 const studyOpen = () => { const c = $("#tipcard"), b = $("#tip-b"); return !!c && !c.hidden && !!b && b.dataset.is === "Study"; };
 export function tick(){

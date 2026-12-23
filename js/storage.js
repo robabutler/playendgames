@@ -28,10 +28,10 @@ export function readLocalStreak(){
    higher of the two is used (js/cloud.js), so the count matches across devices. */
 const fenKey = f => String(f || "").trim().split(/\s+/).slice(0, 4).join(" ");
 // The names a position is known by: [its code or its FEN key, its FEN key]
-function names(fen){
+function names(fen, code){   // code (v8.9.1): the position's code, when it's known already
   fen = fen || G.fen0 || TODAY.fen;
   const fk = "fen:" + fenKey(fen);
-  let id = G.idOf ? G.idOf(fen) : null;   // favourites and today's position (js/favourites.js)
+  let id = code || (G.idOf ? G.idOf(fen) : null);   // favourites and today's position (js/favourites.js)
   if (!id && TODAY.saved && fenKey(fen) === fenKey(TODAY.fen)) id = TODAY.id;
   return id ? [id, fk] : [fk];
 }
@@ -57,9 +57,9 @@ export function recordAttempt(){
   return readAttempts();
 }
 // v6.14: wins today at a position ("pe-wins" {day, by}, beside "pe-tries"), for the status line
-export function readWins(fen){
+export function readWins(fen, code){
   const by = readMap("pe-wins").by;
-  return names(fen).reduce((n, k) => n + (by[k] || 0), 0);
+  return names(fen, code).reduce((n, k) => n + (by[k] || 0), 0);
 }
 export function recordWin(){
   if (PE_TEST) return;
