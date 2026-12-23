@@ -1920,7 +1920,8 @@ def v65_checks(browser, url):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
         page.add_init_script("try { localStorage.setItem('pe-howto', '1'); } catch (e) {}")
-        page.goto(url.rsplit("/", 1)[0] + "/reports.html"); page.wait_for_timeout(1500)   # v6.9: sends you to ./#my-games
+        page.goto(url.rsplit("/", 1)[0] + "/reports.html")   # v6.9: sends you to ./#my-games
+        page.wait_for_function("(() => { const r = document.querySelector('#reports'); return !!r && r.getClientRects().length > 0 && !!r.querySelector('.ctr'); })()", timeout=20000); page.wait_for_timeout(500)   # v8.9.1: a slow run needed more than 1.5 s
         h = page.evaluate("""() => { const c = document.querySelector('#reports .ctr'), e = document.querySelector('#g-ev'), g = document.querySelector('#game-v');
             if (g) g.hidden = false; e.textContent = ''; const a = c.getBoundingClientRect().height; e.textContent = 'Mate in 1'; const b = c.getBoundingClientRect().height; return [a, b]; }""")
         record(h[0] == h[1] and h[0] > 0, name + ": My games: the move row keeps its height with and without Mate in …, so the replay buttons never move", str(h))
