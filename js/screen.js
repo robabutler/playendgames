@@ -16,7 +16,7 @@ import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
 import { draw as peekDraw, peekFree, PEEK_COST } from "./peek.js";   // v6.19
 import { showTitle } from "./gametitle.js";   // v5.12
-import { strength, updateTip, tipOpenedToday, SOLUTION_COST } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
+import { strength, updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN
@@ -110,7 +110,7 @@ export function paintMine(){
 // better…" shows your best move in green (Black's reply isn't drawn)
 const AR_ORANGE = "#E08A00", AR_GREEN = "#2F7D4F";   // js/tipfmt.js COLOURS
 function slipArrow(){
-  const o = G.watch ? null : oops();
+  const o = oops();
   if (!o) {   // v6.14: a hint's arrow, green as "There was better…"
     const m = hintOn() ? bestBefore(G.fens.length) : null;
     return m ? arrowSvg(m.from, m.to, AR_GREEN, "hint") : "";
@@ -148,8 +148,6 @@ export function updateStatus(){
   else s = "Your move" + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
   else if (G.held) { const o = oops(); if (o) s = o.kind === "better" ? "Your best move is shown with a green arrow" : "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
-  // While watching the solution, say so; at the end, show the result
-  if (G.watch) { $("#status").textContent = c.game_over() ? "Solution: " + s : "Watching a solution: engine at full strength plays both sides…"; paintHelp(); return; }
   // v6.19: Watch playing the line from here
   if (G.peek) { $("#status").textContent = G.peek.done ? "End of the line. Back to your position…" : "Watching the line from here… tap the board to stop"; paintHelp(); updateTip(); return; }
   if (G.pre) s += " Premove set.";
@@ -182,7 +180,7 @@ export function paintHelp(){
 // v6.14: a hint can be asked for on your turn, with nothing else on show
 export function hintFree(){
   const c = G.chess;
-  return !!c && !over() && c.turn() === G.human && !G.busy && !G.held && !G.watch && !G.peek && !G.confirming && !G.timeUp && !G.endShown;
+  return !!c && !over() && c.turn() === G.human && !G.busy && !G.held && !G.peek && !G.confirming && !G.timeUp && !G.endShown;
 }
 // A hint is showing for the position on the board (until you move or take back)
 export function hintOn(){ return G.hintAt !== null && G.hintAt === G.fens.length && hintFree(); }
@@ -280,8 +278,8 @@ export function updateAcc(){
      takebacks        −5 each
      best move shown  −10 if "Show White's best move" was on for any of your moves
      moves over par   −1 for each of your moves over par, in a win with a known par (v5.3)
-     time             −10 if the game took more than 5 minutes (only with No clock;
-                      a 5-minute clock game has no time penalty)
+     time             −10 if the game took more than 5 minutes (from v8.9 with the clock on too, in
+                      the games that go on past 0:00: all but Today's endgame)
      earlier tries    −1 for each earlier try at today's position (none on the 1st try)
    Never below 0 or above 100. The result only counts once the game is over.
    The day's score is the best +score of any try at today's position (see saveDayBest). */
@@ -306,9 +304,9 @@ export function plusRating(a){
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
   const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - 5 * (G.hintsUsed || 0)   // v6.14: 5 off for each hint
           - PEEK_COST * (G.peeksUsed || 0)   // v6.19: 10 off for each Watch
-          - (!G.limit && sec > 300 ? 10 : 0) - earlierTries - overPar
-          - (tipOpenedToday() ? 5 : 0)   // v6.2: the tip was opened at this position today
-          - (G.solPen ? SOLUTION_COST : 0);   // v6.11: today's solution was watched before this game
+          - (sec > 300 ? 10 : 0)   // v8.9: with the 5 minute clock too (Today's endgame ends at 5:00)
+          - earlierTries - overPar
+          - (tipOpenedToday() ? 5 : 0)   // v6.2: the tip was opened at this position today;
   return Math.min(100, Math.max(0, p));
 }
 export function updatePlus(a){
@@ -318,7 +316,7 @@ export function updatePlus(a){
   const r = p === null ? null : Math.round(p), mark = r === null ? "" : r >= 90 ? "!!" : r >= 80 ? "!" : "";
   $("#plusf").textContent = mark; $("#plusf").hidden = !mark;
   $(".plus").setAttribute("aria-label", "Plus score " + $("#plusn").textContent + (mark === "!!" ? ", brilliant" : mark ? ", excellent" : ""));
-  if (p !== null && G.endShown && !G.watch) saveDayBest(p);
+  if (p !== null && G.endShown) saveDayBest(p);
   showDayBest();
 }
 
@@ -333,7 +331,7 @@ export function showDayBest(){
   const el = $("#dbest");
   if (!el) return;
   const best = readDayBest();
-  const show = G.endShown && !G.watch && best !== null && (G.attempt || 1) > 1;
+  const show = G.endShown && best !== null && (G.attempt || 1) > 1;
   el.hidden = !show;
   if (show) el.textContent = "Today’s best " + best;
 }

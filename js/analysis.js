@@ -116,7 +116,7 @@ export function bestBefore(k){
 export function updateSlip(){
   const box = $("#slip");
   if (!box || !G.chess) return;
-  const o = G.watch || G.confirming ? null : oops();   // never while watching the solution, or while Home asks
+  const o = G.confirming ? null : oops();   // never while watching the solution, or while Home asks
   box.hidden = !o || !!G.endShown;   // v7.0: outside the info panel now, so hidden here on the result screen
   const un = $("#under"); if (un) un.classList.toggle("slipped", !!o && !G.endShown);   // v7.0: the box takes the place of the status line and the row
   G.paused = !!o;   // the clock stands still while the box shows (see tick)

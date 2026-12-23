@@ -21,6 +21,9 @@
      [show more]                 what follows is hidden until Show more is tapped (more than one is fine: each tap
                                  opens as far as the next). An arrow or square after it needs a board of its own
      [study]                     on the first line: the button and the card say Study, with a book, not Tip
+   From v8.9, in a study: a line with only **Evaluate**, **Simplify**, **Weaken**, **Attack** or **Defend** is a
+   heading with its icon, and the app adds a "Good luck!" ending with the key words board (js/keywords.js).
+   A daily position's tip gets a "Good luck!" ending of its own, and is never a study ([study] is ignored).
    A tip with none of this comes out exactly as before (its words, escaped).
    From v6.3: areas have a solid outline with rounded corners ("dotted" for a dotted one); the board shows
    its coordinates as the game board does; each square of the board carries data-sq (the admin page's
@@ -28,6 +31,7 @@
    mistake. */
 
 import { PIMG } from "./pieces.js";
+import { isKeyWord, kwHead, kwBoard } from "./keywords.js";   // v8.9
 
 // The button's and card's icons (v8.8: here, for the game, admin.html and Set up a position)
 const icon = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -156,14 +160,33 @@ function sections(blocks){
   for (const b of blocks) { if (b.more) out.push([]); else out[out.length - 1].push(b); }
   return out.filter(x => x.length);
 }
+// v8.9: the text blocks of a study: lines that are just a key word in bold are headings with an icon
+function textHtml(lines, study){
+  let h = "", p = [];
+  const end = () => { if (p.length) h += `<p class="tf-p">${p.map(bold).join("<br>")}</p>`; p = []; };
+  for (const l of lines) {
+    const m = study && /^\*\*\s*(\w+)\s*\*\*$/.exec(l);
+    if (m && isKeyWord(m[1])) { end(); h += kwHead(m[1]); } else p.push(l);
+  }
+  end();
+  return h;
+}
+// v8.9: the endings the app adds, the same on every study and daily tip (not counted in the characters)
+const STUDY_END = `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the five key words as you play, and come back to Evaluate whenever something changes.</p>${kwBoard("m")}</div>`;
+const dailyEnd = clock => `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> ${clock ? "You have 5 minutes of thinking time, and the clock stops while Black thinks." : "Take your time."} This tip is for the starting position, so look again as the game moves on.</p></div>`;
 // opened (v8.8): how many Show mores have been tapped already (the live previews, while typing)
-export function tipHtml(text, fen, opened = 0){
-  const secs = sections(parse(text, fen).blocks)
-    .map(x => x.map(b => b.text ? `<p class="tf-p">${b.text.map(bold).join("<br>")}</p>` : boardSvg(b)).join(""));
+// daily (v8.9): a daily position's tip: "clock" when the game ends at 5 minutes, "free" when it doesn't
+export function tipHtml(text, fen, opened = 0, daily = ""){
+  const got = parse(text, fen), study = got.study && !daily;
+  const secs = sections(got.blocks).map(x => x.map(b => b.text ? textHtml(b.text, study) : boardSvg(b)).join(""));
+  if (!secs.length) return "";
+  if (daily || study) secs[secs.length - 1] += daily ? dailyEnd(daily === "clock") : STUDY_END;   // after the last Show more
   if (secs.length < 2) return secs.join("");
   return secs.map((h, i) => (i ? `<button type="button" class="tf-more"${i === opened + 1 ? "" : " hidden"}>Show more</button>` : "")
     + `<div class="tf-s" tabindex="-1"${i > opened ? " hidden" : ""}>${h}</div>`).join("");
 }
+// v8.9: a tip without its [study] line (Copy as daily on the admin page)
+export const tipPlain = text => String(text || "").replace(/^\s*\[\s*study\s*\][^\S\n]*\n?/i, "");
 // Show the first `opened` + 1 sections of a drawn tip, and the button for the next
 export function tipShow(el, opened){
   el.querySelectorAll(".tf-s").forEach((s, i) => { s.hidden = i > opened; });

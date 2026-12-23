@@ -115,7 +115,7 @@ export function initTraining(){
     addEventListener("resize", () => { if (!card.hidden) moreBelow(); });
     card.tabIndex = -1;
     // v8.8: Show more opens the next section and the card stays; anywhere else closes it, as before
-    card.addEventListener("click", e => { const m = e.target.closest(".tf-more"); if (m) { tipMore(m); moreBelow(); return; } close(); });
+    card.addEventListener("click", e => { const m = e.target.closest(".tf-more"); if (m) { tipMore(m); moreBelow(); return; } if (e.target.closest(".kw")) return; close(); });   // v8.9: the key words board turns, the card stays
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { e.stopPropagation(); close(); } }, true);
   }
   const onLoad = G.onLoad;

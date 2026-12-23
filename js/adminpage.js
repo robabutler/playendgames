@@ -29,7 +29,7 @@
    ===================================================================== */
 import { PIMG } from "./pieces.js";
 import { slide, SLIDE_MS } from "./slide.js";   // v8.4
-import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, endOfBoard } from "./tipfmt.js";
+import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, tipPlain, endOfBoard } from "./tipfmt.js";
 import { kindSvg } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
@@ -43,7 +43,8 @@ const FILTERS = "pe-admin-f";
 // v6.21: Solution / Play on the page's own board (tStart, tStop, tTap below)
 const T = {mode: null, c: null, last: null, sel: null, msg: "", ver: 0, t: null, start: "", busy: false};
 const T_PACE = 900, T_MAX = 200;
-const TIP_MAX = 1500;
+const TIP_MAX = 2000;
+const NO_STUDY = "Studies are for training positions. Take out [study] to save it as a tip.";   // v8.9
 const TITLE_MAX = 30;   // v6.6: a typed title up to 30 characters everywhere (60 before); one made from the pieces can be longer
 function titleCount(){
   const t = document.querySelector('#fm [name="title"]'), n = $("#title-n"); if (!t || !n) return;
@@ -479,7 +480,8 @@ function drawEdit0(){
         <dt>[square: b5-e8 blue]</dt><dd>a shaded area between two corners, or one square: [square: b5]</dd>
         <dt>Key</dt><dd>words after an arrow or square code are its line in the key</dd>
         <dt>[show more]</dt><dd>on its own line: what follows is hidden until Show more is tapped (use as many as you like)</dd>
-        <dt>[study]</dt><dd>on the first line: the button and heading say Study, with a book, for a longer walk-through</dd>
+        <dt>[study]</dt><dd>on the first line: the button and heading say Study, with a book, for a longer walk-through (training positions; a daily has a tip)</dd>
+        <dt>**Evaluate**</dt><dd>in a study, on its own line: a heading with its icon. The same for **Simplify**, **Weaken**, **Attack** and **Defend**</dd>
       </dl>
       <h4 class="cols-h">Colours</h4>
       <ul class="cols">
@@ -660,11 +662,13 @@ let opened = 0, openedIn = null;   // v8.8: Show mores tapped in the preview: ke
 function tipDraw(){
   const t = $("#tip"); if (!t) return;
   if (openedIn !== t || !t.value.trim()) { openedIn = t; opened = 0; }
-  const v = t.value, c = tipCheck(v, liveFen());
+  const v = t.value, daily = kindOf(cur) !== "training";
+  let c = tipCheck(v, liveFen());
+  if (c.ok && daily && tipStudy(v)) c = {ok: false, text: NO_STUDY, lines: [1 + v.split("\n").findIndex(l => l.trim())]};   // v8.9
   $("#tip-n").textContent = v.length + " of " + TIP_MAX + " characters";
   $("#tip-c").textContent = c.text; $("#tip-c").classList.toggle("bad", !c.ok);
-  $("#tip-p").innerHTML = !tipEmpty(v) ? tipHtml(v, liveFen(), opened) : `<span class="empty">No tip: players won’t see Show tip.</span>`;
-  tipHeading(document.querySelector("#fm .tprev .tc-head"), tipStudy(v));   // v8.8
+  $("#tip-p").innerHTML = !tipEmpty(v) ? tipHtml(v, liveFen(), opened, daily ? "clock" : "") : `<span class="empty">No tip: players won’t see Show tip.</span>`;
+  tipHeading(document.querySelector("#fm .tprev .tc-head"), !daily && tipStudy(v));   // v8.8
   lines(c.lines || []);
   showPicks();
   previewMore();
@@ -905,6 +909,7 @@ async function save(){
   if (String(cur.tip || "").length > TIP_MAX) { say("Keep the tip to " + TIP_MAX + " characters.", "bad"); return; }
   const tc = tipCheck(cur.tip || "", liveFen());
   if (!tc.ok) { say("The tip: " + tc.text, "bad"); return; }
+  if (!tr && tipStudy(cur.tip || "")) { say(NO_STUDY, "bad"); return; }   // v8.9
   const body = {
     p_id: cur.new ? null : cur.id,
     p_fen: cur.new || cur.fenChanged ? cur.fen : null,
@@ -1050,7 +1055,7 @@ async function tTap(sq){
   T.msg = "Thinking…"; T.busy = true; tPaint();
   const v = T.ver;
   let uci = null;
-  try { uci = await tReply(c, 2200); } catch (e) {}
+  try { uci = await tReply(c, (await import("./tablebase.js")).MASTER_ELO); } catch (e) {}
   T.busy = false;
   if (T.ver !== v || T.mode !== "play") return;
   const r = tMove(c, uci);
@@ -1374,7 +1379,7 @@ async function createCopy(){
   const body = {
     p_id: null, p_fen: src.fen, p_title: tr ? cp.title.trim() : "", p_daily_date: date, p_difficulty: null,
     p_start_eval: ev, p_source: src.source || "", p_notes: src.notes || "", p_set_by_name: tr ? null : (cp.setBy || "").trim(),
-    p_kind: cp.to, p_theme: tr ? (cp.theme || "").trim() : null, p_tip: src.tip || ""
+    p_kind: cp.to, p_theme: tr ? (cp.theme || "").trim() : null, p_tip: tr ? src.tip || "" : tipPlain(src.tip)   // v8.9: a study is copied to a daily as a tip
   };
   if (tr) body.p_course = cp.course || "";
   try {

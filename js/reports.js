@@ -249,7 +249,8 @@ function drawList(){
   if (view.rep === "level") drawLevels(shown, f.level);
   if (view.rep === "ended") drawEnded(shown);
   ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = shown.filter(g => g.kind === k).length; });
-  $("#rp-list").innerHTML = shown.length ? shown.map(g => rowHtml(g, view.span !== "day", false)).join("")
+  $("#rp-list").innerHTML = shown.length ? shown.slice(0, ER.games).map(g => rowHtml(g, view.span !== "day", false)).join("")   // v8.9: 10 at a time, as Endgames
+    + (shown.length > ER.games ? `<button type="button" class="crs-all" id="rl-more">Show ${Math.min(ER_STEP, shown.length - ER.games)} more</button>` : "")
     : `<p class="empty">${games.length ? "No games in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
 }
 
@@ -269,7 +270,7 @@ function fitPicker(){
    place of the progress ring), title, games (#) and a + that opens the board, Play and YOUR GAMES (each
    game opens its review; back comes here with it still open). Latest game first, 10 at a time.
    The filters, level and category, cover all three reports from v8.7 and are remembered ("pe-ended-f"). */
-const ER = {open: null, n: 10}, ERF = "pe-ended-f", ER_STEP = 10;
+const ER = {open: null, n: 10, games: 10}, ERF = "pe-ended-f", ER_STEP = 10;
 function rpFilters(){ try { const f = JSON.parse(localStorage.getItem(ERF) || "{}"); return {level: f.level || "", cat: f.cat || ""}; } catch (e) { return {level: "", cat: ""}; } }
 function setRpFilters(f){ try { if (f.level || f.cat) localStorage.setItem(ERF, JSON.stringify(f)); else localStorage.removeItem(ERF); } catch (e) {} }
 function erBoard(fen){
@@ -355,7 +356,7 @@ const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
    while open. One level and one endgame open at a time; more than 5 games: the first 5, then "Show all".
    Changing the period or the report closes them. */
 const open = {lv: null, end: null, all: false};
-export function closeRows(){ open.lv = null; open.end = null; open.all = false; ER.open = null; ER.n = ER_STEP; }   // v8.6: Endgames too
+export function closeRows(){ open.lv = null; open.end = null; open.all = false; ER.open = null; ER.n = ER.games = ER_STEP; }   // v8.6: Endgames too
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SHOW_GAMES = 5;
 // One game under an endgame: result icon, how it ended, (day and) time, +score and ›
@@ -644,6 +645,7 @@ $("#rp-rep").addEventListener("change", e => {
 $("#d-prev").addEventListener("click", () => { view.back++; closeRows(); drawList(); });
 $("#d-next").addEventListener("click", () => { view.back = Math.max(0, view.back - 1); closeRows(); drawList(); });
 $("#rp-list").addEventListener("click", e => {
+  if (e.target.closest("#rl-more")) { ER.games += ER_STEP; drawList(); return; }   // v8.9
   const b = e.target.closest(".row"); if (!b) return;
   goTo("#g=" + encodeURIComponent(b.dataset.key));
 });

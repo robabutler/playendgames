@@ -9,7 +9,7 @@ import { render } from "./screen.js";
 import { Engine } from "./engine.js";
 import { analyse, rateAt, OOPS, resultWorse } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
-import { enginePlay } from "./tablebase.js";
+import { enginePlay, MASTER_ELO } from "./tablebase.js";
 
 /* =====================================================================
    5. PLAYING MOVES
@@ -18,7 +18,7 @@ import { enginePlay } from "./tablebase.js";
    each move is rated once the positions before and after it are known.
    ===================================================================== */
 export function click(sq){
-  if (G.watch || G.peek) return;   // No moves while the solution (or v6.19's Watch line) is playing
+  if (G.peek) return;   // No moves while the solution (or v6.19's Watch line) is playing
   if (over()) return;
   if (G.chess.turn() !== G.human) { premoveClick(sq); return; }   // engine's turn: set a premove
   if (G.busy) return;
@@ -141,10 +141,12 @@ function reply(m, fen, v){
   if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, 60);   // play a waiting premove
 }
 
-// Opponent strength in Elo, from the Settings screen (Master 2200 is the default)
+// Opponent strength in Elo, from the Settings screen (Master is the default). v8.9: Master is kept as "2200"
+// in Settings, saved games and the database, but Stockfish plays it at MASTER_ELO: at 2200 it only looked 6
+// half-moves ahead with 8 or more pieces, and about a quarter of its moves were inaccuracies or worse
 // "full" (Hard) means no limit: Stockfish plays at full strength
 export function opponentElo(){ const v = strength();   // master for training positions (v5.5)
-  return v === "full" ? Infinity : (+v || 2200); }
+  return v === "full" ? Infinity : v === "2200" ? MASTER_ELO : (+v || MASTER_ELO); }
 
 // Turn an engine move such as "e7e8q" into a chess.js move (with its SAN) for this position
 export function uciMove(c, uci){
