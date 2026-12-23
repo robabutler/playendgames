@@ -1,26 +1,23 @@
 /* playendgames+ – js/results.js
-   End of game, Watch a solution and the share text.
+   End of game and the share text.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { strength, solutionWatchedToday, SOLUTION_COST } from "./train-core.js";
+import { strength } from "./train-core.js";
 import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { gameResult, moveList, plusRating, render, updateStatus, whiteAccuracy } from "./screen.js";
 import { tick } from "./clock.js";
-import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay, recordWin } from "./storage.js";
-import { ratingAfter, saveTry, solutionWatched } from "./cloud.js";
+import { ratingAfter, saveTry } from "./cloud.js";
 import { endCourseCard } from "./courses.js";   // v6.16
 import { signedIn } from "./account.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
 import { updateMoments } from "./keymoments.js";
-import { enginePlay } from "./tablebase.js";
-import { slide } from "./slide.js";   // v8.4
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
 const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.difficulty : null;
@@ -31,9 +28,6 @@ const dailyLevel = () => G.fen0 === TODAY.fen && TODAY.difficulty ? TODAY.diffic
    ===================================================================== */
 export function showEnd(c){
   const box = $("#end");
-  // While the solution plays (and once it has finished) there is no result screen,
-  // and no streak or try is counted. Restart, Home or Today's endgame leave it.
-  if (G.watch) { clearTimeout(G.endT); box.classList.remove("show"); return; }
   if (!c.game_over()) { clearTimeout(G.endT); G.endShown = false; box.classList.remove("show"); return; }
   if (G.endShown) return;   // only fill it in once per game
   // The game ended on a move that threw away a win. Hold the result screen (and the
@@ -81,7 +75,6 @@ export function showEnd(c){
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +score, for today's position (v4.3; moved in v4.4)
-  $("#endwatch").hidden = !watchAvailable();   // "Watch solution" link
   updateMoments();   // Key moments in Show insights (v4.16); filled in further as the analysis comes in
   setMore(false);    // the result screen always opens with the insights folded (v4.18)
   moveList();        // the move score in place of the move count, after a win with a par (v4.21)
@@ -262,54 +255,7 @@ export function showStreak(o, toRes){
   document.addEventListener("click", go, true); addEventListener("keydown", go, true);   // a tap anywhere on the page
 }
 
-/* =====================================================================
-   8a. WATCH SOLUTION  (link on the result screen under Play again)
-   The board goes back to the starting position and Stockfish at full
-   strength plays both White and Black, one move every WATCH_MS or so,
-   until mate or a draw. You can't move meanwhile; it doesn't count as a
-   try and doesn't touch the streak. Restart, Home or Today's endgame
-   stop it.
-   watchAvailable() decides whether the link is shown. From v4.18 to v6.10 it was hidden for today's
-   endgame (so the day's solution wasn't one tap away). From v6.11 it shows for every position, but
-   for today's it costs 10 off the +score of every later try at it that day (the game just played
-   keeps its +score; the rating isn't touched, as only the day's first try counts towards it).
-   ===================================================================== */
-export const WATCH_MS = 900;   // shortest gap between moves (the engine itself thinks for SF_PLAY_MS)
-export function watchAvailable(){ return true; }
-const isToday = () => !!TODAY.fen && G.fen0 === TODAY.fen;
-// The cost line shows for today's position until its solution has been watched (it's paid once a day)
-export function watchCosts(){ return isToday() && !solutionWatchedToday(); }
-
-export function watchSolution(){
-  if (isToday()) solutionWatched();   // v6.11: −10 +score in later tries today (js/cloud.js)
-  flip(() => {
-    $("#end").classList.remove("show");
-    loadFen(G.fen0 || TODAY.fen);
-    G.watch = true; G.endShown = true;   // endShown: leaving part-way never counts as a try
-    render();
-    watchStep(G.ver);
-  });
-}
-
-// Play one engine move for the side to move, then the next, until the game is over
-export function watchStep(v){
-  if (G.ver !== v || !G.watch || !G.chess) return;
-  if (over()) { G.busy = false; render(); return; }
-  G.busy = true; updateStatus();
-  const fen = G.chess.fen();
-  Promise.all([enginePlay(fen, Infinity), new Promise(r => setTimeout(r, WATCH_MS))]).then(([uci]) => {   // the tablebase from 7 pieces (v4.20)
-    if (G.ver !== v || !G.watch || G.chess.fen() !== fen) return;   // stopped or reloaded meanwhile
-    const m = uci ? uciMove(G.chess, uci) : null;
-    G.busy = false;
-    if (!m) { render(); return; }
-    const mv = G.chess.move({from: m.from, to: m.to, promotion: m.promotion});
-    G.fens.push(G.chess.fen());
-    G.last = [m.from, m.to];
-    render();
-    watchStep(v);   // after the last move this draws the board again, so the slide comes after it
-    slide($("#board"), mv);   // v8.4
-  });
-}
+export const WATCH_MS = 900;   // shortest gap between moves when Watch plays the line (js/peek.js)
 
 // Text for "Share result". Comprehensive (Settings → Share text, v5.15; Standard is just above the return)
 /* Example:

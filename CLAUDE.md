@@ -34,7 +34,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 ## Checks
 - `python3 tests/check.py --site .` (Playwright, about 5 minutes, 170+ checks; output in tests/output/).
   Helpers: `app(page, expr)`, `record()`/`check()`, `mate_in_one(page)`; `window.PE` exposes G, TODAY,
-  Engine, shareText, gamePgn, plusRating, solutionCost for the checks.
+  Engine, shareText, gamePgn, plusRating for the checks.
 
 ## Files
 - index.html – every screen's markup (game, result #end, streak #streak, start, Settings, My endgames,
@@ -54,12 +54,12 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   plusRating() (+score).
 - js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating() (v7.0: badge card
   first with "16 won · next badge at 25", rating and streak side by side, deltaPill() +8/+1),
-  Watch a solution, the share text (v7.2: plain +score, shieldLine() 🛡️10+).
+  the share text (v7.2: plain +score, shieldLine() 🛡️10+).
 - js/controls.js – buttons and screens (v7.1: Today's endgame's calendar or tick paintToday(); Oops box buttons, Home and its "Leave this game?" box #rsc (v7.2: says draw/loss by cloud.js levelOrAhead, saved as said via G.leaveAs; leaving can show the streak screen, then goBack(true)), Settings,
   My endgames, editor, sharing).
 - js/cloud.js – saving tries (saveTry → record_try), syncTries, streak/daily wins/rating from the
-  account, solutionWatched() (v6.11).
-- js/train-core.js – strength, tips (tipOpenedToday, 5 off; v7.2: every tip from the first try), solution watched (10 off, v6.11).
+  account, solutionWatched() went in v8.9.
+- js/train-core.js – strength, tips (tipOpenedToday, 5 off; v7.2: every tip from the first try), v8.9: the solution's 10 off went with Watch a solution.
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone(); v7.3: "1 of 3 today" recCountText() from my_recommended_count), the tip card. Tiles drawn in js/controls.js recTile()/doneTile().
 - js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course, Change course #courses,
   the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play;
@@ -87,6 +87,12 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   Any input, textarea or select needs text of 16px or more (iPhone zoom; checked).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
+- js/keywords.js – v8.9: the five key words: kwHead() (a study's icon headings), kwBoard("m"|"l") (the flip board: under every study; in How to play and
+  About), its clicks. js/tipfmt.js adds the "Good luck!" endings (STUDY_END, dailyEnd()); a daily's tip is never a study (tipHtml's daily argument).
+- js/history.js – v8.9: Daily endgames #dhist (from #enddaily on the result, in place of Watch a solution): past_dailies() in the database, day tabs,
+  category filter, who can Play (canPlay()). Uses courses.js call/boardHtml and reports.js gamesAt.
+- v8.9: Master is kept as "2200" but Stockfish plays it at MASTER_ELO 2800 (tablebase.js); Settings has only Master and Grandmaster. clock.js clockEnds():
+  only Today's endgame ends at 0:00, others count +0:01 … for 10 off; an open study holds the clock, and can be opened part-way through a game.
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().
 - js/today.js, js/positions.js – today's position (TODAY). js/shared.js – ?p= share links.
@@ -95,7 +101,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/level.js – level badges, week strip. js/kinds.js – category icons. js/gametitle.js – v6.20: the heading (Today's endgame, Daily endgame, course name, Shared/My position) and the title under it (#setby unused).
 - js/tipfmt.js – richer tips (boards, arrows, squares; Newspaper hatch pattern from v6.15). js/edtip.js – Tip box on Set up a position.
   v8.8: [show more] (sections .tf-s, buttons .tf-more; tipShow(), tipMore()) and [study] (tipStudy(), tipHeading(): Study and a book, the icons BULB and BOOK are here);
-  tipEmpty() = only those codes, no tip; endOfBoard() places a tapped code. updateTip() draws the card only when the tip changes. Tips to 1500 characters: TIP_MAX (edtip.js,
+  tipEmpty() = only those codes, no tip; endOfBoard() places a tapped code. updateTip() draws the card only when the tip changes. Tips to 2000 characters (v8.9): TIP_MAX (edtip.js,
   adminpage.js), #ed-tip in index.html, favourites.js renameFavourite(), positions_tip_check.
 - js/reports.js + js/rpnav.js – My games (v8.6: a third report, Endgames played #ended-r: drawEnded(), its filters #rp-filt "pe-ended-f", 10 at a time; v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game (v8.5: plainPgn(), the moves only), #g-pgnbox if the clipboard is refused).
   v8.7: the reports are Endgames, My games, My level; one set of filters (rpFilters(), still "pe-ended-f", line #rp-fl, none #rp-none); an endgame's icon is its last result
@@ -103,7 +109,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   reports.js can load into an older page: its $ stands in for missing parts, and it mustn't import names the other files didn't have before. js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - js/peek.js – v6.19: the Watch pill (usePeek/stopPeek): plays the line on a copy of the game, draws only the board, 3 a game, 10 off.
-- js/slide.js – v8.4: slide(board, move, back): a piece glides to its square, called after drawing the board (game review, Watch a solution, Watch pill, admin Solution).
+- js/slide.js – v8.4: slide(board, move, back): a piece glides to its square, called after drawing the board (game review, Watch pill, admin Solution).
 - js/version.js – v8.7: version.json (newerLive()), reload at a safe moment (reloadIfSafe(): start screen or My endgames), the Reload line loadFailed().
 - js/focus.js – v6.19: returnFocus(el): focus back to a button only with keyboard use (no ring after a tap on iPhone).
 - supabase/migrations/ – every database change, by date and version.

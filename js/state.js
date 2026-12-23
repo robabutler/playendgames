@@ -7,7 +7,6 @@ import { render } from "./screen.js";
 import { clockLimit } from "./clock.js";
 import { engineMove } from "./moves.js";
 import { readAttempts } from "./storage.js";
-import { solutionWatchedToday } from "./train-core.js";   // v6.11
 
 /* =====================================================================
    1. SHARED STATE AND HELPERS
@@ -28,9 +27,7 @@ import { solutionWatchedToday } from "./train-core.js";   // v6.11
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)
    fens    – FEN after each ply (0 = start)  an, anP – engine analysis by position (results, requests)
-   watch   – true while "Watch a solution" is playing (the engine plays both sides)
-   held    – Black's reply held back while the Oops box shows its arrow (v6.11, js/moves.js)
-   solPen  – today's solution was watched before this game started: −10 +score (v6.11) */
+   held    – Black's reply held back while the Oops box shows its arrow (v6.11, js/moves.js) */
 export const G = {chess:null, sel:null, human:"w", busy:false, last:null, best:null, st:"w", sn:1, t0:null, tEnd:null,
            fens:[], an:{}, anP:{}};   // fens: position after each ply; an / anP: analysis results / requests by position
 
@@ -57,15 +54,17 @@ export function flip(swap){
   const h = window.innerHeight + "px";
   b.style.height = b.style.minHeight = h; b.style.overflow = "hidden"; b.style.transformOrigin = "50% " + window.innerHeight / 2 + "px";
   document.documentElement.classList.add("flipping");
-  const turn = (a, z, ease) => b.animate([{transform: "perspective(1400px) rotateY(" + a + "deg)"},
+  const ran = [];   // v8.9: both turns, cancelled by hand: Chrome drops the first from getAnimations() once the second
+                    // replaces it, and until it's cancelled the screens stay the page's height, not the window's
+  const turn = (a, z, ease) => (ran[ran.length] = b.animate([{transform: "perspective(1400px) rotateY(" + a + "deg)"},
                                           {transform: "perspective(1400px) rotateY(" + z + "deg)"}],
-                                         {duration: FLIP_MS, easing: ease, fill: "forwards"}).finished;
+                                         {duration: FLIP_MS, easing: ease, fill: "forwards"})).finished;
   turn(0, -90, "ease-in")
     .then(() => { swap(); return new Promise(r => requestAnimationFrame(() => r())); })   // let the new screen draw
     .then(() => turn(90, 0, "ease-out"))
     .catch(() => {})
     .then(() => {
-      b.getAnimations().forEach(a => a.cancel());
+      ran.forEach(a => a.cancel()); b.getAnimations().forEach(a => a.cancel());
       b.style.height = b.style.minHeight = b.style.overflow = b.style.transformOrigin = "";
       document.documentElement.classList.remove("flipping"); G.flipping = false;
     });
@@ -109,13 +108,11 @@ export function loadFen(raw){
   G.hints = 3; G.hintsUsed = 0; G.hintAt = null;   // v6.14: 3 hints a game, 5 off the +score each; hintAt: the ply the hint is for
   G.peeks = 3; G.peeksUsed = 0; G.peek = null;   // v6.19: Watch from here, 3 a game, 10 off the +score each (js/peek.js)
   G.ver = (G.ver || 0) + 1;
-  G.watch = false;   // Any reload ends "Watch solution"
   G.timeUp = false;  // A fresh game has a full clock
   G.limit = clockLimit();   // This game's time limit (0 = No clock), fixed for the whole game
   G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try today at this position this game is (+score uses it)
-  G.solPen = solutionWatchedToday();   // v6.11: today's solution was watched before this game: −10 +score (fixed for the game)
   G.held = null;   // v6.11: Black's reply held back while the Oops box shows (js/moves.js)
   G.log = []; G.tbN = 0;   // the game record, taken-back moves included (js/gamelog.js, v4.16)
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again

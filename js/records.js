@@ -71,7 +71,7 @@ const dayFor = id => id === TODAY.id && TODAY.saved ? TODAY.day : dayKey(new Dat
 // White's moves in the game as it stands (taken-back moves don't count)
 const myMoves = () => G.chess ? G.chess.history({verbose: true}).filter(m => m.color === "w").length : 0;
 // A new fewest moves: this game is a win in fewer moves than any earlier win today (for js/screen.js)
-export const newFewest = () => !!(G.endShown && !G.watch && G.rec && G.rec.fewest !== null
+export const newFewest = () => !!(G.endShown && G.rec && G.rec.fewest !== null
   && gameResult() === "win" && myMoves() < G.rec.fewest);
 const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 // This game's time in whole seconds, as the Time figure shows it and js/cloud.js saves it for a win
@@ -83,7 +83,7 @@ const mySecs = () => G.t0 === null ? 0 : Math.max(0, Math.floor(((G.tEnd === nul
 export function showRecords(a){
   const ar = $("#acc-r"), tr = $("#clk-r");
   const off = el => { if (el) { el.hidden = true; el.classList.remove("new"); } };
-  if (!G.endShown || G.watch || !G.rec) { off(ar); off(tr); return; }
+  if (!G.endShown || !G.rec) { off(ar); off(tr); return; }
   if (a === undefined) a = G.lastAcc;
   const set = (el, text, isNew) => { el.textContent = text; el.classList.toggle("new", isNew); el.hidden = false; };
   // Keep this game's figures for the next try at the position (see fetchRecords)

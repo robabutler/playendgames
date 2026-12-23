@@ -13,7 +13,7 @@ import { stopPeek, usePeek } from "./peek.js";   // v6.19
 import { click, undo, playHeld } from "./moves.js";
 import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
-import { NL, shareText, showEnd, showStreak, watchSolution } from "./results.js";
+import { NL, shareText, showEnd, showStreak } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
 import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./storage.js";
 import { levelOrAhead, saveTry, settled } from "./cloud.js";
@@ -25,6 +25,8 @@ import { recommendedTile, refreshRecommended, playingFromTile, recDone, recCount
 import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses, ownCourses } from "./courses.js";   // v6.16
 import { escPc, openMyCourses, madeCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
+import { kwBoard } from "./keywords.js";   // v8.9
+import { escHistory, onHistoryPlay } from "./history.js";   // v8.9
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
 /* =====================================================================
@@ -40,7 +42,6 @@ $("#board").addEventListener("click", e => { if (G.peek) { stopPeek(); return; }
 // "Leave this game?" (it counts as a try). Before the first move, while watching a solution, or once
 // the game is over it goes straight back
 $("#home").addEventListener("click", () => {
-  if (G.watch) { loadFen(G.fen0 || TODAY.fen); goBack(); return; }
   if (G.chess && G.chess.history().length && !G.endShown && !over()) {
     $("#slip").hidden = true;
     G.confirming = true; $("#rsc").hidden = false; $("#rsc-y").focus();
@@ -235,10 +236,10 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
 
 // Result screen
 $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.remove("show"); loadFen(G.fen0 || TODAY.fen); }));
-$("#endwatch").addEventListener("click", watchSolution);
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (escHistory()) return;   // v8.9: Daily endgames, over the result screen
   if (escPc()) return;   // v8.0: player courses' screens and sheets sit on top
   if (escCourses()) return;   // v6.16: Change course and My course sit on top
   if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
@@ -544,6 +545,14 @@ function playTile(b){
 // v6.16: Play on My course (opened from My endgames or the result screen) starts the position; back goes to My endgames
 onPlay(fen => {
   G.fromRec = null; setOrigin("pick");
+  $("#end").classList.remove("show");
+  loadFen(fen);
+  if (G.err) return;
+  toBoard(); window.scrollTo(0, 0);
+});
+// v8.9: Play on Daily endgames (opened from the result screen): Home goes to the start screen, as for a shared link
+onHistoryPlay(fen => {
+  G.fromRec = null; setOrigin("home");
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
@@ -1032,6 +1041,8 @@ export function closeHowto(){
   const lead = src.querySelector(".ab-lead"), cards = src.querySelector("dl");
   if (lead) box.appendChild(lead.cloneNode(true));
   if (cards) box.appendChild(cards.cloneNode(true));
+  const kw = src.querySelector(".kw-sec");   // v8.9: the five key words
+  if (kw) { kw.querySelector(".kw-slot").innerHTML = kwBoard("l"); box.appendChild(kw.cloneNode(true)); }
 })();
 $("#howto-x").addEventListener("click", closeHowto);
 $("#howto-close").addEventListener("click", closeHowto);

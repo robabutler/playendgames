@@ -89,6 +89,8 @@ const evalWords = fen => {
   return (cp >= 0 ? "+" : "−") + (Math.abs(cp) / 100).toFixed(1);
 };
 const clockWords = e => {
+  const over = G.limit ? Math.round(e.ms / 1000 - G.limit) : 0;   // v8.9: past the clock: "+0:12"
+  if (over > 0) return "+" + Math.floor(over / 60) + ":" + String(over % 60).padStart(2, "0");
   const s = Math.max(0, Math.round((G.limit ? G.limit * 1000 - e.ms : e.ms) / 1000));
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + (G.limit ? " left" : " used");
 };
@@ -286,7 +288,7 @@ const boardHtml = (fen, marks, bad) => {
 export function updateMoments(){
   const box = $("#km");
   if (!box) return;
-  if (!G.chess || !G.endShown || G.watch || !(G.log || []).length) { box.hidden = true; box.innerHTML = ""; G.moments = []; return; }
+  if (!G.chess || !G.endShown || !(G.log || []).length) { box.hidden = true; box.innerHTML = ""; G.moments = []; return; }
   // Make sure every position of the record is analysed (a takeback can leave one unfinished)
   for (const e of G.log) { analyse(e.before); if (!new Chess(e.after).game_over()) analyse(e.after); }
   const ms = keyMoments();

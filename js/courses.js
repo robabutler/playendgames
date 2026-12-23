@@ -47,7 +47,7 @@ export const playFen = fen => { if (playHook) playHook(fen); };
 export const knowId = (fen, id) => { if (fen && id) known.set(key(fen), id); };
 export const courseChanged = () => { if (onChange) onChange(); };
 
-async function call(fn, body = {}){
+export async function call(fn, body = {}){
   if (signedIn()) return rest("rpc/" + fn, {method: "POST", body});
   const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, {method: "POST", body: JSON.stringify(body),
     headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"}});
@@ -181,10 +181,10 @@ function drawCourse(c, list){
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
 }
-const PLUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
-const MINUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>`;   // v6.18: while open
+export const PLUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
+export const MINUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>`;   // v6.18: while open
 // v6.18: a position's board, as My endgames tiles draw theirs (light and dark squares, the piece images)
-function boardHtml(fen, title){
+export function boardHtml(fen, title){
   let h = "", sq = 0;
   for (const ch of String(fen).split(" ")[0].replace(/\//g, "")) {
     const n = /\d/.test(ch) ? +ch : 1;
