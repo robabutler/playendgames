@@ -43,7 +43,7 @@ const myMoves = () => G.chess ? G.chess.history({verbose: true}).filter(m => m.c
 
 // The move score (0–100) for this game, or null: a win with a known par only
 export function moveScore(){
-  if (!G.endShown || G.watch || !G.par || gameResult() !== "win") return null;
+  if (!G.endShown || !G.par || gameResult() !== "win") return null;
   return Math.max(0, Math.min(100, 100 - PAR_PENALTY * Math.max(0, myMoves() - G.par)));
 }
 

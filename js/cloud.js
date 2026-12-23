@@ -46,7 +46,7 @@ import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
 import { fromTile, isTrainingId, refreshRecommended, strength } from "./training.js";   // v5.5
-import { markTipOpened, tipOpenedToday, updateTip, markSolutionWatched } from "./train-core.js";   // v6.2; solution v6.11
+import { markTipOpened, tipOpenedToday, updateTip } from "./train-core.js";   // v6.2
 import { SB_URL, SB_KEY } from "./today.js";   // v6.2: the anonymous count
 
 // The code of the position being played (null if none), and the day its tries count for
@@ -68,7 +68,7 @@ const WAIT_MS = 20000;   // longest wait for a finished game's +score
 
 // Call when a try ends: resigned = true for a game left part-way
 export function saveTry(resigned){
-  if (PE_TEST || !G.chess || G.watch) return;
+  if (PE_TEST || !G.chess) return;
   if (!signedIn()) { anonPlay(resigned); return; }   // v6.2
   const id = gameId();
   if (!id) {   // no code: just keep the streak going (from v3.14)
@@ -85,8 +85,7 @@ export function saveTry(resigned){
     p_blunders: (G.rated || []).filter(r => r.cls === "blun").length,
     p_moves: whiteMoves(),
     p_from_rec: fromTile(),   // v5.5: played straight from the Recommended tile
-    p_tip_opened: tipOpenedToday(id),   // v6.2
-    p_solution_watched: !!G.solPen   // v6.11: today's solution was watched before this game
+    p_tip_opened: tipOpenedToday(id)   // v6.2
   };
   if (resigned) {
     // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
@@ -216,8 +215,7 @@ export async function syncTries(){
   try {
     const q = "&position_id=eq." + encodeURIComponent(id) + "&day=eq." + dayFor(id);
     // v6.2: whether the tip was opened today too (a database from before v6.2 has no tip_opened)
-    // v6.11: and whether today's solution was watched (a database from before v6.11 has no solution_watched)
-    const rows = await rest("results?select=tries,wins,tip_opened,solution_watched" + q)
+    const rows = await rest("results?select=tries,wins,tip_opened" + q)
       .catch(() => rest("results?select=tries,tip_opened" + q)).catch(() => rest("results?select=tries" + q));
     const w = (rows || []).reduce((s, r) => s + (r.wins || 0), 0);   // v6.14: wins today, for the status line
     if (winsAtLeast(fen, w)) {
@@ -225,28 +223,12 @@ export async function syncTries(){
       if (!$("#start").classList.contains("gone")) startMeta();   // v7.1: Today's endgame's tick
     }
     if ((rows || []).some(r => r.tip_opened)) markTipOpened(id);
-    if ((rows || []).some(r => r.solution_watched)) {
-      markSolutionWatched(id);
-      if (G.ver === ver && G.chess && !G.chess.history().length && !G.endShown) G.solPen = true;   // this game hasn't started yet
-    }
     const n = (rows || []).reduce((s, r) => s + (r.tries || 0), 0);
     if (!triesAtLeast(fen, n)) return;
     if (G.ver === ver && G.chess && !G.chess.history().length && !G.endShown) G.attempt = readAttempts() + 1;
     updateUndo(); updateTip(); updateStatus();   // v6.2: a daily position's tip shows from the second try
     if (!$("#start").classList.contains("gone")) startMeta();
   } catch (e) {}   // offline: this browser's count is used
-}
-/* ---------- watching today's solution (v6.11) ---------- */
-// The solution of today's position was watched: kept in this browser, and on the account so the
-// 10 off the +score follows the player to any device. Sent once the game just played has been saved
-// (its row is there to mark); a database from before v6.11 has no mark_solution_watched, which is ignored.
-export function solutionWatched(){
-  const id = gameId();
-  if (PE_TEST || !id) return;
-  markSolutionWatched(id);
-  if (!signedIn()) return;
-  const day = dayFor(id);
-  track(settled(WAIT_MS + 5000).then(() => rest("rpc/mark_solution_watched", {method: "POST", body: {p_day: day, p_position_id: id}})).catch(() => {}));
 }
 /* ---------- streak and daily wins from the account (from v4.9; streak from v4.10) ---------- */
 // profiles.streak / streak_last_day (G.acct: the streak shown everywhere while signed in) and

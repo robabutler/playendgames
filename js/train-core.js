@@ -5,6 +5,7 @@
 
 import { $ } from "./dom.js";
 import { G } from "./state.js";
+import { clockEnds } from "./clock.js";   // v8.9
 import { tipHtml, tipEmpty, tipStudy, tipHeading, BULB, BOOK } from "./tipfmt.js";   // richer tips: bold, a board with arrows and squares (v6.1)
 
 // The first training position, and the tile for signed-out players
@@ -18,7 +19,7 @@ export const isTrainingId = id => /^T\d{7}$/.test(id || "");
 // Is the game on the board a training position?
 export const isTraining = () => !!(G.fen0 && G.idOf && isTrainingId(G.idOf(G.fen0)));
 // The opponent's strength for this game: master (2200) for training positions, else Settings
-export const strength = () => isTraining() ? "2200" : $("#lvl").value;
+export const strength = () => isTraining() ? "2200" : $("#lvl").value || "2200";   // v8.9: Settings has only Master and Grandmaster
 
 // A position started from the Recommended tile (js/controls.js): its try is saved as played from the tile
 export function playingFromTile(fen){ G.fromRec = key(fen); }
@@ -41,21 +42,6 @@ export function markTipOpened(id = codeNow()){
 }
 export function tipOpenedToday(id = codeNow()){ return !!id && readTips().ids.includes(id); }
 
-/* ---------- watching today's solution (v6.11) ---------- */
-// Watching the solution of today's daily position costs 10 +score in every later try at it that day
-// (the game just played keeps its +score: G.solPen is fixed when each game starts, js/state.js).
-// Kept in this browser for the day ("pe-sol-seen": {day, ids}); signed in, also on the account
-// (results.solution_watched, set by mark_solution_watched and record_try, read back by syncTries)
-export const SOLUTION_COST = 10;
-const SOLS = "pe-sol-seen";
-function readSols(){ try { const t = JSON.parse(localStorage.getItem(SOLS) || "null"); if (t && t.day === localDay() && Array.isArray(t.ids)) return t; } catch (e) {} return {day: localDay(), ids: []}; }
-export function markSolutionWatched(id = codeNow()){
-  if (!id || PE_TEST) return;   // nothing saved from admin's Play
-  const t = readSols();
-  if (!t.ids.includes(id)) { t.ids.push(id); try { localStorage.setItem(SOLS, JSON.stringify(t)); } catch (e) {} }
-}
-export function solutionWatchedToday(id = codeNow()){ return !!id && readSols().ids.includes(id); }
-
 // The Show tip button: only before the first move, and only when the position has a tip.
 // From v5.10 tapping it opens the tip in a card near the bottom of the screen (js/training.js);
 // the button stays until the first move, so the tip can be opened again
@@ -64,15 +50,20 @@ export function updateTip(){
   // v6.20: the Tip button in the row under the board, greyed out (not hidden) when it can't be used
   const b = $("#tip-b");
   if (!b) return;
-  const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.watch && !G.peek;
-  const has = !!G.tip && !tipEmpty(G.tip), study = has && tipStudy(G.tip);   // v8.8: Study in place of Tip
-  const ok = !!(has && before && tipAllowed());   // v7.2: from the first try for every position
+  const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.peek;
+  // v8.9: a daily position's is always a Tip. With no code known, only a daily's tip is ever sent (position_tip)
+  const id = codeNow(), daily = !!G.tip && !PE_TEST && (!id || id[0] === "D");
+  const has = !!G.tip && !tipEmpty(G.tip), study = has && !daily && tipStudy(G.tip);   // v8.8: Study in place of Tip
+  // v8.9: a study can also be opened part-way through a game, on your turn: the clock waits (js/clock.js)
+  const mine = study && G.chess && !G.endShown && !G.peek && !G.busy && !G.held && !G.confirming && !G.paused && !G.chess.game_over() && G.chess.turn() === G.human;
+  const ok = !!(has && (before || mine) && tipAllowed());   // v7.2: from the first try for every position
   b.disabled = !ok;
   b.setAttribute("aria-label", ok ? (study ? "Show study" : "Show tip") : (study ? "Study: not right now" : "Tip: none for this position right now"));
   const says = study ? "Study" : "Tip";
   if (b.dataset.is !== says) { b.dataset.is = says; b.innerHTML = (study ? BOOK : BULB) + "<span>" + says + "</span>"; }
   tipHeading(document.querySelector("#tipcard .tc-head"), study);
-  const now = [G.tip || "", G.fen0, document.documentElement.dataset.board].join("\n");
-  if (now !== drawn) { drawn = now; $("#tip-t").innerHTML = tipHtml(G.tip || "", G.fen0); }   // v6.1: drawn by js/tipfmt.js (plain tips look as before); G.fen0 for [board: current] (v6.2)
+  const kind = !daily ? "" : G.limit && clockEnds() ? "clock" : "free";
+  const now = [G.tip || "", kind, G.fen0, document.documentElement.dataset.board].join("\n");
+  if (now !== drawn) { drawn = now; $("#tip-t").innerHTML = tipHtml(G.tip || "", G.fen0, 0, kind); }   // v6.1: drawn by js/tipfmt.js (plain tips look as before); G.fen0 for [board: current] (v6.2)
   if (!ok) $("#tipcard").hidden = true;   // never left open into a game
 }

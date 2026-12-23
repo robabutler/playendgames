@@ -26,10 +26,10 @@ import { initShared } from "./shared.js";   // shared links: playendgames.com/?p
 import { gamePgn } from "./gamelog.js";   // the game record (from v4.16)
 import { initPar } from "./par.js";   // par and the move score on the result screen (from v4.21)
 import { initRecords } from "./records.js";   // Best / Fastest on the result screen (from v5.1)
-import { markSolutionWatched, solutionWatchedToday } from "./train-core.js";   // v6.11
 import { initTraining } from "./training.js";   // training positions, the Recommended tile, tips (from v5.5)
 import { initCourses } from "./courses.js";   // v6.16: courses for players (My course, Change course)
 import { initPc } from "./pcourses.js";   // v8.0: player courses (My courses, the editor, ?c= links)
+import { initHistory } from "./history.js";   // v8.9: Daily endgames, from the result screen
 import "./keymoments.js";   // key moments on the result screen (from v4.16)
 import { initReportsNav } from "./rpnav.js";   // My games on this page (from v6.9; js/reports.js loads when it first opens)
 import { initVersion } from "./version.js";   // v8.7: reloads an old page once a newer version is live
@@ -37,15 +37,14 @@ import { initVersion } from "./version.js";   // v8.7: reloads an old page once 
 /* A few parts of the app, reachable from the browser's developer console and used by the
    automatic checks (tests/check.py): PE.G is the game in progress, PE.TODAY today's position,
    PE.Engine the engine, PE.shareText() the share text, PE.gamePgn() the game record as PGN (v4.16). */
-// v6.11 (for the checks): PE.plusRating(a) the +score for accuracy a; PE.solutionCost marks or reads
-// today's solution as watched
-window.PE = { G, TODAY, Engine, shareText, gamePgn, plusRating,
-              solutionCost: {mark: () => markSolutionWatched(), seen: () => solutionWatchedToday()} };
+// PE.plusRating(a) (v6.11): the +score for accuracy a
+window.PE = { G, TODAY, Engine, shareText, gamePgn, plusRating };
 
 initFavourites();
 initTraining(); // training positions, the Recommended tile and tips (js/training.js, from v5.5)
 initCourses();  // v6.16: My course and Change course (js/courses.js)
 initPc();       // v8.0: player courses (js/pcourses.js)
+initHistory();  // v8.9: Daily endgames (js/history.js)
 initCloud();   // tries today from the database, per position (js/cloud.js, from v3.14)
 initPar();     // par for the move score (js/par.js, from v4.21)
 initRecords(); // your records at the position (js/records.js, from v5.1)

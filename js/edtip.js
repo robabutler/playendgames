@@ -11,7 +11,7 @@
 import { $ } from "./dom.js";
 import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, endOfBoard } from "./tipfmt.js";
 
-export const TIP_MAX = 1500;   // positions.tip's limit, as on admin.html
+export const TIP_MAX = 2000;   // positions.tip's limit, as on admin.html
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 let fen = () => "", changed = () => {};
 

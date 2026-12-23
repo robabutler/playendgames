@@ -4,7 +4,9 @@
 
 import { $ } from "./dom.js";
 import { G } from "./state.js";
-import { render } from "./screen.js";
+import { render, updatePlus } from "./screen.js";
+import { TODAY } from "./positions.js";
+import { isTraining } from "./train-core.js";
 import { buzz } from "./haptics.js";
 
 /* =====================================================================
@@ -12,7 +14,8 @@ import { buzz } from "./haptics.js";
    Starts on the first move, stops at game end, restarts after an undo.
    Counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
    thinks too, and pauses while the Oops box or the Restart question shows.
-   At 0:00 the game ends as a loss on time; the last minute shows in red (the last 30 seconds
+   At 0:00 Today's endgame ends as a loss on time. v8.9: every other game goes on, counting up as
+   +0:01, +0:02 …, for 10 off the +score once (js/screen.js plusRating); Today's endgame, clockEnds(): the last minute shows in red (the last 30 seconds
    before v4.4). From v4.4 the phone also buzzes as time runs down: twice at 1:00, then once
    at 0:50, 0:40, 0:30, 0:20 and 0:10, then every 2 seconds (0:08, 0:06, 0:04, 0:02), see BUZZ_AT.
    No clock while "Watch solution" plays.
@@ -36,14 +39,17 @@ export const BUZZ_AT = [60, 50, 40, 30, 20, 10, 8, 6, 4, 2];
 export const CLOCK_PAUSE_FOR_BLACK = true;
 // Time limit for a new game, in seconds (0 = no limit), from Settings > Time
 export function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
+// v8.9: only Today's endgame ends when the clock runs out
+export const clockEnds = () => !!G.fen0 && G.fen0 === TODAY.fen && !isTraining();
+// v8.9: a study is open over the game (not a tip): the clock waits
+const studyOpen = () => { const c = $("#tipcard"), b = $("#tip-b"); return !!c && !c.hidden && !!b && b.dataset.is === "Study"; };
 export function tick(){
   const c = G.chess; if (!c) return;
-  if (G.watch) { G.t0 = null; G.tEnd = null; $("#clk").textContent = "–"; $("#clock").dataset.state = "idle"; delete $("#clock").dataset.low; return; }
   // Is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
   const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy;
-  const held = G.paused || G.confirming || blackMove || !!G.peek;   // v6.19: paused while Watch plays the line
+  const held = G.paused || G.confirming || blackMove || !!G.peek || studyOpen();   // v6.19: paused while Watch plays the line
   // Time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
-  if (G.limit && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
+  if (G.limit && clockEnds() && G.t0 !== null && G.tEnd === null && !G.timeUp && !c.rulesOver()
       && !held && Date.now() - G.t0 >= G.limit * 1000) {
     G.timeUp = true; G.tEnd = G.t0 + G.limit * 1000;
     G.ver++; G.busy = false; G.sel = null; G.pre = null; G.preSel = null;
@@ -61,6 +67,13 @@ export function tick(){
   $("#clk-lb").textContent = showPaused ? "Paused" : "Time";
   // Once the game is over (result screen, and the board behind it) the Time figure always
   // shows the time taken, never the time left, in the normal colour
+  const over = Math.floor((ms - G.limit * 1000) / 1000);   // v8.9: whole seconds past the limit
+  if (G.limit && over >= 0 && !clockEnds() && !c.game_over()) {   // v8.9: over time: red, no glow, pulses or buzzes
+    $("#clk").textContent = over ? "+" + Math.floor(over / 60) + ":" + String(over % 60).padStart(2, "0") : "0:00";
+    $("#clock").dataset.low = ""; delete $("#clock").dataset.final;
+    if (over && G.overAt !== G.ver) { G.overAt = G.ver; updatePlus(); }   // the 10 off shows straight away
+    return;
+  }
   if (G.limit && !c.game_over()) {
     // Countdown: whole seconds left, rounded up so it shows 5:00 until a full second has gone
     const left = Math.max(0, Math.ceil((G.limit * 1000 - ms) / 1000));

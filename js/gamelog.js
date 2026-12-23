@@ -18,7 +18,7 @@
      moves    – the game as it finished; each taken-back try is a side line in brackets, after
                 the move that replaced it, marked {Taken back}
      comments – after each move: [%eval] (White's view, e.g. 2.35 or #3), and for your moves
-                [%clk] (time left; with No clock, [%used] time used instead) and [%rate] (the
+                [%clk] (time left; with No clock, or past 5 minutes from v8.9, [%used] time used instead) and [%rate] (the
                 move rating: best, exc, good, inacc, mist, blun); ?! ? ?? after an
                 inaccuracy, mistake or blunder. Chess apps ignore [%rate] and [%used]. */
 
@@ -33,7 +33,7 @@ const clockMs = () => G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd
 
 // Called after every move is made on the board (js/moves.js)
 export function logMove(mv, before, after){
-  if (!mv || G.watch || !G.log) return;
+  if (!mv || !G.log) return;
   G.log.push({san: mv.san, from: mv.from, to: mv.to, color: mv.color, piece: mv.piece,
               captured: mv.captured || null, promotion: mv.promotion || null,
               before, after, ms: clockMs(), taken: 0});
@@ -90,7 +90,7 @@ function moveText(e, takenBack){
   const ev = evalText(e.after);
   if (ev) cm.push("[%eval " + ev + "]");
   if (mine) {
-    cm.push(G.limit ? "[%clk " + hms(G.limit * 1000 - e.ms) + "]" : "[%used " + hms(e.ms) + "]");
+    cm.push(G.limit && e.ms <= G.limit * 1000 ? "[%clk " + hms(G.limit * 1000 - e.ms) + "]" : "[%used " + hms(e.ms) + "]");
     if (r) cm.push("[%rate " + r.cls + "]");
   }
   if (takenBack) cm.push("Taken back");
@@ -129,14 +129,14 @@ export function gamePgn(resigned, extra){
   let name = "";
   try { name = localStorage.getItem("pe-name") || ""; } catch (e) {}
   const lvl = $("#lvl"), strength = lvl ? opponentStrength() : "";   // master for training positions (v5.5)
-  const opp = lvl && lvl.selectedOptions[0] ? lvl.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, "") : "";
+  const opp = {"1200": "Beginner", "1700": "Intermediate", "2200": "Master", "full": "Grandmaster"}[strength] || "";   // v8.9: names without numbers
   const sec = Math.round(clockMs() / 1000);
   const hd = [
     ["Event", "playendgames+" + (daily ? " daily" : "")],
     ["Site", "https://playendgames.com/" + (id ? "?p=" + id : "")],
     ["Date", now.getFullYear() + "." + String(now.getMonth() + 1).padStart(2, "0") + "." + String(now.getDate()).padStart(2, "0")],
     ["White", name || "Player"],
-    ["Black", "Stockfish " + (strength === "full" ? "full strength" : strength) + (opp ? " (" + opp + ")" : "")],
+    ["Black", "Stockfish" + (opp ? " (" + opp + ")" : "")],
     ["Result", end.result],
     ["Termination", end.termination],
     ["SetUp", "1"],
@@ -173,7 +173,7 @@ function wrap(s){
 
 // What record_try keeps (p_game): {pgn, result, termination}
 export function gameRecord(resigned, extra){
-  if (!G.chess || !G.fen0 || G.watch) return null;
+  if (!G.chess || !G.fen0) return null;
   const end = gameEnd(resigned);
   return {pgn: gamePgn(resigned, extra), result: end.result, termination: end.termination};
 }

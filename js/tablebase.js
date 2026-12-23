@@ -25,6 +25,7 @@ export const TB_URL = "https://tablebase.lichess.ovh/standard?fen=";
 export const TB_MAX_PIECES = 7;   // kings included
 export const TB_WAIT_MS = 2500;   // the longest wait for an answer before Stockfish is used instead
 export const TB_SHOW_MATE = 10;   // longer tablebase mates show Stockfish's evaluation instead (Rob, 11 December 2026)
+export const MASTER_ELO = 2800;   // Master: Stockfish's setting with 8 or more pieces, about 11 half-moves ahead (2200 until v8.8; Rob, 23 December 2026)
 export const TB_FROM_ELO = 2200;  // the opponent uses the tablebase from Master (2200) up: Master and Grandmaster (Rob, 10 December 2026)
 
 const TB_CACHE = {};

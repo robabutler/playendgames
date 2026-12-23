@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=8.8" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=8.9" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=8.8">
-<link rel="stylesheet" href="reports.css?v=8.8">
+<link rel="stylesheet" href="style.css?v=8.9">
+<link rel="stylesheet" href="reports.css?v=8.9">
 </head>
 
 <body>
@@ -294,8 +294,8 @@
         <button type="button" data-ins="square" title="A shaded area"><i style="width:12px;height:12px;box-sizing:border-box;border:1.5px solid #2F6FD6;background:rgba(47,111,214,.18);border-radius:4px"></i>Area</button>
       </div>
       <label class="sr-only" for="ed-tip">Tip text</label>
-      <div class="tbox"><div class="tgut" id="ed-tip-g" aria-hidden="true"></div><div class="tw"><div class="tmir" id="ed-tip-m" aria-hidden="true"></div><textarea id="ed-tip" rows="6" maxlength="1500" spellcheck="true" placeholder="Optional: shown behind Show tip, before the first move"></textarea></div></div>
-      <span class="ed-n" id="ed-tip-n">0 of 1500 characters</span>
+      <div class="tbox"><div class="tgut" id="ed-tip-g" aria-hidden="true"></div><div class="tw"><div class="tmir" id="ed-tip-m" aria-hidden="true"></div><textarea id="ed-tip" rows="6" maxlength="2000" spellcheck="true" placeholder="Optional: shown behind Show tip, before the first move"></textarea></div></div>
+      <span class="ed-n" id="ed-tip-n">0 of 2000 characters</span>
       <p class="tcheck" id="ed-tip-c" aria-live="polite"></p>
       <div class="ed-hd">Live preview</div>
       <div class="tprev"><div class="tc-head"><span class="tc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg></span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="ed-tip-p"></div><p class="tc-more" id="ed-tip-more" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
@@ -312,6 +312,7 @@
           <dt>Key</dt><dd>words after an arrow or square code are its line in the key</dd>
           <dt>[show more]</dt><dd>on its own line: what follows is hidden until Show more is tapped (use as many as you like)</dd>
           <dt>[study]</dt><dd>on the first line: the button and heading say Study, with a book, for a longer walk-through</dd>
+          <dt>**Evaluate**</dt><dd>in a study, on its own line: a heading with its icon. The same for **Simplify**, **Weaken**, **Attack** and **Defend**</dd>
         </dl>
         <h4 class="cols-h">Colours</h4>
         <ul class="cols">
@@ -463,7 +464,7 @@
       <!-- How strong the engine is, board colours, best-move display, time (you always play White) -->
       <div class="opts">
         <label for="lvl">Opponent strength
-          <select id="lvl"><option value="1200">Beginner (1200)</option><option value="1700">Intermediate (1700)</option><option value="2200" selected>Master (2200)</option><option value="full">Grandmaster (full strength)</option></select>
+          <select id="lvl"><option value="2200" selected>Master</option><option value="full">Grandmaster</option></select>
         </label>
         <label for="board-col">Board colours
           <select id="board-col">
@@ -486,7 +487,7 @@
         <label for="showbest">Show best
           <select id="showbest"><option value="yes">Yes</option><option value="no" selected>No</option></select>
         </label>
-        <!-- Time. "With 5 minute clock" counts down from 5:00 (loss on time at 0:00);
+        <!-- Time. "With 5 minute clock" counts down from 5:00 (Today's endgame: loss on time at 0:00; other games go on, v8.9);
              "No clock" has no time limit and the Time figure counts up.
              Saved in this browser as "pe-clock" ("off" for No clock). Applies from the next game. -->
         <label for="clockset">Time
@@ -540,10 +541,8 @@
         </div>
       </div>
       <button class="st-btn st-alt" id="endagain" type="button"><svg class="bi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>Play again</button>   <!-- v5.11: circular arrow first, as on the other buttons -->
-      <!-- The engine at full strength plays both sides from the start position to the end.
-           Shown or hidden by watchAvailable() (always shown). v6.11: for today's position it costs
-           10 off the +score of later tries today, which the line inside it says (until watched). -->
-      <button class="st-share st-watch" id="endwatch" type="button">Watch a solution</button>   <!-- v6.12: no " · −10 +score today" after it (the cost still applies) -->
+      <!-- v8.9: the past daily endgames (js/history.js), in place of "Watch a solution" -->
+      <button class="st-share st-watch" id="enddaily" type="button">Daily endgames</button>
     </div>
 
   </div>
@@ -566,6 +565,25 @@
     <p class="crs-note" id="crs-pcm" aria-live="polite"></p>
     <section class="crs-box" id="crs-prog" aria-label="Your progress"></section>
     <section class="crs-box crs-tab" id="crs-tab" aria-label="Positions in this course"></section>
+  </div>
+</div>
+<!-- v8.9: Daily endgames, the past daily endgames, over the result screen (js/history.js) -->
+<div id="dhist" class="crs-scr" role="dialog" aria-modal="true" aria-labelledby="dh-h">
+  <button class="gear ab-x" id="dh-x" type="button" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="gear ab-x dh-fb" id="dh-fb" type="button" aria-label="Filters" title="Filters" aria-expanded="false" aria-controls="dh-filt">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+    <span class="pk-fn" id="dh-num" aria-hidden="true" hidden>1</span>
+  </button>
+  <div class="pk-filt" id="dh-filt" role="group" aria-label="Filters" hidden>
+    <label>Category<select id="dh-cat"><option value="">All categories</option><option value="pawn">Pawn</option><option value="rook">Rook</option><option value="minor_piece">Minor piece</option><option value="rook_minor">Rook &amp; minor</option><option value="queen">Queen</option></select></label>
+    <button type="button" class="crs-chg" id="dh-clear" hidden>Clear filters</button>
+  </div>
+  <div class="card">
+    <h2 class="hd" id="dh-h"><span class="ht">Daily endgames</span></h2>
+    <div class="dh-days" id="dh-days" role="group" aria-label="Day of the week"><button type="button" data-d="1" aria-pressed="false" aria-label="Mondays">Mon</button><button type="button" data-d="2" aria-pressed="false" aria-label="Tuesdays">Tue</button><button type="button" data-d="3" aria-pressed="false" aria-label="Wednesdays">Wed</button><button type="button" data-d="4" aria-pressed="false" aria-label="Thursdays">Thu</button><button type="button" data-d="5" aria-pressed="false" aria-label="Fridays">Fri</button><button type="button" data-d="6" aria-pressed="false" aria-label="Saturdays">Sat</button><button type="button" data-d="0" aria-pressed="false" aria-label="Sundays">Sun</button></div>
+    <p class="dh-sub" id="dh-sub" aria-live="polite"></p>
+    <p class="dh-sub" id="dh-fl" hidden><b id="dh-fl-t"></b> · <button type="button" id="dh-fl-x" aria-label="Clear filters">Clear</button></p>
+    <section class="crs-box crs-tab" id="dh-tab" aria-label="Past daily endgames"></section>
   </div>
 </div>
 <div id="courses" class="crs-scr" role="dialog" aria-modal="true" aria-labelledby="crss-t">
@@ -751,6 +769,7 @@
       <div><dt>Typeface</dt><dd>Inter by Rasmus Andersson · SIL Open Font Licence</dd></div>
       <div><dt>Engine</dt><dd>Stockfish 18 (lite) by the Stockfish developers, in the browser via Stockfish.js (Chess.com) · GNU GPL v3</dd></div>
       <div><dt>Endgame tablebase</dt><dd>Lichess tablebase (tablebase.lichess.ovh), with 7 or fewer pieces on the board</dd></div>
+      <div><dt>Key word icons</dt><dd>Tabler Icons by Paweł Kuna · MIT licence</dd></div>
       <div><dt>This app</dt><dd>Source code at github.com/robabutler/playendgames · GNU GPL v3</dd></div>
     </dl>
 
@@ -823,12 +842,18 @@ Full licence text: https://openfontlicense.org</pre>
     <dl class="ab-cred">
       <div><dt>The goal</dt><dd>Play the position out to the end. Most positions are a win for White, so aim to checkmate the black king. If a win isn’t there, a draw beats a loss.</dd></div>
       <div><dt>Moving</dt><dd>Tap a piece, then tap the square to move it to. Pawns always become a queen. While Black is thinking you can set up your next move; it’s played as soon as Black has moved.</dd></div>
-      <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out, you lose. Prefer no clock? Change Time in Settings.</dd></div>
+      <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out in Today’s endgame, you lose. In any other game you can play on, for 10 off your +score. Prefer no clock? Change Time in Settings.</dd></div>
       <div><dt>Move ratings</dt><dd>Every move you make is rated Best, Excellent, Good, Inaccuracy, Mistake or Blunder. The squares under the board show them as ✅ 🟩 🟨 🟥.</dd></div>
       <div><dt>Oops and takebacks</dt><dd>After an inaccuracy, mistake or blunder, a box tells you how the game now stands. Take the move back (3 takebacks a game) or play on.</dd></div>
-      <div><dt>Your score</dt><dd><b>+score</b> is your score for a game, out of 100. It starts from your accuracy, plus 10 against Grandmaster (less 10 against Intermediate, 20 against Beginner). It’s less 20 for a draw, 40 for a loss, 5 for each takeback, 10 if Show White’s best move is on, 1 for each move over par in a win, and 1 for each earlier try at today’s endgame. Restart a game while you’re still level or ahead and it counts as a draw; behind, as a loss. Your best try counts as your score for the day.</dd></div>
+      <div><dt>Your score</dt><dd><b>+score</b> is your score for a game, out of 100. It starts from your accuracy, plus 10 against Grandmaster. It’s less 20 for a draw, 40 for a loss, 5 for each takeback, 10 if you take more than 5 minutes, 10 if Show White’s best move is on, 1 for each move over par in a win, and 1 for each earlier try at today’s endgame. Restart a game while you’re still level or ahead and it counts as a draw; behind, as a loss. Your best try counts as your score for the day.</dd></div>
       <div><dt>Every day</dt><dd>Play daily to build a streak and share your result with friends. In My endgames you can set up your own positions, and keep any you ♥ to play again.</dd></div>
     </dl>
+    <!-- v8.9: the five key words, the large board (js/keywords.js, put in by js/controls.js; copied into About) -->
+    <section class="kw-sec" aria-label="Five key words">
+      <h3>Five key words</h3>
+      <p>Five ways of looking at a position, in any order. Come back to Evaluate whenever something changes. Tap a word to see what it means.</p>
+      <div class="kw-slot"></div>
+    </section>
     <div class="row">
       <button class="st-btn st-play" id="howto-close" type="button">Got it</button>
     </div>
@@ -948,7 +973,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=8.8"></script>
+<script src="chess.js?v=8.9"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -957,7 +982,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "8.8" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "8.9" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -976,51 +1001,51 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=8.8",
-    "./js/app.js": "./js/app.js?v=8.8",
-    "./js/dom.js": "./js/dom.js?v=8.8",
-    "./js/pieces.js": "./js/pieces.js?v=8.8",
-    "./js/positions.js": "./js/positions.js?v=8.8",
-    "./js/state.js": "./js/state.js?v=8.8",
-    "./js/screen.js": "./js/screen.js?v=8.8",
-    "./js/clock.js": "./js/clock.js?v=8.8",
-    "./js/moves.js": "./js/moves.js?v=8.8",
-    "./js/engine.js": "./js/engine.js?v=8.8",
-    "./js/analysis.js": "./js/analysis.js?v=8.8",
-    "./js/results.js": "./js/results.js?v=8.8",
-    "./js/storage.js": "./js/storage.js?v=8.8",
-    "./js/controls.js": "./js/controls.js?v=8.8",
-    "./js/startup.js": "./js/startup.js?v=8.8",
-    "./js/account.js": "./js/account.js?v=8.8",
-    "./js/cloud.js": "./js/cloud.js?v=8.8",
-    "./js/favourites.js": "./js/favourites.js?v=8.8",
-    "./js/testmode.js": "./js/testmode.js?v=8.8",
-    "./js/haptics.js": "./js/haptics.js?v=8.8",
-    "./js/shared.js": "./js/shared.js?v=8.8",
-    "./js/level.js": "./js/level.js?v=8.8",
-    "./js/gamelog.js": "./js/gamelog.js?v=8.8",
-    "./js/keymoments.js": "./js/keymoments.js?v=8.8",
-    "./js/tablebase.js": "./js/tablebase.js?v=8.8",
-    "./js/par.js": "./js/par.js?v=8.8",
-    "./js/records.js": "./js/records.js?v=8.8",
-    "./js/training.js": "./js/training.js?v=8.8",
-    "./js/courses.js": "./js/courses.js?v=8.8",
-    "./js/pcourses.js": "./js/pcourses.js?v=8.8",
-    "./js/gametitle.js": "./js/gametitle.js?v=8.8",
-    "./js/kinds.js": "./js/kinds.js?v=8.8",
-    "./js/train-core.js": "./js/train-core.js?v=8.8",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=8.8",
-    "./js/edtip.js": "./js/edtip.js?v=8.8",
-    "./js/origin.js": "./js/origin.js?v=8.8",
-    "./js/rpnav.js": "./js/rpnav.js?v=8.8",
-    "./js/version.js": "./js/version.js?v=8.8",
-    "./js/focus.js": "./js/focus.js?v=8.8",
-    "./js/peek.js": "./js/peek.js?v=8.8",
-    "./js/slide.js": "./js/slide.js?v=8.8",
-    "./js/reports.js": "./js/reports.js?v=8.8"
+    "./js/today.js": "./js/today.js?v=8.9",
+    "./js/app.js": "./js/app.js?v=8.9",
+    "./js/dom.js": "./js/dom.js?v=8.9",
+    "./js/pieces.js": "./js/pieces.js?v=8.9",
+    "./js/positions.js": "./js/positions.js?v=8.9",
+    "./js/state.js": "./js/state.js?v=8.9",
+    "./js/screen.js": "./js/screen.js?v=8.9",
+    "./js/clock.js": "./js/clock.js?v=8.9",
+    "./js/moves.js": "./js/moves.js?v=8.9",
+    "./js/engine.js": "./js/engine.js?v=8.9",
+    "./js/analysis.js": "./js/analysis.js?v=8.9",
+    "./js/results.js": "./js/results.js?v=8.9",
+    "./js/storage.js": "./js/storage.js?v=8.9",
+    "./js/controls.js": "./js/controls.js?v=8.9",
+    "./js/startup.js": "./js/startup.js?v=8.9",
+    "./js/account.js": "./js/account.js?v=8.9",
+    "./js/cloud.js": "./js/cloud.js?v=8.9",
+    "./js/favourites.js": "./js/favourites.js?v=8.9",
+    "./js/testmode.js": "./js/testmode.js?v=8.9",
+    "./js/haptics.js": "./js/haptics.js?v=8.9",
+    "./js/shared.js": "./js/shared.js?v=8.9",
+    "./js/level.js": "./js/level.js?v=8.9",
+    "./js/gamelog.js": "./js/gamelog.js?v=8.9",
+    "./js/keymoments.js": "./js/keymoments.js?v=8.9",
+    "./js/tablebase.js": "./js/tablebase.js?v=8.9",
+    "./js/par.js": "./js/par.js?v=8.9",
+    "./js/records.js": "./js/records.js?v=8.9",
+    "./js/training.js": "./js/training.js?v=8.9",
+    "./js/courses.js": "./js/courses.js?v=8.9",
+    "./js/pcourses.js": "./js/pcourses.js?v=8.9",
+    "./js/gametitle.js": "./js/gametitle.js?v=8.9",
+    "./js/kinds.js": "./js/kinds.js?v=8.9",
+    "./js/train-core.js": "./js/train-core.js?v=8.9",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=8.9",
+    "./js/edtip.js": "./js/edtip.js?v=8.9",
+    "./js/origin.js": "./js/origin.js?v=8.9",
+    "./js/rpnav.js": "./js/rpnav.js?v=8.9",
+    "./js/version.js": "./js/version.js?v=8.9",
+    "./js/focus.js": "./js/focus.js?v=8.9",
+    "./js/peek.js": "./js/peek.js?v=8.9",
+    "./js/slide.js": "./js/slide.js?v=8.9",
+    "./js/reports.js": "./js/reports.js?v=8.9"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=8.8"></script>
+<script type="module" src="./js/main.js?v=8.9"></script>
 </body>
 </html>
