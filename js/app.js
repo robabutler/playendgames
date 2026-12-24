@@ -32,6 +32,7 @@ import { initPc } from "./pcourses.js";   // v8.0: player courses (My courses, t
 import { initHistory } from "./history.js";   // v8.9: Daily endgames, from the result screen
 import "./keymoments.js";   // key moments on the result screen (from v4.16)
 import { initReportsNav } from "./rpnav.js";   // My games on this page (from v6.9; js/reports.js loads when it first opens)
+import { initMenu } from "./menu.js";   // v9.0: the Account menu and its pages
 import { initVersion } from "./version.js";   // v8.7: reloads an old page once a newer version is live
 
 /* A few parts of the app, reachable from the browser's developer console and used by the
@@ -50,4 +51,5 @@ initPar();     // par for the move score (js/par.js, from v4.21)
 initRecords(); // your records at the position (js/records.js, from v5.1)
 initShared();  // opens a position from a shared link, if the address has one
 initReportsNav();   // My games: the start screen button, Back and Home (js/rpnav.js, from v6.9)
+initMenu();      // the Account menu (js/menu.js, from v9.0)
 initVersion();   // js/version.js, from v8.7

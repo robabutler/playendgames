@@ -19,8 +19,9 @@ export const known = new Map([[key(LADDER.fen), LADDER.id]]);   // training posi
 export const isTrainingId = id => /^T\d{7}$/.test(id || "");
 // Is the game on the board a training position?
 export const isTraining = () => !!(G.fen0 && G.idOf && isTrainingId(G.idOf(G.fen0)));
-// The opponent's strength for this game: master (2200) for training positions, else Settings
-export const strength = () => isTraining() ? "2200" : $("#lvl").value || "2200";   // v8.9: Settings has only Master and Grandmaster
+// v9.0: Black is Stockfish at full strength in every game (no setting). Games are still kept as "2200" (Master),
+// as before: the player rating counts games at that strength, and results are kept by it
+export const strength = () => "2200";
 
 // A position started from the Recommended tile (js/controls.js): its try is saved as played from the tile
 export function playingFromTile(fen){ G.fromRec = key(fen); }

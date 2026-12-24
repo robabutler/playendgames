@@ -182,7 +182,7 @@ function note(text){
 }
 
 async function toggle(){
-  if (!signedIn()) { $("#acct").click(); return; }   // opens Settings with the sign-in box
+  if (!signedIn()) { $("#acct").click(); return; }   // opens the Account menu, with the sign-in box
   if (busy || !canFavourite()) return;
   busy = true;
   const id = currentId(), was = !!id && isFav(id), fen = G.fen0;

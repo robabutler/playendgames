@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=8.9.1" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=9.0" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=8.9.1">
-<link rel="stylesheet" href="reports.css?v=8.9.1">
+<link rel="stylesheet" href="style.css?v=9.0">
+<link rel="stylesheet" href="reports.css?v=9.0">
 </head>
 
 <body>
@@ -74,36 +74,34 @@
      START SCREEN (covers the page until Play or Choose a position is tapped)
      ===================================================================== -->
 <div id="start" role="dialog" aria-label="Welcome">
-  <!-- Account (top-left from v5.10): opens Settings, which has the Account box (sign in / signed in as …) at the top -->
+  <!-- Account (top right from v9.0): opens the Account screen (#account, js/menu.js): sign in or your profile, Settings, How to play, About … -->
   <button class="gear acct" id="acct" type="button" aria-label="Account and settings" title="Account and settings">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
   </button>
   <!-- v8.6: signed in, the avatar kept on this phone ("pe-av-html", written by js/account.js), before the page first appears -->
   <script>(function(){try{var ab=document.getElementById("acct");window.PE_ACCT_ICON=ab.innerHTML;var ah=localStorage.getItem("pe-av-html");if(localStorage.getItem("pe-auth")&&ah){ab.innerHTML=ah;ab.classList.add("has-av");ab.dataset.shows="av:"+(localStorage.getItem("pe-avatar")||"");}}catch(e){}})();</script>
-  <!-- My games (v4.32): from v5.10 top-right, with the account button top-left. From v6.9 it opens the My games
-       screen on this page (#reports, js/rpnav.js) instead of reports.html -->
-  <a class="gear rep" id="st-rep" href="#my-games" aria-label="My games" title="My games">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg>
-  </a>
   <div class="st-in">
     <!-- Main page heading for search engines; styled to look exactly like the logo -->
     <h1 class="logo">play<span class="lg-b">endgames</span><span class="lg-c">+</span></h1>
     <div class="lg-tag">MASTER THE FINISH · DAILY</div>
+    <!-- "Hey Rob, you’re on a 21 day streak" (js/controls.js greeting()): above the buttons from v9.0. Its space is held from
+         the first moment when it showed last time ("pe-hello-h", its height), so the buttons don't move when it's filled in -->
+    <div id="st-hello" hidden></div>
+    <script>(function(){try{var h=+localStorage.getItem("pe-hello-h"),e=document.getElementById("st-hello");if(!h&&localStorage.getItem("pe-auth")&&localStorage.getItem("pe-name"))h=24;if(h){e.style.minHeight=h+"px";e.hidden=false;}}catch(e){}})();</script>
     <!-- v7.1: a calendar before the words, a plain tick once today's position has been won today (js/controls.js paintToday) -->
     <button class="st-btn st-play" id="st-play" type="button"><svg class="bi" id="st-cal" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><rect x="7" y="13.5" width="3" height="3" rx=".5" fill="currentColor" stroke="none"/></svg><svg class="bi" id="st-tick" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M4.5 12.5l5 5 10-11"/></svg>Today’s endgame</button>
     <!-- v8.6: today's position already won on this phone ("pe-won-day", js/controls.js paintToday): the tick at once -->
     <script>(function(){try{var t=new Date(),k=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");if(localStorage.getItem("pe-won-day")===k){document.getElementById("st-cal").style.display="none";document.getElementById("st-tick").style.display="";}}catch(e){}})();</script>
     <button class="st-btn st-alt" id="st-alt" type="button"><svg class="bi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>My endgames</button>  <!-- v5.11: the 2×2 icon, as the game screen's My endgames button; opens the position picker (My endgames; "Choose endgame" before v3.8) -->
+    <!-- v9.0: My progress (the bar chart button top right until v8.9): the reports on this page (#reports, js/rpnav.js) -->
+    <a class="st-btn st-alt" id="st-rep" href="#my-games"><svg class="bi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg>My progress</a>
     <div class="st-meta">
-      <div id="st-hello" hidden></div>   <!-- v6.14: the rating, "set up by" and the day and tries lines under it went (Rob's simpler start screen) -->
       <div id="st-date" hidden></div>  <!-- the position's title, only when it has no level (the level badge was here in v4.3) -->
       <div id="st-week" role="img" hidden></div>  <!-- week strip: levels Monday to Sunday, today ringed (v4.3, js/level.js) -->
     </div>
     <!-- Plain description: readable by search engines and link previews without running the script -->
     <p class="st-desc sr-only">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
     <noscript><p class="st-desc">playendgames+ needs JavaScript turned on to play.</p></noscript>
-    <!-- Opens the About screen (credits and licences) -->
-    <button class="st-share st-about" id="st-about" type="button">About</button>
   </div>
 </div>
 
@@ -149,14 +147,14 @@
         <div id="clock" role="timer" aria-label="Time left" data-state="idle"><span class="lb" id="clk-lb">Time</span><span id="clk">–</span><span id="clk-r" hidden></span></div>   <!-- clk-r: "Fastest 0:42" / "New fastest!!" (result screen, v5.1) -->
       </div>
       <div id="tally" aria-label="Move ratings this game"></div>
-      <!-- Key moments (v4.16, result screen only, in Show insights): up to 5 of your moves with a small
+      <!-- Key moments (v4.16, result screen only, in Show key moments): up to 5 of your moves with a small
            board, the rating, a title and why it mattered (js/keymoments.js) -->
       <section id="km" aria-label="Key moments" hidden></section>
-      <!-- Result screen only (v4.4): the pills fold away behind "Show insights" ("Show more" before v4.18), with a colour bar
+      <!-- Result screen only (v4.4): the pills fold away behind "Show key moments" (“Show insights” before v9.0, "Show more" before v4.18), with a colour bar
            summing up the game. From v4.18 every result screen opens folded. -->
       <button class="more-tog" id="more-tog" type="button" aria-expanded="false" aria-controls="tally km">
         <span class="more-bar" id="more-bar" aria-hidden="true"></span>
-        <span class="more-row"><span id="more-lb">Show insights</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+        <span class="more-row"><span id="more-lb">Show key moments</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
       </button>
       <!-- v6.13: Home asks first part-way through a game (Restart's confirm box, v1.54–v6.11); covers the info panel like the Oops box; the clock pauses -->
       <div id="rsc" role="dialog" aria-label="Leave this game?" hidden>
@@ -370,32 +368,28 @@
 </div>
 
 <!-- =====================================================================
-     SETTINGS SCREEN (opened from the account button or "Choose a position"
-     on the start screen). Holds the setup panel: position, examples, side,
-     strength, board colours, best move, current FEN, flip board, About.
+     ACCOUNT (v9.0): the menu opened by the account button on the start screen, and its pages: Profile,
+     Settings, How to play (#howto, further down), Five key words, About, Privacy, Credits and licences.
+     js/menu.js opens and closes them; the address says which (#account, #account/settings …), so the
+     phone's Back goes a step back too. Sign-in and the profile are run by js/account.js.
      ===================================================================== -->
-<div id="settings" role="dialog" aria-modal="true" aria-labelledby="set-t">
-  <!-- Home, pinned to the top-right corner -->
-  <button class="gear ab-x" id="set-x" type="button" aria-label="Home" title="Home">
+<div id="account" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="ac-t">
+  <button class="gear ab-x" id="ac-x" type="button" aria-label="Home" title="Home">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
-    <h2 id="set-t" class="hd"><span class="ht">Settings</span></h2>
-    <!-- ===================================================================
-         ACCOUNT (js/account.js): sign in with a 6-digit code sent by email (from v4.15;
-         a link until then). One of the three parts shows at a time: signed out, code sent
-         (type it in), signed in.
-         =================================================================== -->
-    <section class="panel acct-box" id="acct-box" aria-labelledby="acct-h">
-      <h3 id="acct-h">Account</h3>
+    <h2 id="ac-t" class="hd"><span class="ht">Account</span></h2>
+    <!-- Signed out: sign in with a 6-digit code sent by email (js/account.js), or the code typed in. Straight
+         after signing in: "What should we call you?". Signed in: your card, which opens your profile -->
+    <section class="panel acct-box" id="acct-box" aria-label="Your account">
       <form id="acct-form" novalidate>
         <div id="acct-out">
-          <p class="acct-p">Sign in with a code sent to your email. No password needed.</p>
+          <h3 id="acct-h">Sign in or create an account</h3>
+          <p class="acct-p acct-mut">It’s free, and keeps your streak and games on all your devices. We email you a code, so there’s no password.</p>
           <label for="acct-email">Email
             <input id="acct-email" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email" enterkeyhint="send" placeholder="you@example.com">
           </label>
           <button class="btn go" id="acct-send" type="submit">Email me a sign-in code</button>
-          <p class="acct-p acct-small"><a class="acct-link" href="/privacy">Privacy policy</a></p>
         </div>
       </form>
       <!-- Code sent: six boxes showing what's typed into one hidden-text field underneath, so
@@ -413,7 +407,6 @@
         <button class="btn" id="acct-again" type="button">Use a different email</button>
       </form>
       <div id="acct-in" hidden>
-        <p class="acct-p acct-hi" id="acct-hi" hidden></p>  <!-- "Hey Rob" -->
         <!-- First name: asked straight after the first sign-in (Skip is fine), or after "Change name" -->
         <form id="acct-name-form" hidden novalidate>
           <label for="acct-name">What should we call you?
@@ -422,50 +415,66 @@
           <button class="btn go" id="acct-name-save" type="submit">Save</button>
           <button class="btn" id="acct-name-skip" type="button">Skip</button>
         </form>
-        <p class="acct-p">Signed in as <b id="acct-email-in"></b></p>
-        <p class="acct-p acct-small">Your tries at today’s position are saved to your account.</p>
-        <!-- Your profile (v4.24): first name, public name and avatar, saved to profiles -->
-        <form id="acct-prof" class="acct-prof" novalidate>
-          <h4 class="acct-sub">Your profile</h4>
-          <label for="prof-first">First name
-            <input id="prof-first" type="text" autocomplete="given-name" autocapitalize="words" maxlength="30" enterkeyhint="next" placeholder="First name">
-            <span class="acct-hint">Only you see this: “Hey Rob”.</span>
-          </label>
-          <label for="prof-public">Public name
-            <input id="prof-public" type="text" autocomplete="nickname" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="done" placeholder="e.g. Knight_Rider">
-            <span class="acct-hint">Other players will see this. 3–20 letters, numbers or _. You can change it once every 30 days.</span>
-          </label>
-          <div class="prof-av">
-            <span class="prof-lb" id="av-lb">Avatar</span>
-            <span class="av-now" id="av-now" aria-hidden="true"></span>
-            <div class="av-row" id="av-pieces" role="radiogroup" aria-labelledby="av-lb"></div>
-            <div class="av-row av-cols" id="av-cols" role="radiogroup" aria-label="Avatar colour"></div>
-          </div>
-          <button class="btn go" id="prof-save" type="submit">Save profile</button>
-        </form>
-        <button class="btn" id="acct-signout" type="button">Sign out</button>
-        <!-- Delete account (from v3.24): asks first, then deletes the account in the database
-             (delete_my_account). Also opened by playendgames.com/#delete-account -->
-        <button class="acct-link acct-lb acct-del" id="acct-del" type="button">Delete account</button>
+      </div>
+      <button class="ac-card" id="acct-card" type="button" data-ac="profile" hidden><span id="acct-card-av" aria-hidden="true"></span><span class="ac-who"><b id="acct-card-n"></b><span id="acct-card-s"></span></span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <p id="acct-msg" class="acct-p acct-small acct-m" aria-live="polite"></p>
+    </section>
+    <nav class="ac-nav" aria-label="Account">
+      <div class="ac-g"><button class="ac-row" type="button" data-ac="settings"><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M14 4v4M4 12h2M10 12h10M10 10v4M4 18h8M16 18h4M16 16v4"/></svg><span>Settings</span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+      <div class="ac-g"><button class="ac-row" type="button" data-ac="howto"><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.8v.1"/></svg><span>How to play</span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button class="ac-row" type="button" data-ac="words"><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></svg><span>Five key words</span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+      <div class="ac-g"><button class="ac-row" type="button" data-ac="about"><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 7.9v.1"/></svg><span>About playendgames+</span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button class="ac-row" type="button" data-ac="privacy"><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z"/></svg><span>Privacy</span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button class="ac-row" type="button" data-ac="credits"><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M14 3v5h5M9 13h6M9 17h6"/></svg><span>Credits and licences</span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+      <div class="ac-g" id="ac-in" hidden><a class="ac-row" id="set-admin" href="admin.html" hidden><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10h3V7L6.5 3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1-3 3l-6-6a6 6 0 0 1-8-8L7 10"/></svg><span>Admin page</span><svg class="ac-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><button class="ac-row" id="acct-signout" type="button"><svg class="ac-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M8 8l-4 4l4 4"/></svg><span>Sign out</span></button></div>
+    </nav>
+    <p class="ac-ver">playendgames+ version <span id="ac-ver"></span></p>
+  </div>
+</div>
+<div id="profile" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="pr-t">
+  <button class="gear ab-x" id="pr-x" type="button" aria-label="Back to Account" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="pr-t" class="hd"><span class="ht">Profile</span></h2>
+    <!-- Your profile (v4.24; a page of its own from v9.0): avatar, first name and public name, saved to profiles -->
+    <form id="acct-prof" class="acct-prof" novalidate>
+      <div class="panel prof-av">
+        <span class="av-now" id="av-now" aria-hidden="true"></span>
+        <div class="av-row" id="av-pieces" role="radiogroup" aria-label="Avatar piece"></div>
+        <div class="av-row av-cols" id="av-cols" role="radiogroup" aria-label="Avatar colour"></div>
+      </div>
+      <div class="panel">
+        <label for="prof-first">First name
+          <input id="prof-first" type="text" autocomplete="given-name" autocapitalize="words" maxlength="30" enterkeyhint="next" placeholder="First name">
+          <span class="acct-hint">Only you see this: “Hey Rob”.</span>
+        </label>
+        <label for="prof-public">Public name
+          <input id="prof-public" type="text" autocomplete="nickname" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="done" placeholder="e.g. Knight_Rider">
+          <span class="acct-hint">Other players will see this. 3–20 letters, numbers or _. You can change it once every 30 days.</span>
+        </label>
+        <button class="btn go" id="prof-save" type="submit">Save profile</button>
+        <p id="prof-msg" class="acct-p acct-small acct-m" aria-live="polite"></p>
+      </div>
+    </form>
+    <div class="ac-g ac-list">
+      <div class="ac-line"><span>Email</span><b id="acct-email-in"></b></div>
+      <!-- Delete account (from v3.24): asks first, then deletes the account in the database
+           (delete_my_account). Also opened by playendgames.com/#delete-account -->
+      <button class="ac-row acct-del" id="acct-del" type="button"><span>Delete account</span></button>
+    </div>
         <div class="acct-del-box" id="acct-del-box" role="alertdialog" aria-labelledby="acct-del-h" hidden>
           <p class="acct-p" id="acct-del-h"><b>Delete your account?</b></p>
           <p class="acct-p acct-small">This deletes your email address, name, saved tries, streak and favourites straight away. Positions you set up stay for anyone who saved them, but no longer show your name. This can’t be undone.</p>
           <button class="btn bad" id="acct-del-yes" type="button">Delete my account</button>
           <button class="btn" id="acct-del-no" type="button">Cancel</button>
         </div>
-      </div>
-      <p id="acct-msg" class="acct-p acct-small" aria-live="polite"></p>
-    </section>
-    <!-- ===================================================================
-         SETTINGS PANEL. Today's position and the My endgames boards
-         are in js/positions.js.
-         =================================================================== -->
-    <section class="panel" aria-label="Setup">
-      <!-- How strong the engine is, board colours, best-move display, time (you always play White) -->
-      <div class="opts">
-        <label for="lvl">Opponent strength
-          <select id="lvl"><option value="2200" selected>Master</option><option value="full">Grandmaster</option></select>
-        </label>
+  </div>
+</div>
+<div id="settings" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="set-t">
+  <button class="gear ab-x" id="set-x" type="button" aria-label="Back to Account" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="set-t" class="hd"><span class="ht">Settings</span></h2>
+    <div class="ac-g ac-list ac-set">
         <label for="board-col">Board colours
           <select id="board-col">
             <option value="slate">Slate blue</option>
@@ -482,31 +491,121 @@
         <label for="theme">Appearance
           <select id="theme"><option value="auto" selected>Same as device</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </label>
-        <!-- v6.13: Show best (in place of Show White's best move): the "There was better…" box with your best
-             move as a green arrow after an inaccuracy or worse that keeps the result. v7.0: No by default, "Yes" saved as "pe-showbest" -->
-        <label for="showbest">Show best
-          <select id="showbest"><option value="yes">Yes</option><option value="no" selected>No</option></select>
-        </label>
-        <!-- Time. "With 5 minute clock" counts down from 5:00 (Today's endgame: loss on time at 0:00; other games go on, v8.9);
-             "No clock" has no time limit and the Time figure counts up.
-             Saved in this browser as "pe-clock" ("off" for No clock). Applies from the next game. -->
-        <label for="clockset">Time
-          <select id="clockset"><option value="on" selected>With 5 minute clock</option><option value="off">No clock</option></select>
-        </label>
         <!-- Share text (v5.15): Standard (a challenge, your ➕score and the link) or Comprehensive
              (everything: day and level, result, accuracy, time, tries and a square per move).
              Saved in this browser as "pe-share" ("full" for Comprehensive). -->
         <label for="sharetxt">Share text
           <select id="sharetxt"><option value="standard" selected>Standard</option><option value="full">Comprehensive</option></select>
         </label>
-      </div>
-
-    </section>
-    <div class="row">
-      <button class="st-btn st-play" id="set-done" type="button">Done</button>
     </div>
-    <!-- Admin page link (from v3.12): only for admin accounts (js/account.js shows it) -->
-    <p class="set-admin" id="set-admin" hidden><a href="admin.html">Admin page</a></p>
+    <p class="ac-note">Settings are kept on this device.</p>
+  </div>
+</div>
+<div id="words" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="kw-t">
+  <button class="gear ab-x" id="kw-x" type="button" aria-label="Back to Account" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="kw-t" class="hd"><span class="ht">Five key words</span></h2>
+    <!-- v8.9 in How to play; a page of its own from v9.0: the large board (js/keywords.js, put in by js/menu.js) -->
+    <p class="ab-lead">Five ways of looking at a position, in any order. Come back to Evaluate whenever something changes. Tap a word to see what it means.</p>
+    <div class="kw-slot"></div>
+  </div>
+</div>
+<div id="about" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="about-t">
+  <button class="gear ab-x" id="about-x" type="button" aria-label="Back to Account" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="about-t" class="hd"><span class="ht">About</span></h2>
+    <p class="ab-lead">Endgames are won at the board, not from memory. On playendgames+ you play every position out against Stockfish and a perfect-play tablebase that defends to the last move, so the only way to win is to actually convert it. Any winning method counts, and every move gets instant feedback, so you learn what works rather than recite a line. With a new position every day and training that brings back the ones you need, the technique sticks until you can finish any game you’ve earned.</p>
+    <div class="ac-g ac-list">
+      <div class="ac-line"><span>Version</span><b id="ab-ver"></b></div>
+      <div class="ac-line"><span>Engine</span><b id="ab-eng">starting…</b></div>  <!-- filled in by js/engine.js -->
+      <div class="ac-line"><span>Contact</span><a href="mailto:hello@playendgames.com">hello@playendgames.com</a></div>
+    </div>
+  </div>
+</div>
+<div id="privacy" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="pv-t">
+  <button class="gear ab-x" id="pv-x" type="button" aria-label="Back to Account" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="pv-t" class="hd"><span class="ht">Privacy</span></h2>
+    <!-- The short version from privacy.html: keep these lines the same as "The short version" there -->
+    <ul class="ab-psum">
+      <li>You can play without an account. Your settings stay on your device.</li>
+      <li>If you make an account, I keep only your email address and, if you give one, your first name. No passwords are needed. I store your chess progress as you play positions. No other personal information is added to your account.</li>
+      <li>Your game history is kept for at least 3 months (at least 12 months with Pro, when available).</li>
+      <li>No adverts, no tracking cookies, and I never sell your information.</li>
+      <li>You can see or delete your information at any time.</li>
+    </ul>
+    <a class="btn ac-btn" href="/privacy">Read the full privacy policy</a>
+  </div>
+</div>
+<div id="credits" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="cr-t">
+  <button class="gear ab-x" id="cr-x" type="button" aria-label="Back to Account" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="cr-t" class="hd"><span class="ht">Credits and licences</span></h2>
+    <!-- Credits: one line per third-party part of the app -->
+    <dl class="ab-cred">
+      <div><dt>Chess pieces</dt><dd>“cburnett” set by Colin M.L. Burnett · BSD licence</dd></div>
+      <div><dt>Chess rules</dt><dd>chess.js by Jeff Hlywa · BSD 2-Clause licence</dd></div>
+      <div><dt>Typeface</dt><dd>Inter by Rasmus Andersson · SIL Open Font Licence</dd></div>
+      <div><dt>Engine</dt><dd>Stockfish 18 (lite) by the Stockfish developers, in the browser via Stockfish.js (Chess.com) · GNU GPL v3</dd></div>
+      <div><dt>Endgame tablebase</dt><dd>Lichess tablebase (tablebase.lichess.ovh), with 7 or fewer pieces on the board</dd></div>
+      <div><dt>Key word icons</dt><dd>Tabler Icons by Paweł Kuna · MIT licence</dd></div>
+      <div><dt>This app</dt><dd>Source code at github.com/robabutler/playendgames · GNU GPL v3</dd></div>
+    </dl>
+    <h3>Full licences</h3>
+    <details class="ab-lic">
+      <summary>Chess pieces (BSD licence)</summary>
+      <pre>Copyright (c) Colin M.L. Burnett
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+    </details>
+    <details class="ab-lic">
+      <summary>chess.js (BSD 2-Clause licence)</summary>
+      <pre>Copyright (c) 2020, Jeff Hlywa (jhlywa@gmail.com)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+    </details>
+    <details class="ab-lic">
+      <summary>Stockfish and this app (GNU GPL v3)</summary>
+      <pre>Stockfish is copyright (c) the Stockfish developers (see the AUTHORS file in its source). Stockfish.js is copyright (c) 2026 Chess.com, LLC.
+This app (playendgames+) uses Stockfish and is released under the same licence.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Full licence text: https://playendgames.com/LICENSE
+Source code:
+  playendgames+  https://github.com/robabutler/playendgames
+  Stockfish      https://github.com/official-stockfish/Stockfish
+  Stockfish.js   https://github.com/nmrugg/stockfish.js</pre>
+    </details>
+    <details class="ab-lic">
+      <summary>Inter (SIL Open Font Licence)</summary>
+      <pre>Inter is copyright (c) The Inter Project Authors and is licensed under the SIL Open Font License, Version 1.1. The font files are served from this site.
+Full licence text: https://openfontlicense.org</pre>
+    </details>
+
   </div>
 </div>
 
@@ -580,10 +679,12 @@
   </div>
   <div class="card">
     <h2 class="hd" id="dh-h"><span class="ht">Daily endgames</span></h2>
+    <div id="dh-body">   <!-- v9.0: moves into the reports (#daily-r) while Daily endgames shows there (js/history.js) -->
     <div class="dh-days" id="dh-days" role="group" aria-label="Day of the week"><button type="button" data-d="1" aria-pressed="false" aria-label="Mondays">Mon</button><button type="button" data-d="2" aria-pressed="false" aria-label="Tuesdays">Tue</button><button type="button" data-d="3" aria-pressed="false" aria-label="Wednesdays">Wed</button><button type="button" data-d="4" aria-pressed="false" aria-label="Thursdays">Thu</button><button type="button" data-d="5" aria-pressed="false" aria-label="Fridays">Fri</button><button type="button" data-d="6" aria-pressed="false" aria-label="Saturdays">Sat</button><button type="button" data-d="0" aria-pressed="false" aria-label="Sundays">Sun</button></div>
     <p class="dh-sub" id="dh-sub" aria-live="polite"></p>
     <p class="dh-sub" id="dh-fl" hidden><b id="dh-fl-t"></b> · <button type="button" id="dh-fl-x" aria-label="Clear filters">Clear</button></p>
     <section class="crs-box crs-tab" id="dh-tab" aria-label="Past daily endgames"></section>
+    </div>
   </div>
 </div>
 <div id="courses" class="crs-scr" role="dialog" aria-modal="true" aria-labelledby="crss-t">
@@ -729,131 +830,26 @@
 </div>
 
 <!-- =====================================================================
-     ABOUT SCREEN (opened from the start screen or the options panel)
-     Version, credits, and the full licence texts the credits require.
+     HOW TO PLAY SCREEN. Opened from the Account menu (with a back arrow, js/menu.js);
+     opens by itself the first time someone visits (with Home and "Got it").
      ===================================================================== -->
-<div id="about" role="dialog" aria-modal="true" aria-labelledby="about-t">
-  <!-- Home, pinned to the top-right corner while the page scrolls -->
-  <button class="gear ab-x" id="about-x" type="button" aria-label="Home" title="Home">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
-  </button>
-  <div class="card">
-    <h2 id="about-t" class="hd"><span class="ht">About</span></h2>
-    <p class="ab-lead">Endgames are won at the board, not from memory. On playendgames+ you play every position out against Stockfish and a perfect-play tablebase that defends to the last move, so the only way to win is to actually convert it. Any winning method counts, and every move gets instant feedback, so you learn what works rather than recite a line. With a new position every day and training that brings back the ones you need, the technique sticks until you can finish any game you’ve earned.</p>
-    <p class="ab-ver">Version <span id="ab-ver"></span></p>
-    <p class="ab-ver">Engine <span id="ab-eng">starting…</span></p>  <!-- filled in from APP_VERSION in the script -->
-    <!-- How to play (v5.6): the same lead line and cards as the How to play screen (which still opens by
-         itself on a first visit), copied in here by js/controls.js so there's one copy to keep up to date -->
-    <section class="ab-howto" aria-labelledby="about-how-t">
-      <h3 id="about-how-t">How to play</h3>
-      <div id="about-howto"></div>
-    </section>
-
-    <!-- Privacy (from v3.23): the short version from privacy.html, with a link to the full policy
-         underneath (opens at /privacy). Keep these lines the same as "The short version" there. -->
-    <h3>Privacy</h3>
-    <ul class="ab-psum">
-      <li>You can play without an account. Your settings stay on your device.</li>
-      <li>If you make an account, I keep only your email address and, if you give one, your first name. No passwords are needed. I store your chess progress as you play positions. No other personal information is added to your account.</li>
-      <li>Your game history is kept for at least 3 months (at least 12 months with Pro, when available).</li>
-      <li>No adverts, no tracking cookies, and I never sell your information.</li>
-      <li>You can see or delete your information at any time.</li>
-    </ul>
-    <a class="st-share ab-priv" href="/privacy">Read the full privacy policy</a>
-
-    <!-- Credits: one line per third-party part of the app -->
-    <h3>Credits</h3>
-    <dl class="ab-cred">
-      <div><dt>Chess pieces</dt><dd>“cburnett” set by Colin M.L. Burnett · BSD licence</dd></div>
-      <div><dt>Chess rules</dt><dd>chess.js by Jeff Hlywa · BSD 2-Clause licence</dd></div>
-      <div><dt>Typeface</dt><dd>Inter by Rasmus Andersson · SIL Open Font Licence</dd></div>
-      <div><dt>Engine</dt><dd>Stockfish 18 (lite) by the Stockfish developers, in the browser via Stockfish.js (Chess.com) · GNU GPL v3</dd></div>
-      <div><dt>Endgame tablebase</dt><dd>Lichess tablebase (tablebase.lichess.ovh), with 7 or fewer pieces on the board</dd></div>
-      <div><dt>Key word icons</dt><dd>Tabler Icons by Paweł Kuna · MIT licence</dd></div>
-      <div><dt>This app</dt><dd>Source code at github.com/robabutler/playendgames · GNU GPL v3</dd></div>
-    </dl>
-
-    <!-- Full licence texts, collapsed until tapped -->
-    <h3>Licences</h3>
-    <details class="ab-lic">
-      <summary>Chess pieces (BSD licence)</summary>
-      <pre>Copyright (c) Colin M.L. Burnett
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
-    </details>
-    <details class="ab-lic">
-      <summary>chess.js (BSD 2-Clause licence)</summary>
-      <pre>Copyright (c) 2020, Jeff Hlywa (jhlywa@gmail.com)
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
-    </details>
-    <details class="ab-lic">
-      <summary>Stockfish and this app (GNU GPL v3)</summary>
-      <pre>Stockfish is copyright (c) the Stockfish developers (see the AUTHORS file in its source). Stockfish.js is copyright (c) 2026 Chess.com, LLC.
-This app (playendgames+) uses Stockfish and is released under the same licence.
-
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
-
-Full licence text: https://playendgames.com/LICENSE
-Source code:
-  playendgames+  https://github.com/robabutler/playendgames
-  Stockfish      https://github.com/official-stockfish/Stockfish
-  Stockfish.js   https://github.com/nmrugg/stockfish.js</pre>
-    </details>
-    <details class="ab-lic">
-      <summary>Inter (SIL Open Font Licence)</summary>
-      <pre>Inter is copyright (c) The Inter Project Authors and is licensed under the SIL Open Font License, Version 1.1. The font files are served from this site.
-Full licence text: https://openfontlicense.org</pre>
-    </details>
-
-    <div class="row">
-      <button class="st-btn st-play" id="about-close" type="button">Close</button>
-    </div>
-  </div>
-</div>
-
-<!-- =====================================================================
-     HOW TO PLAY SCREEN. Opened from the "?" button on the start screen
-     and the link on About; opens by itself the first time someone visits.
-     ===================================================================== -->
-<div id="howto" role="dialog" aria-modal="true" aria-labelledby="howto-t">
+<div id="howto" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="howto-t">
   <!-- v5.12: the house, as the other screens (no more crosses); How to play opens over the start screen -->
   <button class="gear ab-x" id="howto-x" type="button" aria-label="Home" title="Home">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
   </button>
   <div class="card">
     <h2 id="howto-t" class="hd"><span class="ht">How to play</span></h2>
-    <p class="ab-lead">A new endgame every day. You play White against the engine and finish the game.</p>
+    <p class="ab-lead">A new endgame every day. You play White against Stockfish at full strength and finish the game.</p>
     <dl class="ab-cred">
       <div><dt>The goal</dt><dd>Play the position out to the end. Most positions are a win for White, so aim to checkmate the black king. If a win isn’t there, a draw beats a loss.</dd></div>
       <div><dt>Moving</dt><dd>Tap a piece, then tap the square to move it to. Pawns always become a queen. While Black is thinking you can set up your next move; it’s played as soon as Black has moved.</dd></div>
-      <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out in Today’s endgame, you lose. In any other game you can play on, for 10 off your +score. Prefer no clock? Change Time in Settings.</dd></div>
+      <div><dt>The clock</dt><dd>You have 5 minutes of thinking time. The clock pauses while Black thinks. If it runs out in Today’s endgame, you lose. In any other game you can play on, for 10 off your +score.</dd></div>
       <div><dt>Move ratings</dt><dd>Every move you make is rated Best, Excellent, Good, Inaccuracy, Mistake or Blunder. The squares under the board show them as ✅ 🟩 🟨 🟥.</dd></div>
-      <div><dt>Oops and takebacks</dt><dd>After an inaccuracy, mistake or blunder, a box tells you how the game now stands. Take the move back (3 takebacks a game) or play on.</dd></div>
-      <div><dt>Your score</dt><dd><b>+score</b> is your score for a game, out of 100. It starts from your accuracy, plus 10 against Grandmaster. It’s less 20 for a draw, 40 for a loss, 5 for each takeback, 10 if you take more than 5 minutes, 10 if Show White’s best move is on, 1 for each move over par in a win, and 1 for each earlier try at today’s endgame. Restart a game while you’re still level or ahead and it counts as a draw; behind, as a loss. Your best try counts as your score for the day.</dd></div>
+      <div><dt>Oops and takebacks</dt><dd>When a move turns a win into a draw or a loss, or a draw into a loss, a box tells you how the game now stands. Take the move back (3 takebacks a game) or play on.</dd></div>
+      <div><dt>Your score</dt><dd><b>+score</b> is your score for a game, out of 100. It starts from your accuracy. It’s less 20 for a draw, 40 for a loss, 5 for each takeback, 10 if you take more than 5 minutes, 1 for each move over par in a win, and 1 for each earlier try at today’s endgame. Restart a game while you’re still level or ahead and it counts as a draw; behind, as a loss. Your best try counts as your score for the day.</dd></div>
       <div><dt>Every day</dt><dd>Play daily to build a streak and share your result with friends. In My endgames you can set up your own positions, and keep any you ♥ to play again.</dd></div>
     </dl>
-    <!-- v8.9: the five key words, the large board (js/keywords.js, put in by js/controls.js; copied into About) -->
-    <section class="kw-sec" aria-label="Five key words">
-      <h3>Five key words</h3>
-      <p>Five ways of looking at a position, in any order. Come back to Evaluate whenever something changes. Tap a word to see what it means.</p>
-      <div class="kw-slot"></div>
-    </section>
     <div class="row">
       <button class="st-btn st-play" id="howto-close" type="button">Got it</button>
     </div>
@@ -863,7 +859,7 @@ Full licence text: https://openfontlicense.org</pre>
 <!-- chess.js 0.10.3 (BSD 2-Clause, Jeff Hlywa): handles the rules (legal moves, check, mate, draws, FEN).
      In its own file, chess.js, next to this page (never edited; keep its licence notice). -->
 <!-- My games and My level (v6.9): until v6.8 a page of their own (reports.html); now a screen over the
-     start screen, opened by the bar chart button top right (#my-games in the address; a game #g=…, a level
+     start screen, opened by My progress (#my-games in the address; a game #g=…, a level
      #lv=…). js/rpnav.js opens and closes it with the card turn; js/reports.js draws it (loaded the first time). -->
 <div id="reports" role="dialog" aria-label="My games" hidden>
 <!-- The result icons: a filled trophy (won), ½ (drawn, written as text), the king knocked over (lost) -->
@@ -876,7 +872,7 @@ Full licence text: https://openfontlicense.org</pre>
   <section id="list-v" aria-labelledby="rp-t">
     <div class="rp-top">
       <!-- Which report (v4.35): Endgames, My games (the list) or My level (a table by level); same period and filters -->
-      <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="ended">Endgames</option><option value="games">My games</option><option value="level">My level</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
+      <h2 class="rsel"><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="ended">Endgames</option><option value="games">My games</option><option value="level">My level</option><option value="daily">Daily endgames</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
       <!-- v8.6: the filters (level, category), as My endgames'; v8.7: one set for all three reports -->
       <button class="gear rp-fb" id="rp-fb" type="button" aria-label="Filters" title="Filters" aria-expanded="false" aria-controls="rp-filt" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
@@ -887,9 +883,12 @@ Full licence text: https://openfontlicense.org</pre>
         <label>Category<select id="rpf-cat"><option value="">All categories</option><option value="pawn">Pawn</option><option value="rook">Rook</option><option value="minor_piece">Minor piece</option><option value="rook_minor">Rook &amp; minor</option><option value="queen">Queen</option></select></label>
         <button type="button" class="crs-chg" id="rpf-clear" hidden>Clear filters</button>
       </div>
+      <span id="rp-dslot"></span>   <!-- v9.0: Daily endgames' own filter button and pop-up, while it shows -->
       <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
-    <p class="rp-note" id="rp-out" hidden>Sign in to see your games. <a class="rp-link" href="./">Sign in on playendgames+</a></p>
+    <p class="rp-note" id="rp-out" hidden>Sign in to see how you’re getting on: your games, your results and your levels. <a class="rp-link" href="./">Sign in or create an account</a></p>
+    <p class="rp-note" id="rp-new" hidden>Nothing here yet. Finish an endgame and it will show up here, with your results and your levels.</p>   <!-- v9.0: no games at all yet -->
+    <div id="daily-r" hidden></div>   <!-- v9.0: Daily endgames (js/history.js), signed in or not -->
     <div id="rp-in" hidden>
       <div class="seg" role="group" aria-label="Period">
         <button type="button" data-span="day" aria-pressed="true">Today</button>
@@ -973,7 +972,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=8.9.1"></script>
+<script src="chess.js?v=9.0"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -982,7 +981,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "8.9.1" + (UAT ? " (UAT)" : "");   // shown on the About screen and the start screen's About link; update with each version (and every ?v= below)
+const APP_VERSION = "9.0" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -1001,51 +1000,55 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=8.9.1",
-    "./js/app.js": "./js/app.js?v=8.9.1",
-    "./js/dom.js": "./js/dom.js?v=8.9.1",
-    "./js/pieces.js": "./js/pieces.js?v=8.9.1",
-    "./js/positions.js": "./js/positions.js?v=8.9.1",
-    "./js/state.js": "./js/state.js?v=8.9.1",
-    "./js/screen.js": "./js/screen.js?v=8.9.1",
-    "./js/clock.js": "./js/clock.js?v=8.9.1",
-    "./js/moves.js": "./js/moves.js?v=8.9.1",
-    "./js/engine.js": "./js/engine.js?v=8.9.1",
-    "./js/analysis.js": "./js/analysis.js?v=8.9.1",
-    "./js/results.js": "./js/results.js?v=8.9.1",
-    "./js/storage.js": "./js/storage.js?v=8.9.1",
-    "./js/controls.js": "./js/controls.js?v=8.9.1",
-    "./js/startup.js": "./js/startup.js?v=8.9.1",
-    "./js/account.js": "./js/account.js?v=8.9.1",
-    "./js/cloud.js": "./js/cloud.js?v=8.9.1",
-    "./js/favourites.js": "./js/favourites.js?v=8.9.1",
-    "./js/testmode.js": "./js/testmode.js?v=8.9.1",
-    "./js/haptics.js": "./js/haptics.js?v=8.9.1",
-    "./js/shared.js": "./js/shared.js?v=8.9.1",
-    "./js/level.js": "./js/level.js?v=8.9.1",
-    "./js/gamelog.js": "./js/gamelog.js?v=8.9.1",
-    "./js/keymoments.js": "./js/keymoments.js?v=8.9.1",
-    "./js/tablebase.js": "./js/tablebase.js?v=8.9.1",
-    "./js/par.js": "./js/par.js?v=8.9.1",
-    "./js/records.js": "./js/records.js?v=8.9.1",
-    "./js/training.js": "./js/training.js?v=8.9.1",
-    "./js/courses.js": "./js/courses.js?v=8.9.1",
-    "./js/pcourses.js": "./js/pcourses.js?v=8.9.1",
-    "./js/gametitle.js": "./js/gametitle.js?v=8.9.1",
-    "./js/kinds.js": "./js/kinds.js?v=8.9.1",
-    "./js/train-core.js": "./js/train-core.js?v=8.9.1",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=8.9.1",
-    "./js/edtip.js": "./js/edtip.js?v=8.9.1",
-    "./js/origin.js": "./js/origin.js?v=8.9.1",
-    "./js/rpnav.js": "./js/rpnav.js?v=8.9.1",
-    "./js/version.js": "./js/version.js?v=8.9.1",
-    "./js/focus.js": "./js/focus.js?v=8.9.1",
-    "./js/peek.js": "./js/peek.js?v=8.9.1",
-    "./js/slide.js": "./js/slide.js?v=8.9.1",
-    "./js/reports.js": "./js/reports.js?v=8.9.1"
+    "./js/today.js": "./js/today.js?v=9.0",
+    "./js/app.js": "./js/app.js?v=9.0",
+    "./js/dom.js": "./js/dom.js?v=9.0",
+    "./js/pieces.js": "./js/pieces.js?v=9.0",
+    "./js/positions.js": "./js/positions.js?v=9.0",
+    "./js/state.js": "./js/state.js?v=9.0",
+    "./js/screen.js": "./js/screen.js?v=9.0",
+    "./js/clock.js": "./js/clock.js?v=9.0",
+    "./js/moves.js": "./js/moves.js?v=9.0",
+    "./js/engine.js": "./js/engine.js?v=9.0",
+    "./js/analysis.js": "./js/analysis.js?v=9.0",
+    "./js/results.js": "./js/results.js?v=9.0",
+    "./js/storage.js": "./js/storage.js?v=9.0",
+    "./js/controls.js": "./js/controls.js?v=9.0",
+    "./js/startup.js": "./js/startup.js?v=9.0",
+    "./js/account.js": "./js/account.js?v=9.0",
+    "./js/cloud.js": "./js/cloud.js?v=9.0",
+    "./js/favourites.js": "./js/favourites.js?v=9.0",
+    "./js/testmode.js": "./js/testmode.js?v=9.0",
+    "./js/haptics.js": "./js/haptics.js?v=9.0",
+    "./js/shared.js": "./js/shared.js?v=9.0",
+    "./js/level.js": "./js/level.js?v=9.0",
+    "./js/gamelog.js": "./js/gamelog.js?v=9.0",
+    "./js/keymoments.js": "./js/keymoments.js?v=9.0",
+    "./js/tablebase.js": "./js/tablebase.js?v=9.0",
+    "./js/par.js": "./js/par.js?v=9.0",
+    "./js/records.js": "./js/records.js?v=9.0",
+    "./js/training.js": "./js/training.js?v=9.0",
+    "./js/courses.js": "./js/courses.js?v=9.0",
+    "./js/pcourses.js": "./js/pcourses.js?v=9.0",
+    "./js/gametitle.js": "./js/gametitle.js?v=9.0",
+    "./js/kinds.js": "./js/kinds.js?v=9.0",
+    "./js/train-core.js": "./js/train-core.js?v=9.0",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=9.0",
+    "./js/edtip.js": "./js/edtip.js?v=9.0",
+    "./js/origin.js": "./js/origin.js?v=9.0",
+    "./js/rpnav.js": "./js/rpnav.js?v=9.0",
+    "./js/version.js": "./js/version.js?v=9.0",
+    "./js/focus.js": "./js/focus.js?v=9.0",
+    "./js/peek.js": "./js/peek.js?v=9.0",
+    "./js/slide.js": "./js/slide.js?v=9.0",
+    "./js/history.js": "./js/history.js?v=9.0",
+    "./js/keywords.js": "./js/keywords.js?v=9.0",
+    "./js/menu.js": "./js/menu.js?v=9.0",
+    "./js/liveeval.js": "./js/liveeval.js?v=9.0",
+    "./js/reports.js": "./js/reports.js?v=9.0"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=8.9.1"></script>
+<script type="module" src="./js/main.js?v=9.0"></script>
 </body>
 </html>

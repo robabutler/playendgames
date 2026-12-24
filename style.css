@@ -185,9 +185,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 
 /* Tip card (v5.10): opened by Show tip, near the bottom of the screen over a dimmed game. As tall as the
    tip needs, up to 70% of the screen; a longer tip scrolls inside the card. Tapping anywhere closes it. */
-#tipcard{position:fixed;inset:0 0 auto 0;height:100vh;height:100dvh;box-sizing:border-box;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:rgba(27,39,51,.45);cursor:pointer}
+/* v9.0: the tip card's greatest height, for the game and Set up a position's preview (admin.html has a copy): 16px
+   clear below and about 40px above, never under the status bar (80% of the screen before) */
+:root{--tiph:calc(100vh - 56px)}
+@supports (height:100dvh){:root{--tiph:calc(100dvh - max(40px,env(safe-area-inset-top,0px) + 12px) - env(safe-area-inset-bottom,0px) - 16px)}}
+#tipcard{position:fixed;inset:0 0 auto 0;height:100vh;height:100dvh;box-sizing:border-box;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);background:rgba(27,39,51,.45);cursor:pointer}
 #tipcard[hidden]{display:none}
-#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:80vh;max-height:80dvh;padding:22px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:var(--tiph);padding:22px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
 #tipcard .tc-head{display:flex;align-items:center;gap:12px;flex:none}
 #tipcard .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
 #tipcard .tc-ic svg{width:24px;height:24px}
@@ -370,7 +374,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* =====================================================================
    8. FULL-SCREEN OVERLAYS  (start screen and end-of-game screen)
    ===================================================================== */
-#start,#end,#about,#settings,#howto{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
+#start,#end{position:fixed;inset:0;justify-content:center;align-items:flex-start;padding:max(calc(env(safe-area-inset-top,0px) + 88px),18vh) 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
 
 /* Pill buttons used on both screens */
 .st-btn{width:min(230px,100%);height:48px;border-radius:999px;font:600 1.05rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
@@ -383,9 +387,9 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #start.gone{display:none}
 #start .st-in{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
 /* Account button (placeholder until user accounts exist): top-right corner, dark blue outline */
-#start .acct{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
+#start .acct{position:fixed;z-index:1;border-color:var(--accent);color:var(--accent)}
 /* The big streak sentence is gone; a small streak line sits under the position instead */
-#start .st-meta{margin-top:34px;line-height:1.5}
+#start .st-meta{margin-top:24px;line-height:1.5}
 #st-date{font-weight:600}
 /* The start-screen description is hidden on screen but kept for search engines and screen readers */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -463,9 +467,6 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 #st-week .now{color:var(--ink)}
 #st-week .now i{outline:2px solid var(--ink);outline-offset:2px}
 #st-week .wk-cap{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
-/* v6.15: under the greeting, the strip (or the title in its place) sits as far below it as the greeting sits below My endgames (.st-meta's 34px) */
-#st-hello:not([hidden]) ~ #st-week .wk,#st-hello:not([hidden]) ~ #st-date{margin-top:34px}
-#start .st-about{margin-top:58px;font-size:.9rem}   /* "About" link under the description; v6.14: 40px further down */
 h1.logo{margin-top:0}                                 /* h1 keeps the logo's size and spacing */
 #start .st-desc{max-width:320px;margin:26px auto 0;font-size:.85rem;line-height:1.45;color:var(--muted)}   /* plain description */
 
@@ -502,7 +503,8 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:var(--btnh)}
 #end #endagain{margin-top:0}
-#endshare,#endagain,#st-alt,#st-play{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
+#st-rep{box-sizing:border-box;text-decoration:none}
+#endshare,#endagain,#st-alt,#st-play,#st-rep{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
 .st-btn .bi,.st-btn .shi{width:22px;height:22px;flex:none}
 #end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
 #end .st-watch[hidden]{display:none}
@@ -513,13 +515,6 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 #end .end-nudge-row{display:flex;gap:8px;justify-content:center}
 
 /* --- About screen: version, credits, collapsible licence texts --- */
-#about{z-index:70;display:none}                 /* sits above every other screen */
-#about.show{display:flex}
-#about .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}   /* top-right close button */
-#about .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
-#about .lg-tag{margin-bottom:16px}
-#about h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
-#about h3{align-self:stretch;margin:22px 0 8px;font:600 .8rem/1 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:left}
 .ab-lead{margin:0 0 8px;font:400 1.1rem/1.4 Inter,system-ui,sans-serif}
 .ab-ver{margin:0;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
 /* Credits list: label on the left, detail underneath */
@@ -532,42 +527,23 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .ab-lic summary{padding:10px 12px;font-weight:600;font-size:.95rem;cursor:pointer}
 .ab-lic summary::marker{color:var(--accent)}
 .ab-lic pre{margin:0;padding:0 12px 12px;white-space:pre-wrap;font:400 .72rem/1.45 Inter,system-ui,sans-serif;color:var(--muted)}
-#about .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
-#about .st-btn{height:var(--btnh)}
 
 /* --- How to play screen: same layout as About. Opened from the "?" button on the
    start screen and the link on About; opens by itself on the first visit ("pe-howto") --- */
-#howto{z-index:72;display:none}                 /* above About, so the link on About opens on top */
-#howto.show{display:flex}
-#howto .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
-#howto .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
-#howto .lg-tag{margin-bottom:16px}
-#howto h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
 #howto .ab-cred{margin-top:8px}
 #howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
 #howto .st-btn{height:var(--btnh)}
 /* "?" button: top-left of the start screen, opposite the account button */
-#start .rep{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1;border-color:var(--accent);color:var(--accent)}
-#about .ab-howto{width:100%;text-align:left}   /* How to play inside About (v5.4) */
-#about .ab-howto .ab-lead{text-align:left}
 /* Privacy on About (from v3.23): the short version in a box like the credits, then the link to privacy.html */
 .ab-psum{align-self:stretch;margin:0;padding:10px 12px 10px 30px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;color:var(--muted);font-size:.9rem}
 .ab-psum li{margin:4px 0}
 .ab-psum li::marker{color:var(--accent)}
-#about .ab-priv{margin-top:10px;font-size:.9rem}   /* "Read the full privacy policy" link under it */
 
 /* --- Settings screen: same layout as About, holding the setup panel --- */
-#settings{z-index:65;display:none}              /* above the start screen, below About */
-#settings.show{display:flex}
-#settings .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
-#settings .card{width:min(420px,100%);display:flex;flex-direction:column;align-items:center}
-#settings .lg-tag{margin-bottom:16px}
-#settings h2{margin:0 0 8px;font:800 2.4rem/1.1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
 /* Account box (js/account.js): above the settings, same panel style */
-#settings .acct-box{width:100%;margin-bottom:12px;text-align:left}
-#settings .acct-box h3{margin:0;font:700 1rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
-#settings .acct-box form,#acct-out,#acct-sent,#acct-in{display:grid;gap:10px}
-#settings .acct-box [hidden]{display:none}
+.acct-box h3{margin:0;font:700 1rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
+.acct-box form,#acct-out,#acct-sent,#acct-in{display:grid;gap:10px}
+.acct-box [hidden]{display:none}
 .acct-p{margin:0;font-size:.9rem;line-height:1.4;color:var(--ink)}
 .acct-small{color:var(--muted);font-size:.85rem}
 .acct-p b{overflow-wrap:anywhere}
@@ -580,44 +556,29 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .acct-code:focus-within .acct-boxes i.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
 #acct-code{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;letter-spacing:0;outline:none;-webkit-text-fill-color:transparent}
 #acct-code::selection{background:transparent}
-#acct-msg:empty{display:none}
-#acct-msg.bad{color:var(--err);font-weight:600}
+.acct-m:empty{display:none}
+.acct-m.bad{color:var(--err);font-weight:600}
 /* Delete account (v3.24): a quiet link under Sign out, then a box that asks first */
-#settings .acct-box .acct-del{justify-self:start;color:var(--muted);font-weight:500;font-size:.85rem}
-#settings .acct-box .acct-del-box{display:grid;gap:8px;padding:12px;border:1.5px solid var(--err);border-radius:10px}
-#settings .acct-box .acct-del-box[hidden]{display:none}
+.acct-del-box{display:grid;gap:8px;padding:12px;border:1.5px solid var(--err);border-radius:10px}
+.acct-del-box[hidden]{display:none}
 button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
-#settings .acct-box button.btn{width:100%}
-#settings .acct-box button:disabled{opacity:.6;cursor:default}
+.acct-box button.btn{width:100%}
+.acct-box button:disabled{opacity:.6;cursor:default}
 /* First name (v3.4): greeting, the "What should we call you?" form and the "Change name" link */
-.acct-hi{font-weight:700;font-size:1rem}
 .acct-lb{background:none;border:0;padding:0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
-#st-hello{font-weight:700;color:var(--accent)}
+#st-hello{margin:-2px 0 24px;line-height:1.5;text-wrap:balance;font-weight:700;color:var(--accent)}   /* v9.0: between the tagline and the buttons */
 #st-hello .stk-link{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:currentColor;cursor:pointer}   /* "10 day": opens the streak screen (v5.15) */
 /* Your profile (v4.24): first name, public name and avatar (a white piece on a coloured circle) */
-#settings .acct-box .acct-prof{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}
-.acct-sub{margin:0;font:700 .95rem/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
 .acct-hint{font-size:.78rem;line-height:1.35;color:var(--muted)}
-.prof-av{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
-.prof-lb{font-size:.9rem;color:var(--muted)}
-.av-now{justify-self:end}
-.av-row{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;padding:3px}
 .av{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;flex:none}
 .av img{width:78%;height:78%;display:block}
-.av-now .av{width:48px;height:48px}
 .av-row button{padding:0;border:0;border-radius:50%;background:none;cursor:pointer;line-height:0;opacity:.55}
 .av-row button[aria-checked="true"]{opacity:1;outline:2.5px solid var(--accent);outline-offset:2px}
 .av-cols button .av{width:30px;height:30px}
-.acct-hi{display:flex;align-items:center;gap:10px}
 /* The start screen's account button shows the avatar when signed in (v4.25) */
 #start .acct.has-av{padding:0;border-radius:50%;border:2px solid var(--accent);background:var(--panel);overflow:hidden}
 #start .acct.has-av .av{width:100%;height:100%}
-.acct-hi .av{width:34px;height:34px}
-#settings .panel{width:100%;text-align:left}
 /* Settings: one setting per line */
-#settings .opts{grid-template-columns:1fr;gap:12px}
-#settings > .card > .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
-#settings .st-btn{height:var(--btnh)}
 
 /* --- Position picker: a small board for each example position (from "Choose a position") --- */
 #pick{position:fixed;inset:0;z-index:65;display:none;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 20px) max(18px,calc(50% - var(--sq) * 4)) max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:center}
@@ -704,8 +665,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .ed-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
 .ed-row select{width:auto}
 #edit .ed-sub{margin:-6px 0 0;color:var(--muted);font-size:.9rem}
-#settings .set-admin{margin:14px 0 0;text-align:center;font-size:.85rem}   /* Admin page link, admins only (v3.12) */
-#settings .set-admin a{color:var(--muted);font-weight:600}
 .ed-tray button.ed-clear{font:600 .72rem/1 Inter,system-ui,sans-serif}
 #ed-msg{align-self:stretch;margin:-4px 0 0;font-size:.85rem;line-height:1.3;font-weight:600;color:var(--muted);text-align:center}   /* v6.5: one thin line, only when there's something to say */
 #ed-msg[hidden]{display:none}
@@ -743,8 +702,8 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #edit .tcheck.bad{color:var(--err)}
 /* the live preview: the game's tip card (style.css #tipcard .tc-in), reaching past the box's padding */
 /* v6.6: the same size as the game's tip card on this screen (style.css #tipcard .tc-in): its width, and fixed at
-   its full height (80% of the screen), the text scrolling inside it */
-#edit .tprev{box-sizing:border-box;align-self:center;flex:none;width:min(calc(100vw - 32px),calc(var(--sq) * 8 + 32px));height:80vh;height:80dvh;display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+   its full height (--tiph), the text scrolling inside it */
+#edit .tprev{box-sizing:border-box;align-self:center;flex:none;width:min(calc(100vw - 32px),calc(var(--sq) * 8 + 32px));height:var(--tiph);display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
 #edit .tprev .tc-head{display:flex;align-items:center;gap:12px;flex:none}
 #edit .tprev .tc-close{margin-left:auto;align-self:flex-start;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
 #edit .tprev .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
@@ -774,9 +733,8 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
    the same distance from the top, and at the edges of a board-wide strip in the middle of the
    screen (instead of the far corners of a laptop or iPad screen). On a phone this is about where
    they were before. */
-#start .acct,#start .rep,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
-#start .rep,#end .ab-x,#about .ab-x,#settings .ab-x,#pick .ab-x,#edit .ab-x,#howto .ab-x,#streak .ab-x{right:calc(50% - var(--sq) * 4)}
-#start .acct{left:calc(50% - var(--sq) * 4)}   /* v5.10: account top-left, My games top-right */
+#start .acct,#end .ab-x,.ac-scr .ab-x,#pick .ab-x,#edit .ab-x,#streak .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px)}
+#start .acct,#end .ab-x,.ac-scr .ab-x,#pick .ab-x,#edit .ab-x,#streak .ab-x{right:calc(50% - var(--sq) * 4)}
 #end .end-fav{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4 + 52px)}   /* heart: Home's width (44px) and an 8px gap to the left of Home */
 
 /* Streak screen (v4.9): spins in before the result screen when the streak or the daily wins go up */
@@ -827,13 +785,11 @@ html[data-direct] body{visibility:hidden}
 
 /* v5.12: How to play, About, Settings and Set up a position: no logo; the heading top-left, level with
    the corner button, as My endgames and the report pages (28px, one line, "…" if there isn't room) */
-#howto,#about,#settings{padding-top:calc(env(safe-area-inset-top,0px) + 20px);padding-left:max(16px,calc(50% - var(--sq) * 4));padding-right:max(16px,calc(50% - var(--sq) * 4))}
 #edit{padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
-#howto .card,#about .card,#settings .card{width:100%}
-#howto h2.hd,#about h2.hd,#settings h2.hd,#edit h2.hd,#pick h2.hd{align-self:stretch;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding-right:56px;display:flex;align-items:center;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;text-align:left;color:var(--ink)}
+.ac-scr h2.hd,#edit h2.hd,#pick h2.hd{align-self:stretch;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding-right:56px;display:flex;align-items:center;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;text-align:left;color:var(--ink)}
 #edit h2.hd{margin:0}
 h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#howto .ab-lead,#about .ab-lead,#edit .ed-sub{align-self:stretch;text-align:left}
+.ac-scr .ab-lead,#edit .ed-sub{align-self:stretch;text-align:left}
 /* The streak screen (v5.12): no cross; "Tap to see your result" is the button (a tap anywhere still goes on) */
 #streak .stk-tap{border:0;background:none;padding:10px 12px;cursor:pointer}
 /* The result screen (v5.12): no logo, so it no longer slides under the heart and Home on a tall result */
@@ -1231,11 +1187,13 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .kw-back{flex:none;min-height:44px;margin-top:2px;padding:0 20px;border:1px solid #24507A;border-radius:999px;background:#fff;color:#24507A;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
 @media (min-width:350px){.kw-l .kw-b{gap:10px}}
 @media (prefers-reduced-motion:reduce){.kw-f{transition:none}}
-.kw-sec{margin-top:4px;text-align:left}
-.kw-sec h3{margin:0 0 4px;font:700 1.05rem/1.3 Inter,system-ui,sans-serif}
-.kw-sec p{margin:0 0 12px;color:var(--muted);line-height:1.45}
 /* Daily endgames (js/history.js): My course's rows, the date over its level */
 #dhist h2{padding-right:112px}
+/* v9.0: in the reports (My progress): the filter button in the row with Home, the parts spaced as on its own screen */
+#rp-dslot{display:contents}
+#rp-dslot .dh-fb{position:relative;margin-left:auto}
+#reports #daily-r{margin-top:14px}
+#dh-body{display:flex;flex-direction:column;gap:14px}
 .crs-scr .dh-fb{right:calc(env(safe-area-inset-right,0px) + 66px)}
 .dh-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .dh-days button{min-height:44px;padding:0;border:0;border-radius:9px;background:none;color:var(--muted);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
@@ -1261,3 +1219,61 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-play.locked{background:var(--line);color:var(--muted)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #dh-tab .crs-row .win{color:#7BD3A0}:root:not([data-theme="light"]) #dh-tab .crs-row .draw{color:#E8C547}:root:not([data-theme="light"]) #dh-tab .crs-row .loss{color:#FF8A80}}
 :root[data-theme="dark"] #dh-tab .crs-row .win{color:#7BD3A0}:root[data-theme="dark"] #dh-tab .crs-row .draw{color:#E8C547}:root[data-theme="dark"] #dh-tab .crs-row .loss{color:#FF8A80}
+
+/* v9.0: the Account menu and its pages (js/menu.js): Profile, Settings, How to play, Five key words, About, Privacy,
+   Credits and licences. One look: 14px rounded groups of 52px rows on the panel colour */
+.ac-scr{position:fixed;inset:0;z-index:68;box-sizing:border-box;display:none;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 20px) max(16px,calc(50% - var(--sq) * 4)) max(28px,calc(env(safe-area-inset-bottom,0px) + 12px));overflow:auto;background:var(--bg);color:var(--ink);text-align:left}
+.ac-scr.show{display:flex}
+#profile,#settings,#howto,#words,#about,#privacy,#credits{z-index:72}
+.ac-scr .ab-x{position:fixed;z-index:1}
+.ac-scr .card{width:100%;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.ac-scr h2.hd{margin:0}
+.ac-scr .card>h3{margin:12px 0 -4px;font:700 .8rem/1.2 Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ac-scr .panel{box-sizing:border-box;width:100%;padding:16px 14px;border-radius:14px}
+.ac-scr .ab-lead{margin:0}
+.ac-scr .ab-lic{margin:0;border-radius:14px}
+.ac-scr .ab-cred div{border-radius:14px}
+.ac-scr :is(.acct-box,.acct-prof,.acct-del-box) button.btn{min-height:48px;border-radius:10px;font-size:1rem}
+.acct-mut{color:var(--muted)}
+.acct-box.carded{padding:0;border:0;background:none}
+.acct-box [hidden]{display:none}
+.ac-nav{display:flex;flex-direction:column;gap:12px}
+.ac-g{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.ac-g[hidden],.ac-row[hidden],.ac-card[hidden]{display:none}
+.ac-row{box-sizing:border-box;width:100%;min-height:52px;padding:0 12px 0 14px;border:0;background:none;color:var(--ink);font:500 1.05rem/1.3 Inter,system-ui,sans-serif;text-align:left;text-decoration:none;display:flex;align-items:center;gap:14px;cursor:pointer}
+.ac-row>span{flex:1;min-width:0}
+.ac-row:not([hidden])~.ac-row{box-shadow:inset 0 1px 0 var(--line)}
+.ac-row:focus-visible{outline-offset:-3px}
+.ac-ic{flex:none;color:var(--accent)}
+.ac-go{flex:none;color:var(--muted)}
+.ac-card{box-sizing:border-box;width:100%;padding:14px 12px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font-family:inherit;text-align:left;display:flex;align-items:center;gap:14px;cursor:pointer}
+#acct-card-av{display:flex;flex:none}
+#acct-card-av .av{width:52px;height:52px}
+.ac-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ac-who b{font:700 1.25rem/1.2 Inter,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-who span{font-size:.9rem;line-height:1.3;color:var(--muted)}
+.ac-ver{margin:0;text-align:center;font-size:.8rem;line-height:1.5;color:var(--muted)}
+.ac-list{padding:0 14px}
+.ac-list>*+*{box-shadow:inset 0 1px 0 var(--line)}
+.ac-list .ac-row{padding:0}
+.ac-line{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:1rem;font-weight:500}
+.ac-line b{min-width:0;font-size:.95rem;font-weight:400;color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.ac-line a{font-size:.95rem;font-weight:600;color:var(--accent);text-decoration:none}
+.acct-del{color:var(--err)}
+.ac-set label{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:1rem;font-weight:500;color:var(--ink)}
+.ac-set select{flex:none;width:auto;max-width:60%;height:44px;padding:0 8px;border-radius:10px;color:var(--accent);font:600 16px Inter,system-ui,sans-serif}
+.ac-note{margin:-4px 2px 0;font-size:.85rem;line-height:1.45;color:var(--muted)}
+.ac-btn{box-sizing:border-box;min-height:48px;display:grid;place-items:center;border:1px solid var(--accent);border-radius:10px;background:var(--panel);color:var(--accent);font-weight:600;text-decoration:none}
+.acct-prof{display:flex;flex-direction:column;gap:12px}
+.acct-prof .panel label{color:var(--ink);font-weight:600;gap:6px}
+.acct-prof .acct-hint{font-weight:400}
+.acct-prof .panel.prof-av{justify-items:center;gap:14px}
+.av-now{display:flex}
+.av-now .av{width:84px;height:84px}
+.av-row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:3px}
+.av-row button .av,.av-cols button .av{width:38px;height:38px}
+#howto .row{width:100%;flex-direction:column;align-items:center;margin-top:4px}
+#howto .st-btn{height:var(--btnh)}
+#howto .row[hidden]{display:none}
+#ed-msg b{font-weight:800;color:var(--ink)}   /* v9.0: the live evaluation */
+@media (max-width:389px){#reports #list-v[data-rep="daily"] .rp-top{gap:8px}#reports #list-v[data-rep="daily"] h2{font-size:1.5rem}}

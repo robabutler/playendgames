@@ -56,11 +56,8 @@ export function onAnalysis(){ if (!G.chess) return; recompute(); updateTally(); 
    - Oops box, when the move made the result worse (win → draw or loss, draw → loss):
        "Oops… game paused" / "Take a moment to review", Black's held reply as an orange
        arrow, and one button: Takeback (n left), or Restart when none are left. No Play on.
-   - "There was better…", when the result stayed the same (still winning or still drawing),
-       only with Show best: Yes (Settings): "There was better…" / "Take a moment to review",
-       your best move as a green arrow, and one button: Play on (Black then plays its reply).
-       No score penalty; any number of times in a game.
-   Neither shows while watching a solution, after time's up, or when your move ended the game
+   (Until v8.9.1 a "There was better…" box could show too, with Show best on in Settings.)
+   It doesn't show while watching a solution, after time's up, or when your move ended the game
    (stalemate, insufficient material, repetition, fifty moves: the result screen opens).
    The result of a position: the tablebase's (7 pieces or fewer), otherwise from the evaluation,
    above +0.5 a win, below −1.0 a loss, anything between a draw.
@@ -89,17 +86,16 @@ export function resultWorse(k){
   return 2 - resultOf(b) < resultOf(a);   // after the move it's the other side to move
 }
 
-/* Which box shows for your latest move ({kind: "oops" | "better"}), or null: only while Black's
-   reply is held for that move (js/moves.js holds it only for a slip, and for "better" only with
-   Show best on), and not once closed with Play on */
+/* The Oops box for your latest move ({kind: "oops"}), or null: only while Black's reply is held for
+   that move (js/moves.js holds it only for a slip that made the result worse), and not once closed with Play on */
 export function oops(){
   if (G.timeUp) return null;
   const k = myLastPly();
   if (!k || G.slipOff === k || !G.held || G.held.k !== k) return null;
   const r = rateAt(k);
   if (!r || !OOPS[r.cls]) return null;
-  const worse = resultWorse(k);
-  return {kind: worse ? "oops" : "better", k, lost: worse && resultOf(anAt(k)) === 2};   // v6.14: lost after your move (Black, to move, is winning)
+  if (!resultWorse(k)) return null;
+  return {kind: "oops", k, lost: resultOf(anAt(k)) === 2};   // v6.14: lost after your move (Black, to move, is winning)
 }
 
 // Hold back the result screen while a box is up
@@ -122,10 +118,8 @@ export function updateSlip(){
   G.paused = !!o;   // the clock stands still while the box shows (see tick)
   box.dataset.kind = o ? o.kind : "";
   if (!o) return;
-  const better = o.kind === "better";
-  $("#slip-h").textContent = better ? "There was better…" : o.lost ? "Oops loss… game paused" : "Oops draw… game paused";   // v6.14; "game paused" back in v6.15
+  $("#slip-h").textContent = o.lost ? "Oops loss… game paused" : "Oops draw… game paused";   // v6.14; "game paused" back in v6.15
   $("#slip-s").textContent = "Take a moment to review";
-  $("#slip-b").hidden = better;
   $("#slip-on").hidden = false;   // v6.14: Play on back in the Oops box, beside Takeback
   const tb = G.undos > 0;
   $("#slip-l").textContent = tb ? "Takeback (" + G.undos + " left)" : "Restart";

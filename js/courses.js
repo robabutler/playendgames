@@ -306,7 +306,7 @@ export function initCourses(){
     const c = currentCourse(); if (!c) return;
     if (e.target.closest("#crs-shr")) {
       const on = !c.share;
-      if (on) { let n = ""; try { n = localStorage.getItem("pe-pname") || ""; } catch (x) {} if (!n) { $("#crs-pcm").textContent = "Set a public name first: Settings, Your profile."; return; } }
+      if (on) { let n = ""; try { n = localStorage.getItem("pe-pname") || ""; } catch (x) {} if (!n) { $("#crs-pcm").textContent = "Set a public name first: tap your avatar on the start screen, then your name."; return; } }
       try { await setSharing(c.id, on); c.share = on; $("#crs-pcm").textContent = on ? "Sharing your progress with " + (c.by || "the maker") : "Your progress isn’t shared"; drawCourse(c, rows.get(c.id) || null); }
       catch (x) { $("#crs-pcm").textContent = "Couldn’t change that. Check you’re online and try again."; }
     }

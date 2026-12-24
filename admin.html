@@ -31,7 +31,7 @@
      .pages.dev preview) uses one labelled "UAT", the admin page one labelled "Admin" (both on UAT);
      the same files go live unchanged. -->
 <script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);document.getElementById('touch-icon').href=uat?'apple-touch-icon-uat-admin.png':'apple-touch-icon-admin.png';}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=8.9.1">
+<link rel="stylesheet" href="style.css?v=9.0">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
 /* v6.2: the sand background is html.pe-admin in style.css (from v6.4, so the game opened from here has it too) */
@@ -108,6 +108,8 @@
 .ad-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .ad-stats .st{display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
 .ad-stats .k{font:700 .63rem Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ad-stats .st.bad{border-color:var(--err)}.ad-stats .st.bad .v{color:var(--err)}   /* v9.0: the live evaluation says White isn't winning */
+.ad-stats .by{font:500 .7rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
 .ad-stats .v{font:700 1.2rem/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .ad-eh h1{font-size:1.35rem;line-height:1.25;overflow-wrap:anywhere}
 .bd{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:8px;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -257,7 +259,7 @@
 .tcheck.bad{color:var(--err)}
 .tlab{font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
 /* v6.4: the same size as the game's tip card on this screen (style.css #tipcard .tc-in), its text scrolling inside */
-.tprev{box-sizing:border-box;align-self:center;width:min(calc(100% + 30px),calc(var(--sq) * 8 + 32px));margin-inline:-15px !important;max-height:80vh;max-height:80dvh;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+.tprev{box-sizing:border-box;align-self:center;width:min(calc(100% + 30px),calc(var(--sq) * 8 + 32px));margin-inline:-15px !important;max-height:calc(100vh - 56px);max-height:calc(100dvh - max(40px,env(safe-area-inset-top,0px) + 12px) - env(safe-area-inset-bottom,0px) - 16px);margin:0 auto;display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
 .tprev .tc-head{display:flex;align-items:center;gap:12px;flex:none}
 .tprev .tc-close{margin-left:auto;align-self:flex-start;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
 .tprev .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
@@ -315,13 +317,15 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/pieces.js": "./js/pieces.js?v=8.9.1",
-    "./js/slide.js": "./js/slide.js?v=8.9.1",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=8.9.1",
-    "./js/dom.js": "./js/dom.js?v=8.9.1",
-    "./js/engine.js": "./js/engine.js?v=8.9.1",
-    "./js/tablebase.js": "./js/tablebase.js?v=8.9.1",
-    "./js/kinds.js": "./js/kinds.js?v=8.9.1"
+    "./js/pieces.js": "./js/pieces.js?v=9.0",
+    "./js/slide.js": "./js/slide.js?v=9.0",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=9.0",
+    "./js/dom.js": "./js/dom.js?v=9.0",
+    "./js/engine.js": "./js/engine.js?v=9.0",
+    "./js/tablebase.js": "./js/tablebase.js?v=9.0",
+    "./js/kinds.js": "./js/kinds.js?v=9.0",
+    "./js/keywords.js": "./js/keywords.js?v=9.0",
+    "./js/liveeval.js": "./js/liveeval.js?v=9.0"
   }
 }
 </script>
@@ -368,7 +372,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <div class="sh-o" id="cp-o" hidden role="dialog" aria-modal="true"></div>
 <div class="sh-o" id="pcx-o" hidden role="dialog" aria-modal="true" aria-labelledby="pcx-h"></div>   <!-- v8.0: player courses, with Hide -->   <!-- v6.4: no bar; the game's back arrow closes it -->
 
-<script src="chess.js?v=8.9.1"></script>
-<script type="module" src="./js/adminpage.js?v=8.9.1"></script>
+<script src="chess.js?v=9.0"></script>
+<script type="module" src="./js/adminpage.js?v=9.0"></script>
 </body>
 </html>

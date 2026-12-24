@@ -106,17 +106,16 @@ export function paintMine(){
 }
 
 // v6.11: an arrow over the board while a box shows (js/analysis.js), drawn like the tip boards' arrows
-// (js/tipfmt.js), plain (v6.12). v6.13: the Oops box shows Black's held reply in orange; "There was
-// better…" shows your best move in green (Black's reply isn't drawn)
+// (js/tipfmt.js), plain (v6.12). The Oops box shows Black's held
+// reply in orange; a hint is green
 const AR_ORANGE = "#E08A00", AR_GREEN = "#2F7D4F";   // js/tipfmt.js COLOURS
 function slipArrow(){
   const o = oops();
-  if (!o) {   // v6.14: a hint's arrow, green as "There was better…"
+  if (!o) {   // v6.14: a hint's arrow, green
     const m = hintOn() ? bestBefore(G.fens.length) : null;
     return m ? arrowSvg(m.from, m.to, AR_GREEN, "hint") : "";
   }
-  const mv = o.kind === "oops" ? G.held : bestBefore(o.k);
-  return mv ? arrowSvg(mv.from, mv.to, o.kind === "oops" ? AR_ORANGE : AR_GREEN, o.kind) : "";
+  return arrowSvg(G.held.from, G.held.to, AR_ORANGE, o.kind);
 }
 function arrowSvg(from, to, col, id){
   const xy = sq => [sq.charCodeAt(0) - 97 + .5, 8 - +sq[1] + .5];
@@ -147,7 +146,7 @@ export function updateStatus(){
   else if (c.game_over()) s = "Draw by " + (c.insufficient_material() ? "insufficient material" : c.in_threefold_repetition() ? "repetition" : "the fifty-move rule") + ".";
   else s = "Your move" + (c.in_check() ? ", in check." : "");
   if (G.busy) s = "Thinking…";
-  else if (G.held) { const o = oops(); if (o) s = o.kind === "better" ? "Your best move is shown with a green arrow" : "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
+  else if (G.held) { const o = oops(); if (o) s = "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
   // v6.19: Watch playing the line from here
   if (G.peek) { $("#status").textContent = G.peek.done ? "End of the line. Back to your position…" : "Watching the line from here… tap the board to stop"; paintHelp(); updateTip(); return; }
   if (G.pre) s += " Premove set.";
@@ -273,17 +272,14 @@ export function updateAcc(){
 
 /* +score: overall score for the game, a number from 0 to 100 (shown without a % sign).
    Starts from Accuracy, then:
-     opponent level   +10 Grandmaster · 0 Master · −10 Intermediate · −20 Beginner (PLUS_LEVEL)
      result           0 win · −20 draw · −40 loss (a loss on time is a loss)
      takebacks        −5 each
-     best move shown  −10 if "Show White's best move" was on for any of your moves
      moves over par   −1 for each of your moves over par, in a win with a known par (v5.3)
      time             −10 if the game took more than 5 minutes (from v8.9 with the clock on too, in
                       the games that go on past 0:00: all but Today's endgame)
      earlier tries    −1 for each earlier try at today's position (none on the 1st try)
    Never below 0 or above 100. The result only counts once the game is over.
    The day's score is the best +score of any try at today's position (see saveDayBest). */
-export const PLUS_LEVEL = {"full": 10, "2200": 0, "1700": -10, "1200": -20};   // by Opponent strength value
 export const PLUS_RESULT = {win: 0, draw: -20, loss: -40};
 // Result of a finished game from your side ("win", "draw" or "loss"), or null while it's still going
 export function gameResult(){
@@ -298,11 +294,10 @@ export function plusRating(a){
   const takebacksUsed = 3 - G.undos;
   const sec = G.t0 === null ? 0 : ((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000;
   const earlierTries = Math.max(0, (G.attempt || 1) - 1);
-  const level = PLUS_LEVEL[strength()] || 0;   // master for training positions (v5.5)
   const res = gameResult();
   // v5.3: 1 off for each move over par, in a win with a known par (js/par.js)
   const overPar = res === "win" && G.par ? Math.max(0, G.chess.history({verbose: true}).filter(m => m.color === "w").length - G.par) : 0;
-  const p = a + level + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - 5 * (G.hintsUsed || 0)   // v6.14: 5 off for each hint
+  const p = a + (res ? PLUS_RESULT[res] : 0) - 5 * takebacksUsed - 5 * (G.hintsUsed || 0)   // v6.14: 5 off for each hint
           - PEEK_COST * (G.peeksUsed || 0)   // v6.19: 10 off for each Watch
           - (sec > 300 ? 10 : 0)   // v8.9: with the 5 minute clock too (Today's endgame ends at 5:00)
           - earlierTries - overPar

@@ -18,7 +18,7 @@
      moves    – the game as it finished; each taken-back try is a side line in brackets, after
                 the move that replaced it, marked {Taken back}
      comments – after each move: [%eval] (White's view, e.g. 2.35 or #3), and for your moves
-                [%clk] (time left; with No clock, or past 5 minutes from v8.9, [%used] time used instead) and [%rate] (the
+                [%clk] (time left; past 5 minutes from v8.9, and with No clock until v8.9.1, [%used] time used instead) and [%rate] (the
                 move rating: best, exc, good, inacc, mist, blun); ?! ? ?? after an
                 inaccuracy, mistake or blunder. Chess apps ignore [%rate] and [%used]. */
 
@@ -128,15 +128,13 @@ export function gamePgn(resigned, extra){
   const daily = isTodays() && TODAY.saved;
   let name = "";
   try { name = localStorage.getItem("pe-name") || ""; } catch (e) {}
-  const lvl = $("#lvl"), strength = lvl ? opponentStrength() : "";   // master for training positions (v5.5)
-  const opp = {"1200": "Beginner", "1700": "Intermediate", "2200": "Master", "full": "Grandmaster"}[strength] || "";   // v8.9: names without numbers
   const sec = Math.round(clockMs() / 1000);
   const hd = [
     ["Event", "playendgames+" + (daily ? " daily" : "")],
     ["Site", "https://playendgames.com/" + (id ? "?p=" + id : "")],
     ["Date", now.getFullYear() + "." + String(now.getMonth() + 1).padStart(2, "0") + "." + String(now.getDate()).padStart(2, "0")],
     ["White", name || "Player"],
-    ["Black", "Stockfish" + (opp ? " (" + opp + ")" : "")],
+    ["Black", "Stockfish"],   // v9.0: always at full strength; "Stockfish (Master)" and so on before
     ["Result", end.result],
     ["Termination", end.termination],
     ["SetUp", "1"],
@@ -144,7 +142,7 @@ export function gamePgn(resigned, extra){
     ["TimeControl", G.limit ? String(G.limit) : "-"],
     ["PositionId", id || ""],
     ["Difficulty", daily && TODAY.difficulty ? levelName(TODAY.difficulty) || "" : ""],
-    ["Strength", strength],
+    ["Strength", opponentStrength()],
     ["Try", String(G.attempt || 1)],
     ["PlusRating", x.plus == null ? "" : String(Math.round(x.plus))],
     ["Accuracy", x.accuracy == null ? "" : String(Math.round(x.accuracy))],
