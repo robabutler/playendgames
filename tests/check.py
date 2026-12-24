@@ -2199,6 +2199,7 @@ def v615_checks(browser, base):
         # 2. v9.0: the greeting is above the buttons (v90_checks), the week strip under the last one
         gap = page.evaluate("""() => {
           const sw = document.querySelector("#st-week"), b = document.querySelector("#st-rep");
+          document.querySelector("#st-date").hidden = true;   // the title only shows when there's no strip
           if (sw.hidden || !sw.querySelector(".wk")) { sw.innerHTML = '<div class="wk"><div><i></i>M</div></div><div class="wk-cap">Beginner Monday</div>'; sw.hidden = false; }
           return Math.round(sw.querySelector(".wk").getBoundingClientRect().top - b.getBoundingClientRect().bottom); }""")
         record(16 <= gap <= 48, name + ": start screen: the week strip is under My progress (v9.0)", f"{gap}px")
