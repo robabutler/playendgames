@@ -170,7 +170,7 @@ function period(span, back){
 /* ---------- the games ---------- */
 let games = [];   // newest first: {key, at, id, fen, title, level, plus, kind, how, pgn}
 const view = {span: "day", back: 0, rep: "games"};
-try { const r = localStorage.getItem("pe-report"); if ((r === "level" || r === "ended") && document.querySelector(`#rp-rep option[value="${r}"]`)) view.rep = r; } catch (e) {}   // v8.6: ended, the Endgames report (v8.7: only one this page has)
+try { const r = localStorage.getItem("pe-report"); if (["level", "ended", "daily"].includes(r) && document.querySelector(`#rp-rep option[value="${r}"]`)) view.rep = r; } catch (e) {}   // v8.6: ended, the Endgames report (v8.7: only one this page has)
 // A daily position the player can no longer read (e.g. a past one on a Free account) is named
 // as the database names it: "Fri 11 Dec 2026" (from v5.12; "Daily endgame Fri 11 Dec 2026" before)
 function title(r, g){
@@ -225,7 +225,23 @@ function rowHtml(g, withDay, current){
     + `<span class="pr">${plusText(g.plus)}</span>${PLUS_C}</button>`;   // v8.7: the +score level with the + (on the second row from v6.19)
 }
 
+/* v9.0: which part shows. Daily endgames (js/history.js draws it, in #daily-r) has its own day tabs and filter,
+   and is there signed out too; the others need you signed in, and at least one game */
+function paintRep(){
+  const daily = view.rep === "daily", inn = !!load() && !signedOff, fresh = inn && loaded && !games.length;
+  $("#rp-rep").value = view.rep;
+  $("#list-v").dataset.rep = view.rep;
+  $("#rp-out").hidden = daily || inn;
+  $("#rp-new").hidden = daily || !fresh;
+  $("#rp-in").hidden = daily || !inn || fresh;
+  $("#daily-r").hidden = !daily;
+  if (daily || !inn || fresh) { $("#rp-fb").hidden = true; showRpFilt(false); }
+  fitPicker();
+  document.dispatchEvent(new CustomEvent("pe-daily", {detail: daily}));
+}
+let loaded = false, signedOff = false;   // the games have been fetched; the sign-in turned out to have ended
 function drawList(){
+  if (view.rep === "daily") { paintRep(); return; }
   const {p, list: all} = inPeriod(), f = rpFilters();
   const shown = all.filter(g => (!f.level || (g.level || "none") === f.level) && (!f.cat || g.cat === f.cat));   // v8.7: the filters, on all three reports
   $("#dstep").hidden = view.span === "all";
@@ -236,9 +252,8 @@ function drawList(){
   document.querySelectorAll("#reports .seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === view.span ? "true" : "false"));
   const ends = new Set(shown.map(posKey));   // v8.7: as the reports group them
   $("#rp-sub").textContent = shown.length === 1 ? "1 game · 1 endgame" : shown.length + " games · " + ends.size + (ends.size === 1 ? " endgame" : " endgames");
-  $("#rp-rep").value = view.rep;
-  fitPicker();
   paintFilters(f);
+  paintRep();
   const none = !shown.length && all.length > 0;   // games in the period, but none match the filters
   $("#rp-none").hidden = !none;
   $("#rp-none-t").textContent = view.rep === "ended" ? "No endgames match these filters." : "No games match these filters.";
@@ -638,7 +653,7 @@ function goTo(hash, replace){
 /* ---------- set-up ---------- */
 document.querySelectorAll("#reports .seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; closeRows(); drawList(); }));
 $("#rp-rep").addEventListener("change", e => {
-  view.rep = ["level", "ended"].includes(e.target.value) ? e.target.value : "games"; closeRows();   // v8.6: ended
+  view.rep = ["level", "ended", "daily"].includes(e.target.value) ? e.target.value : "games"; closeRows();   // v8.6: ended
   try { localStorage.setItem("pe-report", view.rep); } catch (e2) {}
   drawList();
 });
@@ -737,19 +752,20 @@ export async function gamesAt(id){ await refresh(); return games.filter(g => g.i
 export const gameLineHtml = g => gameLine(g, true);
 
 // Leaving My games: stop a game playing through
-export function leave(){ stop(); }
+export function leave(){ stop(); document.dispatchEvent(new CustomEvent("pe-daily", {detail: false})); }
 
 // v6.9: each time My games opens (js/rpnav.js) your games are fetched again: you may have played since
 let loading = null;
 export function refresh(){ return loading || (loading = fetchAll().finally(() => { loading = null; })); }
 async function fetchAll(){
-  if (!load()) { $("#rp-in").hidden = true; $("#rp-out").hidden = false; games = []; return; }
-  $("#rp-out").hidden = true; $("#rp-in").hidden = false;
+  signedOff = false;
+  if (!load()) { games = []; loaded = false; paintRep(); return; }
+  paintRep();
   if (!games.length) $("#rp-list").innerHTML = `<p class="empty">Loading your games…</p>`;
   try {
-    games = await fetchGames();
+    games = await fetchGames(); loaded = true;
   } catch (e) {
-    if (e.status === 401) { $("#rp-in").hidden = true; $("#rp-out").hidden = false; return; }
+    if (e.status === 401) { signedOff = true; paintRep(); return; }
     if (!games.length) $("#rp-list").innerHTML = `<p class="empty">Couldn’t load your games. Check you’re online and try again.</p>`;
     return;
   }

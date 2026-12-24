@@ -18,26 +18,21 @@ import { buzz } from "./haptics.js";
    before v4.4). From v4.4 the phone also buzzes as time runs down: twice at 1:00, then once
    at 0:50, 0:40, 0:30, 0:20 and 0:10, then every 2 seconds (0:08, 0:06, 0:04, 0:02), see BUZZ_AT.
    No clock while "Watch solution" plays.
-   COUNTDOWN ON / OFF
-   The player chooses in Settings > Time: "With 5 minute clock" (the default)
-   or "No clock" (no limit; the Time figure counts up).
-   The choice is saved in this browser as "pe-clock" and is read when each game
-   starts (G.limit), so changing it never affects a game in progress.
-   To switch the countdown off for everyone, set CLOCK_LIMIT to 0: the Time setting
-   is then ignored and every game has no limit. To change the length, change CLOCK_LIMIT
-   (and the "With 5 minute clock" wording in Settings).
+   v9.0: every game has the 5 minute clock ("No clock" was a choice in Settings until v8.9.1).
+   To switch the countdown off for everyone, set CLOCK_LIMIT to 0; to change the length, change it
+   (and "5 minutes" in How to play and the daily tip's ending, js/tipfmt.js).
    ===================================================================== */
 export const CLOCK_LIMIT = 300;   // seconds (300 = 5 minutes); 0 = countdown off for everyone
 export const CLOCK_LOW = 60;      // seconds left when the clock turns red (30 before v4.4)
 // Seconds left at which the phone buzzes (js/haptics.js). Empty list = no buzzes.
 export const BUZZ_AT = [60, 50, 40, 30, 20, 10, 8, 6, 4, 2];
 /* The clock stops while Black (the engine) is thinking, so it only counts your own
-   thinking time. Applies to both Time settings. While stopped for any reason (Black's move,
+   thinking time. While stopped for any reason (Black's move,
    the Oops box, the Restart question) the label above the figure reads "Paused" and the
    figure is dimmed. Set to false to let the clock run during Black's moves again. */
 export const CLOCK_PAUSE_FOR_BLACK = true;
-// Time limit for a new game, in seconds (0 = no limit), from Settings > Time
-export function clockLimit(){ return $("#clockset").value === "off" ? 0 : CLOCK_LIMIT; }
+// Time limit for a new game, in seconds (0 = no limit)
+export const clockLimit = () => CLOCK_LIMIT;
 // v8.9: only Today's endgame ends when the clock runs out
 export const clockEnds = () => !!G.fen0 && isTodays() && !isTraining();
 // v8.9: a study is open over the game (not a tip): the clock waits

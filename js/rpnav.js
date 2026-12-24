@@ -62,6 +62,18 @@ function close(){
   });
 }
 
+// v9.0: a game started from Daily endgames in the reports: they go (run inside the caller's card turn)
+export function hideReports(){
+  if (mod) mod.then(m => m.leave()).catch(() => {});
+  el().hidden = true; el().classList.remove("over");
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+}
+// v9.0: a step inside the reports to one game's review (js/history.js); Back comes back to the list
+export function stepToGame(key){
+  try { history.pushState({rp: depth() + 1}, "", "#g=" + encodeURIComponent(key)); } catch (e) { return; }
+  load().then(m => m.route());
+}
+
 // Home in My games: back to the start screen, past every step taken in My games
 export function goHome(){
   const n = depth();
@@ -84,7 +96,7 @@ export function openGameFrom(key){
 }
 
 export function initReportsNav(){
-  // The bar chart button on the start screen
+  // My progress on the start screen (the bar chart button until v8.9.1)
   $("#st-rep").addEventListener("click", e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab: the link as it is
     e.preventDefault();

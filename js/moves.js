@@ -2,14 +2,13 @@
    Playing moves, premoves and White's best move.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { strength } from "./train-core.js";
 import { $ } from "./dom.js";
 import { G, legal, over } from "./state.js";
 import { render } from "./screen.js";
 import { Engine } from "./engine.js";
 import { analyse, rateAt, OOPS, resultWorse } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
-import { enginePlay, MASTER_ELO } from "./tablebase.js";
+import { enginePlay } from "./tablebase.js";
 
 /* =====================================================================
    5. PLAYING MOVES
@@ -71,11 +70,6 @@ export function play(m){
   if (!over()) engineMove(null, G.fens.length - 1);   // v6.11: Black waits until this move is rated
 }
 
-/* v6.13: "Show White's best move" (5a, v1.70–v6.12) is gone; the "There was better…" box
-   (js/analysis.js) and the Show best setting take its place. */
-// Show best (Settings, v6.13): v7.0 No by default; "Yes" is saved in this browser as "pe-showbest" = "yes"
-export function showBestOn(){ const s = $("#showbest"); return !!s && s.value === "yes"; }
-
 // Undo: takes back your move (and the engine's reply). 3 per game.
 export function undo(){
   if (G.busy || G.timeUp || G.undos <= 0 || !G.chess.history().length) return;   // No takeback once time is up
@@ -102,14 +96,13 @@ export function engineMove(wait, k){
   G.busy = true; render();
   const v = G.ver, fen = G.chess.fen();
   const rated = k ? Promise.all([analyse(G.fens[k - 1]), analyse(G.fens[k])]).catch(() => null) : null;
-  // Master and Grandmaster with 7 or fewer pieces: the tablebase's best move (v4.20, js/tablebase.js)
+  // With 7 or fewer pieces: the tablebase's best move (v4.20, js/tablebase.js)
   Promise.all([enginePlay(fen, opponentElo()), new Promise(r => setTimeout(r, 350)), wait, rated]).then(([uci]) => {
     if (G.ver !== v || G.chess.fen() !== fen) return;   // game was reset or undone meanwhile
     const m = uci ? uciMove(G.chess, uci) : null;
     const r = k && m ? rateAt(k) : null;
-    // A slip: Black waits (v6.11). v6.13: for the Oops box (the result got worse) always; for the
-    // "There was better…" box (still winning or still drawing) only with Show best: Yes
-    if (r && OOPS[r.cls] && !G.timeUp && (resultWorse(k) || showBestOn())) {
+    // A slip that made the result worse: Black waits while the Oops box shows (v6.11)
+    if (r && OOPS[r.cls] && !G.timeUp && resultWorse(k)) {
       G.held = {from: m.from, to: m.to, promotion: m.promotion, fen, k, v};
       G.busy = false; G.sel = null;
       render();
@@ -141,12 +134,8 @@ function reply(m, fen, v){
   if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, 60);   // play a waiting premove
 }
 
-// Opponent strength in Elo, from the Settings screen (Master is the default). v8.9: Master is kept as "2200"
-// in Settings, saved games and the database, but Stockfish plays it at MASTER_ELO: at 2200 it only looked 6
-// half-moves ahead with 8 or more pieces, and about a quarter of its moves were inaccuracies or worse
-// "full" (Hard) means no limit: Stockfish plays at full strength
-export function opponentElo(){ const v = strength();   // master for training positions (v5.5)
-  return v === "full" ? Infinity : v === "2200" ? MASTER_ELO : (+v || MASTER_ELO); }
+// v9.0: Stockfish has no strength limit in any game (Master and Grandmaster were a setting until v8.9.1)
+export const opponentElo = () => Infinity;
 
 // Turn an engine move such as "e7e8q" into a chess.js move (with its SAN) for this position
 export function uciMove(c, uci){

@@ -37,17 +37,17 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   Engine, shareText, gamePgn, plusRating for the checks.
 
 ## Files
-- index.html – every screen's markup (game, result #end, streak #streak, start, Settings, My endgames,
-  Set up a position #edit, About, How to play, My games #reports); version numbers at the bottom.
+- index.html – every screen's markup (game, result #end, streak #streak, start, the Account menu #account and its
+  pages .ac-scr (v9.0: #profile #settings #howto #words #about #privacy #credits), My endgames, Set up a position #edit, My progress #reports); version numbers at the bottom.
 - style.css – all styles (streak screen ~#streak, result screen #end, board #board). reports.css: My games.
 - admin.html + js/adminpage.js – the admin page (list, position page with v6.19's header figures statsHtml() and floating Save paintSave(), calendar, Confirm (v7.2: then the next Provisional, nextProvisional()), tips (above Details from v6.21), play stats; v6.21: Solution and Play on the page's own board tStart()/tStop()/tTap() (the game over the page, js/testmode.js, no longer used); v6.15: the Courses
   box openCourses() with Live / In development, and Copy as training / daily openCopy(), found by fen_key twinOf()).
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
 - js/moves.js – your moves, premoves, takeback undo(), Black's reply engineMove() (held after a slip
-  from v6.11: G.held, playHeld()), showBestOn() (the Show best setting, v6.13).
+  from v6.11: G.held, playHeld()). v9.0: opponentElo() is always Infinity: full-strength Stockfish, 1 second a move, no strength setting.
 - js/analysis.js – analysis, move ratings (rateAt, rateLoss), resultWorse(), and the two boxes (oops():
-  "oops" when the result got worse, "better" otherwise; updateSlip()). v7.0: #slip sits under the board in
+  only "oops", when the result got worse: "There was better…" and Show best went in v9.0; updateSlip()). v7.0: #slip sits under the board in
   #under, in place of #status and #helprow (.under.slipped), the area one height while playing (.under.fix).
 - js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
   line ("First try today: …" / "Try N (won n): …"), v6.20's Tip/Hint/Watch row under the board paintHelp() (Tip: train-core updateTip), useHint(), hintOn(), readouts,
@@ -87,12 +87,19 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   Any input, textarea or select needs text of 16px or more (iPhone zoom; checked).
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
-- js/keywords.js – v8.9: the five key words: kwHead() (a study's icon headings), kwBoard("m"|"l") (the flip board: under every study; in How to play and
-  About), its clicks. js/tipfmt.js adds the "Good luck!" endings (STUDY_END, dailyEnd()); a daily's tip is never a study (tipHtml's daily argument).
+- js/keywords.js – v8.9: the five key words: kwHead() (a study's icon headings), kwBoard("m"|"l") (the flip board: under every study; v9.0: on its own page
+  #words), its clicks. js/tipfmt.js adds the "Good luck!" endings (STUDY_END, dailyEnd()); a daily's tip is never a study (tipHtml's daily argument).
 - js/history.js – v8.9: Daily endgames #dhist (from #enddaily on the result, in place of Watch a solution): past_dailies() in the database, day tabs,
   category filter, who can Play (canPlay()). Uses courses.js call/boardHtml and reports.js gamesAt.
-- v8.9: Master is kept as "2200" but Stockfish plays it at MASTER_ELO 2800 (tablebase.js); Settings has only Master and Grandmaster. clock.js clockEnds():
+- v9.0: every game is saved with strength "2200" (train-core.js strength()), as the rating counts only those; no 10 for full strength. Settings are only
+  Board colours, Appearance, Share text; the 5 minute clock is always on. clock.js clockEnds():
   only Today's endgame ends at 0:00, others count +0:01 … for 10 off; an open study holds the clock, and can be opened part-way through a game.
+- v9.0: js/menu.js – the Account menu: openAccount(page), backAccount(), the addresses #account/<page> (history state {ac: n}, so the phone's Back goes a step
+  back), howtoFrom(). js/liveeval.js – liveEval(show) → {ask(fen), stop()}: the evaluation while setting up (admin's Evaluation tile liveNow(); the line
+  under the board on Set up a position). Daily endgames (js/history.js) is also a report: reports.js paintRep() sends "pe-daily" and history.js moves
+  #dh-body into #daily-r (reports.js imports nothing new, so it still loads into an older page). The tip card's height is --tiph (style.css).
+  Start screen: #st-rep is the My progress button, #acct top right, #st-hello above the buttons (its height kept in pe-hello-h so nothing jumps).
+  The result screen's link is "Show key moments".
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().
   v8.9.1: with 6 or 7 pieces and lost or drawn, Stockfish picks among the moves that keep the result: tbKeep(), analyseBoth(), Engine.play/analyse(fen, …, only).

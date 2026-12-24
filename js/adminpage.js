@@ -29,6 +29,7 @@
      fixed once used or played).
    ===================================================================== */
 import { PIMG } from "./pieces.js";
+import { liveEval } from "./liveeval.js";   // v9.0
 import { slide, SLIDE_MS } from "./slide.js";   // v8.4
 import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, tipPlain, endOfBoard } from "./tipfmt.js";
 import { kindSvg } from "./kinds.js";
@@ -410,7 +411,7 @@ function heading(){
   return cur.daily_date ? nice(cur.daily_date) : cur.new ? "New daily position" : "No date yet";
 }
 
-function drawEdit(){ drawEdit0(); paintSave(); }
+function drawEdit(){ drawEdit0(); paintSave(); if (E.on) askLive(); else { live.stop(); liveNow = null; } }
 function drawEdit0(){
   const p = cur, kind = kindOf(p), used = isUsed(p), f = facts(p);
   const r = ratings.get(p.id), rated = !p.new && !!r && key(r.fen) === key(p.fen);
@@ -606,8 +607,25 @@ function statsHtml(){
   const evT = ev === "" || isNaN(+ev) ? "–" : (+ev > 0 ? "+" : "") + (+ev).toFixed(2);
   const w = ok && r.weighted != null && !isNaN(+r.weighted) ? (+r.weighted).toFixed(2) : "–";
   const mv = ok && r.white_moves != null ? String(r.white_moves) : "–";
-  return [["Weighted", w], ["Evaluation", evT], ["Moves", mv]].map(([t, v]) => `<div class="st"><span class="k">${t}</span><span class="v">${esc(v)}</span></div>`).join("");
+  const lv = E.on ? liveNow || {text: "–", by: "", ok: true} : null;   // v9.0
+  return [["Weighted", w], ["Evaluation", lv ? lv.text : evT, lv], ["Moves", mv]].map(([t, v, l]) => `<div class="st${l && !l.ok ? " bad" : ""}"><span class="k">${t}</span><span class="v">${esc(v)}</span>${l ? `<span class="by">${esc(l.by) || "&nbsp;"}</span>` : ""}</div>`).join("");
 }
+/* v9.0: while the pieces are being placed, the Evaluation tile follows the board (js/liveeval.js): the figure, who
+   says so, and red when White isn't winning. On a new daily the same answer fills in Start evaluation,
+   unless one has been typed; a forced mate leaves it blank, as Work out does */
+let liveNow = null;
+const live = liveEval(x => {
+  liveNow = x;
+  if (!cur || !E.on) return;
+  const typed = cur.evTyped, inp = $("#fm") && $("#fm").start_eval;
+  if (cur.new && kindOf(cur) === "daily" && !typed) {
+    const v = x && x.done && x.num != null ? (x.num / 100).toFixed(2) : "";
+    cur.start_eval = v === "" ? null : v;
+    if (inp) inp.value = v;
+  }
+  drawStats();
+});
+function askLive(){ live.ask(E.on && !problem(E.b) ? fenFrom(E.b) : null); }
 function drawStats(){ const s = $("#ed-stats"); if (s) s.innerHTML = statsHtml(); }
 function paintSave(){
   const b = $("#fsave"); if (!b || !cur) return;
@@ -835,6 +853,7 @@ function redrawBoard(){
   for (const b of document.querySelectorAll(".tray [data-k]")) if (b.dataset.k !== "clear") b.setAttribute("aria-pressed", String(b.dataset.k === E.sel));
   const f = $("#ed-fen"); if (f) f.value = fenFrom(E.b);
   const m = $("#ed-msg"); if (m) { m.textContent = E.msg; m.classList.toggle("bad", E.bad); }
+  askLive();   // v9.0
 }
 // A FEN typed or pasted into the editor
 let bCheck = 0;
@@ -889,7 +908,7 @@ async function workOut(){
     const inp = $("#fm") && $("#fm").start_eval;
     if (!inp) return;
     if (!a || a.mate != null || Math.abs(a.s) >= 90000) say("It’s a forced mate, so there’s no number to put in.");
-    else { inp.value = (a.s / 100).toFixed(2); cur.start_eval = inp.value; dirty = true; say("Start evaluation worked out: " + (a.s >= 0 ? "+" : "") + (a.s / 100).toFixed(2) + "."); }
+    else { inp.value = (a.s / 100).toFixed(2); cur.start_eval = inp.value; cur.evTyped = true; dirty = true; say("Start evaluation worked out: " + (a.s >= 0 ? "+" : "") + (a.s / 100).toFixed(2) + "."); }
   } catch (e) { say("Couldn’t work it out. Try again.", "bad"); }
   finally { const x = $("#ev-go"); if (x) { x.disabled = false; x.textContent = "Work out"; } }
 }
@@ -1031,7 +1050,7 @@ function tStart(mode){
   if (pr) { say(pr, "bad"); return; }
   clearTimeout(T.t);
   Object.assign(T, {mode, c: new Chess(fen), last: null, sel: null, ver: T.ver + 1, start: fen, busy: false,
-    msg: mode === "sol" ? "Solution: working out the first move…" : "Your move. Black replies at Master strength. Reset here to stop playing."});
+    msg: mode === "sol" ? "Solution: working out the first move…" : "Your move. Black replies at full strength. Reset here to stop playing."});
   drawEdit();
   if (mode === "sol") tStep(T.ver);
 }
@@ -1079,7 +1098,7 @@ async function tTap(sq){
   T.msg = "Thinking…"; T.busy = true; tPaint();
   const v = T.ver;
   let uci = null;
-  try { uci = await tReply(c, (await import("./tablebase.js")).MASTER_ELO); } catch (e) {}
+  try { uci = await tReply(c, Infinity); } catch (e) {}
   T.busy = false;
   if (T.ver !== v || T.mode !== "play") return;
   const r = tMove(c, uci);
@@ -1183,6 +1202,7 @@ ev.addEventListener("input", e => {
   if (!cur || !t.name) return;
   if (["title", "set_by_name", "theme", "start_eval", "source", "tip", "notes", "training_course"].includes(t.name)) {
     cur[t.name] = t.value; dirty = true;
+    if (t.name === "start_eval") cur.evTyped = t.value !== "";   // v9.0: the live figure leaves it alone
     if (t.name === "tip") tipDraw();
     if (t.name === "title") { $("#ed-title").textContent = heading(); titleCount(); }
     if (t.name === "training_course") { const h = $("#ed-course-h"); if (h) h.innerHTML = courseHint(t.value); }

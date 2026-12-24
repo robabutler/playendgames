@@ -8,9 +8,7 @@ import { $ } from "./dom.js";
    6. ENGINE
    Stockfish 18 (lite, single-threaded WebAssembly build) runs in two Web
    Workers, talking UCI:
-     • "play"    – the opponent: limited to the chosen Elo (UCI_Elo) on Beginner,
-                   Intermediate and Master, full strength on Grandmaster;
-                   thinks for SF_PLAY_MS per move
+     • "play"    – the opponent: full strength in every game (v9.0), thinks for SF_PLAY_MS per move
      • "analyse" – full strength, for the evaluation and move ratings
    The files stockfish-18-lite-single.js / .wasm sit next to this page.
    If Stockfish can't start (for example when this file is opened on its
@@ -68,12 +66,10 @@ export const Engine = {kind: "starting", name: "Stockfish 18 (lite)"};
 (function startEngine(){
   try {
     if (typeof Worker === "undefined" || location.protocol === "file:") throw new Error("no workers here");
-    const play = sfWorker(["setoption name UCI_LimitStrength value true", "setoption name UCI_Elo value 2000"]);
+    const play = sfWorker(["setoption name UCI_LimitStrength value false"]);
     const an = sfWorker(["setoption name UCI_LimitStrength value false"]);
     Engine.ready = Promise.all([play.ready, an.ready]).then(() => { Engine.kind = "stockfish"; showEngine(); });
-    // Beginner / Intermediate / Master: limited to the chosen Elo (Stockfish allows 1320–3190).
-    // Grandmaster: no limit. Stockfish can't go below 1320, so Beginner (1200) plays at
-    // 1320 with a tenth of the thinking time (100 ms), which makes it a little weaker again.
+    // elo: Infinity (every game, v9.0) for no limit, or a strength Stockfish is held to (1320–3190)
     // only (v8.9.1): the moves it may choose from (UCI), or none for any move
     Engine.play = (fen, elo, only) => Engine.ready.then(() => play.run((elo === Infinity
         ? ["setoption name UCI_LimitStrength value false"]
