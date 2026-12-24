@@ -1,5 +1,5 @@
 /* playendgames+ – js/controls.js
-   Buttons, screens (Settings, My endgames, board editor, About, How to play) and sharing.
+   Buttons, screens (My endgames, board editor, How to play on a first visit, Settings' choices) and sharing.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { returnFocus } from "./focus.js";
@@ -11,21 +11,21 @@ import { flip, G, loadFen, over } from "./state.js";
 import { render, useHint } from "./screen.js";
 import { stopPeek, usePeek } from "./peek.js";   // v6.19
 import { click, undo, playHeld } from "./moves.js";
-import { showEngine } from "./engine.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak } from "./results.js";
 import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
 import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./storage.js";
 import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
-import { showGames } from "./rpnav.js";   // v6.9: My games on this page
+import { hideReports, showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf, savePosition, savedOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses, ownCourses } from "./courses.js";   // v6.16
 import { escPc, openMyCourses, madeCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
-import { kwBoard } from "./keywords.js";   // v8.9
+import { escAccount, howtoFrom, onAccountHome, openAccount } from "./menu.js";   // v9.0
+import { liveEval } from "./liveeval.js";   // v9.0
 import { escHistory, onHistoryPlay } from "./history.js";   // v8.9
 import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box on Set up a position
 
@@ -141,7 +141,15 @@ export function greeting(){
     b.addEventListener("click", () => showStreak({streak: r.n, streakUp: false, dw: G.dw, winsUp: false, again: true, home: true}, () => { const x = $("#st-stk"); if (x) x.focus(); }));
     el.append(b, " streak");
   } else if (name) el.textContent = "Hey " + name;
+  // v9.0: above the buttons, so its space is held from the first moment (index.html): kept as "pe-hello-h",
+  // its height, for next time. An account's streak may still be on its way (no name, nothing to say yet)
+  if (!el.textContent && !el.hidden && signedIn() && !G.acct) return;
+  el.style.minHeight = "";
   el.hidden = !el.textContent;
+  try {
+    if (el.hidden) localStorage.removeItem("pe-hello-h");
+    else if (el.offsetHeight) localStorage.setItem("pe-hello-h", el.offsetHeight);
+  } catch (e) {}
 }
 document.addEventListener("pe-name", greeting);
    // the name arrives or changes (js/account.js)
@@ -201,28 +209,8 @@ $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
   });
 })();
 
-// Time: "With 5 minute clock" by default; "No clock" is remembered in this browser ("pe-clock" = "off").
-// Read when the next game starts, so a game in progress keeps its clock.
-(function(){
-  const sel = $("#clockset");
-  sel.value = "on";
-  try { if (localStorage.getItem("pe-clock") === "off") sel.value = "off"; } catch (e) {}
-  sel.addEventListener("change", () => {
-    try { if (sel.value === "off") localStorage.setItem("pe-clock", "off"); else localStorage.removeItem("pe-clock"); } catch (e) {}
-  });
-})();
-
-// Show best (v6.13, in place of Show White's best move). v7.0: No by default; "Yes" remembered in this
-// browser as "pe-showbest" = "yes" (anything else, an old "no" included, counts as No). Yes turns the
-// "There was better…" box on (from your next move); the Oops box shows either way
-(function(){
-  const sel = $("#showbest");
-  sel.value = "no";
-  try { localStorage.removeItem("pe-best"); if (localStorage.getItem("pe-showbest") === "yes") sel.value = "yes"; } catch (e) {}
-  sel.addEventListener("change", () => {
-    try { if (sel.value === "yes") localStorage.setItem("pe-showbest", "yes"); else localStorage.removeItem("pe-showbest"); } catch (e) {}
-  });
-})();
+// v9.0: Opponent strength, Time and Show best are no longer settings: what was saved for them is forgotten
+try { ["pe-clock", "pe-showbest", "pe-best"].forEach(k => localStorage.removeItem(k)); } catch (e) {}
 
 // Share text (v5.15): Standard (the default) or Comprehensive, remembered in this browser ("pe-share" = "full")
 (function(){
@@ -242,29 +230,15 @@ document.addEventListener("keydown", e => {
   if (escHistory()) return;   // v8.9: Daily endgames, over the result screen
   if (escPc()) return;   // v8.0: player courses' screens and sheets sit on top
   if (escCourses()) return;   // v6.16: Change course and My course sit on top
-  if ($("#howto").classList.contains("show")) closeHowto();   // How to play sits on top
-  else if ($("#about").classList.contains("show")) closeAbout();   // Escape closes About first
-  else if ($("#settings").classList.contains("show")) closeSettings();
+  if (escAccount()) return;   // v9.0: the Account menu and its pages
+  if ($("#howto").classList.contains("show")) closeHowto();   // a first visit's
   else if ($("#edit").classList.contains("show")) backEditor();   // v8.6: may ask "Save changes?"
   else if ($("#pick").classList.contains("show") && filtersOpen()) { showFilters(false); returnFocus($("#pick-fb")); }   // v8.3
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
 });
 
-/* Settings screen: opened from the account button on the start screen. The Account box
-   at the top is run by js/account.js.
-   Done, Escape or tapping outside closes it; Home goes back to the start screen. */
-export function openSettings(){
-  G.setFrom = document.activeElement;
-  $("#settings").classList.add("show");
-  $("#settings").scrollTop = 0;
-  $("#set-x").focus({preventScroll: true});
-}
-export function closeSettings(){
-  $("#settings").classList.remove("show");
-  if (G.setFrom) returnFocus(G.setFrom);
-}
-export function toBoard(){ flip(() => { $("#settings").classList.remove("show"); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
+export function toBoard(){ flip(() => { $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
 /* Position picker (My endgames; "Choose endgame" before v3.8): the Set up a position card,
    which opens the board editor, then your favourites (from v3.6, js/favourites.js). The
@@ -551,13 +525,15 @@ onPlay((fen, p) => {
   if (G.err) return;
   toBoard(); window.scrollTo(0, 0);
 });
-// v8.9: Play on Daily endgames (opened from the result screen): Home goes to the start screen, as for a shared link
-onHistoryPlay(fen => {
-  G.fromRec = null; playingAs(null); setOrigin("home");
+// v8.9: Play on Daily endgames: from the result screen, Home goes to the start screen, as for a shared link;
+// from the reports (v9.0) the corner button goes back to them, with the row still open
+onHistoryPlay((fen, reports) => {
+  G.fromRec = null; playingAs(null); setOrigin(reports ? "games" : "home");
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
-  toBoard(); window.scrollTo(0, 0);
+  if (!reports) { toBoard(); window.scrollTo(0, 0); return; }
+  flip(() => { hideReports(); $("#pick").classList.remove("show"); $("#start").classList.add("gone"); window.scrollTo(0, 0); });
 });
 // v6.16: a new course chosen: the Recommended tile follows it
 onCourseChange(() => refreshRecommended(() => refreshCourses(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); })));
@@ -577,9 +553,19 @@ const E = {b: {}, sel: null, flip: false};
 export const TRAY = ["wk","wq","wr","wb","wn","wp","x","bk","bq","br","bb","bn","bp","clear"];   // Clear sits under the eraser
 export const PNAME = {k:"king", q:"queen", r:"rook", b:"bishop", n:"knight", p:"pawn"};
 // v6.5: one thin line under the tray, shown only when there's something to say
-function edMsg(t, bad){ const m = $("#ed-msg"); m.textContent = t || ""; m.hidden = !t; m.classList.toggle("bad", !!bad); }
+// v9.0: with the evaluation after it, in bold, once the board can be played ("Tap to place the black king ·
+// Evaluation +2.4"; by itself with no piece picked). A message about something wrong shows alone
+const line = {t: "", bad: false, ev: null};
+function edMsg(t, bad){ line.t = t || ""; line.bad = !!bad; edLine(); }
+function edLine(){
+  const m = $("#ed-msg"), ev = line.bad ? null : line.ev, t = ev && line.t === HINT ? "" : line.t;
+  m.textContent = t;
+  if (ev) { const b = document.createElement("b"); b.textContent = "Evaluation " + ev.text; m.append(t ? " · " : "", b); }
+  m.hidden = !m.textContent; m.classList.toggle("bad", line.bad);
+}
+const live = liveEval(x => { line.ev = x; edLine(); });
 const HINT = "Tap a piece, then the squares";
-const placeMsg = () => !E.sel ? HINT : E.sel === "x" ? "Tap pieces on the board to remove them" : "Tap squares to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]];
+const placeMsg = () => !E.sel ? HINT : E.sel === "x" ? "Tap pieces on the board to remove them" : "Tap to place the " + (E.sel[0] === "w" ? "white " : "black ") + PNAME[E.sel[1]];
 function edFen(){
   let rows = [];
   for (let r = 8; r >= 1; r--) {
@@ -630,6 +616,7 @@ function edRender(){
   edCode(fen, pr);   // v8.1: "Position U1234567", or not saved yet
   $("#edit").classList.toggle("ed-locked", !!E.locked);
   tipDraw();   // [board: current] follows the pieces
+  live.ask(pr ? null : fen);   // v9.0
   return pr;
 }
 // v8.5: the board's position as kept on your account: a favourite, in the archive, or opened from a course
@@ -750,7 +737,7 @@ $("#ed-ask-y").addEventListener("click", async () => { edAsk(false); if (await e
 $("#ed-ask-n").addEventListener("click", () => { edAsk(false); closeEditor(); });
 $("#ed-ask").addEventListener("click", e => { if (e.target.id === "ed-ask") edAsk(false); });
 export function closeEditor(){
-  edAsk(false);
+  edAsk(false); live.stop();
   $("#edit").classList.remove("show");
   const back = E.back; E.back = null; E.locked = false; E.own = null;
   redrawPick();   // v8.5: what was added, saved, renamed or taken off shows straight away
@@ -807,7 +794,7 @@ function edLoadFen(raw){
   $("#ed-fen").blur();
   const pr = edRender();
   if (pr) edMsg(pr, true);
-  else edMsg(black ? "Loaded, with White and Black swapped" : "Loaded: tap Play, or change the pieces");
+  else edMsg(black ? "Loaded, with White and Black swapped" : "Loaded");
 }
 $("#ed-load").addEventListener("click", () => edLoadFen($("#ed-fen").value));
 $("#ed-fen").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); edLoadFen($("#ed-fen").value); } });
@@ -821,7 +808,7 @@ $("#ed-play").addEventListener("click", () => {
   setOrigin("pick");   // Set up a position is opened from My endgames (v5.8)
   playingAs(null);   // v8.9.1
   loadFen(fen);
-  if (!G.err) toBoard(); else edMsg(G.err, true);
+  if (!G.err) { live.stop(); toBoard(); } else edMsg(G.err, true);
 });
 const key4 = f => String(f || "").trim().split(/\s+/).slice(0, 4).join(" ");
 /* v6.6: the heart found the position already saved (by another player, or as a daily position), so the
@@ -983,13 +970,11 @@ $("#ed-course").addEventListener("click", async () => {
 });
 initTipBox(() => edFen(), edSaveBtn);
 
-/* The corner buttons on Settings, My endgames and About are Home buttons: they close
-   every screen opened from the start screen (How to play, About, Settings, the editor, My endgames)
-   and show the start screen. Set up a position has a back arrow instead (back to My endgames);
-   How to play keeps its ✕ because it is a pop-up. */
+/* Home on My endgames and on the Account menu (js/menu.js): closes every screen opened from the start
+   screen and shows the start screen. Set up a position has a back arrow instead (back to My endgames). */
 export function goHome(){
   const go = () => {
-    ["#howto", "#about", "#settings", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
+    ["#howto", "#edit", "#pick"].forEach(id => $(id).classList.remove("show"));
     if ($("#start").classList.contains("gone")) { startMeta(); $("#start").classList.remove("gone"); }
     returnFocus($("#st-play"));
   };
@@ -999,32 +984,13 @@ export function goHome(){
 }
 $("#pick-x").addEventListener("click", goHome);
 $("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePick(); });
-$("#set-x").addEventListener("click", goHome);
-$("#set-done").addEventListener("click", closeSettings);
-$("#settings").addEventListener("click", e => { if (e.target.id === "settings") closeSettings(); });
+// v9.0: Home on the Account menu when it was opened over the result screen: on to the start screen
+onAccountHome(() => { if ($("#start").classList.contains("gone")) { $("#end").classList.remove("show"); goHome(); } });
 
-// About screen: open from the start screen or Settings; Close, Escape or tapping outside closes it
-export function openAbout(){
-  G.aboutFrom = document.activeElement;      // remember the button, to return focus there
-  $("#ab-ver").textContent = APP_VERSION;
-  showEngine();
-  $("#about").classList.add("show");
-  $("#about").scrollTop = 0;                 // always open at the top
-  $("#about-x").focus({preventScroll: true});  // focus the top "x" (focusing Close at the bottom made it jump down)
-}
-export function closeAbout(){
-  $("#about").classList.remove("show");
-  if (G.aboutFrom) returnFocus(G.aboutFrom);
-}
-$("#st-about").addEventListener("click", openAbout);
-$("#about-close").addEventListener("click", closeAbout);
-$("#about-x").addEventListener("click", goHome);
-$("#about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
-
-/* How to play: open from the "?" button on the start screen or the link on About;
-   Got it, the x, Escape or tapping outside closes it. Opening it marks it as seen in this
-   browser ("pe-howto"), so it only opens by itself on the first visit. */
+/* How to play on a first visit, over the start screen: Home, Got it, Escape or tapping outside closes it.
+   Opening it marks it as seen in this browser ("pe-howto"). From the Account menu it's js/menu.js's. */
 export function openHowto(){
+  howtoFrom(false);
   G.howFrom = document.activeElement;
   try { localStorage.setItem("pe-howto", "seen"); } catch (e) {}
   $("#howto").classList.add("show");
@@ -1035,20 +1001,10 @@ export function closeHowto(){
   $("#howto").classList.remove("show");
   returnFocus(G.howFrom && G.howFrom !== document.body ? G.howFrom : $("#st-play"));
 }
-// How to play inside About (v5.4; the ? button on the start screen and About's "New here? How to play"
-// link were removed): a copy of the How to play screen's lead line and cards
-(function(){
-  const box = $("#about-howto"), src = $("#howto .card");
-  if (!box || !src) return;
-  const lead = src.querySelector(".ab-lead"), cards = src.querySelector("dl");
-  if (lead) box.appendChild(lead.cloneNode(true));
-  if (cards) box.appendChild(cards.cloneNode(true));
-  const kw = src.querySelector(".kw-sec");   // v8.9: the five key words
-  if (kw) { kw.querySelector(".kw-slot").innerHTML = kwBoard("l"); box.appendChild(kw.cloneNode(true)); }
-})();
-$("#howto-x").addEventListener("click", closeHowto);
+const firstHowto = () => !$("#account").classList.contains("show");   // not the menu's
+$("#howto-x").addEventListener("click", () => { if (firstHowto()) closeHowto(); });
 $("#howto-close").addEventListener("click", closeHowto);
-$("#howto").addEventListener("click", e => { if (e.target.id === "howto") closeHowto(); });
+$("#howto").addEventListener("click", e => { if (e.target.id === "howto" && firstHowto()) closeHowto(); });
 
 // Share result: phone share sheet if available, otherwise copy to clipboard
 // Signed out, after sharing (from v3.18): suggest an account, at most once a day
@@ -1062,7 +1018,7 @@ function nudge(){
 $("#nudge-no").addEventListener("click", () => { $("#end-nudge").hidden = true; $("#endshare").focus(); });
 $("#nudge-yes").addEventListener("click", () => {
   $("#end-nudge").hidden = true;
-  openSettings();   // the Account box is at the top of Settings
+  openAccount();
   setTimeout(() => { const e = $("#acct-email"); if (e && !e.closest("[hidden]")) e.focus(); }, 50);
 });
 /* Share some text: the phone's share sheet if there is one, otherwise copy it (as plain text and

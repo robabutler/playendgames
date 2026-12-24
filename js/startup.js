@@ -10,7 +10,8 @@ import { weekStrip } from "./level.js";
 import { flip, G, loadFen, over } from "./state.js";
 import { recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
-import { openHowto, openPick, openSettings, startMeta } from "./controls.js";
+import { openHowto, openPick, startMeta } from "./controls.js";
+import { openAccount } from "./menu.js";   // v9.0
 import { moveList } from "./screen.js";
 import { showRecords } from "./records.js";
 
@@ -28,11 +29,10 @@ import { showRecords } from "./records.js";
   // Kasparov won"), otherwise "Today’s endgame set up by Rob" when the database names who set it up (v3.8; wording v4.11)
   const by = POSITION_SOURCE || (POSITION_SET_BY ? "Today’s endgame set up by " + POSITION_SET_BY : "");
   // v6.14: no longer on the start screen (on the game screen under the board since v6.13, js/gametitle.js)
-  $("#st-about").textContent = "About v" + APP_VERSION;   // version on the front page, e.g. "About v2.5" or "About v2.5 (UAT)"
   startMeta();
   const close = () => flip(() => $("#start").classList.add("gone"));
-  // Account button: opens Settings, with the Account box (sign in) at the top
-  $("#acct").addEventListener("click", openSettings);
+  // Account button: the Account menu (v9.0)
+  $("#acct").addEventListener("click", () => openAccount());
   // Today’s endgame: always starts today's position fresh, even after a finished game
   // or a different position from My endgames. A game left part-way counts as a try.
   $("#st-play").addEventListener("click", () => {

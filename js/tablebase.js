@@ -5,10 +5,9 @@
    One of the app's script files (modules): what it uses from the others is listed below.
 
    What uses it
-   - The opponent at Master and Grandmaster (TB_FROM_ELO and up), and Watch a solution: the
+   - The opponent, and Watch a solution: the
      tablebase's best move, so Black always puts up the best defence (v8.9.1: when it only knows the
-     result, Stockfish picks the toughest of the moves that keep it, see tbKeep). Beginner and Intermediate stay
-     Stockfish at their Elo (a weaker Black is meant).
+     result, Stockfish picks the toughest of the moves that keep it, see tbKeep).
    - The analysis behind the evaluation, the move ratings, accuracy, White's best move and the key
      moments (js/analysis.js): the exact result, the best move, and the moves to mate where the
      tablebase knows it. "Cursed" wins and "blessed" losses (won or lost on the board but drawn
@@ -26,8 +25,7 @@ export const TB_URL = "https://tablebase.lichess.ovh/standard?fen=";
 export const TB_MAX_PIECES = 7;   // kings included
 export const TB_WAIT_MS = 2500;   // the longest wait for an answer before Stockfish is used instead
 export const TB_SHOW_MATE = 10;   // longer tablebase mates show Stockfish's evaluation instead (Rob, 11 December 2026)
-export const MASTER_ELO = 2800;   // Master: Stockfish's setting with 8 or more pieces, about 11 half-moves ahead (2200 until v8.8; Rob, 23 December 2026)
-export const TB_FROM_ELO = 2200;  // the opponent uses the tablebase from Master (2200) up: Master and Grandmaster (Rob, 10 December 2026)
+export const TB_FROM_ELO = 2200;  // the opponent uses the tablebase from this strength up; from v9.0 it is always full strength
 
 const TB_CACHE = {};
 const key = fen => fen.split(" ").slice(0, 4).join(" ");
@@ -133,8 +131,7 @@ export function shownEval(a){
   return {...a, s: a.sf.s, mate: null};
 }
 
-/* The opponent's move (a Promise of a UCI move, or null): at Master and Grandmaster (and Watch a
-   solution) with 7 or fewer pieces, the tablebase's best move, or (v8.9.1) full-strength Stockfish's
+/* The opponent's move (a Promise of a UCI move, or null): with 7 or fewer pieces, the tablebase's best move, or (v8.9.1) full-strength Stockfish's
    pick of the moves that keep the best result (tbKeep); otherwise, or if the tablebase
    doesn't answer, Stockfish's (Engine.play). */
 export function enginePlay(fen, elo){

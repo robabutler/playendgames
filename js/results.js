@@ -2,7 +2,7 @@
    End of game and the share text.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { isTodays, strength } from "./train-core.js";
+import { isTodays } from "./train-core.js";
 import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
@@ -49,7 +49,7 @@ export function showEnd(c){
   endCourseCard();               // v6.16: after a training game in your course, the course card
   // v6.10: a game that may move the rating (the first try at this position today, at Master strength;
   // the database decides the rest): its new rating, once the game is saved (ratingAfter, js/cloud.js)
-  const rateP = rWas && G.attempt === 1 && strength() === "2200" ? ratingAfter(rWas).catch(() => null) : null;
+  const rateP = rWas && G.attempt === 1 ? ratingAfter(rWas).catch(() => null) : null;
   const sr = readStreak();
   // The streak went up today (v4.9): played yesterday too, so the streak screen spins in first.
   // From 2 days, as the start screen's greeting; once a day (recordPlay only counts the first game)
@@ -75,8 +75,8 @@ export function showEnd(c){
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +score, for today's position (v4.3; moved in v4.4)
-  updateMoments();   // Key moments in Show insights (v4.16); filled in further as the analysis comes in
-  setMore(false);    // the result screen always opens with the insights folded (v4.18)
+  updateMoments();   // Key moments (v4.16); filled in further as the analysis comes in
+  setMore(false);    // the result screen always opens with the key moments folded (v4.18)
   moveList();        // the move score in place of the move count, after a win with a par (v4.21)
 
   // Time taken (a hidden line, used by the share text)
@@ -264,8 +264,7 @@ export const WATCH_MS = 900;   // shortest gap between moves when Watch plays th
      position D1 checkmate 🥇      (checkmate 🥇 on the 1st try, checkmate 🎉 after that · draw 🤦‍♂️ · loss 😱)
      🎯 accuracy 100%
      ⏱️ time 0:10
-     🔁 2 ⬅️ 1 🎚️ 3           (🔁 which try this was at today's position · ⬅️ takebacks used ·
-                              🎚️ opponent level: 1 Beginner · 2 Intermediate · 3 Master · 4 Grandmaster)
+     🔁 2 ⬅️ 1                (🔁 which try this was at today's position · ⬅️ takebacks used)
      ✅🟩✅🟨✅🟥✅           (one square per move you made, 8 to a line, see moveRow) */
 // POSITION_ID and POSITION_NAME: today's position, from js/positions.js
 export const SITE = "playendgames.com";
@@ -309,16 +308,13 @@ export function shareText(){
     ((G.idOf && G.idOf(G.fen0)) ? "position " + G.idOf(G.fen0) : G.fen0 === TODAY.fen ? "position " + POSITION_ID : "own position") + (res ? " " + res : ""),
     "🎯 accuracy " + (ar === null ? "–" : ar + "%"),
     "⏱️ time " + $("#ends").textContent.replace(/^Time /, ""),
-    "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos) + " 🎚️ " + levelNo(),
+    "🔁 " + (G.attempt || 1) + " ⬅️ " + (3 - G.undos),
     moveRow(8)    // 8 squares per line, like a chessboard; fixed lines so every chat app shows them the same way
   ].filter(Boolean).join(NL);
 }
 
 // Share text style (v5.15): "standard" (the default) or "full" (Comprehensive), kept in this browser as "pe-share"
 export function shareStyle(){ try { return localStorage.getItem("pe-share") === "full" ? "full" : "standard"; } catch (e) { return "standard"; } }
-
-// Opponent level 1–4 for the share text, from Opponent strength in Settings
-export function levelNo(){ return ({"1200": 1, "1700": 2, "2200": 3, "full": 4})[strength()] || 3; }   // master for training positions (v5.5)
 
 /* One square per move you made, first move first:
    ✅ Best (the engine's move, or one just as good; also Only move) · 🟩 Excellent / Good · 🟨 Inaccuracy ·
@@ -337,8 +333,8 @@ export function moveRow(perRow){
   return rows.join(NL);
 }
 
-/* "Show insights" / "Hide insights" on the result screen (v4.4 as "Show more" / "Show less";
-   renamed in v4.18). Folded, the move-rating pills, the level badge, Today's best and the Key
+/* "Show key moments" / "Hide key moments" on the result screen ("Show more" from v4.4, "Show insights"
+   from v4.18, renamed in v9.0). Folded, the move-rating pills, the level badge, Today's best and the Key
    moments are hidden and a colour bar sums up the game; open, they show. From v4.18 every
    result screen opens folded (before, the choice was remembered as "pe-more").
    The game screen always shows the pills. */
@@ -346,7 +342,7 @@ const moreInfo = $("#tally").closest(".info");   // the info panel (moves into t
 export function setMore(open){
   moreInfo.classList.toggle("more", open);
   $("#more-tog").setAttribute("aria-expanded", open ? "true" : "false");
-  $("#more-lb").textContent = open ? "Hide insights" : "Show insights";
+  $("#more-lb").textContent = open ? "Hide key moments" : "Show key moments";
 }
 setMore(false);
 try { localStorage.removeItem("pe-more"); } catch (e) {}   // no longer used (v4.18)

@@ -2,6 +2,8 @@
    Daily endgames: the past daily endgames, opened from the link on the result screen (in place of
    "Watch a solution"). #dhist in index.html, laid out as the Endgames report with My course's styles.
    One of the app's script files (modules): what it uses from the others is listed below.
+   - v9.0: also a report in My progress (js/reports.js sends "pe-daily"): the same parts (#dh-body, the filter
+     button and pop-up) move into #daily-r and #rp-dslot while it shows there, and back when it goes.
    - Anyone can open it. The list is the database's past_dailies(): days before today, confirmed ones
      only (never today's or a coming one), and signed in, your tries there and how your last game ended.
    - Mon … Sun across the top: every day at first, newest first; a day shows only that weekday's, and
@@ -14,7 +16,7 @@ import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { signedIn, proOrAdmin } from "./account.js";
 import { call, knowId, boardHtml, PLUS, MINUS } from "./courses.js";
-import { openGameFrom } from "./rpnav.js";
+import { openGameFrom, stepToGame } from "./rpnav.js";
 import { settled } from "./cloud.js";
 import { levelName } from "./level.js";
 import { loadFailed } from "./version.js";
@@ -65,19 +67,47 @@ function draw(){
   tab.innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>` + list.slice(0, S.n).map(rowHtml).join("")
     + (list.length > S.n ? `<button type="button" class="crs-all" id="dh-more">Show ${Math.min(STEP, list.length - S.n)} more</button>` : "");
 }
-const isOpen = () => $("#dhist").classList.contains("show");
+const inReports = () => !!$("#daily-r").querySelector("#dh-body");   // v9.0
+const isOpen = () => inReports() || $("#dhist").classList.contains("show");
 function filt(on){ $("#dh-filt").hidden = !on; $("#dh-fb").setAttribute("aria-expanded", String(on)); }
 function reset(){ S.n = STEP; S.open = null; S.all = false; S.say = ""; }
 
-export async function openHistory(){
-  S.from = document.activeElement; S.day = null; S.cat = ""; S.failed = false; reset(); games.clear();
-  draw(); filt(false);
+function fresh(){ S.day = null; S.cat = ""; reset(); }
+export function openHistory(){
+  mount(false); fresh();
+  S.from = document.activeElement;
   $("#dhist").classList.add("show"); $("#dhist").scrollTop = 0;
   $("#dh-x").focus({preventScroll: true});
+  load();
+}
+// v9.0: into the reports (on), or back to its own screen
+function mount(on){
+  if (on === inReports()) return;
+  filt(false);
+  const body = $("#dh-body"), fb = $("#dh-fb"), pop = $("#dh-filt");
+  if (on) { $("#daily-r").append(body); $("#rp-dslot").append(fb, pop); }
+  else { $("#dhist .card").append(body); $("#dh-x").after(fb, pop); }
+}
+let keep = false;   // a game was started from the reports: come back to the same tab, filter and open row
+function onDaily(on){
+  if (on && $("#reports").classList.contains("over")) return;   // a game's review from the result screen's list
+  if (on === inReports()) return;
+  mount(on);
+  if (!on) return;
+  if (!keep) fresh();
+  keep = false;
+  load();
+}
+async function load(){
+  S.failed = false; games.clear();
+  draw(); filt(false);
   await settled();   // the game just finished may still be on its way to your account
   try { const d = await call("past_dailies"); if (!Array.isArray(d)) throw new Error("No list"); S.rows = d; S.failed = false; }
   catch (e) { S.failed = true; }
-  if (isOpen()) draw();
+  if (!isOpen()) return;
+  draw();
+  const r = S.open && S.rows && S.rows.find(x => x.id === S.open);
+  if (r && r.tries > 0 && signedIn()) loadGames(r.id);   // the row left open
 }
 export function closeHistory(){
   filt(false); $("#dhist").classList.remove("show");
@@ -85,6 +115,7 @@ export function closeHistory(){
 }
 // Escape (js/controls.js asks): the filters first, then the screen; true if it closed one
 export function escHistory(){
+  if (inReports()) { if ($("#dh-filt").hidden || $("#reports").hidden) return false; filt(false); returnFocus($("#dh-fb")); return true; }
   if (!isOpen() || !$("#reports").hidden) return false;
   if (!$("#dh-filt").hidden) { filt(false); returnFocus($("#dh-fb")); } else closeHistory();
   return true;
@@ -100,6 +131,7 @@ function setCat(v){ S.cat = v; reset(); draw(); }
 export function initHistory(){
   $("#enddaily").addEventListener("click", openHistory);
   $("#dh-x").addEventListener("click", closeHistory);
+  document.addEventListener("pe-daily", e => onDaily(!!e.detail));   // v9.0
   $("#dh-days").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     S.day = S.day === +b.dataset.d ? null : +b.dataset.d; reset(); draw();
@@ -118,7 +150,7 @@ export function initHistory(){
       const r = S.rows.find(x => x.id === S.open); if (r && r.tries > 0 && signedIn()) loadGames(r.id);
       return;
     }
-    const gl = e.target.closest(".row.gl"); if (gl) { openGameFrom(gl.dataset.key); return; }
+    const gl = e.target.closest(".row.gl"); if (gl) { (inReports() ? stepToGame : openGameFrom)(gl.dataset.key); return; }
     if (e.target.closest(".crs-gall")) { S.all = true; draw(); return; }
     const p = e.target.closest("[data-play]"); if (!p) return;
     const r = S.rows.find(x => x.id === p.dataset.play); if (!r) return;
@@ -126,8 +158,9 @@ export function initHistory(){
       S.say = signedIn() ? "Playing earlier daily endgames is part of Pro." : "Sign in to replay daily endgames you’ve played. Playing the others is part of Pro.";
       $("#dh-say").textContent = S.say; return;
     }
-    $("#dhist").classList.remove("show");
+    const rep = inReports();
+    if (rep) keep = true; else $("#dhist").classList.remove("show");
     knowId(r.fen, r.id);   // so the game is saved against this daily endgame
-    if (play) play(r.fen);
+    if (play) play(r.fen, rep);
   });
 }

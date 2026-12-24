@@ -33,7 +33,7 @@
    (about an hour). rest() sends a request to the database (tables profiles and results,
    see supabase/migrations) as the signed-in player; js/cloud.js uses it to save each try.
 
-   Your profile (from v4.24): first name, public name and avatar, above Sign out (see below).
+   Your profile (from v4.24; a page of its own, #profile, from v9.0): first name, public name and avatar.
    From v4.25 the account button on the start screen shows the avatar when signed in.
 
    First name (from v3.4)
@@ -44,18 +44,18 @@
      "Change name" in the Account box brings it back. Signing out forgets both.
 
    Delete account (from v3.24)
-   - "Delete account" under Sign out opens a box that asks first ("Delete my account" or
+   - "Delete account" at the bottom of your profile opens a box that asks first ("Delete my account" or
      Cancel). Yes calls delete_my_account in the database, which deletes the sign-in and,
      with it, the profile, saved tries and favourites; positions the player set up stay, with
      their name taken off (supabase/migrations/20261205_v3.24_delete_account.sql).
    - Then this browser forgets the sign-in as if signed out, and says the account is deleted.
      The streak and settings kept in this browser (not the account) stay, as after sign-out.
-   - playendgames.com/#delete-account opens Settings at the box (a web link for deleting an
+   - playendgames.com/#delete-account opens your profile at the box (a web link for deleting an
      account, which Google Play asks for). Signed out, it says to sign in first.
    - Admin accounts are refused by the database, and the message is shown. */
 
 import { $ } from "./dom.js";
-import { openSettings } from "./controls.js";
+import { accountPage, backAccount, openAccount, profileAllowed } from "./menu.js";   // v9.0
 import { PIMG } from "./pieces.js";
 
 // The Supabase project. The publishable key is meant to be public: what each player can
@@ -290,7 +290,11 @@ async function saveProfile(){
   }
 }
 
-/* ---------- the Account box in Settings ---------- */
+/* ---------- the Account menu's top (v9.0; the Account box in Settings before) ----------
+   Signed out: the email form, or the code's boxes. Signed in: your card (avatar, public name, account
+   type), which opens the Profile page; straight after a first sign-in the name question instead. */
+const TYPES = {free: "Free account", pro: "Pro account", admin: "Admin account"};
+profileAllowed(() => !!load());
 function show(state){
   const s = load();
   const p = pending();
@@ -298,21 +302,25 @@ function show(state){
   $("#acct-form").hidden = view !== "out";
   $("#acct-out").hidden = view !== "out";
   $("#acct-sent").hidden = view !== "sent";
-  $("#acct-in").hidden = view !== "in";
   if (view !== "in") $("#acct-del-box").hidden = true;
   if (view === "sent" && p) $("#acct-sent-to").textContent = p.email;
-  // Admin page link at the bottom of Settings (from v3.12): admins only, and not inside
+  // Admin page link in the menu (from v3.12): admins only, and not inside
   // admin.html itself. Only a link: the database decides what admin.html can see.
   $("#set-admin").hidden = !(s && getLocal(ADMIN) === "1" && !PE_TEST);
+  $("#ac-in").hidden = !s;   // v9.0: Admin page and Sign out
+  if (!s && accountPage() === "profile") backAccount();   // signed out or deleted: back to the menu
   if (s) $("#acct-email-in").textContent = s.email || "your account";
   // Greeting and the name question
   const name = s ? firstName() : "";
   const ask = !!s && (editing || (!name && !getLocal(ASKED) && !fetching));
-  $("#acct-hi").hidden = !name || ask;
-  const av = s ? getLocal(AVATAR) : "";
-  $("#acct-hi").innerHTML = (av ? avatarHtml(av) : "") + "<span>Hey " + esc(name) + "</span>";   // avatar from v4.24
-  $("#acct-name-form").hidden = !ask;
-  $("#acct-prof").hidden = ask;   // your profile (v4.24), once the first-name question is answered or skipped
+  $("#acct-in").hidden = $("#acct-name-form").hidden = !ask;
+  $("#acct-card").hidden = !s || ask;
+  $("#acct-box").classList.toggle("carded", !!s && !ask);
+  if (s) {
+    $("#acct-card-av").innerHTML = avatarHtml(getLocal(AVATAR));
+    $("#acct-card-n").textContent = getLocal(PNAME) || name || "Your profile";
+    $("#acct-card-s").textContent = (TYPES[getLocal(ATYPE)] ? TYPES[getLocal(ATYPE)] + " · " : "") + "Edit profile";
+  }
   if (s && !ask) fillProfile();
   $("#acct-name-skip").textContent = editing ? "Cancel" : "Skip";
   if (ask && !$("#acct-name").value) $("#acct-name").value = name;
@@ -333,10 +341,8 @@ function show(state){
     btn.classList.toggle("has-av", !!s);
   }
 }
-function message(text, bad){
-  const m = $("#acct-msg");
-  m.textContent = text || "";
-  m.classList.toggle("bad", !!bad);
+function message(text, bad){   // on the menu and on the Profile page: whichever is showing
+  for (const id of ["#acct-msg", "#prof-msg"]) { const m = $(id); m.textContent = text || ""; m.classList.toggle("bad", !!bad); }
 }
 
 /* ---------- sign in with a code (from v4.15) ---------- */
@@ -449,13 +455,13 @@ async function deleteAccount(){
     yes.disabled = no.disabled = false;
   }
 }
-// playendgames.com/#delete-account: open Settings at the delete box
+// playendgames.com/#delete-account: open your profile at the delete box
 function fromDeleteLink(){
   if (location.hash !== "#delete-account") return;
   history.replaceState(null, "", location.pathname + location.search);
-  show(); openSettings();
+  show(); openAccount(load() ? "profile" : "");
   if (load()) askDelete();
-  else { show("out"); message("Sign in first, then tap Delete account under Sign out."); }
+  else { show("out"); message("Sign in first, then tap your name here: Delete account is at the bottom of your profile."); }
 }
 
 // Back from an older emailed link (before v4.15): the sign-in details (or an error) are after "#" in the address
@@ -468,7 +474,7 @@ async function fromLink(){
     show("out");
     const why = (p.get("error_description") || "").replace(/\+/g, " ");
     message(/expired|invalid/i.test(why) ? "That sign-in link has expired or been used. Please ask for a new one." : "Couldn’t sign in" + (why ? " (" + why + ")" : "") + ". Please try again.", true);
-    openSettings();
+    openAccount();
     return;
   }
   const s = {access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
@@ -479,7 +485,7 @@ async function fromLink(){
   } catch (e) {}
   setPending("");
   signedInWith(s);
-  openSettings();   // shows "Signed in as …"
+  openAccount();   // your card, or the name question
 }
 
 /* ---------- set-up ---------- */
@@ -508,12 +514,12 @@ $("#av-cols").addEventListener("click", e => {
   draft.colour = b.dataset.colour; if (!draft.piece) draft.piece = "pawn";
   profDirty = true; drawAvatars(); $(`#av-cols button[data-colour="${draft.colour}"]`).focus();
 });
-// The first time Settings opens on a visit, fetch the profile again (a change on another device)
-$("#acct").addEventListener("click", () => { if (load() && !profFetched && !fetching) fetchName(); });
+// The first time the Account menu opens on a visit, fetch the profile again (a change on another device)
+document.addEventListener("pe-account-open", () => { if (load() && !profFetched && !fetching) fetchName(); });
 show();
 fromLink();
 window.addEventListener("hashchange", () => { fromLink(); fromDeleteLink(); });
-setTimeout(fromDeleteLink, 0);   // once every file has loaded (it opens Settings)
+setTimeout(fromDeleteLink, 0);   // once every file has loaded (it opens your profile)
 // Signed in already: check the account type (from v3.12), for the Admin page link
 (async () => {
   if (!load() || PE_TEST) return;

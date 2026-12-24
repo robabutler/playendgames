@@ -50,7 +50,7 @@ async function anyone(fn, body){   // signed in or not (the shared page)
   return r.json();
 }
 const sayErr = (e, t) => /needs at least 4/.test(e.message) ? "A course needs at least 4 positions to share."
-  : /public name/.test(e.message) ? "Set a public name first: Settings, Your profile."
+  : /public name/.test(e.message) ? "Set a public name first: tap your avatar on the start screen, then your name."
   : /1 to 30/.test(e.message) ? "A course name is 1 to 30 characters."
   : /hidden/.test(e.message) ? "This course has been hidden." : t;
 const pname = () => { try { return localStorage.getItem("pe-pname") || ""; } catch (e) { return ""; } };
@@ -77,7 +77,7 @@ export async function openAddToCourse(o){
   $("#pcadd-sub").textContent = [o.title || o.id, levelName(o.level)].filter(Boolean).join(" · ");
   $("#pcadd-name").value = ""; $("#pcadd-msg").textContent = "";
   if (!signedIn()) {
-    $("#pcadd-list").innerHTML = `<p class="crs-note">Sign in to make courses: Settings, at the top.</p>`;
+    $("#pcadd-list").innerHTML = `<p class="crs-note">Sign in to make courses: the account button on the start screen.</p>`;
     $("#pcadd-newbox").hidden = true;
   } else {
     $("#pcadd-newbox").hidden = false;
@@ -127,7 +127,7 @@ function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnF
 let pcsFrom = null;
 export async function openMyCourses(){
   pcsFrom = document.activeElement;
-  $("#pcs-msg").textContent = signedIn() ? "" : "Sign in to make courses: Settings, at the top.";
+  $("#pcs-msg").textContent = signedIn() ? "" : "Sign in to make courses: the account button on the start screen.";
   $("#pcs-newbox").hidden = !signedIn();
   drawMine();
   show("#pcs"); $("#pcs-x").focus({preventScroll: true});
@@ -405,7 +405,7 @@ function drawPage(){
     + `<a class="pc-lnk pc-rep" href="mailto:hello@playendgames.com?subject=${encodeURIComponent("Report course " + p.id)}">Report this course</a></div>`;
 }
 async function doCourse(){
-  if (!signedIn()) { $("#pcp-msg").textContent = "Sign in to do this course: Settings, at the top. Your progress is kept on your account."; return; }
+  if (!signedIn()) { $("#pcp-msg").textContent = "Sign in to do this course: the account button on the start screen. Your progress is kept on your account."; return; }
   const before = currentCourse();
   try { await rpc("set_my_course", {p_course: page.id}); }
   catch (e) { $("#pcp-msg").textContent = sayErr(e, "Couldn’t start the course. Check you’re online and try again."); return; }
@@ -424,12 +424,12 @@ function askShare(before){
   $("#pcask-t").textContent = "Share your progress with " + by + "?";
   $("#pcask-p").textContent = by[0].toUpperCase() + by.slice(1) + " made this course. If you share, they’ll see your public name and your progress on this course: each position’s stage, games played and % won. Nothing else.";
   const n = pname();
-  $("#pcask-name").innerHTML = n ? `<b>${esc(n)}</b><span>Your public name</span>` : `<b>No public name yet</b><span>Set one in Settings, Your profile, to share</span>`;
+  $("#pcask-name").innerHTML = n ? `<b>${esc(n)}</b><span>Your public name</span>` : `<b>No public name yet</b><span>Set one in your profile to share</span>`;
   $("#pcask-msg").textContent = "";
   show("#pcask"); $("#pcask-yes").focus({preventScroll: true});
 }
 async function answerShare(yes){
-  if (yes && !pname()) { $("#pcask-msg").textContent = "Set a public name first: Settings, Your profile. Then share from My course."; return; }
+  if (yes && !pname()) { $("#pcask-msg").textContent = "Set a public name first: tap your avatar on the start screen, then your name. Then share from My course."; return; }
   try { await rpc("set_course_sharing", {p_course: askFor.id, p_share: !!yes}); }
   catch (e) { $("#pcask-msg").textContent = sayErr(e, "Couldn’t save that. Check you’re online and try again."); return; }
   hide("#pcask"); refreshCourses();

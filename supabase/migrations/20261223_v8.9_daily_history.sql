@@ -5,7 +5,7 @@
 --    today (UK time) and confirmed ones only: never today's, a coming day's or a provisional one. Signed
 --    in, also your own tries there and how your last game ended. Never notes, tips or who made it. What
 --    Free players may Play is decided in the app; a shared link to a past day opens for anyone, as now.
--- Applied to playendgames-uat on 23 December 2026. NOT YET APPLIED to playendgames-live: apply it before v8.9 goes live.
+-- Applied to playendgames-uat on 23 December 2026. Applied to playendgames-live the same day, with v8.9.
 
 alter table public.positions drop constraint if exists positions_tip_check;
 alter table public.positions add constraint positions_tip_check check (char_length(tip) <= 2000);

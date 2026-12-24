@@ -110,7 +110,7 @@ export function loadFen(raw){
   G.peeks = 3; G.peeksUsed = 0; G.peek = null;   // v6.19: Watch from here, 3 a game, 10 off the +score each (js/peek.js)
   G.ver = (G.ver || 0) + 1;
   G.timeUp = false;  // A fresh game has a full clock
-  G.limit = clockLimit();   // This game's time limit (0 = No clock), fixed for the whole game
+  G.limit = clockLimit();   // This game's time limit (0 = no limit), fixed for the whole game
   G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try today at this position this game is (+score uses it)

@@ -11,8 +11,7 @@
      nothing is due, there is no tile (from v6.16 the tile stays, finished, with the course line; from
      v6.16 Recommended picks from the player's course, js/courses.js). Signed out, the tile is always the Ladder mate (LADDER), the
      first training position.
-   - Training positions are always played at master strength (2200), whatever Settings says:
-     strength() is used everywhere the opponent's strength is read.
+   - Every game is against Stockfish at full strength (v9.0); strength() is what games are kept as.
    - A try played straight from the tile is saved with p_from_rec (to see whether the tile is used).
    - Tips (any position, D, U or T): fetched when a game starts with position_tip(), signed in or
      not. When there is one, a "Tip" button sits under the board until the first move; the tip stays
