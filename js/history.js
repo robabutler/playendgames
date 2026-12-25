@@ -4,17 +4,21 @@
    One of the app's script files (modules): what it uses from the others is listed below.
    - v9.0: also a report in My progress (js/reports.js sends "pe-daily"): the same parts (#dh-body, the filter
      button and pop-up) move into #daily-r and #rp-dslot while it shows there, and back when it goes.
-   - Anyone can open it. The list is the database's past_dailies(): days before today, confirmed ones
-     only (never today's or a coming one), and signed in, your tries there and how your last game ended.
+   - Anyone can open it. The list is the database's past_dailies(): today's (v9.1) and the days before it,
+     confirmed ones only (never a coming one), and signed in, your tries there and how your last game ended.
    - Mon … Sun across the top: every day at first, newest first; a day shows only that weekday's, and
      tapping it again shows them all. The filters icon has the category. 10 at a time.
    - + opens the board, Play and your own games there (js/reports.js gamesAt); a game opens its review.
+   - Today's (v9.1): anyone can Play it, exactly as from the start screen (clock, streak and daily wins).
    - Play: Pro and admins on all of them; Free players, signed in, on the ones they've played; otherwise
      it has a padlock and a tap says why. (Only the button is locked: a shared link opens for anyone.) */
 
 import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { signedIn, proOrAdmin } from "./account.js";
+import { TODAY } from "./positions.js";
+import { loadToday } from "./today.js";
+import { startMeta } from "./controls.js";
 import { call, knowId, boardHtml, PLUS, MINUS } from "./courses.js";
 import { openGameFrom, stepToGame } from "./rpnav.js";
 import { settled } from "./cloud.js";
@@ -32,7 +36,10 @@ let play = null;
 export function onHistoryPlay(f){ play = f; }
 
 const weekday = r => new Date(r.day + "T12:00:00").getDay();   // 0 Sunday … 6 Saturday
-const canPlay = r => signedIn() && (proOrAdmin() || r.tries > 0);
+// v9.1: today's endgame, as the start screen has it. Left open past midnight, the list can be a day ahead of the
+// start screen: then load() fetches the new day's first, so yesterday's is an earlier day in both
+const isToday = r => TODAY.saved && r.id === TODAY.id;
+const canPlay = r => isToday(r) || signedIn() && (proOrAdmin() || r.tries > 0);
 const shown = () => (S.rows || []).filter(r => (S.day === null || weekday(r) === S.day) && (!S.cat || r.category === S.cat));
 
 function gamesHtml(r){
@@ -63,7 +70,7 @@ function draw(){
   if (!S.rows) { $("#dh-sub").textContent = ""; tab.innerHTML = `<p class="crs-note">${S.failed ? "Couldn’t load the daily endgames. Check you’re online and try again." : "Loading the daily endgames…"}</p>`; return; }
   const list = shown();
   $("#dh-sub").textContent = list.length + (list.length === 1 ? " endgame" : " endgames");
-  if (!list.length) { tab.innerHTML = `<p class="crs-note">${S.rows.length ? "No daily endgames match." : "No past daily endgames yet."}</p>`; return; }
+  if (!list.length) { tab.innerHTML = `<p class="crs-note">${S.rows.length ? "No daily endgames match." : "No daily endgames yet."}</p>`; return; }
   tab.innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>` + list.slice(0, S.n).map(rowHtml).join("")
     + (list.length > S.n ? `<button type="button" class="crs-all" id="dh-more">Show ${Math.min(STEP, list.length - S.n)} more</button>` : "");
 }
@@ -102,7 +109,9 @@ async function load(){
   S.failed = false; games.clear();
   draw(); filt(false);
   await settled();   // the game just finished may still be on its way to your account
-  try { const d = await call("past_dailies"); if (!Array.isArray(d)) throw new Error("No list"); S.rows = d; S.failed = false; }
+  try { const d = await call("past_dailies"); if (!Array.isArray(d)) throw new Error("No list"); 
+    if (d[0] && (!TODAY.day || d[0].day > TODAY.day)) { await loadToday(); startMeta(); }
+    S.rows = d; S.failed = false; }
   catch (e) { S.failed = true; }
   if (!isOpen()) return;
   draw();
@@ -160,7 +169,7 @@ export function initHistory(){
     }
     const rep = inReports();
     if (rep) keep = true; else $("#dhist").classList.remove("show");
-    knowId(r.fen, r.id);   // so the game is saved against this daily endgame
-    if (play) play(r.fen, rep);
+    if (!isToday(r)) knowId(r.fen, r.id);   // so the game is saved against this daily endgame
+    if (play) play(isToday(r) ? TODAY.fen : r.fen, rep);
   });
 }

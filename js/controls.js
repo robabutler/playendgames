@@ -21,8 +21,8 @@ import { hideReports, showGames } from "./rpnav.js";   // v6.9: My games on this
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf, savePosition, savedOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
-import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses, ownCourses } from "./courses.js";   // v6.16
-import { escPc, openMyCourses, madeCourses, openAddToCourse, courseable, COURSE_ICON } from "./pcourses.js";   // v8.0: player courses
+import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses } from "./courses.js";   // v6.16
+import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON, hideCourses, backToCourses, underSetUp } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { escAccount, howtoFrom, onAccountHome, openAccount } from "./menu.js";   // v9.0
 import { liveEval } from "./liveeval.js";   // v9.0
@@ -99,8 +99,11 @@ function goBack(flipped){
   (flipped ? f => f() : flip)(() => {   // v7.2: straight under the streak screen's own flip
     $("#end").classList.remove("show");
     startMeta(); $("#start").classList.remove("gone");
-    if (to === "pick") { $("#st-alt").focus({preventScroll: true}); openPick(); }   // closing it comes back to its button
-    else $("#st-play").focus();
+    if (to !== "home") { $("#st-alt").focus({preventScroll: true}); openPick(); }   // closing it comes back to its button
+    if (to === "courses") backToCourses();   // v9.1: over My endgames, where it was opened from
+    else if (to === "setup") { underSetUp(); $("#edit").classList.add("show", "over"); edRender(); $("#ed-x").focus({preventScroll: true}); }
+    if (to !== "home") return;
+    $("#st-play").focus();
   });
 }
 // Back on this page from another one (the browser's back button after going to My games):
@@ -130,20 +133,23 @@ export function ratingLine(){}   // v6.14: no rating line on the start screen (k
 // still alive (played today or yesterday). The name comes from js/account.js (data-name).
 export function greeting(){
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const r = readStreak(), streak = (r.last === t || r.last === y) && r.n >= 2;
+  const r = readStreak(), live = r.last === t || r.last === y, streak = live && r.n >= 2;
+  // v9.1: no streak: how many daily endgames you've won on their day (the number under the shield), signed in
+  const won = signedIn() && G.dw ? G.dw.n : 0;
   const el = $("#st-hello"), name = el.dataset.name || "";
   el.textContent = "";
-  if (streak) {   // v5.15: "10 day" opens the streak screen, as on the result screen; a tap flips back here
-    el.append((name ? "Hey " + name + ", you’re" : "You’re") + " on a ");
+  if (streak || won) {   // v5.15: "10 day" opens the streak screen, as on the result screen; a tap flips back here
+    el.append((name ? "Hey " + name + ", you’" : "You’") + (streak ? "re on a " : "ve completed "));
     const b = document.createElement("button");
-    b.type = "button"; b.className = "stk-link"; b.id = "st-stk"; b.textContent = r.n + " day";
-    b.setAttribute("aria-label", r.n + " day streak: show the streak screen");
-    b.addEventListener("click", () => showStreak({streak: r.n, streakUp: false, dw: G.dw, winsUp: false, again: true, home: true}, () => { const x = $("#st-stk"); if (x) x.focus(); }));
-    el.append(b, " streak");
+    b.type = "button"; b.className = "stk-link"; b.id = "st-stk"; b.textContent = streak ? r.n + " day" : won + " daily";
+    b.setAttribute("aria-label", streak ? r.n + " day streak: show the streak screen" : won + " daily endgame" + (won === 1 ? "" : "s") + " completed: show the streak screen");
+    b.addEventListener("click", () => showStreak({streak: live ? r.n : 0, streakUp: false, dw: G.dw, winsUp: false, again: true, home: true}, () => { const x = $("#st-stk"); if (x) x.focus(); }));
+    el.append(b, streak ? " streak" : won === 1 ? " endgame" : " endgames");
   } else if (name) el.textContent = "Hey " + name;
   // v9.0: above the buttons, so its space is held from the first moment (index.html): kept as "pe-hello-h",
   // its height, for next time. An account's streak may still be on its way (no name, nothing to say yet)
-  if (!el.textContent && !el.hidden && signedIn() && !G.acct) return;
+  // v9.1: nor how many daily endgames, a longer line than the name alone: the space stays as it was last time
+  if (!el.hidden && signedIn() && !G.acct && (!el.textContent || !streak)) return;
   el.style.minHeight = "";
   el.hidden = !el.textContent;
   try {
@@ -229,7 +235,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (escHistory()) return;   // v8.9: Daily endgames, over the result screen
   if (escPc()) return;   // v8.0: player courses' screens and sheets sit on top
-  if (escCourses()) return;   // v6.16: Change course and My course sit on top
+  if (escCourses()) return;   // v6.16: My course, or a course's page (v9.1)
   if (escAccount()) return;   // v9.0: the Account menu and its pages
   if ($("#howto").classList.contains("show")) closeHowto();   // a first visit's
   else if ($("#edit").classList.contains("show")) backEditor();   // v8.6: may ask "Save changes?"
@@ -238,7 +244,7 @@ document.addEventListener("keydown", e => {
   else $("#end").classList.remove("show");
 });
 
-export function toBoard(){ flip(() => { $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
+export function toBoard(){ flip(() => { hideCourses(); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
 /* Position picker (My endgames; "Choose endgame" before v3.8): the Set up a position card,
    which opens the board editor, then your favourites (from v3.6, js/favourites.js). The
@@ -276,13 +282,13 @@ const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stro
    was top right, the heart before the title and "Set up by you" under it). The heart and the pencil are
    spans with role="button" (a button can't hold another button); the rest of the tile plays it. */
 const HEART = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6h2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>`;
-function playedLine(o){
+export function playedLine(o){   // also under the boards on Courses (v9.1)
   if (o.tries === undefined && !(o.stage >= 0)) return "";
   const says = o.tries === undefined ? "" : o.tries ? "Played " + o.tries + " · won " + Math.round(100 * (o.wins || 0) / o.tries) + "%" : "Not played yet";
   return `<span class="tm st">${progressRing(o.stage)}<span>${says}</span></span>`;
 }
 // v6.7: the result screen's Share icon (three connected dots), the one share icon everywhere
-const SHARE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg>`;
+export const SHARE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg>`;
 /* v6.6: Share top left and the heart top right; the level badge at the bottom of the tile, after the
    progress line (before v6.6 the badge was top left) */
 const ownU = o => !!o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
@@ -360,10 +366,11 @@ function doneTile(){
    shape as the other tiles. A "Create" pill, a faded board with a few faint pieces and a green +
    on top, then the title and how. The + and the pill use the Recommended tile's green (--green). */
 const OWN_GHOST = "5k2/8/8/8/8/8/4R3/2K5 w - - 0 1";
+export const ghostBoard = () => miniBoard(OWN_GHOST) + `<span class="own-plus" aria-hidden="true">`   // v9.1: also at the end of your courses
+  + `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
 function ownTile(){
   return `<button class="pk own" type="button" id="pick-edit"><span class="own-l">Create</span>`
-    + `<span class="own-b">${miniBoard(OWN_GHOST)}<span class="own-plus" aria-hidden="true">`
-    + `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></span>`
+    + `<span class="own-b">${ghostBoard()}</span>`
     + `<span class="nm">Set up a position</span><span class="tm">Set up an endgame to add to favourites and practice. Add a Title and tip and share with friends</span></button>`;
 }
 /* Filters (v6.6): level and category (the endgame type, positions.endgame_category), remembered on
@@ -379,8 +386,6 @@ const addcTile = id => { const o = keptPos(id); if (o) openAddToCourse(o); };   
 function showFilters(on){ $("#pick-filt").hidden = !on; $("#pick-fb").setAttribute("aria-expanded", on ? "true" : "false"); }   // v8.3
 const filtersOpen = () => !$("#pick-filt").hidden;
 export function fillPick(){
-  $("#pick-mc").hidden = !signedIn();   // v8.0: My courses
-  $("#pick-mc").textContent = (madeCourses() ?? ownCourses()) === false ? "Make a course ›" : "Edit my courses ›";   // v8.3
   const all = favourites(), rec = recommendedTile(stageOf), f = pickFilters();
   // v8.3: the filters are in a pop-up under an icon, with how many are applied on the icon
   const n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#pick-fb");
@@ -441,7 +446,7 @@ async function reFavourite(id){
 // Beginner, Intermediate, Master, Grandmaster; newest favourite first within each. (v4.6–v4.13: by progress.)
 const LEVEL_ORDER = ["beginner", "intermediate", "master", "grandmaster"];
 const levelRank = o => LEVEL_ORDER.indexOf(o.level);   // -1: not rated yet
-const byLevel = favs => favs.map((o, i) => [o, i]).sort((a, b) => (levelRank(a[0]) - levelRank(b[0])) || a[1] - b[1]).map(x => x[0]);
+export const byLevel = favs => favs.map((o, i) => [o, i]).sort((a, b) => (levelRank(a[0]) - levelRank(b[0])) || a[1] - b[1]).map(x => x[0]);
 // The pencil (v6.6): opens Set up a position with the position, its title and its tip (before v6.6 a
 // box on the tile)
 function editTitle(id){
@@ -495,7 +500,7 @@ export function openPick(){
       if (pe && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); editTitle(pe.dataset.edit); }
       if (fx && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (fx.dataset.addc) addcTile(fx.dataset.addc); else if (fx.dataset.share) shareTile(fx.dataset.share); else unFavourite(fx.dataset.unfav); }
     });
-    $("#pick-mc").addEventListener("click", openMyCourses);   // v8.0
+    $("#pick-mc").addEventListener("click", () => openMyCourses());   // v8.0; Courses from v9.1, signed out too
   }
   // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
   const before = JSON.stringify([favourites(), archive()]);
@@ -519,7 +524,7 @@ function playTile(b){
 // v6.16: Play on My course (opened from My endgames or the result screen) starts the position; back goes to My endgames
 // v8.9.1: p is the course's own position {fen, id, title, course}
 onPlay((fen, p) => {
-  G.fromRec = null; playingAs(p); setOrigin("pick");
+  G.fromRec = null; playingAs(p); setOrigin(p && p.from === "courses" ? "courses" : "pick");   // v9.1
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
@@ -674,6 +679,11 @@ const NOT_YOURS = "Only your own, daily and training positions can go in a cours
 function edSaveBtn(){
   const b = $("#ed-save"), c = $("#ed-course"); if (!b) return;
   const fen = edFen(), pr = edProblem(fen), f = pr ? null : edSaved(fen);
+  if (E.course) {   // v9.1: Save puts it in the course, a kept position too
+    const no = !!pr || E.course.has(fen) || (f ? !courseable(f) : !$("#ed-title").value.trim());
+    b.textContent = "Save"; b.disabled = !!E.course.busy; b.classList.toggle("off", no); b.setAttribute("aria-disabled", no ? "true" : "false");
+    return;
+  }
   const changed = knownId ? (savedTT ? savedTT.title !== $("#ed-title").value.trim() || savedTT.tip !== $("#ed-tip").value.trim() : ttFailed) : true;
   const kept = !!knownId && !changed;
   const off = (el, on) => { el.classList.toggle("off", on); el.setAttribute("aria-disabled", on ? "true" : "false"); };
@@ -707,12 +717,17 @@ function openEditor(o){
   E.own = E.locked ? {id: o.id, fen: o.fen, title: o.title, mine: true} : null;   // v8.5
   existing = null; $("#ed-exist").hidden = true;
   E.back = o && o.back || null;        // v8.1: where Back goes (the course editor)
+  // v9.1: for a course (newForCourse): named under the heading, and no Add to course; over: above the Courses page
+  E.course = o && o.course || null; E.over = !!(o && (o.over || o.course));
+  $("#edit").classList.toggle("over", E.over);
+  $("#ed-for").hidden = !E.course; $("#ed-for").textContent = E.course ? "For " + E.course.name : "";
+  $("#ed-course").hidden = !!E.course;
   E.b = o && o.fen ? fenBoard(o.fen, false) : {}; E.sel = null;   // otherwise always an empty board
   $("#ed-title").value = o && o.title && o.title !== "Favourite" ? o.title.slice(0, 30) : "";
   $("#ed-tip").value = ""; knownId = null; savedTT = null; titleCount(); $("#ed-favmsg").hidden = true;
   $("#edit").classList.add("show"); $("#edit").scrollTop = 0;
   edRender();
-  edMsg(E.locked ? LOCKED : o ? "Change the title and tip, then Save" : HINT);
+  edMsg(E.locked ? LOCKED : o && o.fen ? "Change the title and tip, then Save" : HINT);
   $("#ed-x").focus({preventScroll: true});
 }
 /* v8.6: back with something not saved asks "Save changes?": a new, playable position of your own not saved yet,
@@ -720,6 +735,7 @@ function openEditor(o){
 function edDirty(){
   if (!signedIn() || edBusy || E.locked && !knownId) return false;   // a save already under way finishes by itself
   const fen = edFen(); if (edProblem(fen) || Object.keys(E.b).length < 2) return false;
+  if (E.course) return !E.course.busy && !E.course.has(fen);   // v9.1
   const f = edSaved(fen);
   if (!f) return true;
   if (!ownU(f) || !knownId) return false;
@@ -733,13 +749,13 @@ export function backEditor(){
   if (edDirty()) { edAsk(true); return; }
   closeEditor();
 }
-$("#ed-ask-y").addEventListener("click", async () => { edAsk(false); if (await edSave()) closeEditor(); });
+$("#ed-ask-y").addEventListener("click", async () => { edAsk(false); if (E.course) saveForCourse(false); else if (await edSave()) closeEditor(); });
 $("#ed-ask-n").addEventListener("click", () => { edAsk(false); closeEditor(); });
 $("#ed-ask").addEventListener("click", e => { if (e.target.id === "ed-ask") edAsk(false); });
 export function closeEditor(){
   edAsk(false); live.stop();
-  $("#edit").classList.remove("show");
-  const back = E.back; E.back = null; E.locked = false; E.own = null;
+  $("#edit").classList.remove("show", "over");
+  const back = E.back; E.back = null; E.locked = false; E.own = null; E.course = null; E.over = false;
   redrawPick();   // v8.5: what was added, saved, renamed or taken off shows straight away
   if (back) { back(); return; }   // v8.1: back to the course editor
   const f = G.edFrom;
@@ -749,6 +765,40 @@ export function closeEditor(){
 const redrawPick = () => { if ($("#pick").classList.contains("show")) fillPick(); };
 // v8.1: open Set up a position on a saved position of yours from a course (js/pcourses.js); back() on closing
 export function editOwnPosition(o, back){ openEditor(Object.assign({}, o, {back})); }
+/* v9.1: Set up a position for a course (js/pcourses.js, its + board): c = {id, name, has(fen): in it already,
+   add(position): put it in, done(): once it is, back(): left without}. Save, or the heart, keeps the position and
+   puts it in the course in one go. One you already have, or a daily or training position with the same pieces, is
+   simply put in. If putting it in fails it stays saved, and Save tries that again. */
+export function newForCourse(c){ openEditor({course: c, back: c.back}); }
+async function saveForCourse(heart){
+  const c = E.course, fen = edFen(), pr = edProblem(fen);
+  if (!c || c.busy) return;
+  if (pr) { edFavMsg(pr); return; }
+  if (c.has(fen)) { edFavMsg("It’s already in this course."); return; }
+  let f = edSaved(fen); const isNew = !f;
+  if (f && !courseable(f)) { edFavMsg(NOT_YOURS); return; }
+  if (isNew && !$("#ed-title").value.trim()) { needTitle(); return; }
+  if (isNew || ownU(f)) { const t = tipOk(); if (!t.ok) { edFavMsg(t.text); $("#ed-tip").focus(); return; } }
+  const tt = typedTT(), changed = !!savedTT && (savedTT.title !== tt.title || savedTT.tip !== tt.tip);
+  c.busy = true; edSaveBtn();
+  const stop = t => { c.busy = false; if (E.course === c) { edState(); edFavMsg(t); } };
+  try {
+    if (heart ? !favouriteOf(fen) : isNew) f = await (heart ? favouriteFen(fen) : savePosition(fen)) || edSaved(fen);
+    if (!/^[DT]/.test(f.id) && !(edSaved(fen) || f).mine) { stop("This is another player’s position, so it can’t go in a course. Change the pieces to make your own."); return; }
+    if (/^U/.test(f.id) && (isNew || changed)) {
+      try { await saveTitleTip(fen, true, tt); }
+      catch (e) { stop("Saved, but the title and tip weren’t, so it isn’t in the course yet. " + (/title_long/.test(e.message) ? "Keep the title to 30 characters." : "Tap Save to try again.")); return; }
+    }
+  } catch (e) {
+    stop(/favourites_limit/.test(e.message) ? e.details || "You’ve reached the most favourites for a Free account. Save keeps it without the heart." : /invalid_fen/.test(e.message) ? e.details || "That position can’t be saved." : "Couldn’t save. Check you’re online and try again.");
+    return;
+  }
+  try { await c.add(edSaved(fen) || f); }
+  catch (e) { stop("Saved, but it isn’t in the course yet. Tap Save to try again."); return; }
+  c.busy = false;
+  if (E.course !== c) return;   // gone back already: it's in the course all the same
+  E.back = null; closeEditor(); c.done();
+}
 $("#ed-x").addEventListener("click", backEditor);
 $("#ed-tray").addEventListener("click", e => {
   if (edLocked()) return;   // v8.1
@@ -805,7 +855,7 @@ $("#ed-play").addEventListener("click", () => {
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edMsg(pr, true); return; }
   saveTitleTip(fen).catch(() => {});   // a favourite of your own: keep any change to its title and tip
-  setOrigin("pick");   // Set up a position is opened from My endgames (v5.8)
+  setOrigin(E.course ? "setup" : E.over ? "courses" : "pick");   // where it was opened from (v5.8; v9.1: Courses)
   playingAs(null);   // v8.9.1
   loadFen(fen);
   if (!G.err) { live.stop(); toBoard(); } else edMsg(G.err, true);
@@ -881,7 +931,7 @@ async function edSave(){
     return null;
   } finally { edBusy = false; edAfter(); }
 }
-$("#ed-save").addEventListener("click", edSave);
+$("#ed-save").addEventListener("click", () => { if (E.course) saveForCourse(false); else edSave(); });
 // After a save: the editor's buttons, or My endgames if you've gone back already (v8.5)
 function edAfter(){ if ($("#edit").classList.contains("show")) edState(); else redrawPick(); }
 const typedTT = () => ({title: $("#ed-title").value.trim(), tip: $("#ed-tip").value.trim()});
@@ -926,6 +976,7 @@ async function edFav(){
     $("#ed-note").hidden = false; $("#ed-note-ok").focus();
     return;   // OK on the note carries on
   }
+  if (E.course) { saveForCourse(true); return; }   // v9.1
   const was = favouriteOf(fen), archived = archive().some(x => x.id && key4(x.fen) === key4(fen));
   if (!was && !savedOf(fen) && !$("#ed-title").value.trim()) { needTitle(); return; }   // v8.6: a new position needs a title
   if (!was) { const t = tipOk(); if (!t.ok) { edFavMsg(t.text); $("#ed-tip").focus(); return; } }

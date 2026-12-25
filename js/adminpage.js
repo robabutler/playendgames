@@ -297,6 +297,7 @@ function route(){
   closeGame();
   const h = location.hash;
   const m = /^#p=([DT]\d{7})$/.exec(h);
+  if (fromCourses && h !== fromCourses) fromCourses = null;   // gone on to something else here: Back is this page's again
   if (m) {
     const p = all.find(x => x.id === m[1]);
     if (p) { openEdit(p); return; }
@@ -830,7 +831,9 @@ function leave(){
   back();
 }
 let fromList = false;   // opened from a tile here: Back goes back in the history, so the phone's Back matches
-function back(){ tStop(); if (fromList) { fromList = false; history.back(); } else location.hash = ""; }
+// v9.1: opened by a pencil on the app's Courses page (admin.html?from=courses#p=T…): Back returns there
+let fromCourses = new URLSearchParams(location.search).get("from") === "courses" ? location.hash : null;
+function back(){ tStop(); if (fromCourses) { dirty = false; location.href = "./#courses"; return; } if (fromList) { fromList = false; history.back(); } else location.hash = ""; }
 
 /* the pieces editor */
 function editorClick(sq){
