@@ -248,7 +248,7 @@ export function showStreak(o, toRes){
     s.classList.add("show");
     if (o.dw) drawBadge(o.dw.n, o.winsUp);
     const rl = drawRating(o);
-    $("#stk-t").textContent = "You’re on a " + o.streak + " day streak" + rl;   // for screen readers
+    $("#stk-t").textContent = (o.streak ? "You’re on a " + o.streak + " day streak" : "No streak at the moment") + rl;   // for screen readers
     void s.offsetWidth; s.classList.toggle("bump", !!o.streakUp);   // the streak number grows for a moment
     s.focus();
   });

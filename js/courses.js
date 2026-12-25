@@ -6,12 +6,13 @@
      beginner. The database decides (my_courses(): Live courses only, admins too from v6.17; and which is yours).
    - The Recommended tile in My endgames shows your course under the position: its name, a stage bar
      and "12 mastered of 60" (courseLine). Tapping it opens My course.
-   - My course (#course): the course name, "Change course ›", a Your progress box (the stage bar and
+   - My course (#course): the course name and description, a Your progress box (the stage bar and
      the count at each stage), then the course's positions in course order (my_course_positions(): by
      their unrounded difficulty, which stays private), as a report table: stage ring, title, games, % won,
      and + for more (theme, stage and Play). First 12, then "Show all".
-   - Change course (#courses): one card per course you can choose; tapping one makes it yours
-     (set_my_course()). Progress on each course is kept.
+     v9.1: the same screen for any course, opened by its name on the Courses page (view), with Do this course.
+   - Choosing a course is on the Courses page from v9.1 (js/pcourses.js; doThis() here, set_my_course()): the
+     Choose a course screen went. Progress on each course is kept.
    - Stage bar: the five stages of the tile ring (js/favourites.js stageOf), darkest green first:
      Mastered, Winning, Learning, Started, New.
    - The result screen after a training game in your course: a course card (endCourseCard), with
@@ -22,7 +23,7 @@
 import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { G } from "./state.js";
-import { rest, signedIn, proOrAdmin } from "./account.js";
+import { rest, signedIn } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
 import { stageOf } from "./favourites.js";
 import { progressRing, levelName } from "./level.js";
@@ -30,7 +31,7 @@ import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an op
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
 import { PIMG } from "./pieces.js";
-import { setSharing, STATUS } from "./pcourses.js";   // v8.0: player courses
+import { setSharing } from "./pcourses.js";   // v8.0: player courses
 import { loadFailed } from "./version.js";   // v8.7
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -38,6 +39,7 @@ const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp
 const BAR = [[4, "Mastered"], [3, "Winning"], [2, "Learning"], [1, "Started"], [0, "New"]];
 const SHOW_FIRST = 12;
 
+let guest = null;             // v9.1: signed out, the playendgames+ courses for the Courses page only
 let data = null;              // my_courses(): {current, courses: [{id, name, description, status, level, positions, stages}]}
 const rows = new Map();       // course ID → my_course_positions() rows, in course order
 let playHook = null;          // set by js/controls.js: start a game from a position
@@ -62,7 +64,14 @@ export function refreshCourses(then){
     .catch(() => {})   // offline, or a database from before v6.16: no course line
     .then(() => { if (then) then(); });
 }
-const isOwn = c => c.kind === "player" && !!c.mine;
+// v9.1: the Courses page's list: yours to choose from (signed in), or the playendgames+ ones signed out
+export async function loadCourses(){
+  if (signedIn()) { guest = null; await refreshCourses(); return data; }
+  try { const d = await call("my_courses"); if (d && Array.isArray(d.courses)) guest = {current: null, courses: d.courses}; } catch (e) {}
+  return guest;
+}
+export const courseList = () => (signedIn() ? data : guest);
+export const cachedRows = id => rows.get(id) || null;
 export const ownCourses = () => data ? data.courses.some(c => c.mine) : null;   // v8.3: null: not known yet
 export const currentCourse = () => data ? data.courses.find(c => c.id === data.current) || null : null;
 // v6.20: the name of the course a training position is in, from the courses' rows loaded so far (the game
@@ -73,14 +82,15 @@ export function courseNameOf(fen, fromCurrent){
   const cur = currentCourse();
   return fromCurrent && cur ? cur.name : null;
 }
-async function loadRows(id){
+export async function loadRows(id){
   try {
     const r = await call("my_course_positions", {p_course: id});
     if (Array.isArray(r)) {
       rows.set(id, r);
       // v6.17.1: tell the app these pieces are these training positions, so a game played from My course
       // (or the same pieces from anywhere) is saved against the course position, at master strength
-      for (const x of r) known.set(key(x.fen), x.id);
+      // v9.1: only for the course you're doing: the Courses page loads them all, and Play there says which it is
+      if (data && data.current === id) for (const x of r) known.set(key(x.fen), x.id);
     }
   } catch (e) {}
   return rows.get(id) || [];
@@ -111,6 +121,10 @@ export function courseLine(){
 
 /* ---------- My course ---------- */
 let all = false, openRow = null, courseFrom = null;
+// v9.1: the course showing: null, the one you're doing (from the Recommended tile and the result screen), or one
+// opened by its name on the Courses page: {id, c: its card's details, back: run on closing or before Play}
+let view = null;
+const shownCourse = () => !view ? currentCourse() : ((courseList() || {courses: []}).courses.find(c => c.id === view.id) || view.c);
 // v7.1: your games at the open row's position (js/reports.js gamesAt), and whether all of them show
 const rowGames = new Map(); let allGames = false;
 const SHOW_GAMES = 5;
@@ -125,23 +139,28 @@ function loadGames(id){
   if (!signedIn() || PE_TEST_C()) return;
   import("./reports.js").catch(e => { loadFailed(); throw e; }).then(m => m.gamesAt(id).then(list => {   // v8.7: says so if it can't load
     rowGames.set(id, {list, line: m.gameLineHtml});
-    if (openRow === id && $("#course").classList.contains("show")) { const c = currentCourse(); drawCourse(c, rows.get(c.id)); }
+    if (openRow === id && $("#course").classList.contains("show")) { const c = shownCourse(); drawCourse(c, rows.get(c.id)); }
   })).catch(() => {});
 }
 const PE_TEST_C = () => typeof PE_TEST !== "undefined" && PE_TEST;
-export async function openCourse(){
+export async function openCourse(v){
+  view = v && v.id ? v : null;
   courseFrom = document.activeElement;
   all = false; openRow = null; allGames = false; rowGames.clear();
-  const c = currentCourse();
+  const c = shownCourse(), me = view;
+  $("#crs-pcm").textContent = "";
   drawCourse(c, rows.get(c && c.id) || null);
+  $("#course").classList.toggle("over", !!view);   // above the Courses page
   $("#course").classList.add("show"); $("#course").scrollTop = 0;
   $("#crs-x").focus({preventScroll: true});
-  await refreshCourses();
-  const d = currentCourse();
-  drawCourse(d, d ? await loadRows(d.id) : []);
+  await (view ? loadCourses() : refreshCourses());
+  const d = shownCourse(), l = d ? await loadRows(d.id) : [];
+  if (view === me && $("#course").classList.contains("show")) drawCourse(d, l);
 }
 export function closeCourse(){
-  $("#course").classList.remove("show");
+  const v = view, b = v && !(courseFrom && courseFrom.isConnected) && $(`#pcs-list [data-name="${CSS.escape(v.id)}"]`);
+  $("#course").classList.remove("show"); view = null;
+  if (b) { returnFocus(b); return; }
   if (courseFrom && courseFrom.isConnected) returnFocus(courseFrom);
 }
 function drawCourse(c, list){
@@ -155,17 +174,21 @@ function drawCourse(c, list){
   $("#crs-meta").textContent = [levelName(c.level), c.positions + (c.positions === 1 ? " position" : " positions"),
     games === null ? "" : games + (games === 1 ? " game" : " games")].filter(Boolean).join(" · ");
   const ds = $("#crs-desc"); ds.textContent = c.description || ""; ds.hidden = !c.description;   // v8.6: the course's description
+  // v9.1: opened from the Courses page: Do this course, or Doing (not from the tile: it's the one you're doing)
+  const now = !!data && data.current === c.id, can = c.status !== "hidden" && c.positions > 0;
+  $("#crs-do").hidden = !view || (!now && !can);
+  $("#crs-do").innerHTML = now ? `<span class="pc-now">Doing</span>` : `<button type="button" class="crs-chg" data-do="${esc(c.id)}">Do this course</button>`;
   // v8.0: another player's course: who made it, and whether you share your progress with them. v8.3: nothing on your own
   const pl = $("#crs-pc");
   pl.hidden = c.kind !== "player" || !!c.mine;
-  pl.innerHTML = pl.hidden ? "" : `<span>by ${esc(c.by || "a player")} · ${c.share ? "Sharing your progress" : "Not sharing your progress"}</span><button type="button" class="crs-chg" id="crs-shr" aria-pressed="${!!c.share}">${c.share ? "Stop sharing" : "Share"}</button>`;
+  pl.innerHTML = pl.hidden ? "" : !now ? `<span>by ${esc(c.by || "a player")}</span>` : `<span>by ${esc(c.by || "a player")} · ${c.share ? "Sharing your progress" : "Not sharing your progress"}</span><button type="button" class="crs-chg" id="crs-shr" aria-pressed="${!!c.share}">${c.share ? "Stop sharing" : "Share"}</button>`;
   const st = list ? countRows(list) : c.stages, n = list ? list.length : c.positions;
   $("#crs-prog").innerHTML = `<div class="crs-ph"><span class="crs-lab">YOUR PROGRESS</span><span class="crs-mm">${masteredLine({stages: st, positions: n})}</span></div>`
     + stageBar(st, n, "big")
     + `<div class="crs-key">${BAR.map(([i, nm], j) => `<span><b>${st[j] || 0}</b><span><i class="cs${i}"></i>${nm}</span></span>`).join("")}</div>`
     + (signedIn() ? "" : `<p class="crs-note">Sign in to keep your progress on the course.</p>`);
   if (!list) { $("#crs-tab").innerHTML = `<p class="crs-note">Loading the positions…</p>`; return; }
-  if (!list.length) { $("#crs-tab").innerHTML = `<p class="crs-note">No positions in this course yet.</p>`; return; }
+  if (!list.length) { $("#crs-tab").innerHTML = `<p class="crs-note">${c.status === "hidden" ? "This course has been hidden by playendgames+." : c.positions ? "Couldn’t load the positions. Check you’re online and try again." : "No positions in this course yet."}</p>`; return; }
   const show = all ? list : list.slice(0, SHOW_FIRST);
   $("#crs-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`   // v7.0: no % won column
     + show.map(r => {
@@ -196,53 +219,23 @@ export function boardHtml(fen, title){
   return `<span class="crs-bd" role="img" aria-label="The position: ${esc(title)}">${h}</span>`;
 }
 
-/* ---------- Change course ---------- */
+/* ---------- Do this course (v9.1: the button on a Courses card and on a course's progress page; before
+   that, tapping a card in Choose a course) ---------- */
 let busy = false;
-export function openCourses(){
-  drawCourses();
-  $("#courses").classList.add("show"); $("#courses").scrollTop = 0;
-  $("#crss-x").focus({preventScroll: true});
-}
-async function closeCourses(){
-  $("#courses").classList.remove("show");
-  returnFocus($("#crs-chg"));
-  if ($("#course").classList.contains("show")) {   // the course may have changed: My course shows the new one
-    all = false; openRow = null;
-    const c = currentCourse(); drawCourse(c, rows.get(c && c.id) || null);
-    if (c) drawCourse(c, await loadRows(c.id));
-  }
-}
-function drawCourses(msg){
-  const list = data ? data.courses : [];
-  $("#crss-msg").textContent = msg || (signedIn() ? "" : "Sign in to choose a course. Your progress is kept on your account.");
-  const card = c => {
-    const on = data.current === c.id, doing = on ? `<span class="cc-doing">Doing</span>` : "";   // v8.3: on your own, under the Private / Shared pill
-    return `<button type="button" class="crs-card${on ? " on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${on}"${signedIn() ? "" : " disabled"}>`
-      + `<span class="cc-top"><span class="cc-n">${esc(c.name)}</span>${isOwn(c) ? `<span class="pc-st ${esc(c.status)}">${STATUS(c.status)}</span>` : doing}</span>`
-      + `<span class="cc-sub">${c.kind === "player" && !c.mine && c.by ? `<span>by ${esc(c.by)}</span>` : ""}`
-      + `${c.level ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span>` : ""}<span>${c.positions} position${c.positions === 1 ? "" : "s"}</span>${isOwn(c) ? doing : ""}</span>`
-      + (c.description ? `<span class="cc-d">${esc(c.description)}</span>` : "")
-      + stageBar(c.stages, c.positions)
-      + `<span class="cc-key">${BAR.map(([i, nm], j) => c.stages[j] ? `<span><i class="cs${i}"></i>${nm} <b>${c.stages[j]}</b></span>` : "").join("")}</span>`
-      + `</button>`;
-  };
-  // v8.3: your own first, then courses other players shared with you (only when there are any), then playendgames+
-  const off = list.filter(c => c.kind !== "player"), shared = list.filter(c => c.kind === "player" && !c.mine), own = list.filter(isOwn);
-  const head = t => `<p class="crs-sec">${t}</p>`;
-  $("#crss-list").innerHTML = (own.length ? head("MY COURSES") + own.map(card).join("") : "")
-    + (shared.length ? head("SHARED WITH ME") + shared.map(card).join("")
-      + (proOrAdmin() ? "" : `<p class="crs-note">Free: one shared course at a time. Pro keeps every shared course you do here, to switch between.</p>`) : "")
-    + head("playendgames+ COURSES") + (off.map(card).join("") || `<p class="crs-note">No courses yet.</p>`);
-}
-async function pick(id){
-  if (busy || !signedIn() || !data || data.current === id) return;
+// Resolves with "" once it's your course, or with what to say
+export async function doThis(id){
+  if (!signedIn()) return "Sign in to do a course: the account button on the start screen.";
+  if (busy || !data || data.current === id) return "";
   busy = true;
   const was = data.current;
-  data.current = id; drawCourses();
+  data.current = id;
+  document.dispatchEvent(new Event("pe-course"));   // the cards and the page follow straight away
+  let say = "";
   try { await rest("rpc/set_my_course", {method: "POST", body: {p_course: id}}); }
-  catch (e) { data.current = was; drawCourses("Couldn’t change the course. Check you’re online and try again."); busy = false; return; }
+  catch (e) { data.current = was; document.dispatchEvent(new Event("pe-course")); say = "Couldn’t change the course. Check you’re online and try again."; }
   busy = false;
-  if (onChange) onChange();   // the Recommended tile follows the new course
+  if (!say && onChange) onChange();   // the Recommended tile follows the new course
+  return say;
 }
 let onChange = null;
 export function onCourseChange(f){ onChange = f; }
@@ -273,37 +266,40 @@ export async function endCourseCard(){
   box.hidden = false;
 }
 
-// Escape (js/controls.js asks first): closes Change course, then My course; true if it closed one
+// Escape (js/controls.js asks first): closes a course's page; true if it closed it
 export function escCourses(){
-  if ($("#courses").classList.contains("show")) { closeCourses(); return true; }
   if ($("#course").classList.contains("show")) { closeCourse(); return true; }
   return false;
 }
 export function initCourses(){
   $("#crs-x").addEventListener("click", closeCourse);
-  $("#crs-chg").addEventListener("click", openCourses);
+  $("#crs-do").addEventListener("click", async e => {   // v9.1
+    const b = e.target.closest("[data-do]"); if (!b) return;
+    const c = shownCourse(), say = await doThis(b.dataset.do);
+    $("#crs-pcm").textContent = say || "Your Recommended game now comes from " + (c ? c.name : "this course") + ".";
+  });
+  document.addEventListener("pe-course", () => { if ($("#course").classList.contains("show")) { const c = shownCourse(); drawCourse(c, rows.get(c && c.id) || null); } });
   $("#crs-tab").addEventListener("click", e => {
     const m = e.target.closest("[data-row]");
     if (m) {
       openRow = openRow === m.dataset.row ? null : m.dataset.row; allGames = false;
-      const c = currentCourse(); drawCourse(c, rows.get(c.id));
+      const c = shownCourse(); drawCourse(c, rows.get(c.id));
       if (openRow) loadGames(openRow);   // v7.1: the games under the board
       return;
     }
     const gl = e.target.closest(".row.gl"); if (gl) { openGameFrom(gl.dataset.key); return; }   // v7.1: the game review
-    if (e.target.closest(".crs-gall")) { allGames = true; const c = currentCourse(); drawCourse(c, rows.get(c.id)); return; }
-    if (e.target.closest("#crs-all")) { all = true; const c = currentCourse(); drawCourse(c, rows.get(c.id)); return; }
+    if (e.target.closest(".crs-gall")) { allGames = true; const c = shownCourse(); drawCourse(c, rows.get(c.id)); return; }
+    if (e.target.closest("#crs-all")) { all = true; const c = shownCourse(); drawCourse(c, rows.get(c.id)); return; }
     const p = e.target.closest("[data-play]");
-    if (p && playHook) { $("#courses").classList.remove("show"); $("#course").classList.remove("show"); const c = currentCourse(), r = ((c && rows.get(c.id)) || []).find(x => x.id === p.dataset.pid);
-      playHook(p.dataset.play, r ? {fen: r.fen, id: r.id, title: r.title, course: c.name} : null); }   // v8.9.1: this copy, by its code
-  });
-  $("#crss-x").addEventListener("click", closeCourses);
-  $("#crss-list").addEventListener("click", e => {
-    const b = e.target.closest("[data-pick]"); if (b) pick(b.dataset.pick);
+    if (p && playHook) {
+      const c = shownCourse(), list = (c && rows.get(c.id)) || [], i = list.findIndex(x => x.id === p.dataset.pid), r = list[i];
+      if (view && view.back) view.back(i);   // v9.1: Courses is where the corner button goes back to
+      playHook(p.dataset.play, r ? {fen: r.fen, id: r.id, title: r.title, course: c.name, from: view ? "courses" : null} : null);   // v8.9.1: this copy, by its code
+    }
   });
   // v8.0: My course's line for another player's course: share your progress with its maker
   $("#crs-pc").addEventListener("click", async e => {
-    const c = currentCourse(); if (!c) return;
+    const c = shownCourse(); if (!c) return;
     if (e.target.closest("#crs-shr")) {
       const on = !c.share;
       if (on) { let n = ""; try { n = localStorage.getItem("pe-pname") || ""; } catch (x) {} if (!n) { $("#crs-pcm").textContent = "Set a public name first: tap your avatar on the start screen, then your name."; return; } }
@@ -311,5 +307,5 @@ export function initCourses(){
       catch (x) { $("#crs-pcm").textContent = "Couldn’t change that. Check you’re online and try again."; }
     }
   });
-  $("#end-course").addEventListener("click", openCourse);
+  $("#end-course").addEventListener("click", () => openCourse());
 }
