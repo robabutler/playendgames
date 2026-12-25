@@ -63,7 +63,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone(); v7.3: "1 of 3 today" recCountText() from my_recommended_count), the tip card. Tiles drawn in js/controls.js recTile()/doneTile().
 - js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course (v9.1: any course's page, by its name on Courses: view; Change course went),
   my_courses, my_course_positions, set_my_course in the database; v9.3: endCourseCard() is the result screen's last box #end-course: the next recommended game
-  (training.js recToday() "1 of 3"; a tap: controls.js onNextGame) or the thank you, and "Just mastered" #endj beside the reason; v6.18: + opens the board boardHtml() and Play;
+  (training.js recToday() "1 of 3"; a tap: controls.js onNextGame) or the thank you (v9.3.1: only games with p_from_rec count towards the 3 a day, private.position_reviews.rec_played_on), and "Just mastered" #endj beside the reason; v6.18: + opens the board boardHtml() and Play;
   v7.1: your games there under it (reports.js gamesAt/gameLineHtml), a game's review over it (rpnav.js openGameFrom, #reports.over).
 - js/pcourses.js – v8.0: player courses: Add to course sheet #pcadd (openAddToCourse; from tiles' course icon, Set up a position #ed-course,
   not the result screen from v8.7), Courses #pcs, the editor #pce (order, Add positions, Share at 4), the ?c= page #pcp

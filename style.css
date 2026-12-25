@@ -171,7 +171,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 @media (prefers-reduced-motion:reduce){#clk.pulse{animation-name:clk-flash}}   /* Last minute of the countdown (last 30 seconds before v4.4) */
 #clock[data-paused] #clk{opacity:.4}      /* Clock paused (Black thinking, Oops box, Restart question): figure dimmed, red too */
 #wcn,#clk,#acc .vv,#evn{font:700 1.6rem/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
-#wcp{font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted)}   /* "17 · par 14" under the move score (v4.21) */
+#wcp{margin-top:4px;font:600 .75rem/1 Inter,system-ui,sans-serif;color:var(--muted)}   /* "17 · par 14" under the move score (v4.21) */
 #wcp[hidden]{display:none}
 /* Your records at the position under Accuracy and Time, result screen only (v5.1): "Best 92%", "Fastest 0:42",
    or "New best!!" / "New fastest!!" in the accent */
@@ -1379,6 +1379,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .nx-c{font:600 12.5px/16px Inter,system-ui,sans-serif;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nx-t{font:700 16px/20px Inter,system-ui,sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .nx .sbar{height:8px;margin-top:7px}
+.nx-s{margin-top:2px;font:500 12px/15px Inter,system-ui,sans-serif;color:var(--muted)}   /* v9.3.1 */
 .nx-p{flex:none;width:44px;height:44px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center}
 .nx-p svg{margin-left:3px}
 .nx-n{padding-top:9px;border-top:1px solid color-mix(in srgb,var(--green) 30%,transparent);font:500 13px/17px Inter,system-ui,sans-serif;color:var(--muted)}

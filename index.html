@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=9.3" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=9.3.1" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=9.3">
-<link rel="stylesheet" href="reports.css?v=9.3">
+<link rel="stylesheet" href="style.css?v=9.3.1">
+<link rel="stylesheet" href="reports.css?v=9.3.1">
 </head>
 
 <body>
@@ -997,7 +997,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=9.3"></script>
+<script src="chess.js?v=9.3.1"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1006,7 +1006,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "9.3" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "9.3.1" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -1025,55 +1025,55 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=9.3",
-    "./js/app.js": "./js/app.js?v=9.3",
-    "./js/dom.js": "./js/dom.js?v=9.3",
-    "./js/pieces.js": "./js/pieces.js?v=9.3",
-    "./js/positions.js": "./js/positions.js?v=9.3",
-    "./js/state.js": "./js/state.js?v=9.3",
-    "./js/screen.js": "./js/screen.js?v=9.3",
-    "./js/clock.js": "./js/clock.js?v=9.3",
-    "./js/moves.js": "./js/moves.js?v=9.3",
-    "./js/engine.js": "./js/engine.js?v=9.3",
-    "./js/analysis.js": "./js/analysis.js?v=9.3",
-    "./js/results.js": "./js/results.js?v=9.3",
-    "./js/storage.js": "./js/storage.js?v=9.3",
-    "./js/controls.js": "./js/controls.js?v=9.3",
-    "./js/startup.js": "./js/startup.js?v=9.3",
-    "./js/account.js": "./js/account.js?v=9.3",
-    "./js/cloud.js": "./js/cloud.js?v=9.3",
-    "./js/favourites.js": "./js/favourites.js?v=9.3",
-    "./js/testmode.js": "./js/testmode.js?v=9.3",
-    "./js/haptics.js": "./js/haptics.js?v=9.3",
-    "./js/shared.js": "./js/shared.js?v=9.3",
-    "./js/level.js": "./js/level.js?v=9.3",
-    "./js/gamelog.js": "./js/gamelog.js?v=9.3",
-    "./js/keymoments.js": "./js/keymoments.js?v=9.3",
-    "./js/tablebase.js": "./js/tablebase.js?v=9.3",
-    "./js/par.js": "./js/par.js?v=9.3",
-    "./js/records.js": "./js/records.js?v=9.3",
-    "./js/training.js": "./js/training.js?v=9.3",
-    "./js/courses.js": "./js/courses.js?v=9.3",
-    "./js/pcourses.js": "./js/pcourses.js?v=9.3",
-    "./js/gametitle.js": "./js/gametitle.js?v=9.3",
-    "./js/kinds.js": "./js/kinds.js?v=9.3",
-    "./js/train-core.js": "./js/train-core.js?v=9.3",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=9.3",
-    "./js/edtip.js": "./js/edtip.js?v=9.3",
-    "./js/origin.js": "./js/origin.js?v=9.3",
-    "./js/rpnav.js": "./js/rpnav.js?v=9.3",
-    "./js/version.js": "./js/version.js?v=9.3",
-    "./js/focus.js": "./js/focus.js?v=9.3",
-    "./js/peek.js": "./js/peek.js?v=9.3",
-    "./js/slide.js": "./js/slide.js?v=9.3",
-    "./js/history.js": "./js/history.js?v=9.3",
-    "./js/keywords.js": "./js/keywords.js?v=9.3",
-    "./js/menu.js": "./js/menu.js?v=9.3",
-    "./js/liveeval.js": "./js/liveeval.js?v=9.3",
-    "./js/reports.js": "./js/reports.js?v=9.3"
+    "./js/today.js": "./js/today.js?v=9.3.1",
+    "./js/app.js": "./js/app.js?v=9.3.1",
+    "./js/dom.js": "./js/dom.js?v=9.3.1",
+    "./js/pieces.js": "./js/pieces.js?v=9.3.1",
+    "./js/positions.js": "./js/positions.js?v=9.3.1",
+    "./js/state.js": "./js/state.js?v=9.3.1",
+    "./js/screen.js": "./js/screen.js?v=9.3.1",
+    "./js/clock.js": "./js/clock.js?v=9.3.1",
+    "./js/moves.js": "./js/moves.js?v=9.3.1",
+    "./js/engine.js": "./js/engine.js?v=9.3.1",
+    "./js/analysis.js": "./js/analysis.js?v=9.3.1",
+    "./js/results.js": "./js/results.js?v=9.3.1",
+    "./js/storage.js": "./js/storage.js?v=9.3.1",
+    "./js/controls.js": "./js/controls.js?v=9.3.1",
+    "./js/startup.js": "./js/startup.js?v=9.3.1",
+    "./js/account.js": "./js/account.js?v=9.3.1",
+    "./js/cloud.js": "./js/cloud.js?v=9.3.1",
+    "./js/favourites.js": "./js/favourites.js?v=9.3.1",
+    "./js/testmode.js": "./js/testmode.js?v=9.3.1",
+    "./js/haptics.js": "./js/haptics.js?v=9.3.1",
+    "./js/shared.js": "./js/shared.js?v=9.3.1",
+    "./js/level.js": "./js/level.js?v=9.3.1",
+    "./js/gamelog.js": "./js/gamelog.js?v=9.3.1",
+    "./js/keymoments.js": "./js/keymoments.js?v=9.3.1",
+    "./js/tablebase.js": "./js/tablebase.js?v=9.3.1",
+    "./js/par.js": "./js/par.js?v=9.3.1",
+    "./js/records.js": "./js/records.js?v=9.3.1",
+    "./js/training.js": "./js/training.js?v=9.3.1",
+    "./js/courses.js": "./js/courses.js?v=9.3.1",
+    "./js/pcourses.js": "./js/pcourses.js?v=9.3.1",
+    "./js/gametitle.js": "./js/gametitle.js?v=9.3.1",
+    "./js/kinds.js": "./js/kinds.js?v=9.3.1",
+    "./js/train-core.js": "./js/train-core.js?v=9.3.1",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=9.3.1",
+    "./js/edtip.js": "./js/edtip.js?v=9.3.1",
+    "./js/origin.js": "./js/origin.js?v=9.3.1",
+    "./js/rpnav.js": "./js/rpnav.js?v=9.3.1",
+    "./js/version.js": "./js/version.js?v=9.3.1",
+    "./js/focus.js": "./js/focus.js?v=9.3.1",
+    "./js/peek.js": "./js/peek.js?v=9.3.1",
+    "./js/slide.js": "./js/slide.js?v=9.3.1",
+    "./js/history.js": "./js/history.js?v=9.3.1",
+    "./js/keywords.js": "./js/keywords.js?v=9.3.1",
+    "./js/menu.js": "./js/menu.js?v=9.3.1",
+    "./js/liveeval.js": "./js/liveeval.js?v=9.3.1",
+    "./js/reports.js": "./js/reports.js?v=9.3.1"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=9.3"></script>
+<script type="module" src="./js/main.js?v=9.3.1"></script>
 </body>
 </html>
