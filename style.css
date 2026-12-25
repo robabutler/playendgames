@@ -596,7 +596,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk.rec{border:1.5px solid var(--green);background:var(--greentint)}
 .pk .rec-l,.pk .own-l{align-self:flex-start;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:var(--green);color:var(--ongreen)}
 .pk{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
-.pk:hover{border-color:var(--accent)}
+@media (hover:hover){.pk:hover{border-color:var(--accent)}}   /* v9.2: not on phones, where it stayed on after a tap */
 .pk .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:4px;overflow:hidden}
 .pk .mb i{position:relative;display:block}
 .pk .mb i.l{background:var(--light)} .pk .mb i.d{background:var(--dark)}
@@ -617,7 +617,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk .own-b{position:relative;display:block}
 .pk .own-b::after{content:"";position:absolute;inset:0;border-radius:4px;background:color-mix(in srgb,var(--panel) 62%,transparent)}
 .pk .own-plus{position:absolute;left:50%;top:50%;z-index:1;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}
-.pk.own:hover .own-plus{transform:scale(1.06)}
+@media (hover:hover){.pk.own:hover .own-plus{transform:scale(1.06)}}
 .pk[data-id]{-webkit-tap-highlight-color:transparent}
 /* Level badge on each tile (v4.5), smaller than the result screen's; "Rating tonight" / "Not rated" dashed and grey */
 .pk .lvl{align-self:flex-start;font-size:10px;padding:5px 8px 4px;margin:0}
@@ -880,9 +880,8 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pk.rec-done .rd-b{aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--green) 16%,var(--panel));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;box-sizing:border-box;text-align:center}
 .pk.rec-done .rd-t{width:48px;height:48px;border-radius:50%;background:#1B5A35;color:#fff;display:grid;place-items:center}
 .pk.rec-done .rd-m{font:700 .8rem/1.3 Inter,system-ui,sans-serif;color:var(--green)}
-/* My course and Change course: screens like My endgames, on top of it (and of the result screen) */
+/* My course: a screen like My endgames, on top of it (and of the result screen) */
 .crs-scr{position:fixed;inset:0;z-index:67;display:none;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 20px) max(18px,calc(50% - var(--sq) * 4)) max(24px,env(safe-area-inset-bottom,0px));overflow:auto;background:var(--bg);color:var(--ink);text-align:left}
-#courses{z-index:68}
 .crs-scr.show{display:flex}
 .crs-scr .ab-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
 .crs-scr .card{width:min(520px,100%);display:flex;flex-direction:column;gap:14px}
@@ -897,7 +896,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-key>span{display:flex;flex-direction:column;align-items:center;gap:3px}
 .crs-key b{font:700 1.25rem/1 Inter,system-ui,sans-serif}
 .crs-key>span>span{display:inline-flex;align-items:center;gap:4px;font:500 .7rem Inter,system-ui,sans-serif;color:var(--muted)}
-.crs-key i,.cc-key i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.crs-key i{display:inline-block;width:8px;height:8px;border-radius:2px}
 .crs-note{margin:0;font-size:.85rem;color:var(--muted)}
 .crs-note:empty{display:none}
 .crs-tab{padding:0;gap:0;overflow:hidden}
@@ -924,19 +923,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-play{flex:1;min-width:0;height:var(--btnh);padding:0 12px;border:0;border-radius:10px;background:var(--accent);color:var(--onaccent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}   /* v8.4: beside the 156px board, filling the space, the usual button height */
 .crs-all{width:100%;height:52px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer}
 .crs-intro{margin:-6px 0 0;color:var(--muted);font-size:.92rem;line-height:1.45}
-#crss-list{display:flex;flex-direction:column;gap:12px}
-.crs-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1.5px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 70%,var(--bg));color:var(--ink);text-align:left;font:inherit;cursor:pointer}
-.crs-card.on{border:2px solid var(--accent);background:var(--panel)}
-.crs-card:disabled{cursor:default;opacity:.75}
-.cc-top{display:flex;align-items:flex-start;gap:8px}
-.cc-sub .cc-doing{margin-left:auto}   /* v8.3 */
-.cc-n{flex:1;font:700 1.05rem/1.25 Inter,system-ui,sans-serif}
-.cc-doing{font:600 11px/1 Inter,system-ui,sans-serif;padding:5px 9px;border-radius:99px;background:var(--accent);color:var(--onaccent)}
-.cc-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
-.cc-sub .lvl{font-size:10px}
-.cc-d{font-size:.88rem;line-height:1.45;color:var(--ink);opacity:.85}
-.cc-key{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.75rem;color:var(--ink)}
-.cc-key>span{display:inline-flex;align-items:center;gap:4px}
 .crs-row .prog .trk{stroke:var(--line)} .crs-row .prog .arc{stroke:var(--green)} .crs-row .prog .full{fill:#1B5A35}
 .crs-scr h2 .ht{white-space:normal;overflow:visible;text-overflow:clip}   /* a long course name wraps (the mock-up) */
 /* v7.1: My course's open row lists your games at the position under its board (My level's game lines,
@@ -960,7 +946,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .crs-games .win{color:#7BD3A0}:root:not([data-theme="light"]) .crs-games .draw{color:#E8C547}:root:not([data-theme="light"]) .crs-games .loss{color:#FF8A80}}
 :root[data-theme="dark"] .crs-games .win{color:#7BD3A0}:root[data-theme="dark"] .crs-games .draw{color:#E8C547}:root[data-theme="dark"] .crs-games .loss{color:#FF8A80}
 
-/* ---------- v8.0: player courses (js/pcourses.js): My courses #pcs, the editor #pce, a shared course #pcp,
+/* ---------- v8.0: player courses (js/pcourses.js): Courses #pcs, the editor #pce, a shared course #pcp,
    and the sheets Add to course #pcadd and Share your progress? #pcask ---------- */
 #pcs{z-index:69} #pce{z-index:70} #pcp{z-index:71}
 .pc-scr .st-btn{width:100%;height:46px;margin:0}
@@ -1000,7 +986,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-ic{width:36px;height:22px;padding:0;border:0;background:transparent;color:var(--accent);display:grid;place-items:center;cursor:pointer}
 .pc-ic:disabled{opacity:.3;cursor:default}
 .pc-ic.pc-x{height:44px;color:var(--muted)}
-.pc-cand{cursor:pointer} .pc-addb{color:var(--accent);padding-right:8px}
 .pc-addp{height:46px;border-radius:999px;border:1.5px dashed var(--accent);background:transparent;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .pc-share{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
 .pc-shh{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1071,8 +1056,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 :root[data-board="news"] :is(.pc-sb,.pc-eb,.pc-bigb) .mb i.d{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
 .pc-num{position:absolute;left:4px;top:4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:rgba(17,24,31,.78);color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center}
 .pc-cbot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:12px;min-height:32px}
-.pc-sharep{flex:none;height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--accent);color:var(--onaccent);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer}
-.pc-swipe{flex:none;font:600 .78rem Inter,system-ui,sans-serif;color:var(--accent)}
 /* The course editor: 96px boards; × at the top right, up and down below; a pencil on your own positions */
 .pc-erow{align-items:stretch;padding:10px 4px 10px 10px}
 .pc-erow .pc-i{align-self:center}
@@ -1119,8 +1102,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-ii{font:700 .8rem Inter,system-ui,sans-serif;color:var(--muted)}
 .pc-pen{width:30px;height:30px;right:6px;bottom:6px}
 .pc-mb .mb{width:var(--thumb);height:var(--thumb);border-radius:6px}
-.pc-cand{align-items:center}
-.pc-cand .pc-tt b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
 /* v8.4: a captured piece while the piece taking it slides in (js/slide.js) */
 .sq .slide-cap{position:absolute;inset:0}
 /* ---------- v8.5 ---------- */
@@ -1135,7 +1116,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ed-hd .ed-hd-c{text-transform:none;letter-spacing:0}
 /* My course: the course's description on its own line under the meta line */
 .crs-desc{flex-basis:100%;order:0;line-height:1.4}
-.crs-sub #crs-chg{order:1}
 /* Edit course: the text at the top beside the board; each position's tip */
 .pc-erow .pc-wrap{align-self:flex-start}
 .pc-tip{display:flex;flex-direction:column;gap:1px;margin-top:6px;min-width:0}
@@ -1277,3 +1257,111 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #howto .row[hidden]{display:none}
 #ed-msg b{font-weight:800;color:var(--ink)}   /* v9.0: the live evaluation */
 @media (max-width:389px){#reports #list-v[data-rep="daily"] .rp-top{gap:8px}#reports #list-v[data-rep="daily"] h2{font-size:1.5rem}}
+/* ---------- v9.1: the Courses page (agreed look: the "Player courses" design canvas, 9b and 9c) ---------- */
+#course.over{z-index:70} #pcpl{z-index:70} #pcn{z-index:71} #reports.over{z-index:72} #edit.over{z-index:73}
+#pcs h3.crs-sec{margin:10px 0 0;font:700 .72rem Inter,system-ui,sans-serif}
+#pcs-mine:empty,#pcs-rest:empty{display:none}
+#pcs-list,#pcs-mine,#pcs-rest{gap:12px;min-width:0}
+.pc-card{min-width:0;border-color:var(--line)}
+.pc-card .pc-ctop{align-items:center;justify-content:flex-start;gap:4px;min-height:28px;cursor:default}
+.pc-cn{min-width:0;margin:0;padding:4px 0;border:0;background:none;color:var(--ink);font:700 1rem/1.3 Inter,system-ui,sans-serif;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.pc-cn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
+/* A pencil or the share icon: small to look at, about 40px to tap */
+.pc-penb,.pc-shi{position:relative;flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--accent);cursor:pointer}
+.pc-penb::before,.pc-shi::before{content:"";position:absolute;inset:-6px}
+.pc-shi::before{inset:-8px}
+.pc-penb svg{width:16px;height:16px} .pc-shi svg{width:22px;height:22px}
+.pc-shi{margin-left:auto}
+@media (hover:hover){.pc-penb:hover,.pc-shi:hover{background:var(--line)}}
+.pc-cmeta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;margin-top:-6px;padding-right:12px;font-size:.78rem;color:var(--muted)}
+/* With a mouse there's no swiping: a thin scroll bar under a long row */
+@media (hover:hover) and (pointer:fine){.pc-strip{scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-bottom:4px}.pc-strip::-webkit-scrollbar{display:block;height:8px}}
+/* The boards: names of one or two lines sit at the foot of their space, so the boards are level */
+.pc-strip{align-items:flex-end;gap:10px;scroll-snap-type:x proximity}
+.pc-sb{gap:6px;cursor:pointer}
+.pc-strip>.crs-note{align-self:center;padding-right:12px}
+.pc-nm{display:flex;align-items:flex-end;gap:2px;width:100%}
+.pc-nt{min-width:0;font:600 .84rem/18px Inter,system-ui,sans-serif;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.pc-nt .pc-num{display:inline;font:700 .84rem/18px Inter,system-ui,sans-serif;font-style:normal;margin-right:3px}
+.pc-nm .pc-penb{margin:-5px 0}
+button.pc-sbb{position:relative;padding:0;border:0;background:var(--light);cursor:pointer}
+button.pc-sbb:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.pc-sb .tm.st{display:flex;align-items:center;gap:6px;min-height:18px;font:500 .78rem/18px Inter,system-ui,sans-serif;color:var(--muted);white-space:nowrap}
+:is(.pc-sb) .prog{flex:none;width:18px;height:18px;display:block}
+.pc-sb .prog .trk{stroke:var(--line)} .pc-sb .prog .arc{stroke:var(--accent)} .pc-sb .prog .full{fill:var(--accent)}
+.pc-new1 .pc-nt{color:var(--green)}
+.pc-sb .own-b::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--panel) 62%,transparent)}
+.pc-sb .own-plus{position:absolute;left:50%;top:50%;z-index:1;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.pc-ppl{padding:6px 0;border:0;background:none;color:var(--accent);font:600 .78rem/1.35 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+#pcs-say{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);z-index:2;box-sizing:border-box;width:max-content;max-width:calc(100% - 36px);margin:0;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font:600 .88rem/1.35 Inter,system-ui,sans-serif;visibility:hidden;opacity:0;transition:opacity .2s}
+#pcs-say.show{visibility:visible;opacity:1}
+/* Add a position, and the Players page */
+.pcn-top{display:flex;flex-direction:column;gap:6px;margin-top:-8px;min-width:0} .pcn-top .crs-intro{margin:0}
+#pcn-for,#pcpl-for{margin:0;font:600 .95rem/1.35 Inter,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcn-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,calc(50% - 7px)),min(calc(var(--thumb) + 18px),calc(50% - 7px))));gap:14px}
+.pcn-b{position:relative;display:block;width:min(var(--thumb),100%)}
+.pcn-t.on{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.pcn-k{position:absolute;right:6px;top:6px;width:34px;height:34px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#pcn-svt{margin:10px 0 0;font:800 1.25rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.02em}
+#pcn-msg:not(:empty){position:sticky;bottom:12px;align-self:center;margin:0;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
+.pc-shh h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-for{align-self:stretch;margin:-4px 0 4px;text-align:left;font:600 .95rem/1.35 Inter,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ---------- v9.2: the shared tile, the solid top bar, course tiles and hearts (agreed look: "playendgames+ shared tile mock-up") ---------- */
+/* My endgames and Courses: the page name and its buttons on a solid bar that stays put while the tiles scroll under it.
+   The buttons were fixed there already; the name now sticks beside them */
+#pick,#pcs{padding-top:0}
+:is(#pick,#pcs)::before{content:"";position:fixed;z-index:4;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 75px);box-sizing:border-box;border-bottom:1px solid var(--line);background:var(--bg)}
+:is(#pick,#pcs) .card>h2.hd{position:sticky;z-index:5;top:0;box-sizing:content-box;height:44px;min-height:0;padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
+#pick .card>h2.hd{margin-bottom:24px}
+#pcs .card>h2.hd{margin-bottom:12px}
+:is(#pick,#pcs) .ab-x{z-index:6}
+#pick .pk-filt{z-index:7}
+#pick .pk-fb{z-index:7}
+#pcs .ab-x{top:calc(env(safe-area-inset-top,0px) + 20px);right:calc(50% - var(--sq) * 4)}
+/* Every position's tile: board, title (always room for two lines), progress, level at the foot */
+.pk:is([data-id],[data-ctile],.pcn-t):not(.rec) .nm{box-sizing:border-box;min-height:38px;margin-top:3px;font-size:15px;line-height:19px}
+/* A hearted course's tile */
+.ct-l{align-self:center;padding:4px 8px;border-radius:99px;background:var(--accent);color:var(--onaccent);font:600 11px/1 Inter,system-ui,sans-serif}
+.pk.ct .pk-tl{gap:4px}
+.ct-b{position:relative;display:block;width:min(var(--thumb),100%);margin-top:4px}
+.ct-b::before,.ct-b::after{content:"";position:absolute;height:12px;border-radius:4px 4px 0 0}
+.ct-b::before{left:14px;right:14px;top:-8px;background:color-mix(in srgb,var(--dark) 45%,var(--panel))}
+.ct-b::after{left:7px;right:7px;top:-4px;background:color-mix(in srgb,var(--dark) 75%,var(--panel))}
+.ct-b>*{position:relative;z-index:1}
+.pk.ct .rd-b{aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--green) 16%,var(--panel));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.pk.ct .rd-t{width:48px;height:48px;border-radius:50%;background:#1B5A35;color:#fff;display:grid;place-items:center}
+.pk.ct .rd-m{font:700 .8rem/1.3 Inter,system-ui,sans-serif;color:var(--green)}
+.pk.ct .sbar{margin-top:1px}
+.pk .fx.off,.pc-shi.off{color:var(--muted);opacity:.55}
+/* Courses: Share and the heart over the name, the details on one line, then the boards, the same gap on every card */
+.pc-card{gap:0;padding:2px 0 14px 12px}
+.pc-card .pc-ctop{justify-content:space-between;gap:0;min-height:44px;margin-left:-12px;width:auto;padding:0 2px 0 0}
+.pc-card .pc-shi,.pc-ht{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:var(--accent);cursor:pointer}
+.pc-card .pc-shi::before{content:none}
+.pc-ht{margin-left:auto}
+@media (hover:hover){.pc-ht:hover{background:var(--line)}}
+.pc-cnr{display:flex;align-items:center;gap:4px;padding-right:12px}
+.pc-cn{padding:0;font:700 17px/24px Inter,system-ui,sans-serif}
+.pc-cmeta{display:block;min-height:0;margin:5px 0 0;padding-right:12px;font-size:12.5px;line-height:22px}
+.pc-cmeta>span{white-space:nowrap}
+.pc-cmeta .lvl,.pc-lv .lvl{font-size:10px;padding:5px 8px 4px;margin:0}
+.pc-cmeta .lvl{margin-right:4px}
+.pc-ppl{padding:4px 0;margin:-4px 0;font-size:12.5px;line-height:inherit}
+.pc-strip{align-items:flex-start;margin-top:12px}
+.pc-sb{gap:0}
+.pc-sb .pc-nm{align-items:flex-start;margin-top:9px;min-height:38px}
+.pc-nt,.pc-nt .pc-num{font-size:15px;line-height:19px;font-weight:700}
+.pc-nm .pc-penb{margin:-4px 0}
+.pc-sb .tm.st{margin-top:7px}
+.pc-lv{display:block;margin-top:8px;min-height:19px}
+.pc-lv:empty{display:none}
+/* A course's screen: its heart left of Back; ▶ straight to the game, the rest of the row opens the board */
+#crs-heart{right:calc(env(safe-area-inset-right,0px) + 66px);color:var(--accent)}
+#course h2{padding-right:108px}
+.crs-row.crs-row2{grid-template-columns:minmax(0,1fr) 40px;padding-left:0}
+.crs-op{display:grid;grid-template-columns:28px minmax(0,1fr) 30px;align-items:center;gap:8px;min-width:0;min-height:54px;padding:0 0 0 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.crs-op>.crs-tt{margin-right:-6px}
+.crs-op:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:8px}
+.crs-go .crs-pl svg{margin-left:2px}
+/* A shared course's page: the heart with its words */
+.pc-hb{display:flex;align-items:center;justify-content:center;gap:8px}

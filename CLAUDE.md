@@ -61,20 +61,25 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   account, solutionWatched() went in v8.9.
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off; v7.2: every tip from the first try), v8.9: the solution's 10 off went with Watch a solution.
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone(); v7.3: "1 of 3 today" recCountText() from my_recommended_count), the tip card. Tiles drawn in js/controls.js recTile()/doneTile().
-- js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course, Change course #courses,
+- js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course (v9.1: any course's page, by its name on Courses: view; Change course went),
   the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play;
   v7.1: your games there under it (reports.js gamesAt/gameLineHtml), a game's review over it (rpnav.js openGameFrom, #reports.over).
 - js/pcourses.js – v8.0: player courses: Add to course sheet #pcadd (openAddToCourse; from tiles' course icon, Set up a position #ed-course,
-  not the result screen from v8.7), My courses #pcs, the editor #pce (order, Add positions, Share at 4, Players), the ?c= page #pcp
+  not the result screen from v8.7), Courses #pcs, the editor #pce (order, Add positions, Share at 4), the ?c= page #pcp
   (Do this course, then Share / Not now #pcask). Database: player_courses, player_course_positions, player_course_saves and their
-  functions (v8.0 migration); courses.js shows them in Choose a course (kind "player") and My course (#crs-pc); admin "Player courses" (Hide).
+  functions (v8.0 migration); shown on Courses and My course (#crs-pc); admin "Player courses" (Hide).
+  v9.1: Courses (was My courses): allCards() = yours (my_player_courses 'rows'), shared, playendgames+ by games (my_courses 'games', rows from loadRows()),
+  signed out too (loadCourses(), guest). cardHtml(), boardItem() (tap = play, from: "courses" → origin "courses" → backToCourses()), pencils editable()
+  (own U; admins T → admin.html?from=courses#p=…, back to ./#courses), the + board → Add a position #pcn (pickTap(), putIn()) → Set up a position for a course
+  (controls.js newForCourse()/saveForCourse(), E.course, origin "setup"), share panel #pcshare (shareHtml(), also Edit course's), Players #pcpl.
+  S keeps the order, scrolling and place while the page is open. Design: canvas "Player courses" 9b, 9c.
   v8.1: My courses cards with a sideways strip of 96px boards (.pc-strip) and Share ›; editor rows .pc-erow (× over ↑↓, pencil on U);
   full-size board #pcbig openBig(); your own position opens Set up a position locked (controls.js editOwnPosition, E.locked, #ed-code);
   Private not Draft; admin "Make it a playendgames+ course" admin_set_course_official (copies D/U as T; kind "official").
   v8.2: every small board a fixed 156px (style.css --thumb: My courses .pc-sbb with the number .pc-num above it, editor .pc-eb
   with the number .pc-ii above the title, Add positions .pc-mb, My endgames tiles .pk .mb); `[hidden]{display:none !important}`.
-  v8.3: My endgames' filters in a pop-up #pick-filt under the icon #pick-fb (count #pf-num); #pick-mc "Edit my courses ›" / "Make a course ›";
-  Choose a course: MY COURSES, SHARED WITH ME (if any), playendgames+ COURSES, no buttons below; no Edit course on My course.
+  v8.3: My endgames' filters in a pop-up #pick-filt under the icon #pick-fb (count #pf-num); #pick-mc (v9.1: "Courses ›");
+  no Edit course on My course.
   v8.4: "n favourites match" and Clear filters under the tiles while a filter is on (#pf-none, #pf-n); My course's open board is --thumb; --btnh is the usual 44px button height.
   v8.5: Set up a position's row Play / Save #ed-save / heart, Add to course #ed-course always under it (edSave(), edState(), edSaveBtn(): .off = greyed
   but tappable); Save = favourites.js savePosition() → save_position in the database (a favourites row with removed_at = created_at: "Saved", in the
@@ -85,12 +90,18 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   tip's first line (tipLine(), 'tip' from player_course for the owner); My course #crs-desc; avatar and Today's tick drawn by small scripts in
   index.html from "pe-av-html" and "pe-won-day" before the app loads.
   Any input, textarea or select needs text of 16px or more (iPhone zoom; checked).
+- v9.2: hearts on courses, any number (Free: one shared at a time, #pcswap): database private.course_hearts, heart_course(); my_courses 'hearted', 'hearted_at', 'next'.
+  courses.js setHeart()/isHearted()/heartedCourses()/recCourse() (the course the recommended position came from, my_recommended 'course'); pcourses.js heartTap() for
+  every heart (card .pc-ht, course page #crs-heart, ?c= page #pcp-do), metaOf() the card's one line. controls.js courseTile(): a tile per hearted course after Recommended;
+  a tap opens the course. On a course's screen ▶ (.crs-go) plays at once and the row (.crs-op) opens the board; origin "course" + G.backCourse go back to it. "Do this course"/"Doing" went.
+  My endgames and Courses: a solid top bar (#pick,#pcs ::before and the sticky h2); Courses' corner button is Home (Escape goes back to My endgames).
+  Every position tile: board, title (two lines of room), progress, level. Design: "playendgames+ shared tile mock-up".
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/keywords.js – v8.9: the five key words: kwHead() (a study's icon headings), kwBoard("m"|"l") (the flip board: under every study; v9.0: on its own page
   #words), its clicks. js/tipfmt.js adds the "Good luck!" endings (STUDY_END, dailyEnd()); a daily's tip is never a study (tipHtml's daily argument).
 - js/history.js – v8.9: Daily endgames #dhist (from #enddaily on the result, in place of Watch a solution): past_dailies() in the database, day tabs,
-  category filter, who can Play (canPlay()). Uses courses.js call/boardHtml and reports.js gamesAt.
+  category filter, who can Play (canPlay()). v9.1: today's is first and plays as from the start screen (isToday()). Uses courses.js call/boardHtml and reports.js gamesAt.
 - v9.0: every game is saved with strength "2200" (train-core.js strength()), as the rating counts only those; no 10 for full strength. Settings are only
   Board colours, Appearance, Share text; the 5 minute clock is always on. clock.js clockEnds():
   only Today's endgame ends at 0:00, others count +0:01 … for 10 off; an open study holds the clock, and can be opened part-way through a game.
@@ -98,7 +109,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   back), howtoFrom(). js/liveeval.js – liveEval(show) → {ask(fen), stop()}: the evaluation while setting up (admin's Evaluation tile liveNow(); the line
   under the board on Set up a position). Daily endgames (js/history.js) is also a report: reports.js paintRep() sends "pe-daily" and history.js moves
   #dh-body into #daily-r (reports.js imports nothing new, so it still loads into an older page). The tip card's height is --tiph (style.css).
-  Start screen: #st-rep is the My progress button, #acct top right, #st-hello above the buttons (its height kept in pe-hello-h so nothing jumps).
+  Start screen (v9.1: with no streak, "you've completed 3 daily endgames", G.dw): #st-rep is the My progress button, #acct top right, #st-hello above the buttons (its height kept in pe-hello-h so nothing jumps).
   The result screen's link is "Show key moments".
 - js/engine.js – Stockfish (one worker, a queue) and the built-in engine. js/tablebase.js – Lichess
   tablebase from 7 pieces, enginePlay().

@@ -297,6 +297,7 @@ function route(){
   closeGame();
   const h = location.hash;
   const m = /^#p=([DT]\d{7})$/.exec(h);
+  if (fromCourses && h !== fromCourses) fromCourses = null;   // gone on to something else here: Back is this page's again
   if (m) {
     const p = all.find(x => x.id === m[1]);
     if (p) { openEdit(p); return; }
@@ -830,7 +831,9 @@ function leave(){
   back();
 }
 let fromList = false;   // opened from a tile here: Back goes back in the history, so the phone's Back matches
-function back(){ tStop(); if (fromList) { fromList = false; history.back(); } else location.hash = ""; }
+// v9.1: opened by a pencil on the app's Courses page (admin.html?from=courses#p=T…): Back returns there
+let fromCourses = new URLSearchParams(location.search).get("from") === "courses" ? location.hash : null;
+function back(){ tStop(); if (fromCourses) { dirty = false; location.href = "./#courses"; return; } if (fromList) { fromList = false; history.back(); } else location.hash = ""; }
 
 /* the pieces editor */
 function editorClick(sq){
@@ -1474,7 +1477,7 @@ function drawPcx(msg, bad){
     <div class="sh-hd"><h2 id="pcx-h">Player courses</h2><button type="button" class="gear" id="pcx-x" aria-label="Close">${XICON}</button></div>
     ${pcx === null ? `<p class="hint">Loading…</p>` : `<ul class="pcx-list">${pcx.map(c => `<li>
       <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "shared" ? " solid" : ""}">${st[c.status] || c.status}</span>${c.official ? ` <span class="pill solid">playendgames+</span>` : ""}</span>
-      <span class="cr-ds">${esc(c.id)} · by ${esc(c.by || "–")} (${esc(c.owner)}) · ${c.positions} position${c.positions === 1 ? "" : "s"} · ${c.doing} doing it</span>
+      <span class="cr-ds">${esc(c.id)} · by ${esc(c.by || "–")} (${esc(c.owner)}) · ${c.positions} position${c.positions === 1 ? "" : "s"} · ${c.doing} player${c.doing === 1 ? "" : "s"}</span>
       ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}
       ${c.status === "shared" ? `<a href="./?c=${esc(c.id)}" target="_blank" rel="noopener">Open its page</a>` : ""}</span>
       <button type="button" class="btn2" data-hide="${esc(c.id)}" data-on="${c.status === "hidden" ? "0" : "1"}">${c.status === "hidden" ? "Show" : "Hide"}</button></li>`).join("") || `<li class="cr-none">No player courses yet.</li>`}</ul>`}
@@ -1486,7 +1489,7 @@ $("#pcx-o").addEventListener("click", async e => {
   if (e.target.closest("#pcx-x") || e.target.id === "pcx-o") { closePcx(); return; }
   const b = e.target.closest("[data-hide]"); if (!b) return;
   const hide = b.dataset.on === "1";
-  if (hide && !confirm("Hide this course? Its link will say it isn’t available, and players doing it go back to King and pawn.")) return;
+  if (hide && !confirm("Hide this course? Its link will say it isn’t available, and it goes from players’ My endgames.")) return;
   try {
     const s2 = await rest("rpc/admin_hide_player_course", {method: "POST", body: {p_id: b.dataset.hide, p_hide: hide}});
     const c = pcx.find(x => x.id === b.dataset.hide); if (c) c.status = s2;
