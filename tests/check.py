@@ -389,11 +389,9 @@ def play_throughs(browser, url):
         check("share text: Comprehensive", share.startswith("playendgames.com") and "checkmate" in share and "🎯 accuracy" in share, share[:80])
         page.evaluate("localStorage.removeItem('pe-share')")
 
-        # v8.9: Daily endgames in place of Watch a solution; closed again, the result is still there
-        page.route("**/rpc/past_dailies", lambda r: r.fulfill(status=200, content_type="application/json", body="[]"))   # the live database may not have it yet
-        page.click("#enddaily"); page.wait_for_timeout(400); on = page.is_visible("#dhist")
-        page.click("#dh-x"); page.wait_for_timeout(200)
-        check("the result screen links to Daily endgames, not Watch a solution (v8.9)", on and not page.is_visible("#dhist") and page.is_visible("#end") and page.locator("#endwatch").count() == 0, str(on))
+        # v9.3: no Daily endgames link or streak line; Share and Play again side by side; signed out, no next game
+        row = page.evaluate("(() => { const a = document.querySelector('#endshare').getBoundingClientRect(), b = document.querySelector('#endagain').getBoundingClientRect(); return [Math.abs(a.top - b.top) < 1, Math.abs(a.width - b.width) < 1, b.left > a.right]; })()")
+        check("result screen: Share and Play again side by side, no Daily endgames link, no next game signed out (v9.3)", row == [True] * 3 and page.locator("#enddaily, #ende, #endwatch").count() == 0 and not page.is_visible("#end-course"), str(row))
         page.click("#endagain"); page.wait_for_timeout(1000)
 
         # v5.8: the game was set up from My endgames, so the corner button goes back there
@@ -687,7 +685,6 @@ def level_badges(browser, url):
         record(sb[0] == "Today’s endgame" and sb[1].endswith(" · Set up by Rob") and sb[2] and sb[3],
                "game: heading Today’s endgame, the date and Set up by Rob under it; no rating pills on the game screen (v6.20)", str(sb))
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2500)
-        record(page.inner_text("#enddaily").strip() == "Daily endgames", "result: Daily endgames after today's endgame (v8.9)")
         # v4.13: the badge is in the Show key moments part (Show more before v4.18; hidden while folded), below the figures
         folded_hidden = not page.is_visible("#endbox #end-lvl")
         if page.inner_text("#more-lb").strip() == "Show key moments": page.click("#more-tog"); page.wait_for_timeout(200)
@@ -812,19 +809,8 @@ def streak_screen(browser, url):
         nologo = page.locator("#streak .logo, #end .logo, #streak .lg-tag, #end .lg-tag").count() == 0
         page.mouse.click(60, 780); page.wait_for_timeout(1200)   # a tap anywhere
         record(nologo, "streak and result screens: no logo (v5.12)", str(nologo))
-        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "on a 4 day streak" in page.inner_text("#ende"),
-               "streak: stays until a tap anywhere, then the result screen", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
-        # v4.11: "4 days" on the result screen opens the streak screen again; a tap goes back
-        page.click("#ende-n"); page.wait_for_timeout(1200)
-        again = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.query_selector("#stk-svg .seg-new")
-        tap = page.inner_text("#stk-x").strip()
-        page.click("#stk-x"); page.wait_for_timeout(1200)   # v5.12: "Tap to see your result" is the button (no cross)
-        record(tap == "Tap to see your result" and page.is_visible("#end") and not page.is_visible("#streak"),
-               "streak: \"Tap to see your result\" goes on to the result, no cross (v5.12)", tap)
-        page.click("#ende-n"); page.wait_for_timeout(1200)
-        page.mouse.click(60, 780); page.wait_for_timeout(1200)
-        record(again and page.is_visible("#end") and not page.is_visible("#streak"),
-               "streak: tapping the streak on the result screen shows the streak screen again (v4.11)", f"shown {again}, back {page.is_visible('#end')}")
+        record(stays and page.is_visible("#end") and not page.is_visible("#streak") and "day streak" not in page.inner_text("#end"),
+               "streak: stays until a tap anywhere, then the result screen, with no streak line (v9.3)", f"stayed {stays}, end {page.is_visible('#end')}, streak {page.is_visible('#streak')}")
         page.click("#endagain"); page.wait_for_timeout(1200)
         page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(2600)
         record(page.is_visible("#end") and not page.is_visible("#streak"), "streak: a second win the same day goes straight to the result",
@@ -2382,15 +2368,6 @@ def v616_checks(browser, base):
         played = not page.is_visible("#course") and not page.is_visible("#pick") and app(page, "G.chess.fen()") == rows[5]["fen"]
         known = app(page, "G.idOf(G.fen0)") if played else None
         record(played and known == "T2000001", name + ": Play on My course starts the position, known as its training code so the try is saved to it (v6.17.1)", f"code {known}")
-        # the result screen's course card, after a game at a position in your course
-        st["current"] = "kp-beginner"
-        card = page.evaluate("""async () => {
-            const S = await import("./js/state.js"), C = await import("./js/courses.js");
-            S.G.fen0 = "8/8/8/8/8/8/4k3/K3R3 w - - 0 1"; S.G.idOf = () => "T1000000";
-            const b = document.querySelector("#end-course"); await C.endCourseCard();
-            return [b.hidden, b.textContent]; }""")
-        record(card[0] is False and "King and pawn beginner" in card[1] and "2 mastered of 14" in card[1],
-               name + ": the result screen's course card after a game in your course", str(card)[:160])
     except Exception as e:
         record(False, name + ": stopped with an error", " / ".join(str(e).splitlines()[:4])[:400])
     record(not errors, name + ": no errors", "; ".join(errors[:3]))
@@ -3629,7 +3606,7 @@ def v89_checks(browser, base_url):
         try:
             page.click("#st-play"); page.wait_for_timeout(700); load(page, "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", None); page.click('[data-sq="f7"]'); page.click('[data-sq="g7"]'); page.wait_for_timeout(2500)
             if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1000)
-            page.click("#enddaily"); page.wait_for_selector("#dh-tab .crs-r", timeout=5000); page.wait_for_timeout(200)
+            page.evaluate("import('./js/history.js').then(m => m.openHistory())"); page.wait_for_selector("#dh-tab .crs-r", timeout=5000); page.wait_for_timeout(200)
             q = lambda: [page.locator("#dh-tab .crs-r").count(), page.inner_text("#dh-more") if page.locator("#dh-more").count() else "", page.inner_text("#dh-sub")]
             a = q(); wide = page.evaluate("document.querySelector('#dhist').scrollWidth <= innerWidth && document.querySelector('#dhist').getBoundingClientRect().height === innerHeight"); page.screenshot(path=str(OUT / f"v8.9-history-{who}.png"))
             page.click("#dh-more"); b = q(); page.click('#dh-days [data-d="1"]'); page.wait_for_timeout(100)
@@ -4025,9 +4002,16 @@ def v91_checks(browser, base_url):
             if fn == "save_position":
                 w["new"] += 1; x = ("U77%05d" % w["new"], a.get("p_fen"), "Position", True); w["saved"].append(x)
                 return ok([{"id": x[0], "fen": x[1], "title": x[2], "mine": True}])
-            if fn == "record_try": w["sent"].append(a); return ok(None)
-            if fn == "my_recommended": return ok(w.get("rec") or [])
-            if fn == "my_recommended_count": return ok([{"played": 0, "due_left": 3}])
+            if fn == "record_try":
+                w["sent"].append(a)
+                if w.get("live"):   # v9.3: a won try counts, and a recommended one is done for today
+                    for c in w["mine"] + w["others"]:
+                        for r in c["rows"]:
+                            if r["id"] == a.get("p_position_id"): r["tries"] += 1; r["wins"] += 1; r["wins_in_row"] += 1
+                    if any(r["id"] == a.get("p_position_id") for r in w["rec"]): w["rec"] = [r for r in w["rec"] if r["id"] != a["p_position_id"]]; w["played"] += 1
+                return ok(None)
+            if fn == "my_recommended": return ok((w.get("rec") or [])[:1])
+            if fn == "my_recommended_count": return ok([{"played": w["played"], "due_left": len(w["rec"])}] if w.get("live") else [{"played": 0, "due_left": 3}])
             if fn == "set_course_sharing": w["shared_with"] = a; return ok(a["p_share"])
             if fn: return ok(None)
             return ok([])
@@ -4052,6 +4036,7 @@ def v91_checks(browser, base_url):
         for (const s of document.querySelectorAll('.pc-strip')) o[s.dataset.strip] = Math.round(s.scrollLeft); o.y = Math.round(document.querySelector('#pcs').scrollTop); return o; }""")
     n = "v9.1"
     def part(name, f):
+        if os.environ.get("PART", name) != name: return   # PART="the next recommended game": just that one
         try: f()
         except Exception as e: record(False, f"{n}: {name} stopped with an error", " / ".join(str(e).splitlines()[:4])[:300])
 
@@ -4082,8 +4067,8 @@ def v91_checks(browser, base_url):
         record(order == ["C1000001", "C1000002", "C1000003", "C1000004", "C6000001", "C5000001", "kp", "C5000002"] and heads == ["MY COURSES", "SHARED WITH ME", "playendgames+ COURSES"] and label == "Courses ›" and page.inner_text("#pcs-t") == "Courses"
                and page.evaluate("!!(document.querySelector('#pcs-mine').compareDocumentPosition(document.querySelector('#pcs-newbox')) & 4)"), f"{n}: Courses: yours, shared with you, then playendgames+ by games played, none twice", f"{order} {heads} {label}")
         meta = {i: page.eval_on_selector(card(i) + ".pc-cmeta", "e => e.textContent.replace(/\\s+/g, ' ').trim()") for i in order}
-        record(meta == {"C1000001": "Grandmaster 7 positions · playendgames+ · 12 players ›", "C1000002": "Master 3 positions · Private", "C1000003": "Beginner 4 positions · Shared · 2 players ›", "C1000004": "1 position · Hidden by playendgames+",
-               "C6000001": "Intermediate 1 position · by Sam · 0 mastered", "C5000001": "Beginner 1 position · 1 mastered", "kp": "Beginner 30 positions · 1 mastered", "C5000002": "Beginner 1 position · 0 mastered"}, f"{n}: each course's details on one line (v9.2)", str(meta))
+        record(meta == {"C1000001": "Grandmaster 7 positions playendgames+", "C1000002": "Master 3 positions Private", "C1000003": "Beginner 4 positions Shared 2 players ›", "C1000004": "1 position Hidden by playendgames+",
+               "C6000001": "Intermediate 1 position by Sam 0 mastered", "C5000001": "Beginner 1 position 1 mastered", "kp": "Beginner 30 positions 1 mastered", "C5000002": "Beginner 1 position 0 mastered"}, f"{n}: each course's details on one line, no players on playendgames+ ones (v9.2, v9.3)", str(meta))
         pens = {i: [page.locator(card(i) + "[data-open]").count(), page.locator(card(i) + "[data-pen]").count(), page.locator(card(i) + "[data-new]").count(), page.locator(card(i) + "[data-share]:not(.off)").count(), page.locator(card(i) + "[data-share].off").count(), page.locator(card(i) + '[data-heart][aria-pressed="false"]').count(), page.locator(card(i) + '[data-heart][aria-pressed="true"]').count()] for i in order}
         record(pens == {"C1000001": [1, 7, 1, 1, 0, 1, 0], "C1000002": [1, 2, 1, 0, 1, 1, 0], "C1000003": [1, 4, 1, 1, 0, 1, 0], "C1000004": [1, 1, 1, 0, 0, 0, 0], "C6000001": [0, 0, 0, 1, 0, 1, 0], "C5000001": [0, 1, 0, 1, 0, 1, 0], "kp": [0, 30, 0, 0, 0, 0, 1], "C5000002": [0, 1, 0, 1, 0, 1, 0]},
                f"{n}: pencils, + board, Share (greyed out under 4 positions) and hearts where they should be (admin)", str(pens))
@@ -4187,10 +4172,10 @@ def v91_checks(browser, base_url):
         record("Everyone can choose it in Courses" in off and stop0 == 0 and "by Sam" in sam and "Stop" not in sam and "Anyone with the link" in priv[0] and priv[1] == "draft" and shd == ["shared", True, True] and un == "draft" and len(sent) == 2 and "?c=C6000001" in sent[0] and "?c=C1000002" in sent[1],
                f"{n}: the share panel for each kind of course; opening it shares nothing", f"{off!r} {sam!r} {priv} {shd} {un} {sent}")
         page.click(card("C1000003") + "[data-players]"); page.wait_for_timeout(500); pl = page.inner_text("#pcpl"); page.click("#pcpl-list [data-pl]"); page.wait_for_timeout(100); det = page.locator("#pcpl .pc-pr").count(); page.screenshot(path=str(OUT / "v9.1-players.png")); page.click("#pcpl-x")
-        page.click(card("C1000001") + "[data-players]"); page.wait_for_timeout(500); po = page.inner_text("#pcpl"); page.keyboard.press("Escape"); w["pl"] = False; w["mine"][2]["doing"] = 0; page.wait_for_timeout(100)
+        offp = page.locator(card("C1000001") + "[data-players]").count(); w["pl"] = False; w["mine"][2]["doing"] = 0; page.wait_for_timeout(100)
         page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("#pick-mc"); page.wait_for_timeout(900); none = [page.locator(card("C1000003") + "[data-players]").count() == 0, "No players yet" in page.inner_text(card("C1000003") + ".pc-cmeta")]
-        record("2 players · 1 sharing progress" in pl and "KnightOwl_12" in pl and "1 player hasn’t shared" in pl and det == 4 and "aren’t asked to share" in po and "hasn’t shared" not in po and "12 players" in po and none == [True, True] and page.locator(card("kp") + "[data-players]").count() == 0,
-               f"{n}: Players opens from your own courses' line, with the same numbers", f"{pl!r} {det} {po!r} {none}")
+        record("2 players · 1 sharing progress" in pl and "KnightOwl_12" in pl and "1 player hasn’t shared" in pl and det == 4 and offp == 0 and none == [True, True] and page.locator(card("kp") + "[data-players]").count() == 0,
+               f"{n}: Players opens from your own courses' line, with the same numbers", f"{pl!r} {det} {offp} {none}")
         page.click(card("kp") + "[data-name]"); page.wait_for_timeout(700); c = [page.inner_text("#crs-name"), page.inner_text("#crs-desc"), page.get_attribute("#crs-heart", "aria-pressed")]; page.screenshot(path=str(OUT / "v9.2-course-page.png"))
         page.click("#crs-heart"); page.wait_for_timeout(500); c += [page.get_attribute("#crs-heart", "aria-pressed"), w["hearts"], page.inner_text("#crs-pcm")]
         page.click("#crs-tab .crs-go"); page.wait_for_timeout(1300); c += [app(page, "G.idOf(G.fen0)"), page.get_attribute("#home", "aria-label")]; page.click("#home"); page.wait_for_timeout(1500); c += [at(page)["on"], page.is_visible("#course"), page.inner_text("#crs-name")]
@@ -4230,8 +4215,8 @@ def v91_checks(browser, base_url):
                     for (let i = 4; i < innerWidth; i += 12) { const e = document.elementFromPoint(i, 40); if (e && e.closest('.pk,.pc-card,.pk-sub,.pk-mc')) out.push(i); }
                     return [p.scrollTop > 100, Math.abs((h.top + h.bottom) - (x.top + x.bottom)) < 6, out.length, p.scrollWidth <= innerWidth, getComputedStyle(p, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)']; }""", scr))
                 page.screenshot(path=str(OUT / f"v9.2-bar-{scr[1:]}-{wide}-{theme}.png"))
-            home = page.get_attribute("#pcs-x", "aria-label"); page.click("#pcs-x"); page.wait_for_timeout(1300)
-            record(bars == [[True, True, 0, True, True]] * 2 and home == "Home" and page.is_visible("#st-play") and not page.is_visible("#pick"), f"{v}: the top bar stays put, solid, on both pages at {wide}px; Home on Courses goes to the start screen", f"{bars} {home}")
+            home = page.get_attribute("#pcs-x", "aria-label"); page.click("#pcs-x"); page.wait_for_timeout(500)
+            record(bars == [[True, True, 0, True, True]] * 2 and home == "Back to My endgames" and page.is_visible("#pick") and not page.is_visible("#pcs"), f"{v}: the top bar stays put, solid, on both pages at {wide}px; Courses goes back to My endgames (v9.3)", f"{bars} {home}")
             page.close()
         w = world("free"); w["hearts"] = ["C1000001"]; page = start(w); page.click("#st-alt"); page.wait_for_selector("#pick-grid .ct", timeout=8000); page.wait_for_timeout(500)
         page.click('[data-ctile="C1000001"] .ct-b'); page.wait_for_timeout(700); o = [page.inner_text("#crs-name"), page.is_visible("#board") and not page.is_visible("#pick")]
@@ -4255,6 +4240,42 @@ def v91_checks(browser, base_url):
         one.click("#pcp-mc"); one.wait_for_timeout(900); cp = [one.inner_text("#crs-name"), one.is_visible("#pcp")]; one.click("#crs-x"); one.wait_for_timeout(300)
         record(b0.strip() == "Add to My endgames" and ask and b1.strip() == "In My endgames" and cp == ["Sam’s rook lessons", False] and one.is_visible("#pick") and not one.errors, f"{v}: a shared link's page has the heart too", f"{b0} {ask} {b1} {cp} {one.errors[:2]}"); one.close()
     part("course tiles and hearts", tiles)
+
+    def nextgame():   # v9.3: the next recommended game on the result screen, after every game
+        v = "v9.3"; MATE = "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
+        def rec(r, c): return dict(r, stage="learning", due_on=today.isoformat(), is_new=False, tip=None, course=c)
+        def info(page): return page.evaluate("""() => { const q = s => document.querySelector(s), b = q('#end-course'), R = s => q(s).getBoundingClientRect(), t = (b.innerText || '').replace(/\\s+/g, ' ').trim();
+            return {on: !b.hidden, t, play: !!q('#end-next'), last: !b.hidden && R('#end-course').top > R('#endagain').bottom, wide: q('#end').scrollWidth <= innerWidth, fits: b.hidden || R('#end-course').bottom <= innerHeight,
+                board: b.querySelectorAll('.mb img').length, sq: b.querySelector('.mb') ? Math.round(b.querySelector('.mb').getBoundingClientRect().width) + 'x' + Math.round(b.querySelector('.mb').getBoundingClientRect().height) : '', bar: b.querySelectorAll('.sbar').length, jm: !q('#endj').hidden}; }""")
+        def win(page):
+            page.evaluate("document.querySelector('[data-sq=a1]').click()"); page.wait_for_timeout(100); page.evaluate("document.querySelector('[data-sq=a8]').click()"); page.wait_for_timeout(2500)
+            if page.is_visible("#streak"): page.mouse.click(60, 780)
+            page.wait_for_timeout(1500)
+        for wide, tall, theme in ((390, 844, "light"), (360, 740, "dark")):
+            w = world("free"); w["live"] = True; w["played"] = 0; w["hearts"] = ["C1000001", "kp"]; T = w["mine"][0]["rows"]
+            T[1].update(fen=TF[:-1] + "1", tries=3, wins=2, wins_in_row=2); T[1]["fen"] = "6k1/5ppp/8/8/8/7P/5PP1/R5K1 w - - 0 1"
+            K = w["others"][0]["rows"]; K[5]["fen"] = "7k/6pp/8/8/8/8/6PP/R5K1 w - - 0 1"
+            w["rec"] = [rec(T[1], "C1000001"), rec(K[5], "kp")]
+            page = start(w, wide, tall, theme); page.click("#st-play"); page.wait_for_timeout(1200); win(page); a = info(page); page.screenshot(path=str(OUT / f"v9.3-next-{wide}-{theme}.png"))
+            page.click("#end-next .mb" if wide == 390 else "#end-next .nx-n"); page.wait_for_timeout(1300); g = [app(page, "G.idOf(G.fen0)"), page.is_visible("#end"), page.get_attribute("#home", "aria-label"), page.inner_text("#gt .ht")]
+            win(page); b = info(page); page.screenshot(path=str(OUT / f"v9.3-mastered-{wide}-{theme}.png"))
+            page.click("#end-next"); page.wait_for_timeout(1300); win(page); c = info(page); page.screenshot(path=str(OUT / f"v9.3-done-{wide}-{theme}.png"))
+            page.click("#endagain"); page.wait_for_timeout(1000); win(page); d = info(page)
+            record(a["on"] and a["t"] == "Ted’s tough simplification Rook 1 of 7 mastered 0 of 2 recommended games played today" and a["play"] and a["last"] and a["wide"] and a["board"] > 3 and a["sq"] == "84x84" and a["bar"] == 1 and not a["jm"],
+                   f"{v}: after Today's endgame at {wide}px, {theme}: the next recommended game under Share and Play again", str(a))
+            level = page.evaluate("(() => { document.querySelector('#wcp').hidden = false; document.querySelector('#wcp').textContent = '14 · par 11'; return ['#wcp', '#acc-r', '#clk-r'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top)); })()")
+            fr = [(x["p_position_id"], x["p_from_rec"]) for x in w["sent"]]
+            record(fr[:3] == [("D7000001", False), ("T1000001", True), ("T4000005", True)] and len(set(level)) == 1, f"{v}.1: games from the box are saved as recommended ones, Today's endgame isn't; the lines under the figures are level ({wide}px)", f"{fr} {level}")
+            record(g == ["T1000001", False, "Back to My endgames", "Ted’s tough simplification"], f"{v}: a tap anywhere on it plays the game ({wide}px)", str(g))
+            record(b["t"] == "King and pawn KP 5 1 of 30 mastered 1 of 2 recommended games played today" and b["jm"] and b["wide"], f"{v}: then the next one, never the one just played; Just mastered beside the reason ({wide}px)", str(b))
+            record(c["on"] and not c["play"] and c["t"] == d["t"] == "Great work, you’ve played all today’s recommended games" and not c["jm"] and c["wide"] and not page.errors, f"{v}: all played: the thank you, after another game too ({wide}px)", f"{c} {d} {page.errors[:2]}")
+            page.close()
+        # Courses on a narrow phone: no "·" shows at the start or end of a line (each part's dot is left of it, cut off at the line's start)
+        page = start(world("admin"), 320, 700); courses(page)
+        m = page.evaluate("""() => [...document.querySelectorAll('.pc-cmeta')].map(e => { const L = e.getBoundingClientRect().left + 13, p = [...e.children].map(x => x.getBoundingClientRect()); return [new Set(p.map(r => Math.round((r.top + r.bottom) / 2 / 6))).size, p.every(r => r.left >= L - 13.5), e.textContent.includes('·')]; })""")
+        page.locator(card("C1000003")).screenshot(path=str(OUT / "v9.3-meta-320.png")); page.locator(card("C1000001")).screenshot(path=str(OUT / "v9.3-meta-official-320.png"))
+        record(all(x[1] and not x[2] for x in m) and not page.errors, f"{v}: no stray dot when a course's details wrap", f"{m} {page.errors[:2]}"); page.close()
+    part("the next recommended game", nextgame)
 
     def daily():
         for who in ("out", "free", "admin"):

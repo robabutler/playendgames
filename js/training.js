@@ -40,6 +40,12 @@ export function recCountText(){
   const total = Math.max(n, Math.min(3, played + (recCount.due_left | 0)));
   return n + " of " + total + " today";
 }
+// v9.3: how many of today's recommended games are played, out of how many, for the result screen; null if not known
+export function recToday(){
+  if (!recCount) return null;
+  const played = recCount.played | 0;
+  return {played, total: Math.max(rec ? played + 1 : played, Math.min(3, played + (recCount.due_left | 0)))};
+}
 export const recDone = () => signedIn() && recLoaded && !rec;   // v6.16: nothing more today (the tile stays, finished)   // the training position due (v5.12: its title on the game screen, js/gametitle.js)
 // What the tile shows: {id, fen, title, level, stage, line}, or null for no tile
 export function recommendedTile(stageOf){

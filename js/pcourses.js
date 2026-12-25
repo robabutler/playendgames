@@ -24,7 +24,7 @@ import { settled } from "./cloud.js";   // v9.1
 import { returnFocus } from "./focus.js";
 import { tipEmpty, tipStudy } from "./tipfmt.js";   // v8.8
 import { stageBar, refreshCourses, knowId, playFen, courseChanged, openCourse, loadCourses, courseList, courseById, cachedRows, loadRows, isHearted, setHeart } from "./courses.js";
-import { miniBoard, openPick, editOwnPosition, newForCourse, playedLine, ghostBoard, byLevel, goHome, SHARE as SHARE_ICON, HEART, HEART_O } from "./controls.js";
+import { miniBoard, openPick, editOwnPosition, newForCourse, playedLine, ghostBoard, byLevel, SHARE as SHARE_ICON, HEART, HEART_O } from "./controls.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const NAME_MAX = 30, DESC_MAX = 200, SHARE_MIN = 4;
@@ -222,9 +222,10 @@ function metaOf(c){
   else if (c.status === "hidden") out.push("Hidden by playendgames+");
   else {
     out.push(c.official ? "playendgames+" : STATUS(c.status));
-    if (c.official || c.status === "shared") out.push(c.doing ? `<button type="button" class="pc-ppl" data-players="${esc(c.id)}">${c.doing} player${c.doing === 1 ? "" : "s"} ›</button>` : "No players yet");
+    // v9.3: not on playendgames+ courses for now (Rob: until the app has more players), so no way in to their Players page
+    if (!c.official && c.status === "shared") out.push(c.doing ? `<button type="button" class="pc-ppl" data-players="${esc(c.id)}">${c.doing} player${c.doing === 1 ? "" : "s"} ›</button>` : "No players yet");
   }
-  return out.map((t, i) => `<span>${t}${i < out.length - 1 ? " ·" : ""}</span>`).join(" ");
+  return out.map(t => `<span class="pc-mt">${t}</span>`).join(" ");   // v9.3: the "·" between them is in style.css, so a new line never has one
 }
 // A link to share: yours once it could be shared, and shared or playendgames+ ones made by players (not the admin page's courses)
 const canShare = c => /^C\d{7}$/.test(c.id) && c.status !== "hidden";   // has, or could have, a link
@@ -345,8 +346,6 @@ async function newCourse(){
     await loadMine(); refreshCourses(courseChanged); drawMine(); openEditor(id);
   } catch (e) { $("#pcs-nmsg").textContent = sayErr(e, "Couldn’t make the course. Check you’re online and try again."); }
 }
-// v9.2: Home, as on My endgames: to the start screen (Escape still goes back to My endgames)
-function homeFromMine(){ hide("#pcs"); say(""); courseChanged(); goHome(); }
 function closeMine(){ hide("#pcs"); say(""); courseChanged(); if (pcsFrom && pcsFrom.isConnected) returnFocus(pcsFrom); }
 // Something changed a course: the lists again, and the page if it's showing
 async function reloadMine(){ await loadMine(); refreshCourses(courseChanged); if (isOpen("#pcs")) { drawMine(); toPlace(); } }
@@ -728,7 +727,7 @@ export function initPc(){
   $("#pcadd-list").addEventListener("change", e => { if (e.target.dataset.c) tickAdd(e.target); });
   $("#pcadd-create").addEventListener("click", createFromSheet);
   $("#pcadd-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); createFromSheet(); } });
-  $("#pcs-x").addEventListener("click", homeFromMine);
+  $("#pcs-x").addEventListener("click", closeMine);   // v9.3: back to My endgames (Home in v9.2)
   $("#pcswap-yes").addEventListener("click", () => answerSwap(true)); $("#pcswap-no").addEventListener("click", () => answerSwap(false));
   $("#pcs-create").addEventListener("click", newCourse);
   $("#pcs-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); newCourse(); } });

@@ -31,7 +31,8 @@ import { progressRing, levelName } from "./level.js";
 import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an open row
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
-import { recNow } from "./training.js";   // v9.2: the course the recommended position came from
+import { recNow, recDone, recToday, refreshRecommended } from "./training.js";   // v9.2: the course the recommended position came from
+import { miniBoard } from "./controls.js";
 import { PIMG } from "./pieces.js";
 import { setSharing, heartTap, heartBtn } from "./pcourses.js";   // v8.0: player courses; v9.2: the heart
 import { loadFailed } from "./version.js";   // v8.7
@@ -264,30 +265,44 @@ export async function setHeart(id, on, swap){
 let onChange = null;
 export function onCourseChange(f){ onChange = f; }
 
-/* ---------- the result screen (after a training game in one of your courses) ---------- */
-let gen = 0, cardId = null;
+/* ---------- the result screen (v9.3): the next recommended game, after every game ----------
+   In place of the course card (the look: "playendgames+ next recommended game mock-up"). Signed in only. A tap plays
+   it, as the Recommended tile does; once they're all played, a thank you. "Just mastered" is beside the reason */
+let gen = 0, nextHook = null;
+export function onNextGame(fn){ nextHook = fn; }   // js/controls.js: start it
 export async function endCourseCard(){
-  const box = $("#end-course"); if (!box) return;
+  const box = $("#end-course"), jm = $("#endj"); if (!box) return;
   const me = ++gen;
-  box.hidden = true; box.innerHTML = "";
-  const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null, at = G.courseAt;
-  // v9.2: the course it was played from, then your other hearted ones; with none, the one Recommended uses
-  const mine = () => { const l = heartedCourses(), cur = currentCourse(), out = l.length ? l : cur ? [cur] : []; return [...out].sort((a, b) => (b.id === at) - (a.id === at)); };
-  if (!signedIn() || !id || !(isTrainingId(id) || mine().some(c => c.kind === "player"))) return;   // v8.0: player courses hold any position
-  // its stage before this game, from any course's positions already fetched (unknown: no "just mastered")
-  const before = [...rows.values()].flat().find(r => r.id === id) || null;
-  await settled();
-  await refreshCourses();
-  let c = null, list = null, r = null;
-  for (const x of mine()) { if (me !== gen) return; list = await loadRows(x.id); r = list.find(y => y.id === id); if (r) { c = x; break; } }
-  if (!r || me !== gen) return;   // not in one of your courses
-  cardId = c.id;
-  const st = countRows(list), now = stageOf(r);
-  const just = now === 4 && !!before && stageOf(before) !== 4;
-  box.innerHTML = `<span class="crs-n">${esc(c.name)}<span class="crs-a" aria-hidden="true">›</span></span>${stageBar(st, list.length, "big")}`
-    + `<span class="crs-m">${masteredLine({stages: st, positions: list.length})}${just ? ` · ${esc(r.title)} just mastered` : ""}</span>`;
-  box.setAttribute("aria-label", c.name + ": " + st[0] + " mastered of " + list.length + (just ? ", " + r.title + " just mastered" : "") + ". Open the course");
-  box.hidden = false;
+  box.hidden = true; box.innerHTML = ""; jm.hidden = true;
+  if (!signedIn()) return;
+  const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null, at = G.courseAt, was = recNow();
+  // its stage before this game: from any course's positions already fetched, or the Recommended tile (unknown: no "Just mastered")
+  const before = [...rows.values()].flat().find(r => r.id === id) || (was && was.id === id ? was : null);
+  await settled();   // saved first, so it isn't offered again
+  await Promise.all([refreshRecommended(), refreshCourses()]);
+  if (id && recNow() && recNow().id === id) await refreshRecommended();   // that answer was from before it was saved
+  if (me !== gen) return;
+  const r = recNow(), t = recToday();
+  if (r && r.id !== id) {
+    const c = recCourse(), count = t ? `${t.played} of ${t.total}` : "";
+    box.innerHTML = `<button type="button" class="nx" id="end-next" aria-label="Play the next recommended game: ${esc(r.title)}${c ? ", from " + esc(c.name) : ""}${t ? ". " + count + " recommended games played today" : ""}">`
+      + `<span class="nx-r">${miniBoard(r.fen)}<span class="nx-m">${c ? `<span class="nx-c">${esc(c.name)}</span>` : ""}<span class="nx-t">${esc(r.title)}</span>${c ? stageBar(c.stages || [], c.positions) + `<span class="nx-s">${(c.stages || [])[0] || 0} of ${c.positions} mastered</span>` : ""}</span>`
+      + `<span class="nx-p" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></span>`
+      + (t ? `<span class="nx-n"><b>${count}</b> recommended games played today</span>` : "") + `</button>`;
+    box.hidden = false;
+  } else if (recDone() && t && t.played > 0) {
+    box.innerHTML = `<div class="nx nx-d"><span class="nx-k" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><p>Great work, you’ve played all today’s recommended games</p></div>`;
+    box.hidden = false;
+  }
+  // Just mastered: a position in one of your courses (the one it was played from first)
+  if (!id || !before || stageOf(before) === 4) return;
+  const l = heartedCourses(), cur = currentCourse(), mine = (l.length ? [...l] : cur ? [cur] : []).sort((a, b) => (b.id === at) - (a.id === at));
+  if (!isTrainingId(id) && !mine.some(c => c.kind === "player")) return;
+  for (const c of mine) {
+    const now = (await loadRows(c.id)).find(y => y.id === id);
+    if (me !== gen) return;
+    if (now) { jm.hidden = stageOf(now) !== 4; return; }
+  }
 }
 
 // Escape (js/controls.js asks first): closes a course's page; true if it closed it
@@ -329,5 +344,5 @@ export function initCourses(){
       catch (x) { $("#crs-pcm").textContent = "Couldn’t change that. Check you’re online and try again."; }
     }
   });
-  $("#end-course").addEventListener("click", () => openCourse(cardId ? {id: cardId} : null));
+  $("#end-course").addEventListener("click", e => { const r = recNow(); if (e.target.closest("#end-next") && r && nextHook) nextHook(r.fen); });   // v9.3
 }
