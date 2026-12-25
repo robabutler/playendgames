@@ -1094,21 +1094,21 @@ async function tTap(sq){
   if (!T.sel || (p && p.color === "w")) { T.sel = p && p.color === "w" ? sq : null; tPaint(); return; }
   const m = c.moves({square: T.sel, verbose: true}).find(x => x.to === sq);
   if (!m) { T.sel = null; tPaint(); return; }
-  c.move({from: m.from, to: m.to, promotion: "q"});
+  const mine = c.move({from: m.from, to: m.to, promotion: "q"});
   T.sel = null; T.last = [m.from, m.to];
   let end = tOver(c);
-  if (end) { T.msg = end + " Tap Reset to start again."; tPaint(); return; }
-  T.msg = "Thinking…"; T.busy = true; tPaint();
+  if (end) { T.msg = end + " Tap Reset to start again."; tPaint(); slide($("#bd"), mine); return; }   // v9.4: both sides' moves slide
+  T.msg = "Thinking…"; T.busy = true; tPaint(); slide($("#bd"), mine);
   const v = T.ver;
   let uci = null;
-  try { uci = await tReply(c, Infinity); } catch (e) {}
+  try { [uci] = await Promise.all([tReply(c, Infinity), new Promise(r => setTimeout(r, 350))]); } catch (e) {}
   T.busy = false;
   if (T.ver !== v || T.mode !== "play") return;
   const r = tMove(c, uci);
   if (r) T.last = [r.from, r.to];
   end = tOver(c);
   T.msg = end ? end + " Tap Reset to start again." : r ? "Your move." : "Black couldn’t find a move.";
-  tPaint();
+  tPaint(); slide($("#bd"), r);
 }
 
 /* Play and Solution: the game over the page (index.html?test, js/testmode.js); not used from v6.21 */

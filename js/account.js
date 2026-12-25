@@ -49,7 +49,8 @@
      with it, the profile, saved tries and favourites; positions the player set up stay, with
      their name taken off (supabase/migrations/20261205_v3.24_delete_account.sql).
    - Then this browser forgets the sign-in as if signed out, and says the account is deleted.
-     The streak and settings kept in this browser (not the account) stay, as after sign-out.
+     Settings kept in this browser stay, as after sign-out; its streak goes too (v9.4), so an account
+     made next starts afresh.
    - playendgames.com/#delete-account opens your profile at the box (a web link for deleting an
      account, which Google Play asks for). Signed out, it says to sign in first.
    - Admin accounts are refused by the database, and the message is shown. */
@@ -74,7 +75,7 @@ function load(){
   return null;
 }
 function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); localStorage.removeItem("pe-av-html"); } catch (e) {} profDirty = false; profFetched = false; }
+function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); localStorage.removeItem("pe-av-html"); localStorage.removeItem("pe-acct-streak"); } catch (e) {} profDirty = false; profFetched = false; }
 
 /* ---------- talking to Supabase Auth ---------- */
 async function call(path, {method = "GET", body, token} = {}){
@@ -444,6 +445,7 @@ async function deleteAccount(){
   yes.disabled = no.disabled = true; message("Deleting your account…");
   try {
     await rest("rpc/delete_my_account", {method: "POST", body: {}});
+    try { localStorage.removeItem("pe-streak"); } catch (e) {}   // v9.4
     forget(); editing = false;
     $("#acct-del-box").hidden = true; $("#acct-del").hidden = false;
     show("out");

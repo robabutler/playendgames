@@ -845,8 +845,8 @@ def streak_screen(browser, url):
         cards = page.eval_on_selector_all("#streak .stk-c:not([hidden])", """els => els.map(e => { const r = e.getBoundingClientRect();
                                             return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; })""")
         gaps = [cards[i + 1][2] - cards[i][2] - cards[i][1] for i in range(len(cards) - 1)]
-        record(page.is_visible("#stk-rc") and label == "Your rating is" and num == "1,313" and grew
-               and page.inner_text("#stk-streak").split("\n")[0].strip() == "Your streak is"
+        record(page.is_visible("#stk-rc") and label == "Rating" and num == "1,313" and grew
+               and page.inner_text("#stk-streak").split("\n")[0].strip() == "Streak"
                and len(cards) == 3 and cards[1][2] == cards[2][2] and cards[1][0] == cards[2][0] and cards[1][2] > cards[0][2]
                and page.inner_text("#stk-rd").strip() == "+13" and "won · next badge at" in page.inner_text("#stk-wl") and not page.is_visible("#end"),
                "streak: the rating moving brings the streak screen in, counting to the new rating; the badge first, rating and streak side by side, +13 under the rating (v6.10, v7.0)",
@@ -859,7 +859,7 @@ def streak_screen(browser, url):
         page.wait_for_function("document.querySelector('#streak').classList.contains('show')", timeout=6000)
         page.wait_for_timeout(2200)
         label = page.inner_text("#stk-rl").strip()
-        record(label == "Your rating is" and page.inner_text("#stk-rn").strip() == "620" and page.inner_text("#stk-rd").strip() == "−20",
+        record(label == "Rating" and page.inner_text("#stk-rn").strip() == "620" and page.inner_text("#stk-rd").strip() == "−20",
                "streak: no \"provisional\"; a rating that went down shows −20 (v7.0)", f"label {label!r}")
     run("streak screen (provisional rating)", {"n": 4, "last": t.isoformat()}, {"daily_wins": 9, "daily_wins_last_day": t.isoformat()}, provisional,
         {"r": 640, "before": 640, "after": 620, "n": 3})
@@ -871,7 +871,8 @@ def streak_screen(browser, url):
         n = page.inner_text("#stk-n").strip() if page.is_visible("#streak") else "hidden"
         record(n == "10", "streak: signed in, the account's streak is shown and goes up (v4.10)", f"streak screen says {n!r}")
         sent = page.evaluate("""async () => { const sent = []; const f = window.fetch; window.fetch = (u, o) => { if (String(u).includes("adopt_streak")) sent.push(o && o.body); return f(u, o); };
-            document.dispatchEvent(new Event("pe-signed-in")); await new Promise(r => setTimeout(r, 800)); window.fetch = f; return sent; }""")
+            localStorage.setItem("pe-streak", JSON.stringify(%s));   // v9.4: days played signed out
+            document.dispatchEvent(new Event("pe-signed-in")); await new Promise(r => setTimeout(r, 800)); window.fetch = f; return sent; }""" % json.dumps({"n": 3, "last": t.isoformat()}))
         body = json.loads(sent[0]) if sent else {}
         record(body.get("p_n") == 3 and body.get("p_last") == t.isoformat(), "streak: signing in offers this browser's streak to the account (v4.10)", str(body))
     run("streak screen (account streak)", {"n": 2, "last": y}, {"streak": 9, "streak_last_day": y, "daily_wins": 9, "daily_wins_last_day": t.isoformat()}, account)
@@ -2774,10 +2775,11 @@ def v84_checks(browser, base_url):
                 page.click("#board .sq[data-sq='a1']"); page.wait_for_timeout(300)
                 n = page.evaluate("window.__sl.length")
                 back = app(page, "!G.peek && G.chess.fen()") == "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" and page.locator("#board img.pc").count() == 3 and n == page.evaluate("window.__sl.length")
-                page.evaluate("window.__sl = []"); page.click("#board .sq[data-sq='e2']"); page.click("#board .sq[data-sq='e4']"); page.wait_for_timeout(2500)
-                own = page.evaluate("window.__sl.length")
-                record(back and own == 0,
-                       name + ": the Watch pill slides; your own moves and Black's replies don't", f"back {back}, own {own}")
+                page.evaluate("window.__sl = []"); page.click("#board .sq[data-sq='e1']"); page.click("#board .sq[data-sq='d2']"); page.wait_for_function("PE.G.chess.history().length > 1", timeout=25000); page.wait_for_timeout(300)
+                own = raw = page.evaluate("window.__sl.map(x => x[1])"); mine = own.count(51)   # d2 is child 51; e4 would throw the win away, and Black's reply would be held
+                own = (own == [] if reduced else mine >= 1 and any(i != 51 for i in own))
+                record(back and own,
+                       name + ": the Watch pill slides; so do your own moves and Black's replies (v9.4)", f"back {back}, own {own} {raw}")
         except Exception as e:
             record(False, name + ": the slides stopped with an error", str(e).splitlines()[0][:300])
         record(not page.errors, name + ": no errors in the page", "; ".join(page.errors[:3]))
@@ -4213,10 +4215,10 @@ def v91_checks(browser, base_url):
                 page.evaluate(f"document.querySelector('{scr}').scrollTo(0, 400)"); page.wait_for_timeout(150)
                 bars.append(page.evaluate("""s => { const p = document.querySelector(s), h = p.querySelector('h2.hd .ht').getBoundingClientRect(), x = p.querySelector('.ab-x').getBoundingClientRect(), out = [];
                     for (let i = 4; i < innerWidth; i += 12) { const e = document.elementFromPoint(i, 40); if (e && e.closest('.pk,.pc-card,.pk-sub,.pk-mc')) out.push(i); }
-                    return [p.scrollTop > 100, Math.abs((h.top + h.bottom) - (x.top + x.bottom)) < 6, out.length, p.scrollWidth <= innerWidth, getComputedStyle(p, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)']; }""", scr))
+                    return [p.scrollTop > 100, Math.abs((h.top + h.bottom) - (x.top + x.bottom)) < 6, x.bottom < 0, p.scrollWidth <= innerWidth]; }""", scr))
                 page.screenshot(path=str(OUT / f"v9.2-bar-{scr[1:]}-{wide}-{theme}.png"))
             home = page.get_attribute("#pcs-x", "aria-label"); page.click("#pcs-x"); page.wait_for_timeout(500)
-            record(bars == [[True, True, 0, True, True]] * 2 and home == "Back to My endgames" and page.is_visible("#pick") and not page.is_visible("#pcs"), f"{v}: the top bar stays put, solid, on both pages at {wide}px; Courses goes back to My endgames (v9.3)", f"{bars} {home}")
+            record(bars == [[True, True, True, True]] * 2 and home == "Back to My endgames" and page.is_visible("#pick") and not page.is_visible("#pcs"), f"{v}: the top row scrolls with the page (v9.4) on both pages at {wide}px; Courses goes back to My endgames (v9.3)", f"{bars} {home}")
             page.close()
         w = world("free"); w["hearts"] = ["C1000001"]; page = start(w); page.click("#st-alt"); page.wait_for_selector("#pick-grid .ct", timeout=8000); page.wait_for_timeout(500)
         page.click('[data-ctile="C1000001"] .ct-b'); page.wait_for_timeout(700); o = [page.inner_text("#crs-name"), page.is_visible("#board") and not page.is_visible("#pick")]
@@ -4302,6 +4304,90 @@ def v91_checks(browser, base_url):
     part("the start page's line", hello)
 
 
+# v9.4: one top row on every page, scrolling with it; the streak screen's title; whose streak is whose; premoves slide
+TOP_JS = """id => {
+    const all = '#start,.ac-scr,.crs-scr,#pick,#edit,#end,#streak,#reports';
+    document.querySelectorAll(all).forEach(e => { e.classList.remove('show'); e.style.display = 'none'; });
+    const out = [], R = e => e.getBoundingClientRect(), sq = R(document.querySelector('#board')), sc = id === 'game' ? document.scrollingElement : document.getElementById(id);
+    if (id !== 'game') { sc.hidden = false; sc.style.display = id === 'reports' ? 'block' : 'flex'; }
+    const at = id === 'game' ? document.body : id === 'reports' ? sc.querySelector('#list-v') : sc.querySelector('.card, .st-in');
+    if (id === 'reports') at.hidden = false;
+    const sp = document.createElement('div'); sp.style.cssText = 'height:3000px;flex:none;width:1px'; at.appendChild(sp);
+    const b = id === 'game' ? document.querySelector('#home') : id === 'reports' ? document.querySelector('#rp-home') : id === 'start' ? document.querySelector('#acct') : sc.querySelector(':scope > .ab-x');
+    const t = id === 'game' ? document.querySelector('#gt') : ['start', 'end', 'pcp'].includes(id) ? null : sc.querySelector('h2');
+    sc.scrollTop = 0; const a = R(b), h = t && R(t).left; sc.scrollTop = 200; const moved = Math.round(a.top - R(b).top), by = sc.scrollTop; sc.scrollTop = 0; sp.remove();
+    return [Math.round(a.top), Math.abs(a.right - sq.right) <= 1, h === null || Math.abs(h - sq.left) <= 1, moved === Math.round(by) && by > 100, Math.round(a.width)]; }"""
+def v94_checks(browser, base_url):
+    import datetime, json
+    name = "v9.4"; base = base_url.rsplit("/", 1)[0] + "/"
+    screens = "game start pick edit account profile settings words about privacy credits howto end course dhist pcs pcn pcpl pce pcp reports".split()
+    for w, h in ((1158, 756), (820, 1106), (390, 760), (360, 640)):
+        page = open_page(browser, base_url, w, h); bad = {}
+        page.evaluate("document.querySelectorAll('#start').forEach(e => e.classList.add('gone'))")
+        for s in screens:
+            try: got = page.evaluate(TOP_JS, s)
+            except Exception as e: got = str(e)[:120]
+            if got != [20, True, True, True, 44]: bad[s] = got
+        record(not bad, f"{name}: every page at {w}x{h}: the last button 20px down, in line with the board's edges as the name is, and scrolling with the page", str(bad)); page.close()
+    t = datetime.date.today(); y = t - datetime.timedelta(days=1)
+    k = lambda n, d: json.dumps({"n": n, "last": d.isoformat()})
+    def go(auth, store, acct=None, down=False):
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}); page = ctx.new_page(); sent = []; st = {"acct": acct, "adopted": False}
+        def sb(r):
+            u = r.request.url
+            if "/rest/v1/positions" in u: return r.abort()
+            if down: return r.abort()
+            j = lambda b: r.fulfill(status=200, content_type="application/json", body=json.dumps(b))
+            if "adopt_streak" in u:
+                b = json.loads(r.request.post_data); sent.append(b["p_n"]); st["acct"] = [b["p_n"], b["p_last"]]; return j(b["p_n"])
+            if "delete_my_account" in u: return r.fulfill(status=204, body="")
+            if "/profiles" in u and "streak" in u: a = st["acct"] or [0, None]; return j([{"streak": a[0], "streak_last_day": a[1], "daily_wins": 0, "daily_wins_last_day": None}])
+            j([])
+        page.route("**/stockfish-*", lambda r: r.abort()); page.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); page.route("**/*.supabase.co/**", sb)
+        a = {"access_token": "t.e30.x", "refresh_token": "r1", "expires_at": 4102444800, "email": "t@example.com", "id": "u1"}
+        store = {"pe-howto": "1", "pe-name-asked": "1", **({"pe-auth": json.dumps(a)} if auth else {}), **store}
+        page.add_init_script("if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); const o = " + json.dumps(store) + "; for (const k in o) localStorage.setItem(k, o[k]); }")
+        page.goto(base); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(900)
+        page.auth = json.dumps(a); page.sent = sent; return page
+    kept = lambda p, n="pe-streak": json.loads(p.evaluate(f"localStorage.getItem('{n}')") or "{}").get("n")
+    play = lambda p: p.evaluate("import('./js/storage.js').then(m => { m.recordPlay(); return m.readStreak().n; })")
+    signin = lambda p: (p.evaluate("a => { localStorage.setItem('pe-auth', a); document.dispatchEvent(new Event('pe-signed-in')); }", p.auth), p.wait_for_timeout(700))
+    try:
+        p = go(True, {"pe-streak": k(12, y)}, [12, y.isoformat()])
+        a = [kept(p), play(p), kept(p), kept(p, "pe-acct-streak")]
+        p.evaluate("import('./js/account.js').then(m => 0)"); p.evaluate("document.querySelector('#acct-del-yes').click()"); p.wait_for_timeout(700)
+        a += [kept(p), kept(p, "pe-acct-streak"), p.evaluate("localStorage.getItem('pe-auth')")]; signin(p); a.append(p.sent)
+        record(a == [None, 13, None, 13, None, None, None, []], f"{name}: played signed in: only the account's streak goes up; after deleting the account a new one takes nothing", str(a)); p.context.close()
+        p = go(False, {"pe-streak": k(2, y)})
+        b = [play(p), kept(p)]; signin(p); b += [list(p.sent), kept(p), p.evaluate("PE.G.acct && PE.G.acct.n")]
+        p.evaluate("localStorage.removeItem('pe-auth'); localStorage.removeItem('pe-acct-streak'); document.dispatchEvent(new Event('pe-signed-out'))"); signin(p); b.append(list(p.sent))
+        record(b == [3, 3, [3], None, 3, [3]], f"{name}: played signed out, then a first account keeps the streak; a second one gets none", str(b)); p.context.close()
+        p = go(True, {"pe-acct-streak": k(7, y)}, down=True); c = [p.inner_text("#st-stk"), play(p), kept(p)]
+        record(c == ["7 day", 8, None], f"{name}: signed in and offline: the account's streak still shows and goes up", str(c)); p.context.close()
+        p = go(False, {"pe-streak": k(1, t)})
+        for n, want in ((1, "day"), (5, "days")):
+            p.evaluate("n => import('./js/results.js').then(m => m.showStreak({streak: n, streakUp: true, dw: {n: 16, last: null}, winsUp: false, home: true, rc: {from: 1300, to: 1308, n: 30}}, () => {}))", n); p.wait_for_timeout(2200)
+            d = p.evaluate("""() => { const q = s => document.querySelector('#streak ' + s), R = s => q(s).getBoundingClientRect(), s = document.querySelector('#streak');
+                return [q('.stk-h').innerText, q('#stk-rl').innerText, q('#stk-sw').innerText, Math.abs(R('#stk-rc').height - R('#stk-streak').height) < 1, Math.abs(R('#stk-rn').top - R('#stk-n').top) < 1,
+                    R('#stk-sd').left > R('#stk-sw').right && R('#stk-sd').right < R('#stk-streak').right, s.scrollHeight <= s.clientHeight]; }""")
+            record(d == ["How you’re doing", "Rating", want, True, True, True, True], f"{name}: the streak screen: its title, Rating and Streak, \"{want}\" beside the +1, the cards level, no scrolling", str(d))
+            p.screenshot(path=str(OUT / f"v9.4-streak-{n}.png")); p.mouse.click(180, 20); p.wait_for_timeout(1200)
+        p.context.close()
+        # A premove, a fast reply and drawing the board part-way: one piece on each square, on the right one
+        p = go(False, {}); p.click("#st-play"); p.wait_for_timeout(900)
+        p.evaluate("f => import('./js/state.js').then(m => m.loadFen(f))", "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"); p.wait_for_timeout(500)
+        e = p.evaluate("""async () => { const q = s => document.querySelector(s), tap = s => q('#board [data-sq=' + s + ']').click(), wait = ms => new Promise(r => setTimeout(r, ms)), G = PE.G;
+            const run = () => document.getAnimations().filter(a => a.effect.target.closest && a.effect.target.closest('#board')).length;
+            tap('e2'); tap('e4'); const now = run(); await wait(60); const S = await import('./js/screen.js'); S.render(); const again = run(); await wait(260); const after = run();
+            tap('e1'); tap('e2'); const seen = new Set(); let max = 0;
+            for (let i = 0; i < 300 && G.chess.history().length < 3; i++) { await wait(20); }
+            await wait(500);
+            const board = [...q('#board').querySelectorAll('.sq')].every(b => { const x = G.chess.get(b.dataset.sq), n = b.querySelectorAll('img').length; return n === (x ? 1 : 0); });
+            return [now, again, after, G.chess.history().length >= 3 && G.chess.history()[2] === 'Ke2', board]; }""")
+        record(e == [1, 1, 0, True, True], f"{name}: your move slides, carries on when the board is drawn again, and a premove follows Black's move", str(e)); p.context.close()
+    except Exception as x: record(False, name + " stopped with an error", " ".join(str(x).split())[:400])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -4354,6 +4440,7 @@ def main():
         v891_checks(browser, new_url)
         v90_checks(browser, new_url)
         v91_checks(browser, new_url)
+        v94_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
