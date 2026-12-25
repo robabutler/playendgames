@@ -80,6 +80,7 @@ function filt(on){ $("#dh-filt").hidden = !on; $("#dh-fb").setAttribute("aria-ex
 function reset(){ S.n = STEP; S.open = null; S.all = false; S.say = ""; }
 
 function fresh(){ S.day = null; S.cat = ""; reset(); }
+// v9.3: nothing opens this screen now (the result screen's link went); the list is in My progress
 export function openHistory(){
   mount(false); fresh();
   S.from = document.activeElement;
@@ -138,7 +139,6 @@ function loadGames(id){
 function setCat(v){ S.cat = v; reset(); draw(); }
 
 export function initHistory(){
-  $("#enddaily").addEventListener("click", openHistory);
   $("#dh-x").addEventListener("click", closeHistory);
   document.addEventListener("pe-daily", e => onDaily(!!e.detail));   // v9.0
   $("#dh-days").addEventListener("click", e => {

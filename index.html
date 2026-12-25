@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=9.2" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=9.3" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=9.2">
-<link rel="stylesheet" href="reports.css?v=9.2">
+<link rel="stylesheet" href="style.css?v=9.3">
+<link rel="stylesheet" href="reports.css?v=9.3">
 </head>
 
 <body>
@@ -624,11 +624,9 @@ Full licence text: https://openfontlicense.org</pre>
   </button>
   <div class="card">
     <h2 id="endt"></h2>     <!-- result and try: "Win 3rd try" / "Draw 1st try" / "Loss 2nd try" -->
-    <p id="endd"></p>       <!-- reason: "Checkmate" / "Stalemate" … (no full stop) -->
+    <p class="end-why"><span id="endd"></span><span class="end-jm" id="endj" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1B5A35"/><path d="M6.5 12.5l3.7 3.7L17.5 8.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Just mastered</span></p>       <!-- reason: "Checkmate" / "Stalemate" … (no full stop) -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
-    <p id="ende"></p>       <!-- streak line (no full stop) -->
-    <button class="end-course crs-l" id="end-course" type="button" hidden></button>   <!-- v6.16: your course after a training game in it (js/courses.js) -->
     <div class="row">
       <button class="st-btn st-play" id="endshare" type="button" aria-label="Share result"><svg class="shi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg>Share</button>  <!-- main action: the share icon then "Share" (icon first from v5.11) -->
       <!-- After sharing, signed out (from v3.18): a nudge to create an account. At most once a day
@@ -641,10 +639,8 @@ Full licence text: https://openfontlicense.org</pre>
         </div>
       </div>
       <button class="st-btn st-alt" id="endagain" type="button"><svg class="bi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>Play again</button>   <!-- v5.11: circular arrow first, as on the other buttons -->
-      <!-- v8.9: the past daily endgames (js/history.js), in place of "Watch a solution" -->
-      <button class="st-share st-watch" id="enddaily" type="button">Daily endgames</button>
     </div>
-
+    <div class="end-course" id="end-course" hidden></div>   <!-- v9.3: the next recommended game (js/courses.js endCourseCard) -->
   </div>
 </div>
 
@@ -692,7 +688,7 @@ Full licence text: https://openfontlicense.org</pre>
 <!-- v8.0: player courses (js/pcourses.js): Courses, the course editor, a shared course's page (?c=), and two
      sheets: Add to course, and Share your progress? -->
 <div id="pcs" class="crs-scr pc-scr" role="dialog" aria-modal="true" aria-labelledby="pcs-t">   <!-- v9.1: "Courses", every course you can do (My courses, only your own, until v9.0) -->
-  <button class="gear ab-x" id="pcs-x" type="button" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+  <button class="gear ab-x" id="pcs-x" type="button" aria-label="Back to My endgames" title="Back to My endgames"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="card">
     <h2 class="hd" id="pcs-t"><span class="ht">Courses</span></h2>
     <p class="crs-intro">Tap a board to play it. Make your own course, and share it by link once it has 4 positions.</p>
@@ -1001,7 +997,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=9.2"></script>
+<script src="chess.js?v=9.3"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1010,7 +1006,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "9.2" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "9.3" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -1029,55 +1025,55 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=9.2",
-    "./js/app.js": "./js/app.js?v=9.2",
-    "./js/dom.js": "./js/dom.js?v=9.2",
-    "./js/pieces.js": "./js/pieces.js?v=9.2",
-    "./js/positions.js": "./js/positions.js?v=9.2",
-    "./js/state.js": "./js/state.js?v=9.2",
-    "./js/screen.js": "./js/screen.js?v=9.2",
-    "./js/clock.js": "./js/clock.js?v=9.2",
-    "./js/moves.js": "./js/moves.js?v=9.2",
-    "./js/engine.js": "./js/engine.js?v=9.2",
-    "./js/analysis.js": "./js/analysis.js?v=9.2",
-    "./js/results.js": "./js/results.js?v=9.2",
-    "./js/storage.js": "./js/storage.js?v=9.2",
-    "./js/controls.js": "./js/controls.js?v=9.2",
-    "./js/startup.js": "./js/startup.js?v=9.2",
-    "./js/account.js": "./js/account.js?v=9.2",
-    "./js/cloud.js": "./js/cloud.js?v=9.2",
-    "./js/favourites.js": "./js/favourites.js?v=9.2",
-    "./js/testmode.js": "./js/testmode.js?v=9.2",
-    "./js/haptics.js": "./js/haptics.js?v=9.2",
-    "./js/shared.js": "./js/shared.js?v=9.2",
-    "./js/level.js": "./js/level.js?v=9.2",
-    "./js/gamelog.js": "./js/gamelog.js?v=9.2",
-    "./js/keymoments.js": "./js/keymoments.js?v=9.2",
-    "./js/tablebase.js": "./js/tablebase.js?v=9.2",
-    "./js/par.js": "./js/par.js?v=9.2",
-    "./js/records.js": "./js/records.js?v=9.2",
-    "./js/training.js": "./js/training.js?v=9.2",
-    "./js/courses.js": "./js/courses.js?v=9.2",
-    "./js/pcourses.js": "./js/pcourses.js?v=9.2",
-    "./js/gametitle.js": "./js/gametitle.js?v=9.2",
-    "./js/kinds.js": "./js/kinds.js?v=9.2",
-    "./js/train-core.js": "./js/train-core.js?v=9.2",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=9.2",
-    "./js/edtip.js": "./js/edtip.js?v=9.2",
-    "./js/origin.js": "./js/origin.js?v=9.2",
-    "./js/rpnav.js": "./js/rpnav.js?v=9.2",
-    "./js/version.js": "./js/version.js?v=9.2",
-    "./js/focus.js": "./js/focus.js?v=9.2",
-    "./js/peek.js": "./js/peek.js?v=9.2",
-    "./js/slide.js": "./js/slide.js?v=9.2",
-    "./js/history.js": "./js/history.js?v=9.2",
-    "./js/keywords.js": "./js/keywords.js?v=9.2",
-    "./js/menu.js": "./js/menu.js?v=9.2",
-    "./js/liveeval.js": "./js/liveeval.js?v=9.2",
-    "./js/reports.js": "./js/reports.js?v=9.2"
+    "./js/today.js": "./js/today.js?v=9.3",
+    "./js/app.js": "./js/app.js?v=9.3",
+    "./js/dom.js": "./js/dom.js?v=9.3",
+    "./js/pieces.js": "./js/pieces.js?v=9.3",
+    "./js/positions.js": "./js/positions.js?v=9.3",
+    "./js/state.js": "./js/state.js?v=9.3",
+    "./js/screen.js": "./js/screen.js?v=9.3",
+    "./js/clock.js": "./js/clock.js?v=9.3",
+    "./js/moves.js": "./js/moves.js?v=9.3",
+    "./js/engine.js": "./js/engine.js?v=9.3",
+    "./js/analysis.js": "./js/analysis.js?v=9.3",
+    "./js/results.js": "./js/results.js?v=9.3",
+    "./js/storage.js": "./js/storage.js?v=9.3",
+    "./js/controls.js": "./js/controls.js?v=9.3",
+    "./js/startup.js": "./js/startup.js?v=9.3",
+    "./js/account.js": "./js/account.js?v=9.3",
+    "./js/cloud.js": "./js/cloud.js?v=9.3",
+    "./js/favourites.js": "./js/favourites.js?v=9.3",
+    "./js/testmode.js": "./js/testmode.js?v=9.3",
+    "./js/haptics.js": "./js/haptics.js?v=9.3",
+    "./js/shared.js": "./js/shared.js?v=9.3",
+    "./js/level.js": "./js/level.js?v=9.3",
+    "./js/gamelog.js": "./js/gamelog.js?v=9.3",
+    "./js/keymoments.js": "./js/keymoments.js?v=9.3",
+    "./js/tablebase.js": "./js/tablebase.js?v=9.3",
+    "./js/par.js": "./js/par.js?v=9.3",
+    "./js/records.js": "./js/records.js?v=9.3",
+    "./js/training.js": "./js/training.js?v=9.3",
+    "./js/courses.js": "./js/courses.js?v=9.3",
+    "./js/pcourses.js": "./js/pcourses.js?v=9.3",
+    "./js/gametitle.js": "./js/gametitle.js?v=9.3",
+    "./js/kinds.js": "./js/kinds.js?v=9.3",
+    "./js/train-core.js": "./js/train-core.js?v=9.3",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=9.3",
+    "./js/edtip.js": "./js/edtip.js?v=9.3",
+    "./js/origin.js": "./js/origin.js?v=9.3",
+    "./js/rpnav.js": "./js/rpnav.js?v=9.3",
+    "./js/version.js": "./js/version.js?v=9.3",
+    "./js/focus.js": "./js/focus.js?v=9.3",
+    "./js/peek.js": "./js/peek.js?v=9.3",
+    "./js/slide.js": "./js/slide.js?v=9.3",
+    "./js/history.js": "./js/history.js?v=9.3",
+    "./js/keywords.js": "./js/keywords.js?v=9.3",
+    "./js/menu.js": "./js/menu.js?v=9.3",
+    "./js/liveeval.js": "./js/liveeval.js?v=9.3",
+    "./js/reports.js": "./js/reports.js?v=9.3"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=9.2"></script>
+<script type="module" src="./js/main.js?v=9.3"></script>
 </body>
 </html>

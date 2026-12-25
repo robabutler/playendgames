@@ -39,14 +39,14 @@ export function showEnd(c){
   moveList();      // and a new fewest under Moves (v5.2)
   const nd = $("#end-nudge"); if (nd) nd.hidden = true;   // the account nudge only shows after sharing (v3.18)
 
-  // Streak (no full stop at the end)
+  // Streak (v9.3: no longer on the result screen; the start screen and the streak screen have it)
   const was = readStreak();
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
   if (gameResult() === "win") recordWin();   // v6.14: "Try 3 (won 1)" on the status line
   const rWas = signedIn() && G.rating ? {...G.rating} : null;   // v6.10: the rating before this game
   saveTry(false);                // to the account, if signed in (js/cloud.js)
-  endCourseCard();               // v6.16: after a training game in your course, the course card
+  endCourseCard();               // v9.3: the next recommended game, and Just mastered (js/courses.js)
   // v6.10: a game that may move the rating (the first try at this position today, at Master strength;
   // the database decides the rest): its new rating, once the game is saved (ratingAfter, js/cloud.js)
   const rateP = rWas && G.attempt === 1 ? ratingAfter(rWas).catch(() => null) : null;
@@ -54,9 +54,6 @@ export function showEnd(c){
   // The streak went up today (v4.9): played yesterday too, so the streak screen spins in first.
   // From 2 days, as the start screen's greeting; once a day (recordPlay only counts the first game)
   const up = sr.n >= 2 && sr.n > was.n && sr.last !== was.last ? sr.n : 0;
-  // The streak ("4 days") opens the streak screen again (v4.11), signed in or not
-  $("#ende").innerHTML = "You’re on a <button type=\"button\" class=\"stk-link\" id=\"ende-n\" aria-label=\"" + sr.n + " day streak: show the streak screen\">" + sr.n + " day</button> streak";   // "4 day streak" (v4.14)
-  $("#ende-n").addEventListener("click", () => showStreak({streak: readStreak().n, streakUp: false, dw: G.dw, winsUp: false, again: true}, () => $("#ende-n").focus()));
 
   // Result and reason (no full stop at the end of the reason line)
   // Heading from your side (White), with the try number: "Win 3rd try"

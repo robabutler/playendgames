@@ -21,7 +21,7 @@ import { hideReports, showGames } from "./rpnav.js";   // v6.9: My games on this
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf, savePosition, savedOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
-import { courseLine, refreshCourses, openCourse, onPlay, onCourseChange, escCourses, heartedCourses, recCourse, stageBar, setHeart } from "./courses.js";   // v6.16
+import { courseLine, refreshCourses, openCourse, onPlay, onNextGame, onCourseChange, escCourses, heartedCourses, recCourse, stageBar, setHeart } from "./courses.js";   // v6.16
 import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON, hideCourses, backToCourses, underSetUp, shareCourse, courseShare } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
 import { escAccount, howtoFrom, onAccountHome, openAccount } from "./menu.js";   // v9.0
@@ -564,6 +564,16 @@ function playTile(b){
 onPlay((fen, p) => {
   G.fromRec = null; playingAs(p); setOrigin(p && (p.from === "courses" || p.from === "course") ? p.from : "pick");   // v9.1; v9.2: "course", a course's screen
   G.courseAt = p && p.courseId || null;
+  $("#end").classList.remove("show");
+  loadFen(fen);
+  if (G.err) return;
+  toBoard(); window.scrollTo(0, 0);
+});
+// v9.3: the result screen's next recommended game: as its tile in My endgames, and back goes there too
+onNextGame(fen => {
+  G.fromRec = null; playingAs(null); setOrigin("pick");
+  const c = recCourse(); G.courseAt = c ? c.id : null;
+  playingFromTile(fen);
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
