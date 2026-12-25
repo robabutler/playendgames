@@ -4261,10 +4261,13 @@ def v91_checks(browser, base_url):
             win(page); b = info(page); page.screenshot(path=str(OUT / f"v9.3-mastered-{wide}-{theme}.png"))
             page.click("#end-next"); page.wait_for_timeout(1300); win(page); c = info(page); page.screenshot(path=str(OUT / f"v9.3-done-{wide}-{theme}.png"))
             page.click("#endagain"); page.wait_for_timeout(1000); win(page); d = info(page)
-            record(a["on"] and a["t"] == "Ted’s tough simplification Rook 0 of 2 recommended games played today" and a["play"] and a["last"] and a["wide"] and a["board"] > 3 and a["sq"] == "84x84" and a["bar"] == 1 and not a["jm"],
+            record(a["on"] and a["t"] == "Ted’s tough simplification Rook 1 of 7 mastered 0 of 2 recommended games played today" and a["play"] and a["last"] and a["wide"] and a["board"] > 3 and a["sq"] == "84x84" and a["bar"] == 1 and not a["jm"],
                    f"{v}: after Today's endgame at {wide}px, {theme}: the next recommended game under Share and Play again", str(a))
+            level = page.evaluate("(() => { document.querySelector('#wcp').hidden = false; document.querySelector('#wcp').textContent = '14 · par 11'; return ['#wcp', '#acc-r', '#clk-r'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top)); })()")
+            fr = [(x["p_position_id"], x["p_from_rec"]) for x in w["sent"]]
+            record(fr[:3] == [("D7000001", False), ("T1000001", True), ("T4000005", True)] and len(set(level)) == 1, f"{v}.1: games from the box are saved as recommended ones, Today's endgame isn't; the lines under the figures are level ({wide}px)", f"{fr} {level}")
             record(g == ["T1000001", False, "Back to My endgames", "Ted’s tough simplification"], f"{v}: a tap anywhere on it plays the game ({wide}px)", str(g))
-            record(b["t"] == "King and pawn KP 5 1 of 2 recommended games played today" and b["jm"] and b["wide"], f"{v}: then the next one, never the one just played; Just mastered beside the reason ({wide}px)", str(b))
+            record(b["t"] == "King and pawn KP 5 1 of 30 mastered 1 of 2 recommended games played today" and b["jm"] and b["wide"], f"{v}: then the next one, never the one just played; Just mastered beside the reason ({wide}px)", str(b))
             record(c["on"] and not c["play"] and c["t"] == d["t"] == "Great work, you’ve played all today’s recommended games" and not c["jm"] and c["wide"] and not page.errors, f"{v}: all played: the thank you, after another game too ({wide}px)", f"{c} {d} {page.errors[:2]}")
             page.close()
         # Courses on a narrow phone: no "·" shows at the start or end of a line (each part's dot is left of it, cut off at the line's start)

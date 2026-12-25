@@ -286,7 +286,7 @@ export async function endCourseCard(){
   if (r && r.id !== id) {
     const c = recCourse(), count = t ? `${t.played} of ${t.total}` : "";
     box.innerHTML = `<button type="button" class="nx" id="end-next" aria-label="Play the next recommended game: ${esc(r.title)}${c ? ", from " + esc(c.name) : ""}${t ? ". " + count + " recommended games played today" : ""}">`
-      + `<span class="nx-r">${miniBoard(r.fen)}<span class="nx-m">${c ? `<span class="nx-c">${esc(c.name)}</span>` : ""}<span class="nx-t">${esc(r.title)}</span>${c ? stageBar(c.stages || [], c.positions) : ""}</span>`
+      + `<span class="nx-r">${miniBoard(r.fen)}<span class="nx-m">${c ? `<span class="nx-c">${esc(c.name)}</span>` : ""}<span class="nx-t">${esc(r.title)}</span>${c ? stageBar(c.stages || [], c.positions) + `<span class="nx-s">${(c.stages || [])[0] || 0} of ${c.positions} mastered</span>` : ""}</span>`
       + `<span class="nx-p" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></span>`
       + (t ? `<span class="nx-n"><b>${count}</b> recommended games played today</span>` : "") + `</button>`;
     box.hidden = false;
