@@ -109,9 +109,9 @@
 /* v6.15: the same hatching on every small board, which had been plain white (My endgames tiles and the position card,
    Key moments, Set up a position, My games; the admin page's boards are in admin.html), and dark coordinates on all of them.
    Lines 3px apart on the small boards so they stay lines rather than a grey blur */
-:root[data-board="news"] :is(.pk .mb i.d,.km-b .mb i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
+:root[data-board="news"] :is(.pk .mb i.d,.nx .mb i.d,.km-b .mb i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
 :root[data-board="news"] :is(#ed-board button.d,#reports .bd i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 4px)}
-:root[data-board="news"] :is(.pk .mb,.km-b .mb,#reports .bd){box-shadow:inset 0 0 0 1px var(--hatch)}
+:root[data-board="news"] :is(.pk .mb,.nx .mb,.km-b .mb,#reports .bd){box-shadow:inset 0 0 0 1px var(--hatch)}
 :root[data-board="news"] #ed-board{outline:2px solid var(--hatch);outline-offset:0}
 :root[data-board="news"] .tf-b svg{outline:1.5px solid var(--hatch);outline-offset:-1px}
 :root[data-board="news"] #ed-board button .co{color:var(--hatch)}
@@ -497,17 +497,12 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 .dbest{display:none}
 #endbox .dbest:not([hidden]){display:block;margin:-4px 0 2px;text-align:center;font-size:.9rem;font-weight:600;color:var(--muted)}
 #end #ends{display:none}  /* time line: used by Share, not shown */
-#end #ende{margin:0;color:var(--ink);font:400 1.3rem/1.3 Inter,system-ui,sans-serif}               /* streak line */
-#end #ende b{font-weight:800}
-#end #ende .stk-link{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent);cursor:pointer}   /* opens the streak screen (v4.11) */
 #end .row{width:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin-top:16px}
 #end .st-btn{height:var(--btnh)}
 #end #endagain{margin-top:0}
 #st-rep{box-sizing:border-box;text-decoration:none}
 #endshare,#endagain,#st-alt,#st-play,#st-rep{display:inline-flex;align-items:center;justify-content:center;gap:10px}   /* v5.11: the icon, then the words */
 .st-btn .bi,.st-btn .shi{width:22px;height:22px;flex:none}
-#end .st-watch{margin-top:10px;font-size:.9rem}   /* "Watch solution" text link, styled like "About" on the start screen */
-#end .st-watch[hidden]{display:none}
 /* Account nudge after sharing, signed out (v3.18) */
 #end .end-nudge{width:min(340px,100%);box-sizing:border-box;margin:2px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center}
 #end .end-nudge[hidden]{display:none}
@@ -597,10 +592,10 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk .rec-l,.pk .own-l{align-self:flex-start;font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:var(--green);color:var(--ongreen)}
 .pk{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
 @media (hover:hover){.pk:hover{border-color:var(--accent)}}   /* v9.2: not on phones, where it stayed on after a tap */
-.pk .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:4px;overflow:hidden}
-.pk .mb i{position:relative;display:block}
-.pk .mb i.l{background:var(--light)} .pk .mb i.d{background:var(--dark)}
-.pk .mb img{position:absolute;inset:0;width:100%;height:100%}
+:is(.pk,.nx) .mb{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:4px;overflow:hidden}
+:is(.pk,.nx) .mb i{position:relative;display:block}
+:is(.pk,.nx) .mb i.l{background:var(--light)} :is(.pk,.nx) .mb i.d{background:var(--dark)}
+:is(.pk,.nx) .mb img{position:absolute;inset:0;width:100%;height:100%}
 .pk .nm{font-weight:700;font-size:.9rem;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}   /* never more than two lines (v3.8) */
 .pk .nm .pe{display:inline-grid;place-items:center;width:22px;height:22px;margin:-3px 0 -6px 2px;border-radius:6px;color:var(--accent);vertical-align:middle;cursor:pointer}   /* edit pencil after the name: positions you set up */
 .pk .nm .pe:hover,.pk .nm .pe:focus-visible{background:var(--line);outline:none}
@@ -872,10 +867,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pk .crs-k{font:700 10px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
 .pk .crs-l .crs-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:700 13px/1.2 Inter,system-ui,sans-serif}
 .pk .crs-l .crs-a{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--onaccent,#0B1419);display:grid;place-items:center}
-#end .end-course{width:min(360px,100%);box-sizing:border-box;margin:12px auto 0;padding:12px 14px;gap:8px;border:1.5px solid var(--line);border-radius:12px;font:inherit}
-#end .end-course[hidden]{display:none}
-#end .end-course .crs-n{font-size:15px;font-weight:700}
-#end .end-course .crs-m{font-size:13px}
 /* The finished Recommended tile: a pale green square with a tick in place of the board */
 .pk.rec-done .rd-b{aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--green) 16%,var(--panel));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;box-sizing:border-box;text-align:center}
 .pk.rec-done .rd-t{width:48px;height:48px;border-radius:50%;background:#1B5A35;color:#fff;display:grid;place-items:center}
@@ -1365,3 +1356,39 @@ button.pc-sbb:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .crs-go .crs-pl svg{margin-left:2px}
 /* A shared course's page: the heart with its words */
 .pc-hb{display:flex;align-items:center;justify-content:center;gap:8px}
+/* ---------- v9.3: the result screen (agreed look: "playendgames+ next recommended game mock-up") ---------- */
+/* The reason, and Just mastered beside it */
+#end .end-why{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 8px;margin:0 0 14px}
+#end #endd{margin:0}
+#end .end-jm{display:inline-flex;align-items:center;gap:6px;font:700 1.3rem/1.3 Inter,system-ui,sans-serif;color:var(--green)}
+#end .end-jm[hidden]{display:none}
+/* Share and Play again side by side, under the score */
+#end #endbox{margin-bottom:0}
+#end .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+#end .row .st-btn{width:100%;margin:0;padding:0 8px;white-space:nowrap}
+#end .end-nudge{grid-column:1/-1;order:1;justify-self:center}
+/* The next recommended game */
+#end .end-course{width:100%;margin-top:22px}
+#end .end-course[hidden]{display:none}
+.nx{display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;margin:0;padding:12px;border:1.5px solid var(--green);border-radius:12px;background:var(--greentint);color:var(--ink);font:inherit;text-align:left}
+button.nx{cursor:pointer}
+button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nx-r{display:flex;align-items:center;gap:12px;width:100%}
+.nx .mb{flex:none;width:84px;height:84px}
+.nx-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.nx-c{font:600 12.5px/16px Inter,system-ui,sans-serif;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx-t{font:700 16px/20px Inter,system-ui,sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.nx .sbar{height:8px;margin-top:7px}
+.nx-p{flex:none;width:44px;height:44px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center}
+.nx-p svg{margin-left:3px}
+.nx-n{padding-top:9px;border-top:1px solid color-mix(in srgb,var(--green) 30%,transparent);font:500 13px/17px Inter,system-ui,sans-serif;color:var(--muted)}
+.nx-n b{font-weight:700;color:var(--green)}
+.nx-d{flex-direction:row;align-items:center;gap:14px;padding:16px 14px}
+.nx-d p{margin:0;font:700 16px/22px Inter,system-ui,sans-serif}
+.nx-k{flex:none;width:48px;height:48px;border-radius:50%;background:#1B5A35;color:#fff;display:grid;place-items:center}
+/* Courses: the "·" sits before each part, in a gutter that is cut off at the start of a line */
+.pc-cmeta{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:0;margin-left:-13px;clip-path:inset(-4px 0 -4px 13px)}
+.pc-cmeta .lvl{margin:0 -5px 0 13px}
+.pc-mt{position:relative;padding-left:13px}
+.pc-mt::before{content:"·";position:absolute;left:0;width:13px;text-align:center}
+.pc-cmeta .lvl+.pc-mt::before{content:none}
