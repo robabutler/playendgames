@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=9.1" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=9.2" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=9.1">
-<link rel="stylesheet" href="reports.css?v=9.1">
+<link rel="stylesheet" href="style.css?v=9.2">
+<link rel="stylesheet" href="reports.css?v=9.2">
 </head>
 
 <body>
@@ -658,10 +658,10 @@ Full licence text: https://openfontlicense.org</pre>
   <button class="gear ab-x" id="crs-x" type="button" aria-label="Back" title="Back">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
+  <button class="gear ab-x" id="crs-heart" type="button" aria-pressed="false" hidden></button>   <!-- v9.2: in My endgames or not (js/pcourses.js heartBtn) -->
   <div class="card">
     <h2 class="hd"><span class="ht" id="crs-name">My course</span></h2>
     <div class="crs-sub"><span id="crs-meta"></span><span class="crs-desc" id="crs-desc" hidden></span></div>
-    <div class="crs-sub" id="crs-do" hidden></div>   <!-- v9.1: Do this course, or Doing, when opened from Courses -->
     <div class="crs-sub crs-pc" id="crs-pc" hidden></div>   <!-- v8.0: a player course: by whom, and sharing your progress (not on your own, v8.3) -->
     <p class="crs-note" id="crs-pcm" aria-live="polite"></p>
     <section class="crs-box" id="crs-prog" aria-label="Your progress"></section>
@@ -692,7 +692,7 @@ Full licence text: https://openfontlicense.org</pre>
 <!-- v8.0: player courses (js/pcourses.js): Courses, the course editor, a shared course's page (?c=), and two
      sheets: Add to course, and Share your progress? -->
 <div id="pcs" class="crs-scr pc-scr" role="dialog" aria-modal="true" aria-labelledby="pcs-t">   <!-- v9.1: "Courses", every course you can do (My courses, only your own, until v9.0) -->
-  <button class="gear ab-x" id="pcs-x" type="button" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="gear ab-x" id="pcs-x" type="button" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
   <div class="card">
     <h2 class="hd" id="pcs-t"><span class="ht">Courses</span></h2>
     <p class="crs-intro">Tap a board to play it. Make your own course, and share it by link once it has 4 positions.</p>
@@ -726,11 +726,11 @@ Full licence text: https://openfontlicense.org</pre>
   <div class="card">
     <h2 class="hd" id="pcpl-t"><span class="ht">Players</span></h2>
     <div class="pcn-top"><p id="pcpl-for"></p><p class="crs-intro" id="pcpl-n"></p></div>
-    <p class="crs-note" id="pcpl-off" hidden>Players who choose this course from the list aren’t asked to share.</p>
+    <p class="crs-note" id="pcpl-off" hidden>Players who add this course from the list aren’t asked to share.</p>
     <input id="pcpl-filter" type="search" placeholder="Filter by public name" aria-label="Filter by public name" autocomplete="off">
     <div id="pcpl-list" class="crs-box pc-rows"></div>
     <p class="crs-note" id="pcpl-tip">Only players who chose Share are listed. Tap one to see their stage, games and % won on each position.</p>
-    <div id="pcpl-empty" class="pc-plsec" hidden><p class="crs-note">Nobody is doing this course yet. Share the link with your players.</p><button type="button" class="st-btn st-play" id="pcpl-sl">Share link</button></div>
+    <div id="pcpl-empty" class="pc-plsec" hidden><p class="crs-note">No players yet. Share the link with your players.</p><button type="button" class="st-btn st-play" id="pcpl-sl">Share link</button></div>
     <p class="crs-note" id="pcpl-msg" role="status" aria-live="polite"></p>
   </div>
 </div>
@@ -803,6 +803,15 @@ Full licence text: https://openfontlicense.org</pre>
     <button type="button" class="st-btn st-play" id="pcbig-play">▶ Play</button>
   </div>
 </div>
+<!-- v9.2: a Free player hearting a second shared course -->
+<div id="pcswap" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcswap-t" hidden>
+  <div class="pc-sh">
+    <span class="pc-grip" aria-hidden="true"></span>
+    <h2 id="pcswap-t"></h2>
+    <p id="pcswap-p" class="pc-desc"></p>
+    <div class="pc-two pc-eq"><button type="button" class="st-btn st-play" id="pcswap-yes">Swap</button><button type="button" class="st-btn st-alt" id="pcswap-no">Not now</button></div>
+  </div>
+</div>
 <div id="pcask" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcask-t" hidden>
   <div class="pc-sh">
     <span class="pc-grip" aria-hidden="true"></span>
@@ -812,7 +821,7 @@ Full licence text: https://openfontlicense.org</pre>
     <p class="pc-name" id="pcask-name"></p>
     <div class="pc-two pc-eq"><button type="button" class="st-btn st-alt" id="pcask-yes">Share</button><button type="button" class="st-btn st-alt" id="pcask-no">Not now</button></div>
     <p class="crs-note" id="pcask-msg" role="status" aria-live="polite"></p>
-    <p class="crs-note pc-c">You can change this any time on My course.</p>
+    <p class="crs-note pc-c">You can change this any time on the course’s page.</p>
   </div>
 </div>
 
@@ -992,7 +1001,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=9.1"></script>
+<script src="chess.js?v=9.2"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1001,7 +1010,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "9.1" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "9.2" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -1020,55 +1029,55 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=9.1",
-    "./js/app.js": "./js/app.js?v=9.1",
-    "./js/dom.js": "./js/dom.js?v=9.1",
-    "./js/pieces.js": "./js/pieces.js?v=9.1",
-    "./js/positions.js": "./js/positions.js?v=9.1",
-    "./js/state.js": "./js/state.js?v=9.1",
-    "./js/screen.js": "./js/screen.js?v=9.1",
-    "./js/clock.js": "./js/clock.js?v=9.1",
-    "./js/moves.js": "./js/moves.js?v=9.1",
-    "./js/engine.js": "./js/engine.js?v=9.1",
-    "./js/analysis.js": "./js/analysis.js?v=9.1",
-    "./js/results.js": "./js/results.js?v=9.1",
-    "./js/storage.js": "./js/storage.js?v=9.1",
-    "./js/controls.js": "./js/controls.js?v=9.1",
-    "./js/startup.js": "./js/startup.js?v=9.1",
-    "./js/account.js": "./js/account.js?v=9.1",
-    "./js/cloud.js": "./js/cloud.js?v=9.1",
-    "./js/favourites.js": "./js/favourites.js?v=9.1",
-    "./js/testmode.js": "./js/testmode.js?v=9.1",
-    "./js/haptics.js": "./js/haptics.js?v=9.1",
-    "./js/shared.js": "./js/shared.js?v=9.1",
-    "./js/level.js": "./js/level.js?v=9.1",
-    "./js/gamelog.js": "./js/gamelog.js?v=9.1",
-    "./js/keymoments.js": "./js/keymoments.js?v=9.1",
-    "./js/tablebase.js": "./js/tablebase.js?v=9.1",
-    "./js/par.js": "./js/par.js?v=9.1",
-    "./js/records.js": "./js/records.js?v=9.1",
-    "./js/training.js": "./js/training.js?v=9.1",
-    "./js/courses.js": "./js/courses.js?v=9.1",
-    "./js/pcourses.js": "./js/pcourses.js?v=9.1",
-    "./js/gametitle.js": "./js/gametitle.js?v=9.1",
-    "./js/kinds.js": "./js/kinds.js?v=9.1",
-    "./js/train-core.js": "./js/train-core.js?v=9.1",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=9.1",
-    "./js/edtip.js": "./js/edtip.js?v=9.1",
-    "./js/origin.js": "./js/origin.js?v=9.1",
-    "./js/rpnav.js": "./js/rpnav.js?v=9.1",
-    "./js/version.js": "./js/version.js?v=9.1",
-    "./js/focus.js": "./js/focus.js?v=9.1",
-    "./js/peek.js": "./js/peek.js?v=9.1",
-    "./js/slide.js": "./js/slide.js?v=9.1",
-    "./js/history.js": "./js/history.js?v=9.1",
-    "./js/keywords.js": "./js/keywords.js?v=9.1",
-    "./js/menu.js": "./js/menu.js?v=9.1",
-    "./js/liveeval.js": "./js/liveeval.js?v=9.1",
-    "./js/reports.js": "./js/reports.js?v=9.1"
+    "./js/today.js": "./js/today.js?v=9.2",
+    "./js/app.js": "./js/app.js?v=9.2",
+    "./js/dom.js": "./js/dom.js?v=9.2",
+    "./js/pieces.js": "./js/pieces.js?v=9.2",
+    "./js/positions.js": "./js/positions.js?v=9.2",
+    "./js/state.js": "./js/state.js?v=9.2",
+    "./js/screen.js": "./js/screen.js?v=9.2",
+    "./js/clock.js": "./js/clock.js?v=9.2",
+    "./js/moves.js": "./js/moves.js?v=9.2",
+    "./js/engine.js": "./js/engine.js?v=9.2",
+    "./js/analysis.js": "./js/analysis.js?v=9.2",
+    "./js/results.js": "./js/results.js?v=9.2",
+    "./js/storage.js": "./js/storage.js?v=9.2",
+    "./js/controls.js": "./js/controls.js?v=9.2",
+    "./js/startup.js": "./js/startup.js?v=9.2",
+    "./js/account.js": "./js/account.js?v=9.2",
+    "./js/cloud.js": "./js/cloud.js?v=9.2",
+    "./js/favourites.js": "./js/favourites.js?v=9.2",
+    "./js/testmode.js": "./js/testmode.js?v=9.2",
+    "./js/haptics.js": "./js/haptics.js?v=9.2",
+    "./js/shared.js": "./js/shared.js?v=9.2",
+    "./js/level.js": "./js/level.js?v=9.2",
+    "./js/gamelog.js": "./js/gamelog.js?v=9.2",
+    "./js/keymoments.js": "./js/keymoments.js?v=9.2",
+    "./js/tablebase.js": "./js/tablebase.js?v=9.2",
+    "./js/par.js": "./js/par.js?v=9.2",
+    "./js/records.js": "./js/records.js?v=9.2",
+    "./js/training.js": "./js/training.js?v=9.2",
+    "./js/courses.js": "./js/courses.js?v=9.2",
+    "./js/pcourses.js": "./js/pcourses.js?v=9.2",
+    "./js/gametitle.js": "./js/gametitle.js?v=9.2",
+    "./js/kinds.js": "./js/kinds.js?v=9.2",
+    "./js/train-core.js": "./js/train-core.js?v=9.2",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=9.2",
+    "./js/edtip.js": "./js/edtip.js?v=9.2",
+    "./js/origin.js": "./js/origin.js?v=9.2",
+    "./js/rpnav.js": "./js/rpnav.js?v=9.2",
+    "./js/version.js": "./js/version.js?v=9.2",
+    "./js/focus.js": "./js/focus.js?v=9.2",
+    "./js/peek.js": "./js/peek.js?v=9.2",
+    "./js/slide.js": "./js/slide.js?v=9.2",
+    "./js/history.js": "./js/history.js?v=9.2",
+    "./js/keywords.js": "./js/keywords.js?v=9.2",
+    "./js/menu.js": "./js/menu.js?v=9.2",
+    "./js/liveeval.js": "./js/liveeval.js?v=9.2",
+    "./js/reports.js": "./js/reports.js?v=9.2"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=9.1"></script>
+<script type="module" src="./js/main.js?v=9.2"></script>
 </body>
 </html>

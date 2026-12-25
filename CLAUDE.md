@@ -61,7 +61,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   account, solutionWatched() went in v8.9.
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off; v7.2: every tip from the first try), v8.9: the solution's 10 off went with Watch a solution.
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone(); v7.3: "1 of 3 today" recCountText() from my_recommended_count), the tip card. Tiles drawn in js/controls.js recTile()/doneTile().
-- js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course (v9.1: any course's page, by its name on Courses: view, #crs-do; Change course went: doThis()),
+- js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course (v9.1: any course's page, by its name on Courses: view; Change course went),
   the result screen's course card (my_courses, my_course_positions, set_my_course in the database); v6.18: + opens the board boardHtml() and Play;
   v7.1: your games there under it (reports.js gamesAt/gameLineHtml), a game's review over it (rpnav.js openGameFrom, #reports.over).
 - js/pcourses.js – v8.0: player courses: Add to course sheet #pcadd (openAddToCourse; from tiles' course icon, Set up a position #ed-course,
@@ -90,6 +90,12 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   tip's first line (tipLine(), 'tip' from player_course for the owner); My course #crs-desc; avatar and Today's tick drawn by small scripts in
   index.html from "pe-av-html" and "pe-won-day" before the app loads.
   Any input, textarea or select needs text of 16px or more (iPhone zoom; checked).
+- v9.2: hearts on courses, any number (Free: one shared at a time, #pcswap): database private.course_hearts, heart_course(); my_courses 'hearted', 'hearted_at', 'next'.
+  courses.js setHeart()/isHearted()/heartedCourses()/recCourse() (the course the recommended position came from, my_recommended 'course'); pcourses.js heartTap() for
+  every heart (card .pc-ht, course page #crs-heart, ?c= page #pcp-do), metaOf() the card's one line. controls.js courseTile(): a tile per hearted course after Recommended;
+  a tap opens the course. On a course's screen ▶ (.crs-go) plays at once and the row (.crs-op) opens the board; origin "course" + G.backCourse go back to it. "Do this course"/"Doing" went.
+  My endgames and Courses: a solid top bar (#pick,#pcs ::before and the sticky h2); Courses' corner button is Home (Escape goes back to My endgames).
+  Every position tile: board, title (two lines of room), progress, level. Design: "playendgames+ shared tile mock-up".
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/keywords.js – v8.9: the five key words: kwHead() (a study's icon headings), kwBoard("m"|"l") (the flip board: under every study; v9.0: on its own page

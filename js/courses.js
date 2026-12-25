@@ -11,8 +11,9 @@
      their unrounded difficulty, which stays private), as a report table: stage ring, title, games, % won,
      and + for more (theme, stage and Play). First 12, then "Show all".
      v9.1: the same screen for any course, opened by its name on the Courses page (view), with Do this course.
-   - Choosing a course is on the Courses page from v9.1 (js/pcourses.js; doThis() here, set_my_course()): the
-     Choose a course screen went. Progress on each course is kept.
+   - v9.2: a heart on a course (setHeart(), heart_course()) in place of Do this course: any number of courses, each
+     with a tile in My endgames (heartedCourses(); the tile is js/controls.js courseTile()), and Recommended picks
+     from all of them (recCourse(): the one it came from). Progress on each course is kept.
    - Stage bar: the five stages of the tile ring (js/favourites.js stageOf), darkest green first:
      Mastered, Winning, Learning, Started, New.
    - The result screen after a training game in your course: a course card (endCourseCard), with
@@ -30,8 +31,9 @@ import { progressRing, levelName } from "./level.js";
 import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an open row
 import { isTrainingId, known, key } from "./train-core.js";
 import { settled } from "./cloud.js";
+import { recNow } from "./training.js";   // v9.2: the course the recommended position came from
 import { PIMG } from "./pieces.js";
-import { setSharing } from "./pcourses.js";   // v8.0: player courses
+import { setSharing, heartTap, heartBtn } from "./pcourses.js";   // v8.0: player courses; v9.2: the heart
 import { loadFailed } from "./version.js";   // v8.7
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -40,6 +42,10 @@ const BAR = [[4, "Mastered"], [3, "Winning"], [2, "Learning"], [1, "Started"], [
 const SHOW_FIRST = 12;
 
 let guest = null;             // v9.1: signed out, the playendgames+ courses for the Courses page only
+// v9.2: the last list is kept in this browser ("pe-courses"), so My endgames' course tiles are there at once
+const KEEP = "pe-courses";
+const kept = () => { try { const d = JSON.parse(localStorage.getItem(KEEP) || "null"); return d && Array.isArray(d.courses) ? d : null; } catch (e) { return null; } };
+document.addEventListener("pe-signed-out", () => { data = null; rows.clear(); try { localStorage.removeItem(KEEP); } catch (e) {} });
 let data = null;              // my_courses(): {current, courses: [{id, name, description, status, level, positions, stages}]}
 const rows = new Map();       // course ID → my_course_positions() rows, in course order
 let playHook = null;          // set by js/controls.js: start a game from a position
@@ -60,7 +66,7 @@ export async function call(fn, body = {}){
 export function refreshCourses(then){
   // Signed out: no course line (Recommended is always Ladder mate, and a course needs an account), so no call
   if (!signedIn()) { data = null; if (then) then(); return Promise.resolve(); }
-  return call("my_courses").then(d => { if (d && Array.isArray(d.courses)) data = d; })
+  return call("my_courses").then(d => { if (d && Array.isArray(d.courses)) { data = d; try { localStorage.setItem(KEEP, JSON.stringify(d)); } catch (e) {} } })
     .catch(() => {})   // offline, or a database from before v6.16: no course line
     .then(() => { if (then) then(); });
 }
@@ -74,12 +80,24 @@ export const courseList = () => (signedIn() ? data : guest);
 export const cachedRows = id => rows.get(id) || null;
 export const ownCourses = () => data ? data.courses.some(c => c.mine) : null;   // v8.3: null: not known yet
 export const currentCourse = () => data ? data.courses.find(c => c.id === data.current) || null : null;
+/* v9.2: hearts on courses. A hearted course has a tile in My endgames, and Recommended picks from all of them
+   (with none, from King and pawn beginner). A database from before v9.2 sends no 'hearted': the course you're doing */
+export const isHearted = id => { const c = data && data.courses.find(x => x.id === id); return !!c && ("hearted" in c ? !!c.hearted : data.current === id); };
+export function heartedCourses(){
+  if (!data && signedIn()) data = kept();
+  return !data || !signedIn() ? [] : data.courses.filter(c => c.hearted).sort((a, b) => String(b.hearted_at || "~").localeCompare(String(a.hearted_at || "~")));
+}
+// The course the recommended position came from (none today, or not known: the one hearted last)
+export function recCourse(){
+  const r = recNow();
+  return (r && r.course && data && data.courses.find(c => c.id === r.course)) || currentCourse();
+}
 // v6.20: the name of the course a training position is in, from the courses' rows loaded so far (the game
 // screen's heading); null if not known. fromCurrent: the Recommended tile's position is in your course
 export function courseNameOf(fen, fromCurrent){
   const k = key(fen);
   for (const [id, list] of rows) if (list.some(r => key(r.fen) === k)) { const c = data && data.courses.find(x => x.id === id); if (c) return c.name; }
-  const cur = currentCourse();
+  const cur = recCourse();
   return fromCurrent && cur ? cur.name : null;
 }
 export async function loadRows(id){
@@ -106,12 +124,13 @@ export function stageBar(stages, total, cls = ""){
   return `<span class="sbar ${cls}" role="img" aria-label="${esc(say)}">${segs}</span>`;
 }
 const masteredLine = c => `<b>${c.stages[0] || 0}</b> mastered of ${c.positions}`;
+export const courseById = id => (courseList() || {courses: []}).courses.find(c => c.id === id) || null;
 
 /* The course line on the Recommended tile (inside the tile's button, so a role="button" span).
    v7.3: a button of its own: "MY TRAINING" ("MY COURSE" again from v8.2) over the course name (up to two lines), a round blue ›,
    and the stage bar; no "n mastered of N" line and no level pill */
 export function courseLine(){
-  const c = currentCourse();
+  const c = recCourse();   // v9.2: the course this position came from
   if (!c) return "";
   return `<span class="crs-l" role="button" tabindex="0" data-course="1" aria-label="My course: ${esc(c.name)}, ${c.stages[0] || 0} mastered of ${c.positions}. Open My course">`
     + `<span class="crs-h"><span class="crs-t"><span class="crs-k">MY COURSE</span><span class="crs-n">${esc(c.name)}</span></span>`
@@ -120,11 +139,11 @@ export function courseLine(){
 }
 
 /* ---------- My course ---------- */
-let all = false, openRow = null, courseFrom = null;
-// v9.1: the course showing: null, the one you're doing (from the Recommended tile and the result screen), or one
-// opened by its name on the Courses page: {id, c: its card's details, back: run on closing or before Play}
+let all = false, openRow = null, courseFrom = null, scrolled = 0;
+// The course showing (v9.2: always a given one): {id, c: its details if it isn't in the list, from: "courses" over
+// the Courses page, else My endgames (its tile, the Recommended strip) or the result screen, keep: back from a game}
 let view = null;
-const shownCourse = () => !view ? currentCourse() : ((courseList() || {courses: []}).courses.find(c => c.id === view.id) || view.c);
+const shownCourse = () => !view ? recCourse() : courseById(view.id) || view.c || null;
 // v7.1: your games at the open row's position (js/reports.js gamesAt), and whether all of them show
 const rowGames = new Map(); let allGames = false;
 const SHOW_GAMES = 5;
@@ -144,27 +163,32 @@ function loadGames(id){
 }
 const PE_TEST_C = () => typeof PE_TEST !== "undefined" && PE_TEST;
 export async function openCourse(v){
-  view = v && v.id ? v : null;
+  if (!(v && v.id)) { const r = recCourse(); v = r ? {id: r.id} : null; }
+  view = v;
   courseFrom = document.activeElement;
-  all = false; openRow = null; allGames = false; rowGames.clear();
+  rowGames.clear();
+  if (!(v && v.keep)) { all = false; openRow = null; allGames = false; scrolled = 0; }   // v9.2: back from a game, as it was left
   const c = shownCourse(), me = view;
   $("#crs-pcm").textContent = "";
   drawCourse(c, rows.get(c && c.id) || null);
-  $("#course").classList.toggle("over", !!view);   // above the Courses page
-  $("#course").classList.add("show"); $("#course").scrollTop = 0;
+  $("#course").classList.toggle("over", !!view && view.from === "courses");   // above the Courses page
+  $("#course").classList.add("show"); $("#course").scrollTop = scrolled;
   $("#crs-x").focus({preventScroll: true});
-  await (view ? loadCourses() : refreshCourses());
+  if (openRow) loadGames(openRow);
+  if (v && v.keep) await settled();   // the game just played is saved first
+  await loadCourses();
   const d = shownCourse(), l = d ? await loadRows(d.id) : [];
   if (view === me && $("#course").classList.contains("show")) drawCourse(d, l);
 }
 export function closeCourse(){
-  const v = view, b = v && !(courseFrom && courseFrom.isConnected) && $(`#pcs-list [data-name="${CSS.escape(v.id)}"]`);
+  const v = view, b = v && !(courseFrom && courseFrom.isConnected) && $(v.from === "courses" ? `#pcs-list [data-name="${CSS.escape(v.id)}"]` : `#pick-grid [data-ctile="${CSS.escape(v.id)}"]`);
   $("#course").classList.remove("show"); view = null;
   if (b) { returnFocus(b); return; }
   if (courseFrom && courseFrom.isConnected) returnFocus(courseFrom);
 }
 function drawCourse(c, list){
   $("#crs-name").textContent = c ? c.name : "My course";
+  $("#crs-heart").hidden = !c || !(isHearted(c.id) || (c.positions > 0 && c.status !== "hidden"));
   if (!c) {
     $("#crs-meta").textContent = "";
     $("#crs-prog").innerHTML = `<p class="crs-note">Couldn’t load your course. Check you’re online and try again.</p>`;
@@ -174,10 +198,8 @@ function drawCourse(c, list){
   $("#crs-meta").textContent = [levelName(c.level), c.positions + (c.positions === 1 ? " position" : " positions"),
     games === null ? "" : games + (games === 1 ? " game" : " games")].filter(Boolean).join(" · ");
   const ds = $("#crs-desc"); ds.textContent = c.description || ""; ds.hidden = !c.description;   // v8.6: the course's description
-  // v9.1: opened from the Courses page: Do this course, or Doing (not from the tile: it's the one you're doing)
-  const now = !!data && data.current === c.id, can = c.status !== "hidden" && c.positions > 0;
-  $("#crs-do").hidden = !view || (!now && !can);
-  $("#crs-do").innerHTML = now ? `<span class="pc-now">Doing</span>` : `<button type="button" class="crs-chg" data-do="${esc(c.id)}">Do this course</button>`;
+  const now = signedIn() && isHearted(c.id);
+  heartBtn($("#crs-heart"), now, c.name);   // v9.2: in place of Do this course
   // v8.0: another player's course: who made it, and whether you share your progress with them. v8.3: nothing on your own
   const pl = $("#crs-pc");
   pl.hidden = c.kind !== "player" || !!c.mine;
@@ -193,9 +215,10 @@ function drawCourse(c, list){
   $("#crs-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`   // v7.0: no % won column
     + show.map(r => {
       const s = stageOf(r), open = openRow === r.id;
-      return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">${progressRing(s)}<span class="crs-tt">${esc(r.title || r.id)}</span>`
-        + `<span class="crs-g">${r.tries ? r.tries : "–"}</span>`
-        + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}${open ? ": hide the board" : ": show the board"}">${open ? MINUS : PLUS}</button></div>`
+      return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row crs-row2"><button type="button" class="crs-op" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}, ${r.tries ? r.tries + (r.tries === 1 ? " game" : " games") : "not played yet"}: ${open ? "hide" : "show"} the board">${progressRing(s)}<span class="crs-tt">${esc(r.title || r.id)}</span>`
+        + `<span class="crs-g">${r.tries ? r.tries : "–"}</span></button>`
+        // v9.2: ▶ straight to the game (it was +); the rest of the row opens the board and your games there
+        + `<button type="button" class="crs-more crs-go" data-play="${esc(r.fen)}" data-pid="${esc(r.id)}" aria-label="Play ${esc(r.title || r.id)}">${GO}</button></div>`
         // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
         // v8.1: the open area (board, Play and your games) shaded as one block under its row
         + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
@@ -204,6 +227,7 @@ function drawCourse(c, list){
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
 }
+const GO = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span>`;
 export const PLUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
 export const MINUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>`;   // v6.18: while open
 // v6.18: a position's board, as My endgames tiles draw theirs (light and dark squares, the piece images)
@@ -219,50 +243,50 @@ export function boardHtml(fen, title){
   return `<span class="crs-bd" role="img" aria-label="The position: ${esc(title)}">${h}</span>`;
 }
 
-/* ---------- Do this course (v9.1: the button on a Courses card and on a course's progress page; before
-   that, tapping a card in Choose a course) ---------- */
+/* ---------- a course's heart (v9.2, in place of Do this course; the taps are js/pcourses.js heartTap) ---------- */
 let busy = false;
-// Resolves with "" once it's your course, or with what to say
-export async function doThis(id){
-  if (!signedIn()) return "Sign in to do a course: the account button on the start screen.";
-  if (busy || !data || data.current === id) return "";
+// Resolves with {} once it's done, {say} if it couldn't be, or {swap: {id, name}}: a Free player already has that
+// shared course (one at a time), so ask, then call again with swap
+export async function setHeart(id, on, swap){
+  if (!signedIn()) return {say: "Sign in to add courses to My endgames: the account button on the start screen."};
+  const c = data && data.courses.find(x => x.id === id);
+  if (busy || !c) return {busy: true};
   busy = true;
-  const was = data.current;
-  data.current = id;
-  document.dispatchEvent(new Event("pe-course"));   // the cards and the page follow straight away
-  let say = "";
-  try { await rest("rpc/set_my_course", {method: "POST", body: {p_course: id}}); }
-  catch (e) { data.current = was; document.dispatchEvent(new Event("pe-course")); say = "Couldn’t change the course. Check you’re online and try again."; }
+  const was = [c.hearted, c.hearted_at], put = (h, at) => { c.hearted = h; c.hearted_at = at; document.dispatchEvent(new Event("pe-course")); };
+  put(on, on ? new Date().toISOString() : null);   // the hearts follow straight away
+  let r = null;
+  try { r = await rest("rpc/heart_course", {method: "POST", body: {p_course: id, p_on: on, p_swap: !!swap}}); } catch (e) {}
   busy = false;
-  if (!say && onChange) onChange();   // the Recommended tile follows the new course
-  return say;
+  if (r && r.hearted === on) { if (onChange) onChange(); return {}; }   // My endgames and Recommended follow
+  put(...was);
+  return r && r.swap ? {swap: r.swap} : {say: "Couldn’t change that. Check you’re online and try again."};
 }
 let onChange = null;
 export function onCourseChange(f){ onChange = f; }
 
-/* ---------- the result screen (after a training game in your course) ---------- */
-let gen = 0;
+/* ---------- the result screen (after a training game in one of your courses) ---------- */
+let gen = 0, cardId = null;
 export async function endCourseCard(){
   const box = $("#end-course"); if (!box) return;
   const me = ++gen;
   box.hidden = true; box.innerHTML = "";
-  const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null;
-  const cur0 = currentCourse();
-  if (!signedIn() || !id || !(isTrainingId(id) || (cur0 && cur0.kind === "player"))) return;   // v8.0: player courses hold any position
+  const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null, at = G.courseAt;
+  // v9.2: the course it was played from, then your other hearted ones; with none, the one Recommended uses
+  const mine = () => { const l = heartedCourses(), cur = currentCourse(), out = l.length ? l : cur ? [cur] : []; return [...out].sort((a, b) => (b.id === at) - (a.id === at)); };
+  if (!signedIn() || !id || !(isTrainingId(id) || mine().some(c => c.kind === "player"))) return;   // v8.0: player courses hold any position
   // its stage before this game, from any course's positions already fetched (unknown: no "just mastered")
   const before = [...rows.values()].flat().find(r => r.id === id) || null;
   await settled();
   await refreshCourses();
-  const c = currentCourse();
-  if (!c || me !== gen) return;
-  const list = await loadRows(c.id);
-  const r = list.find(x => x.id === id);
-  if (!r || me !== gen) return;   // not in your course
+  let c = null, list = null, r = null;
+  for (const x of mine()) { if (me !== gen) return; list = await loadRows(x.id); r = list.find(y => y.id === id); if (r) { c = x; break; } }
+  if (!r || me !== gen) return;   // not in one of your courses
+  cardId = c.id;
   const st = countRows(list), now = stageOf(r);
   const just = now === 4 && !!before && stageOf(before) !== 4;
   box.innerHTML = `<span class="crs-n">${esc(c.name)}<span class="crs-a" aria-hidden="true">›</span></span>${stageBar(st, list.length, "big")}`
     + `<span class="crs-m">${masteredLine({stages: st, positions: list.length})}${just ? ` · ${esc(r.title)} just mastered` : ""}</span>`;
-  box.setAttribute("aria-label", c.name + ": " + st[0] + " mastered of " + list.length + (just ? ", " + r.title + " just mastered" : "") + ". Open My course");
+  box.setAttribute("aria-label", c.name + ": " + st[0] + " mastered of " + list.length + (just ? ", " + r.title + " just mastered" : "") + ". Open the course");
   box.hidden = false;
 }
 
@@ -273,11 +297,8 @@ export function escCourses(){
 }
 export function initCourses(){
   $("#crs-x").addEventListener("click", closeCourse);
-  $("#crs-do").addEventListener("click", async e => {   // v9.1
-    const b = e.target.closest("[data-do]"); if (!b) return;
-    const c = shownCourse(), say = await doThis(b.dataset.do);
-    $("#crs-pcm").textContent = say || "Your Recommended game now comes from " + (c ? c.name : "this course") + ".";
-  });
+  $("#crs-heart").addEventListener("click", () => { const c = shownCourse(); if (c) heartTap(c, t => { $("#crs-pcm").textContent = t; }); });   // v9.2
+  $("#course").addEventListener("scroll", () => { if ($("#course").classList.contains("show")) scrolled = $("#course").scrollTop; });
   document.addEventListener("pe-course", () => { if ($("#course").classList.contains("show")) { const c = shownCourse(); drawCourse(c, rows.get(c && c.id) || null); } });
   $("#crs-tab").addEventListener("click", e => {
     const m = e.target.closest("[data-row]");
@@ -292,9 +313,10 @@ export function initCourses(){
     if (e.target.closest("#crs-all")) { all = true; const c = shownCourse(); drawCourse(c, rows.get(c.id)); return; }
     const p = e.target.closest("[data-play]");
     if (p && playHook) {
-      const c = shownCourse(), list = (c && rows.get(c.id)) || [], i = list.findIndex(x => x.id === p.dataset.pid), r = list[i];
-      if (view && view.back) view.back(i);   // v9.1: Courses is where the corner button goes back to
-      playHook(p.dataset.play, r ? {fen: r.fen, id: r.id, title: r.title, course: c.name, from: view ? "courses" : null} : null);   // v8.9.1: this copy, by its code
+      const c = shownCourse(), list = (c && rows.get(c.id)) || [], r = list.find(x => x.id === p.dataset.pid);
+      // v9.2: the corner button comes back to this screen, where it was, and from there to where it was opened from
+      if (c) G.backCourse = {id: c.id, c, from: view && view.from, keep: true};
+      playHook(p.dataset.play, r ? {fen: r.fen, id: r.id, title: r.title, course: c.name, courseId: c.id, from: "course"} : null);   // v8.9.1: this copy, by its code
     }
   });
   // v8.0: My course's line for another player's course: share your progress with its maker
@@ -307,5 +329,5 @@ export function initCourses(){
       catch (x) { $("#crs-pcm").textContent = "Couldn’t change that. Check you’re online and try again."; }
     }
   });
-  $("#end-course").addEventListener("click", () => openCourse());
+  $("#end-course").addEventListener("click", () => openCourse(cardId ? {id: cardId} : null));
 }

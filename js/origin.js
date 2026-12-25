@@ -6,6 +6,7 @@
      - "games" "Play again" on a game in My games → back to My games, with the card for the
                latest game at the position open (from v6.9 on this page: js/rpnav.js showGames)
      - "courses" a board on the Courses page → back to it, at the same course and board (v9.1)
+     - "course" ▶ on a course's screen → back to that screen, then to where it was opened from (v9.2)
      - "setup" Play on Set up a position opened from a course → back to it, the pieces still there (v9.1)
    The button keeps its size and place (other screens line up with it); only its icon, label
    and tooltip change. The going back itself is in js/controls.js (goBack).
@@ -23,6 +24,7 @@ const KINDS = {
   games: {label: "Back to My games", icon: svg('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/>')},
   // v9.1: a course on the Courses page (a list), and Set up a position opened from one (a back arrow)
   courses: {label: "Back to Courses", icon: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>')},
+  course: {label: "Back to the course", icon: svg('<path d="M15 5l-7 7 7 7"/>')},   // v9.2: ▶ on a course's screen
   setup: {label: "Back to Set up a position", icon: svg('<path d="M15 5l-7 7 7 7"/>')},
   // v6.4: the game opened from admin.html for Play and Solution: a back arrow (js/testmode.js)
   admin: {label: "Back to admin", icon: svg('<path d="M15 5l-7 7 7 7"/>')}
