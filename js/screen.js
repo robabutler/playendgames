@@ -15,6 +15,7 @@ import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
 import { draw as peekDraw, peekFree, PEEK_COST } from "./peek.js";   // v6.19
+import { slide, SLIDE_MS } from "./slide.js";   // v9.4
 import { showTitle } from "./gametitle.js";   // v5.12
 import { strength, updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
@@ -65,7 +66,8 @@ export function render(){
     }
   }
   $("#board").innerHTML = html + slipArrow();
-  if (G.peek) peekDraw(); else $("#board").classList.remove("peeking");   // v6.19: Watch shows its line instead
+  if (G.peek) peekDraw(); else slideOn();   // v9.4
+  if (!G.peek) $("#board").classList.remove("peeking");   // v6.19: Watch shows its line instead
 
   updateStatus();
 
@@ -81,6 +83,15 @@ export function render(){
   moveList();
   updateRow();
   updateSlip();
+}
+
+// v9.4: the move just played (G.sl, set by js/moves.js) slides to its square; drawn again part-way, it carries on
+function slideOn(){
+  const s = G.sl;
+  if (!s) return;
+  const at = performance.now() - s.t;
+  if (s.ver !== G.ver || s.fen !== G.chess.fen() || at >= SLIDE_MS) { G.sl = null; return; }
+  slide($("#board"), s.mv, false, at);
 }
 
 // v6.12: the last move on each side ({from, to}; yours also with k, its ply, and r, its rating once

@@ -7,7 +7,7 @@
 #reports{position:fixed;inset:0;bottom:auto;height:100vh;height:100dvh;z-index:66;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);color:var(--ink);text-align:left}   /* height: the screen's, not the page's under it (after a card turn the page can be shorter) */
 
 /* My games: uses the game's colours, fonts, corner buttons and level pills (style.css) */
-#reports .rp{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
+#reports .rp{padding:calc(env(safe-area-inset-top,0px) + 20px) max(12px,calc(50% - var(--sq) * 4)) calc(env(safe-area-inset-bottom,0px) + 28px)}
 #reports .rp-top{display:flex;justify-content:flex-end;align-items:center;min-height:44px}   /* v5.10: no logo, the corner buttons on the right as on the other screens */
 #reports .rp h2{font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:22px 0 4px}   /* v5.11: line height 1.3, so the tails of y and g aren't cut off */
 #reports .rp-top h2{margin:0;min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* level with the corner buttons; v5.11: always one line, "…" if there isn't room */

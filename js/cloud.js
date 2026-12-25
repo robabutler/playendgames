@@ -41,7 +41,7 @@ import { TODAY } from "./positions.js";
 import { G } from "./state.js";
 import { gameResult, plusRating, whiteAccuracy, updateUndo, updateStatus } from "./screen.js";
 import { rest, signedIn } from "./account.js";
-import { dayKey, readAttempts, readLocalStreak, triesAtLeast, winsAtLeast } from "./storage.js";
+import { clearLocalStreak, dayKey, hasAcctCopy, keepAcctStreak, readAttempts, readLocalStreak, triesAtLeast, winsAtLeast } from "./storage.js";
 import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
@@ -236,6 +236,7 @@ export async function syncTries(){
 // page opens and when a game starts. An older copy than this page already has is ignored (a game
 // still being saved), so a day is never counted twice.
 const newer = (a, b) => !b || (a.last || "") > (b.last || "") || (a.last === b.last && a.n >= b.n);
+let mixed = false;   // set in initCloud()
 export async function syncAccount(){
   if (PE_TEST || !signedIn()) { G.acct = null; G.dw = null; return; }
   try {
@@ -245,6 +246,11 @@ export async function syncAccount(){
     if (typeof p.streak === "number") {
       const a = {n: p.streak, last: p.streak_last_day};
       if (newer(a, G.acct)) G.acct = a;
+      // v9.4: signed in since before v9.4, when this browser's streak also went up on days played signed in:
+      // the account has those days, so they aren't left for the next new account to take
+      if (mixed && a.n >= readLocalStreak().n) clearLocalStreak();
+      mixed = false;
+      keepAcctStreak(G.acct);
     }
     if (typeof p.daily_wins === "number" && (!G.dw || p.daily_wins >= G.dw.n)) G.dw = {n: p.daily_wins, last: p.daily_wins_last_day};
     if (!$("#start").classList.contains("gone")) startMeta();   // the greeting's streak
@@ -288,7 +294,10 @@ export async function ratingAfter(was){
 async function adoptStreak(){
   const r = readLocalStreak();
   if (PE_TEST || !signedIn() || !r.last || r.n < 1) return;
-  try { await rest("rpc/adopt_streak", {method: "POST", body: {p_n: r.n, p_last: r.last}}); } catch (e) {}
+  try {
+    const n = await rest("rpc/adopt_streak", {method: "POST", body: {p_n: r.n, p_last: r.last}});
+    if (n === r.n || n === r.n + 1) clearLocalStreak();   // v9.4: taken (+1: the account had played today too), so only once
+  } catch (e) {}
 }
 document.addEventListener("pe-signed-in", () => { G.acct = null; G.dw = null; adoptStreak().then(syncAccount); });
 document.addEventListener("pe-signed-out", () => { G.acct = null; G.dw = null; G.rating = null; if (!$("#start").classList.contains("gone")) startMeta(); });
@@ -296,5 +305,6 @@ document.addEventListener("pe-signed-out", () => { G.acct = null; G.dw = null; G
 export function initCloud(){
   const before = G.onLoad;
   G.onLoad = () => { if (before) before(); syncTries(); syncAccount(); };
+  mixed = signedIn() && !hasAcctCopy();
   syncTries(); syncAccount();
 }
