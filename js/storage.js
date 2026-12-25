@@ -4,6 +4,7 @@
 
 import { TODAY } from "./positions.js";
 import { G } from "./state.js";
+import { signedIn } from "./account.js";
 
 /* =====================================================================
    9. DAILY STREAK  (saved in this browser's localStorage as "pe-streak")
@@ -11,12 +12,20 @@ import { G } from "./state.js";
 export function dayKey(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
 // The streak to show (from v4.10): signed in, the account's (profiles.streak, fetched by
-// js/cloud.js into G.acct); signed out, or before it has arrived, the one kept in this browser
-export function readStreak(){ return G.acct || readLocalStreak(); }
-export function readLocalStreak(){
-  try { const r = JSON.parse(localStorage.getItem("pe-streak") || "null"); if (r && typeof r.n === "number" && r.last) return r; } catch (e) {}
-  return {n: 0, last: null};
+// js/cloud.js into G.acct), or the copy of it kept here for when it can't be fetched; signed out,
+// this browser's own.
+// v9.4: the two are kept apart. "pe-streak" is only days played signed out, so a new account can take
+// over only those (js/cloud.js adoptStreak). "pe-acct-streak" is the account's, forgotten on signing
+// out or deleting the account (js/account.js forget())
+export function readStreak(){ return G.acct || (signedIn() && readKept("pe-acct-streak")) || readLocalStreak(); }
+export function readLocalStreak(){ return readKept("pe-streak") || {n: 0, last: null}; }
+function readKept(name){
+  try { const r = JSON.parse(localStorage.getItem(name) || "null"); if (r && typeof r.n === "number" && r.last) return r; } catch (e) {}
+  return null;
 }
+export const hasAcctCopy = () => !!readKept("pe-acct-streak");
+export function keepAcctStreak(r){ if (r && r.last) { try { localStorage.setItem("pe-acct-streak", JSON.stringify(r)); } catch (e) {} } }
+export function clearLocalStreak(){ try { localStorage.removeItem("pe-streak"); } catch (e) {} }
 
 /* Tries and the day's best, for each position (from v3.14; before that, only today's).
    - A position is known by its code (today's D code, or a favourite's U or D code) or, with
@@ -104,7 +113,12 @@ export function recordPlay(){
   if (PE_TEST) return;
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const next = r => r.last === t ? r : {n: r.last === y ? r.n + 1 : 1, last: t};   // already counted today: as it was
+  if (signedIn()) {   // v9.4: the account's only
+    const a = next(readStreak());
+    if (G.acct) G.acct = a;
+    keepAcctStreak(a);
+    return;
+  }
   const r = readLocalStreak();
   if (r.last !== t) { try { localStorage.setItem("pe-streak", JSON.stringify(next(r))); } catch (e) {} }
-  if (G.acct) G.acct = next(G.acct);
 }

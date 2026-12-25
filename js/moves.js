@@ -9,6 +9,7 @@ import { Engine } from "./engine.js";
 import { analyse, rateAt, OOPS, resultWorse } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
 import { enginePlay } from "./tablebase.js";
+import { SLIDE_MS, still } from "./slide.js";   // v9.4
 
 /* =====================================================================
    5. PLAYING MOVES
@@ -59,10 +60,14 @@ export function runPremove(){
   if (m) play(m); else render();
 }
 
+// v9.4: a move just played slides to its square when the board is drawn (js/screen.js slideOn())
+const sliding = mv => { G.sl = {mv, fen: G.chess.fen(), ver: G.ver, t: performance.now()}; };
+
 // Play your move, then let the engine reply
 export function play(m){
   const before = G.chess.fen(), ply = G.fens.length;
   const mv = G.chess.move({from:m.from, to:m.to, promotion:"q"});
+  sliding(mv);
   G.fens.push(G.chess.fen());
   logMove(mv, before, G.chess.fen());   // the game record (v4.16)
   G.last = [m.from, m.to]; G.sel = null; G.pre = null; G.preSel = null;
@@ -122,6 +127,7 @@ export function playHeld(){
 function reply(m, fen, v){
   if (m) {
     const mv = G.chess.move({from:m.from, to:m.to, promotion:m.promotion});
+    sliding(mv);
     G.fens.push(G.chess.fen());
     logMove(mv, fen, G.chess.fen());   // the game record (v4.16)
     G.last = [m.from, m.to];
@@ -131,7 +137,7 @@ function reply(m, fen, v){
   // so the next tap plays the move
   if (!G.pre && G.preSel) { const pc = G.chess.get(G.preSel); if (pc && pc.color === G.chess.turn()) G.sel = G.preSel; G.preSel = null; }
   render();
-  if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, 60);   // play a waiting premove
+  if (G.pre) setTimeout(() => { if (G.ver === v) runPremove(); }, still() ? 60 : SLIDE_MS + 20);   // play a waiting premove, once Black's piece has arrived (v9.4)
 }
 
 // v9.0: Stockfish has no strength limit in any game (Master and Grandmaster were a setting until v8.9.1)

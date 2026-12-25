@@ -185,12 +185,10 @@ function drawBadge(w, up){
 }
 /* o.home (v5.15): opened from the start screen's "10 day" link, so a tap anywhere flips back to the
    start screen (toRes) and the button says so */
-/* v6.10: the rating card. v6.11: "Your rating is" ("Your provisional rating is" for the first 20 rated
-   games) over the rating with a comma (1,313); today's change is no longer shown. o.rc {from, to}: this game moved it, so it
+/* v6.10: the rating card. "Rating" (v9.4; "Your rating is" before) over the rating with a comma (1,313); today's change is no longer shown. o.rc {from, to}: this game moved it, so it
    counts from the old rating to the new one, growing for a moment; o.rateP: this game may still move
    it once it's saved (the streak screen came in for the streak or a daily win), so the card catches up */
 const fmt = n => Number(n).toLocaleString("en-GB");
-function rateLabel(){ $("#stk-rl").textContent = "Your rating is"; }   // v7.0: "provisional" dropped
 // v7.0: a pill under a number for what this game changed: "+8" (green), "−5" (grey); none when nothing changed
 function deltaPill(el, d){
   el.hidden = !d;
@@ -218,11 +216,10 @@ function drawRating(o){
   deltaPill($("#stk-rd"), o.rc ? o.rc.to - o.rc.from : 0);
   if (c.hidden) return "";
   const now = o.rc || {from: x.r, to: x.r, n: x.n};
-  rateLabel(now.n);
   $("#stk-rn").textContent = fmt(now.from);
   if (o.rc) setTimeout(() => countTo(o.rc.from, o.rc.to), 0);
   else if (o.rateP) o.rateP.then(rc => {
-    if (rc && $("#streak").classList.contains("show")) { rateLabel(rc.n); countTo(rc.from, rc.to); deltaPill($("#stk-rd"), rc.to - rc.from); }
+    if (rc && $("#streak").classList.contains("show")) { countTo(rc.from, rc.to); deltaPill($("#stk-rd"), rc.to - rc.from); }
   });
   return ". Rating " + fmt(now.to) + (o.rc && o.rc.to !== o.rc.from ? ", " + (o.rc.to > o.rc.from ? "up " : "down ") + Math.abs(o.rc.to - o.rc.from) : "");
 }
@@ -230,7 +227,7 @@ export function showStreak(o, toRes){
   const s = $("#streak");
   $("#stk-x").textContent = o.home || o.leave ? "Tap to go back" : "Tap to see your result";
   s.classList.toggle("home", !!o.home);   // above the start screen
-  $("#stk-n").textContent = o.streak;
+  $("#stk-n").textContent = o.streak; $("#stk-sw").textContent = o.streak === 1 ? "day" : "days";
   $("#stk-streak").hidden = false;   // v6.10: always the streak card (a 1-day streak too)
   deltaPill($("#stk-sd"), o.streakUp ? 1 : 0);   // v7.0: "+1" when this game added to the streak
   $("#stk-badge").hidden = true;

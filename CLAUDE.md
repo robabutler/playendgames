@@ -95,10 +95,10 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   courses.js setHeart()/isHearted()/heartedCourses()/recCourse() (the course the recommended position came from, my_recommended 'course'); pcourses.js heartTap() for
   every heart (card .pc-ht, course page #crs-heart, ?c= page #pcp-do), metaOf() the card's one line (v9.3: no players on playendgames+ courses; the "·" are drawn by style.css .pc-mt, never at a line's end). controls.js courseTile(): a tile per hearted course after Recommended;
   a tap opens the course. On a course's screen ▶ (.crs-go) plays at once and the row (.crs-op) opens the board; origin "course" + G.backCourse go back to it. "Do this course"/"Doing" went.
-  My endgames and Courses: a solid top bar (#pick,#pcs ::before and the sticky h2); Courses' corner button is a back arrow to My endgames (v9.3).
+  v9.4: one top row on every page, scrolling with it (.ab-x absolute, .topbar relative; no solid or pinned bar): 20px down, in line with the board's edges, pages 8 squares wide (My progress and Set up a position too). Courses' corner button is a back arrow to My endgames (v9.3).
   Every position tile: board, title (two lines of room), progress, level. Design: "playendgames+ shared tile mock-up".
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
-- js/storage.js – this browser's streak, tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
+- js/storage.js – this browser's streak (v9.4: "pe-streak" only days played signed out, handed to one new account; "pe-acct-streak" the account's copy for offline), tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/keywords.js – v8.9: the five key words: kwHead() (a study's icon headings), kwBoard("m"|"l") (the flip board: under every study; v9.0: on its own page
   #words), its clicks. js/tipfmt.js adds the "Good luck!" endings (STUDY_END, dailyEnd()); a daily's tip is never a study (tipHtml's daily argument).
 - js/history.js – v8.9: Daily endgames #dhist (v9.3: nothing opens this screen now, #enddaily went; the list is the report in My progress): past_dailies() in the database, day tabs,
@@ -133,6 +133,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - js/peek.js – v6.19: the Watch pill (usePeek/stopPeek): plays the line on a copy of the game, draws only the board, 3 a game, 10 off.
 - js/slide.js – v8.4: slide(board, move, back): a piece glides to its square, called after drawing the board (game review, Watch pill, admin Solution).
+  v9.4: a game's own moves too: moves.js sliding() sets G.sl, screen.js slideOn() starts it and carries it on when render() draws mid-slide; admin Play.
 - js/version.js – v8.7: version.json (newerLive()), reload at a safe moment (reloadIfSafe(): start screen or My endgames), the Reload line loadFailed().
 - js/focus.js – v6.19: returnFocus(el): focus back to a button only with keyboard use (no ring after a tap on iPhone).
 - supabase/migrations/ – every database change, by date and version.
