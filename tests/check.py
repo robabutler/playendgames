@@ -995,10 +995,13 @@ def admin_page(browser, base):
               "checks": {"sound": {"level": "pass", "reason": "the line ends in mate"}, "point": {"level": "fail", "reason": "a reason that is quite long and has to wrap inside the box on a phone without making it wider"},
                          "single": {"level": "info", "reason": "never a single only move"}, "fussy": {"level": "warn", "reason": "many quiet moves in a row"}},
               "details": {}, "rated_at": "2026-12-06T17:00:00Z"}
-    saved = []; calls = []
+    saved = []; calls = []; tcom = {"on": True}
     pcx = [{"id": "C1000001", "name": "Rook endings for juniors", "description": "", "status": "shared", "by": "Rob", "owner": "Rob_B", "positions": 8, "doing": 3}]
     def supabase(route):
         u = route.request.url
+        if "/rest/v1/position_tip_comments" in u:   # v9.5
+            if not tcom["on"]: route.fulfill(status=404, content_type="application/json", body='{"message":"no table"}'); return
+            route.fulfill(status=200, content_type="application/json", body=json.dumps([{"comment": "Look at <b>board 2</b>"}] if "D1000002" in u else [])); return
         if "/rest/v1/rpc/admin_player_courses" in u:   # v8.0
             route.fulfill(status=200, content_type="application/json", body=json.dumps(pcx)); return
         if "/rest/v1/rpc/admin_hide_player_course" in u:
@@ -1141,6 +1144,13 @@ def admin_page(browser, base):
                and tv.index("[arrow: e2-e4 green dotted]") < tv.index("[square: f6 green]") and coords == 16 and solid and solid[0] is None and solid[1] >= .2 and two_saves,
                name + ": tip box line numbers and a mistake in red; tap squares then Dotted or Area adds the code (green); coordinates; solid rounded areas; Save under the preview (v6.3)",
                f"gutter {gut}, lit {lit}, tip {tv[-80:]!r}, coords {coords}, area {solid}, second save {two_saves}")
+        # v9.5: Tip comments, straight under Save: the words as plain text, "No comments" with none, and it says so if they can't load
+        com = [page.inner_text("#tip-com"), page.evaluate("document.querySelector('#save-tip').parentElement.nextElementSibling.id")]
+        com += page.evaluate("""async () => { const b = document.querySelector('#tip-com'); return [b.querySelectorAll('b').length, b.scrollWidth <= b.clientWidth]; }""")
+        p2 = ctx.new_page(); p2.goto(base + "admin.html#p=D1000003"); p2.wait_for_selector("#tip-com"); p2.wait_for_timeout(600); com.append(p2.inner_text("#tip-com"))
+        tcom["on"] = False; p2.reload(); p2.wait_for_selector("#tip-com"); p2.wait_for_timeout(600); com.append(p2.inner_text("#tip-com")); tcom["on"] = True; p2.close()
+        record(com == ["Tip comments: Look at <b>board 2</b>", "tip-com", 1, True, "Tip comments: No comments", "Tip comments: Couldn’t load the comments."],
+               name + ": Tip comments under the tip's Save; No comments with none (v9.5)", str(com))
         page.click("#save-tip"); page.wait_for_timeout(600)
         body = json.loads(saved[-1]) if saved else {}
         record(body.get("p_id") == "D1000002" and body.get("p_fen") == new_fen and body.get("p_daily_date") == d(3) and "[arrow: d2-d4 green]" in (body.get("p_tip") or "") and "[arrow: e2-e4 green dotted]" in (body.get("p_tip") or "")
