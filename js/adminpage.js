@@ -323,7 +323,7 @@ function openEdit(p){
   tStop(); cur = Object.assign({}, p); dirty = false; E.on = false; E.msg = ""; picks = [];
   showEdit();
   if (flash) { say(flash, "good"); flash = ""; }
-  loadRating(p.id); loadStats(p.id);
+  loadRating(p.id); loadStats(p.id); loadTipCom(p.id);
 }
 function openNew(kind){
   const me = (() => { try { return localStorage.getItem("pe-name") || ""; } catch (e) { return ""; } })();
@@ -476,6 +476,7 @@ function drawEdit0(){
     <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
     <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area), then Arrow, Dotted or Area.</p>
     <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
+    <p class="tcom" id="tip-com">${tipComHtml()}</p>
     <p class="msg" id="msg3" aria-live="polite"></p>
     <details class="more"><summary>How to write a richer tip</summary>
       <dl>
@@ -678,6 +679,20 @@ async function loadStats(id){
   try { stats.set(id, await rest("rpc/admin_position_stats", {method: "POST", body: {p_id: id}})); }
   catch (e) { stats.set(id, {error: true}); }
   if (cur && cur.id === id && $("#played")) $("#played").innerHTML = playedHtml();
+}
+
+/* v9.5: Tip comments, under the tip's Save: what whoever drafted the tip wants Rob to know when reviewing it
+   (position_tip_comments, admins only; read-only here). No row: "No comments" */
+const tipComs = new Map();   // position ID → the comment, "" for none, or null if it couldn't load
+function tipComHtml(){
+  const c = cur.new ? "" : tipComs.get(cur.id);
+  return `<b>Tip comments:</b> ` + (c === undefined ? "Loading…" : c === null ? "Couldn’t load the comments." : c ? esc(c) : "No comments");
+}
+async function loadTipCom(id){
+  if (!id) return;
+  try { const r = await rest("position_tip_comments?select=comment&position_id=eq." + encodeURIComponent(id)); tipComs.set(id, ((r && r[0] && r[0].comment) || "").trim()); }
+  catch (e) { tipComs.set(id, null); }
+  if (cur && cur.id === id && $("#tip-com")) $("#tip-com").innerHTML = tipComHtml();
 }
 
 /* the tip: counter, check and the live preview */
@@ -955,7 +970,7 @@ async function save(){
     cur = Object.assign({}, row); dirty = false; E.on = false;
     themes();
     if (wasNew) { history.replaceState(null, "", "#p=" + row.id); }
-    drawEdit(); loadRating(row.id); loadStats(row.id);
+    drawEdit(); loadRating(row.id); loadStats(row.id); loadTipCom(row.id);
     say(wasNew ? "Saved as " + row.id + "." : "Saved.", "good");
   } catch (e) {
     say(e.details || e.message || "Couldn’t save. Check you’re online and try again.", "bad");
