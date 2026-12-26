@@ -42,6 +42,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - style.css – all styles (streak screen ~#streak, result screen #end, board #board). reports.css: My games.
 - admin.html + js/adminpage.js – the admin page (list, position page with v6.19's header figures statsHtml() and floating Save paintSave(), calendar, Confirm (v7.2: then the next Provisional, nextProvisional()), tips (above Details from v6.21), play stats; v6.21: Solution and Play on the page's own board tStart()/tStop()/tTap() (the game over the page, js/testmode.js, no longer used); v6.15: the Courses
   box openCourses() with Live / In development, and Copy as training / daily openCopy(), found by fen_key twinOf()).
+  v9.5: "Tip comments:" under the tip's Save (#tip-com, loadTipCom()): position_tip_comments, one row per position, admins only, read-only on the page;
+  no row shows "No comments". Whoever drafts a tip writes the row in SQL. The comments themselves never go in this public repo.
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
 - js/moves.js – your moves, premoves, takeback undo(), Black's reply engineMove() (held after a slip
