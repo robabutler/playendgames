@@ -3991,12 +3991,13 @@ def v91_checks(browser, base_url):
                 return ok([f(x, False) for x in w["favs"]] + [f(x, True) for x in w["saved"]])
             if fn == "past_dailies":
                 return ok([{"id": "D70000%02d" % (i + 1), "day": (today - timedelta(days=i)).isoformat(), "title": (today - timedelta(days=i)).strftime("%a %d %b %Y"), "fen": TF if i == 0 else F[i % 8], "level": "master", "category": "rook", "tries": 0, "last_result": None} for i in range(12)])
-            if fn == "my_courses": return ok({"current": "kp-beginner" if out else w["current"], "courses": [cj(c, False) for c in w["others"] if not out or c.get("kind") == "official"] + ([] if out else [cj(c, True) for c in w["mine"] if c["status"] != "hidden"])})
+            if fn == "my_courses": return ok({"current": "kp-beginner" if out else w["current"], "courses": [cj(c, False) for c in w["others"] if (not out or c.get("kind") == "official") and c["id"] not in w.get("unseen", ())] + ([] if out else [cj(c, True) for c in w["mine"] if c["status"] != "hidden"])})
             if fn == "my_player_courses": return ok([dict(id=c["id"], name=c["name"], description=c["description"], by="Rob", status=c["status"], official=c["official"], level=c["level"], positions=len(c["rows"]), fens=[r["fen"] for r in c["rows"]], ids=[r["id"] for r in c["rows"]], rows=c["rows"], doing=c["doing"], sharing=c["sharing"]) for c in w["mine"]])
             if fn == "my_course_positions": return ok(by[a["p_course"]]["rows"] if a["p_course"] in by else [])
             if fn == "player_course": c = by[a["p_code"]]; return ok(dict(cj(c, c in w["mine"]), positions=c["rows"], doing=False))
             if fn == "heart_course":
                 if a["p_on"] and w["swap"] and not a["p_swap"]: return ok({"hearted": False, "swap": w["swap"]})
+                if a["p_on"]: w.get("unseen", set()).discard(a["p_course"])
                 w["hearts"] = [x for x in w["hearts"] if x != a["p_course"] and not (a["p_swap"] and w["swap"] and x == w["swap"]["id"])] + ([a["p_course"]] if a["p_on"] else [])
                 w["current"] = w["hearts"][-1] if w["hearts"] else "kp"; return ok({"hearted": a["p_on"]})
             if fn == "share_player_course": by[a["p_id"]]["status"] = "shared" if a["p_share"] else "draft"; return ok(by[a["p_id"]]["status"])
@@ -4251,6 +4252,17 @@ def v91_checks(browser, base_url):
         one = start(world("free"), path="?c=C6000001"); one.wait_for_selector("#pcp-do", timeout=8000); b0 = one.inner_text("#pcp-do"); one.click("#pcp-do"); one.wait_for_timeout(900); ask = one.is_visible("#pcask"); one.click("#pcask-no"); one.wait_for_timeout(300); b1 = one.inner_text("#pcp-do"); one.screenshot(path=str(OUT / "v9.2-shared-page.png"))
         one.click("#pcp-mc"); one.wait_for_timeout(900); cp = [one.inner_text("#crs-name"), one.is_visible("#pcp")]; one.click("#crs-x"); one.wait_for_timeout(300)
         record(b0.strip() == "Add to My endgames" and ask and b1.strip() == "In My endgames" and cp == ["Sam’s rook lessons", False] and one.is_visible("#pick") and not one.errors, f"{v}: a shared link's page has the heart too", f"{b0} {ask} {b1} {cp} {one.errors[:2]}"); one.close()
+        # v9.5.1: as in the real database, a shared course isn't in my_courses until it has been hearted (the heart did nothing)
+        got = []
+        for swap in (None, {"id": "C6000009", "name": "Old lessons"}):
+            w = world("free"); w["unseen"] = {"C6000001"}; w["swap"] = swap; w["fail"] = {"heart_course"}
+            f = start(w, path="?c=C6000001"); f.wait_for_selector("#pcp-do", timeout=8000); f.wait_for_timeout(500); f.click("#pcp-do"); f.wait_for_timeout(700); bad = f.inner_text("#pcp-msg"); w["fail"] = set()
+            f.click("#pcp-do"); f.wait_for_timeout(700)
+            if swap: f.click("#pcswap-yes"); f.wait_for_timeout(700)
+            ask = [f.is_visible("#pcask"), f.inner_text("#pcask-t")]; f.click("#pcask-no"); f.wait_for_timeout(400); on = f.inner_text("#pcp-do").strip(); h = list(w["hearts"])
+            f.click("#pcp-do"); f.wait_for_timeout(700)
+            got.append([bad[:8], ask, on, "C6000001" in h, f.inner_text("#pcp-do").strip(), "C6000001" in w["hearts"], f.errors[:1]]); f.close()
+        record(got == [["Couldn’t", [True, "Share your progress with Sam?"], "In My endgames", True, "Add to My endgames", False, []]] * 2, "v9.5.1: a shared link's heart works for someone who has never had the course: it's added, asks about sharing, and comes off again", str(got))
     part("course tiles and hearts", tiles)
 
     def nextgame():   # v9.3: the next recommended game on the result screen, after every game

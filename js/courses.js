@@ -251,14 +251,14 @@ let busy = false;
 export async function setHeart(id, on, swap){
   if (!signedIn()) return {say: "Sign in to add courses to My endgames: the account button on the start screen."};
   const c = data && data.courses.find(x => x.id === id);
-  if (busy || !c) return {busy: true};
+  if (busy) return {busy: true};   // v9.5.1: not when it isn't in the list: another player's course is only in my_courses once it has been hearted
   busy = true;
-  const was = [c.hearted, c.hearted_at], put = (h, at) => { c.hearted = h; c.hearted_at = at; document.dispatchEvent(new Event("pe-course")); };
+  const was = c ? [c.hearted, c.hearted_at] : [], put = (h, at) => { if (!c) return; c.hearted = h; c.hearted_at = at; document.dispatchEvent(new Event("pe-course")); };
   put(on, on ? new Date().toISOString() : null);   // the hearts follow straight away
   let r = null;
   try { r = await rest("rpc/heart_course", {method: "POST", body: {p_course: id, p_on: on, p_swap: !!swap}}); } catch (e) {}
   busy = false;
-  if (r && r.hearted === on) { if (onChange) onChange(); return {}; }   // My endgames and Recommended follow
+  if (r && r.hearted === on) { if (!c) await refreshCourses(); if (onChange) onChange(); return {}; }   // My endgames and Recommended follow
   put(...was);
   return r && r.swap ? {swap: r.swap} : {say: "Couldn’t change that. Check you’re online and try again."};
 }

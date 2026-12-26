@@ -73,8 +73,8 @@ export function heartBtn(b, on, name){
 }
 // c: {id, name, kind, mine, by, share}; tell(text): where the screen says what happened; done(on): after a change
 export async function heartTap(c, tell, done){
-  const on = !isHearted(c.id);
   if (!courseById(c.id) && signedIn()) await refreshCourses();   // a shared link opened before the list was in
+  const on = !isHearted(c.id);
   let r = await setHeart(c.id, on);
   if (r.swap) { askSwap(c, r.swap, tell, done); return; }
   if (r.busy) return;
