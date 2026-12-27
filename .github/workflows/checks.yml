@@ -27,7 +27,7 @@ jobs:
   checks:
     if: ${{ !(github.base_ref == 'main' && github.head_ref == 'uat') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Get the version in this pull request
         uses: actions/checkout@v4

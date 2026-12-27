@@ -1380,10 +1380,10 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pc-mt::before{content:"·";position:absolute;left:0;width:13px;text-align:center}
 .pc-cmeta .lvl+.pc-mt::before{content:none}
 /* ---------- v9.7: an endgame's row and what's beside its board (js/endgame.js), on a course's page and the reports ---------- */
-.crs-row.crs-row2{column-gap:4px}
-.crs-op>.crs-tt{margin-right:-4px}   /* "Pawn on 6th, king beside it" in full on a 393px phone */
+.crs-row.crs-row2{column-gap:2px}
+.crs-op>.crs-tt{margin-right:-9px}   /* "Pawn on 6th, king beside it" in full on a 393px phone */
 .crs-op>.crs-g{margin:0 -3px 0 -8px}
-.crs-hd{padding-right:73px;grid-template-columns:minmax(0,1fr) 30px} .crs-hd span:nth-child(3){display:none}   /* the # over the numbers, with the chevron and ▶ after them */
+.crs-hd{padding-right:71px;grid-template-columns:minmax(0,1fr) 30px} .crs-hd span:nth-child(3){display:none}   /* the # over the numbers, with the chevron and ▶ after them */
 .pc-tab .crs-hd{padding-right:10px} .pc-tab .crs-hd span:nth-child(3){display:inline}
 .crs-cv{display:block;flex:none;width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .crs-row2:has(.crs-op:active),.crs-r.open .crs-row2:has(.crs-op:active){background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
