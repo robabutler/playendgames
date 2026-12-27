@@ -34,6 +34,7 @@ import { settled } from "./cloud.js";
 import { recNow, recDone, recToday, refreshRecommended } from "./training.js";   // v9.2: the course the recommended position came from
 import { miniBoard } from "./controls.js";
 import { PIMG } from "./pieces.js";
+import { SHOW_GAMES, GO, rowHtml, infoHtml } from "./endgame.js";   // v9.7: the row and its details
 import { setSharing, heartTap, heartBtn } from "./pcourses.js";   // v8.0: player courses; v9.2: the heart
 import { loadFailed } from "./version.js";   // v8.7
 
@@ -147,7 +148,6 @@ let view = null;
 const shownCourse = () => !view ? recCourse() : courseById(view.id) || view.c || null;
 // v7.1: your games at the open row's position (js/reports.js gamesAt), and whether all of them show
 const rowGames = new Map(); let allGames = false;
-const SHOW_GAMES = 5;
 function gamesHtml(id){
   const g = rowGames.get(id);
   if (!g || !g.list.length) return "";
@@ -158,7 +158,7 @@ function gamesHtml(id){
 function loadGames(id){
   if (!signedIn() || PE_TEST_C()) return;
   import("./reports.js").catch(e => { loadFailed(); throw e; }).then(m => m.gamesAt(id).then(list => {   // v8.7: says so if it can't load
-    rowGames.set(id, {list, line: m.gameLineHtml});
+    rowGames.set(id, {list, line: m.gameLineHtml, rec: m.recordAt(id)});
     if (openRow === id && $("#course").classList.contains("show")) { const c = shownCourse(); drawCourse(c, rows.get(c.id)); }
   })).catch(() => {});
 }
@@ -179,7 +179,7 @@ export async function openCourse(v){
   if (v && v.keep) await settled();   // the game just played is saved first
   await loadCourses();
   const d = shownCourse(), l = d ? await loadRows(d.id) : [];
-  if (view === me && $("#course").classList.contains("show")) drawCourse(d, l);
+  if (view === me && $("#course").classList.contains("show")) { drawCourse(d, l); if (v && v.keep && openRow) loadGames(openRow); }   // v9.7: with the game just played
 }
 export function closeCourse(){
   const v = view, b = v && !(courseFrom && courseFrom.isConnected) && $(v.from === "courses" ? `#pcs-list [data-name="${CSS.escape(v.id)}"]` : `#pick-grid [data-ctile="${CSS.escape(v.id)}"]`);
@@ -215,22 +215,15 @@ function drawCourse(c, list){
   const show = all ? list : list.slice(0, SHOW_FIRST);
   $("#crs-tab").innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`   // v7.0: no % won column
     + show.map(r => {
-      const s = stageOf(r), open = openRow === r.id;
-      return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row crs-row2"><button type="button" class="crs-op" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(r.title || r.id)}, ${r.tries ? r.tries + (r.tries === 1 ? " game" : " games") : "not played yet"}: ${open ? "hide" : "show"} the board">${progressRing(s)}<span class="crs-tt">${esc(r.title || r.id)}</span>`
-        + `<span class="crs-g">${r.tries ? r.tries : "–"}</span></button>`
-        // v9.2: ▶ straight to the game (it was +); the rest of the row opens the board and your games there
-        + `<button type="button" class="crs-more crs-go" data-play="${esc(r.fen)}" data-pid="${esc(r.id)}" aria-label="Play ${esc(r.title || r.id)}">${GO}</button></div>`
-        // v6.18: the position's board (three quarters of the game board) and Play beside it; no text
-        // v8.1: the open area (board, Play and your games) shaded as one block under its row
-        + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, r.title || r.id)}`
-          + `<button type="button" class="crs-play" data-play="${esc(r.fen)}" data-pid="${esc(r.id)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button></div>` + gamesHtml(r.id) + `</div>` : "")
-        + `</div>`;
+      const open = openRow === r.id, g = rowGames.get(r.id), title = r.title || r.id;
+      // v9.2: ▶ straight to the game; the rest of the row opens the board and your games there. v9.7: a chevron says so,
+      // and the details are beside the board in place of a second Play (js/endgame.js)
+      return rowHtml({attr: `data-row="${esc(r.id)}"`, icon: progressRing(stageOf(r)), title, n: r.tries, open,
+        play: `<button type="button" class="crs-more crs-go" data-play="${esc(r.fen)}" data-pid="${esc(r.id)}" aria-label="Play ${esc(title)}">${GO}</button>`,
+        under: open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, title)}${infoHtml({level: r.difficulty, fen: r.fen, won: r.wins, n: r.tries, rec: g && g.rec, known: signedIn()})}</div>${gamesHtml(r.id)}</div>` : ""});
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
 }
-const GO = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span>`;
-export const PLUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
-export const MINUS = `<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></span>`;   // v6.18: while open
 // v6.18: a position's board, as My endgames tiles draw theirs (light and dark squares, the piece images)
 export function boardHtml(fen, title){
   let h = "", sq = 0;

@@ -741,7 +741,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #streak .stk-c[hidden]{display:none}
 /* v6.10: three cards of the same size (the tallest sets them all), like the design canvas's option D */
-#streak .stk-cards{display:grid;gap:16px;padding:16px 0;width:100%}   /* v7.0: the badge card, then rating and streak side by side */
+#streak .stk-cards{display:grid;gap:16px;padding:36px 0 12px;width:100%}   /* v7.0: the badge card, then rating and streak side by side */
 #streak .stk-row{display:flex;gap:12px}
 #streak .stk-row > .stk-c{flex:1 1 0;min-width:0}
 #streak .stk-h{margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--ink)}   /* v9.4 */
@@ -760,7 +760,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak .stk-d.dn{background:color-mix(in srgb,var(--muted) 14%,var(--panel));color:var(--muted)}
 #streak .stk-d[hidden]{display:none}
 #streak .seg-new{stroke:#4f86c6}   /* v7.0: the segment this win filled, a brighter blue */
-#streak .stk-tap{margin:6px 0 0;font:400 .85rem/1 Inter,system-ui,sans-serif;color:var(--muted)}
 /* The streak number grows for a moment; the new segment round the ring fills in; a new badge pops in */
 #streak.bump .stk-streak .stk-n{animation:stk-bump .7s ease-in-out .5s both}
 #streak .seg-new{stroke-dasharray:1;stroke-dashoffset:1;animation:stk-seg .6s ease-out .9s forwards}
@@ -788,11 +787,9 @@ html[data-direct] body{visibility:hidden}
 #edit h2.hd{margin:0}
 h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ac-scr .ab-lead,#edit .ed-sub{align-self:stretch;text-align:left}
-/* The streak screen (v5.12): no cross; "Tap to see your result" is the button (a tap anywhere still goes on) */
-#streak .stk-tap{border:0;background:none;padding:10px 12px;cursor:pointer}
 /* The result screen (v5.12): no logo, so it no longer slides under the heart and Home on a tall result */
 #end,#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 80px),10vh)}
-#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 24px),calc(50vh - 345px))}   /* v6.10: the three cards in the middle of the screen */
+#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 24px),calc(50vh - 370px))}   /* v6.10: the three cards in the middle of the screen */
 /* v6.5: Show archive at the end of My endgames: the favourites you've removed and (v8.5) positions you've saved */
 .pk-arch-b{align-self:center;margin:20px 0 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .pk-arch{width:100%;margin-top:8px;text-align:left}
@@ -902,7 +899,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-row{min-height:54px;padding:0 10px 0 12px;grid-template-columns:28px minmax(0,1fr) 30px 40px}   /* v7.0: no % won column */
 .crs-row .prog{width:28px;height:28px}   /* v8.8: 22px before */
 .crs-tt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.crs-row>.crs-tt{margin-right:-6px}   /* v8.8: the room the bigger icon took, from the empty left of the # column */
 .crs-g{text-align:right;color:var(--muted)}
 .crs-w{text-align:right;font-weight:700}
 .crs-more{width:40px;height:40px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
@@ -914,7 +910,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-bd img{position:absolute;inset:0;width:100%;height:100%}
 :root[data-board="news"] .crs-bd i.d{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 4px)}
 :root[data-board="news"] .crs-bd{box-shadow:inset 0 0 0 1px var(--hatch)}
-.crs-play{flex:1;min-width:0;height:var(--btnh);padding:0 12px;border:0;border-radius:10px;background:var(--accent);color:var(--onaccent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}   /* v8.4: beside the 156px board, filling the space, the usual button height */
 .crs-all{width:100%;height:52px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer}
 .crs-intro{margin:-6px 0 0;color:var(--muted);font-size:.92rem;line-height:1.45}
 .crs-row .prog .trk{stroke:var(--line)} .crs-row .prog .arc{stroke:var(--green)} .crs-row .prog .full{fill:#1B5A35}
@@ -1128,7 +1123,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #reports .rp-fb{position:relative;flex:none;margin-left:auto}
 #reports .rp-fb + .pk-filt + .gear{margin-left:0}
 #reports .rp-filt{position:absolute;top:52px;right:0}
-.crs-play{box-sizing:border-box;text-decoration:none}
 /* ---------- v8.7 ---------- */
 /* A tip always opens at its start: nothing drawn later may shift it */
 #tip-t{overflow-anchor:none}
@@ -1180,10 +1174,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dh-sub b{color:var(--ink);font-weight:600}
 .dh-sub button{padding:8px 6px;margin:-8px -6px;border:0;background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer}
 #dh-tab>.crs-note{padding:14px}
-#dh-tab .crs-row{min-height:66px}
-#dh-tab .crs-tt{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
-#dh-tab .dh-t{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-#dh-tab .crs-tt .lvl{font-size:10px;padding:5px 8px 4px;margin:0}
 #dh-tab .crs-row .ic{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center}
 #dh-tab .crs-row .ic svg{width:20px;height:20px}
 #dh-tab .crs-row .half{font:800 15px/1 Inter,system-ui,sans-serif}
@@ -1191,9 +1181,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #dh-tab .crs-row .draw{background:rgba(234,186,0,.22);color:#9A7400}
 #dh-tab .crs-row .loss{background:rgba(179,38,30,.11);color:#B3261E}
 #dh-tab .crs-row .none{box-sizing:border-box;border:2px dashed var(--line)}
-.dh-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.dh-side .crs-play{flex:none;width:100%}
-.crs-play.locked{background:var(--line);color:var(--muted)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #dh-tab .crs-row .win{color:#7BD3A0}:root:not([data-theme="light"]) #dh-tab .crs-row .draw{color:#E8C547}:root:not([data-theme="light"]) #dh-tab .crs-row .loss{color:#FF8A80}}
 :root[data-theme="dark"] #dh-tab .crs-row .win{color:#7BD3A0}:root[data-theme="dark"] #dh-tab .crs-row .draw{color:#E8C547}:root[data-theme="dark"] #dh-tab .crs-row .loss{color:#FF8A80}
 
@@ -1350,8 +1337,7 @@ button.pc-sbb:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 #crs-heart{right:calc(50% - var(--sq) * 4 + 52px);color:var(--accent)}
 #course h2{padding-right:108px}
 .crs-row.crs-row2{grid-template-columns:minmax(0,1fr) 40px;padding-left:0}
-.crs-op{display:grid;grid-template-columns:28px minmax(0,1fr) 30px;align-items:center;gap:8px;min-width:0;min-height:54px;padding:0 0 0 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.crs-op>.crs-tt{margin-right:-6px}
+.crs-op{display:grid;grid-template-columns:28px minmax(0,1fr) 24px 14px;align-items:center;gap:8px;min-width:0;min-height:54px;padding:0 0 0 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .crs-op:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:8px}
 .crs-go .crs-pl svg{margin-left:2px}
 /* A shared course's page: the heart with its words */
@@ -1393,3 +1379,23 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pc-mt{position:relative;padding-left:13px}
 .pc-mt::before{content:"·";position:absolute;left:0;width:13px;text-align:center}
 .pc-cmeta .lvl+.pc-mt::before{content:none}
+/* ---------- v9.7: an endgame's row and what's beside its board (js/endgame.js), on a course's page and the reports ---------- */
+.crs-row.crs-row2{column-gap:4px}
+.crs-op>.crs-tt{margin-right:-4px}   /* "Pawn on 6th, king beside it" in full on a 393px phone */
+.crs-op>.crs-g{margin:0 -3px 0 -8px}
+.crs-hd{padding-right:73px;grid-template-columns:minmax(0,1fr) 30px} .crs-hd span:nth-child(3){display:none}   /* the # over the numbers, with the chevron and ▶ after them */
+.pc-tab .crs-hd{padding-right:10px} .pc-tab .crs-hd span:nth-child(3){display:inline}
+.crs-cv{display:block;flex:none;width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.crs-row2:has(.crs-op:active),.crs-r.open .crs-row2:has(.crs-op:active){background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.crs-go{color:inherit;text-decoration:none}
+.crs-go.locked .crs-pl{background:var(--line);color:var(--muted)}
+.crs-go.locked .crs-pl svg{margin-left:0}
+.dh-say{padding:0 14px 12px}
+.crs-info{align-self:stretch;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.crs-info .lvl{display:block;width:max-content;max-width:100%;box-sizing:border-box;margin:0 0 8px;font-size:10px;padding:5px 8px 4px}
+.crs-info .ci-c{display:block;font-weight:600;line-height:1.25}
+.crs-info .ci-s{display:flex;flex-direction:column;gap:7px;padding-top:9px;border-top:1px solid color-mix(in srgb,var(--accent) 22%,var(--line))}
+.crs-info .ci-l{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:.82rem;line-height:1.3;white-space:nowrap}
+.crs-info .ci-l span,.crs-info .ci-n{color:var(--muted);font-size:.82rem}
+.crs-info .ci-l b{font-size:.92rem;font-weight:700;font-variant-numeric:tabular-nums}
+.crs-info .ci-l i{font-style:normal;font-weight:500;color:var(--muted)}

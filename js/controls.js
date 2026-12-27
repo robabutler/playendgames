@@ -13,7 +13,7 @@ import { stopPeek, usePeek } from "./peek.js";   // v6.19
 import { click, undo, playHeld } from "./moves.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak } from "./results.js";
-import { positionLink } from "./shared.js";   // v6.6: Share on a favourite's tile
+import { positionLink, setShared } from "./shared.js";   // v6.6: Share on a favourite's tile
 import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./storage.js";
 import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
@@ -581,13 +581,23 @@ onNextGame(fen => {
 });
 // v8.9: Play on Daily endgames: from the result screen, Home goes to the start screen, as for a shared link;
 // from the reports (v9.0) the corner button goes back to them, with the row still open
-onHistoryPlay((fen, reports) => {
+onHistoryPlay(playFromList);
+function playFromList(fen, reports){
   G.fromRec = null; playingAs(null); setOrigin(reports ? "games" : "home");
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
   if (!reports) { toBoard(); window.scrollTo(0, 0); return; }
   flip(() => { hideReports(); $("#pick").classList.remove("show"); $("#start").classList.add("gone"); window.scrollTo(0, 0); });
+}
+// v9.7: ▶ on Endgames and My level (js/reports.js) plays on this page too, so back comes to the same place
+document.addEventListener("pe-play", e => {
+  const {id, fen, title} = e.detail;
+  if (!fen) return;   // the link then opens it
+  e.preventDefault();
+  const today = TODAY.saved && id === TODAY.id;
+  if (!today) setShared(id ? {id, fen, title} : null);   // as its link would: its code, so the try is saved, and its title
+  playFromList(today ? TODAY.fen : fen, true);
 });
 // v6.16: a new course chosen: the Recommended tile follows it
 onCourseChange(() => refreshRecommended(() => refreshCourses(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); })));

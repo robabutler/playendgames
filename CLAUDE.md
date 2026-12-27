@@ -56,8 +56,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/screen.js – render() (board, your move in its rating colour, the boxes' arrows slipArrow()), status
   line ("First try today: …" / "Try N (won n): …"), v6.20's Tip/Hint/Watch row under the board paintHelp() (Tip: train-core updateTip), useHint(), hintOn(), readouts,
   plusRating() (+score).
-- js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating() (v7.0: badge card
-  first with "16 won · next badge at 25", rating and streak side by side, deltaPill() +8/+1),
+- js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating() (v9.7: rating and
+  streak side by side first, then the badge card "16 won · next badge at 25", then Close #stk-x; a tap anywhere closes it too; deltaPill() +8/+1),
   v9.6: its title is "My scoreboard"; a first win at an earlier daily counts if it was tried on its day: cloud.js syncLate() (daily_win_open) and countDailyWin(),
   private.count_daily_win and private.daily_wins_counted in the database,
   the share text (v7.2: plain +score, shieldLine() 🛡️10+).
@@ -66,6 +66,9 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/cloud.js – saving tries (saveTry → record_try), syncTries, streak/daily wins/rating from the
   account, solutionWatched() went in v8.9.
 - js/train-core.js – strength, tips (tipOpenedToday, 5 off; v7.2: every tip from the first try), v8.9: the solution's 10 off went with Watch a solution.
+- js/endgame.js – v9.7: an endgame's row and its opened block, shared by a course's page, Endgames, Daily endgames and My level: rowHtml() (the row opens, chevron();
+  the round ▶ GO or padlock LOCK .crs-go plays), infoHtml() (level, category(fen) from the pieces, Won / Best +score / Fastest win beside the board, in place of Play), SHOW_GAMES 3.
+  Imports nothing (reports.js uses it, and can be newer than the page). The figures: reports.js recordAt(id) (all time, from results); Won on My level follows its period.
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone(); v7.3: "1 of 3 today" recCountText() from my_recommended_count), the tip card. Tiles drawn in js/controls.js recTile()/doneTile().
 - js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course (v9.1: any course's page, by its name on Courses: view; Change course went),
   my_courses, my_course_positions, set_my_course in the database; v9.3: endCourseCard() is the result screen's last box #end-course: the next recommended game
@@ -138,6 +141,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/reports.js + js/rpnav.js – My games (v8.6: a third report, Endgames played #ended-r: drawEnded(), its filters #rp-filt "pe-ended-f", 10 at a time; v6.18: My level opens in place, drawLevels()/gameLine(); the old drill-down page is unused; v8.2: Copy PGN #g-pgn on a game (v8.5: plainPgn(), the moves only), #g-pgnbox if the clipboard is refused).
   v8.7: the reports are Endgames, My games, My level; one set of filters (rpFilters(), still "pe-ended-f", line #rp-fl, none #rp-none); an endgame's icon is its last result
   lastIcon(); drawer() is the opened endgame on Endgames and My level, with My course's styles (.crs-drawer in style.css: keep reports.css list rules under .list so they can't reach it).
+  v9.7: Endgames has no dates or won-lost boxes (all games); no % won on My level; ▶ sends "pe-play", which controls.js plays on this page (playFromList(), shared.js setShared()),
+  and back comes to the same place (rpnav.js keptTop; listTop for a review).
   reports.js can load into an older page: its $ stands in for missing parts, and it mustn't import names the other files didn't have before. js/testmode.js – admin's Play. js/origin.js – back button target.
 - js/dom.js ($), js/pieces.js (piece images), js/haptics.js (buzz).
 - js/peek.js – v6.19: the Watch pill (usePeek/stopPeek): plays the line on a copy of the game, draws only the board, 3 a game, 10 off.
