@@ -46,7 +46,7 @@ import { startMeta } from "./controls.js";
 import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
 import { fromTile, isTrainingId, refreshRecommended, strength } from "./training.js";   // v5.5
-import { markTipOpened, tipOpenedToday, updateTip } from "./train-core.js";   // v6.2
+import { isTodays, markTipOpened, tipOpenedToday, updateTip } from "./train-core.js";   // v6.2
 import { SB_URL, SB_KEY } from "./today.js";   // v6.2: the anonymous count
 
 // The code of the position being played (null if none), and the day its tries count for
@@ -237,6 +237,29 @@ export async function syncTries(){
 // still being saved), so a day is never counted twice.
 const newer = (a, b) => !b || (a.last || "") > (b.last || "") || (a.last === b.last && a.n >= b.n);
 let mixed = false;   // set in initCloud()
+/* v9.6: a win at an earlier daily counts too, once, if you finished a try there on its own day (UK time). Whether
+   this game's would is asked as it starts (daily_win_open): {id, open}. counted: added on this page, so a win still
+   being saved isn't added twice. A database from before v9.6 has no answer: only today's, on the day, as before */
+let late = null;
+const counted = new Set();
+const ukDay = () => new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
+async function syncLate(){
+  late = null;
+  const id = G.fen0 ? gameId() : null;
+  if (PE_TEST || !signedIn() || !/^D/.test(id || "")) return;
+  const me = late = {id, open: false};
+  try { me.open = await rest("rpc/daily_win_open", {method: "POST", body: {p_position: id}}) === true; } catch (e) {}
+}
+// A game just won (js/results.js): adds one to the daily wins if it should; true if it did. The database does the same (record_try)
+export function countDailyWin(){
+  const id = gameId();
+  if (!G.dw || !id || counted.has(id)) return false;
+  const today = isTodays() && TODAY.saved && TODAY.day === ukDay();   // a page left open past midnight still has yesterday's: an earlier day's
+  if (today ? G.dw.last === TODAY.day : !(late && late.id === id && late.open)) return false;
+  counted.add(id);
+  G.dw = {n: G.dw.n + 1, last: today ? TODAY.day : G.dw.last};
+  return true;
+}
 export async function syncAccount(){
   if (PE_TEST || !signedIn()) { G.acct = null; G.dw = null; return; }
   try {
@@ -300,11 +323,11 @@ async function adoptStreak(){
   } catch (e) {}
 }
 document.addEventListener("pe-signed-in", () => { G.acct = null; G.dw = null; adoptStreak().then(syncAccount); });
-document.addEventListener("pe-signed-out", () => { G.acct = null; G.dw = null; G.rating = null; if (!$("#start").classList.contains("gone")) startMeta(); });
+document.addEventListener("pe-signed-out", () => { late = null; counted.clear(); G.acct = null; G.dw = null; G.rating = null; if (!$("#start").classList.contains("gone")) startMeta(); });
 // Set-up: called by js/app.js after initFavourites (which sets G.onLoad)
 export function initCloud(){
   const before = G.onLoad;
-  G.onLoad = () => { if (before) before(); syncTries(); syncAccount(); };
+  G.onLoad = () => { if (before) before(); syncTries(); syncLate(); syncAccount(); };
   mixed = signedIn() && !hasAcctCopy();
-  syncTries(); syncAccount();
+  syncTries(); syncLate(); syncAccount();
 }

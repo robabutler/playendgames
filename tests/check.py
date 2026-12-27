@@ -126,8 +126,8 @@ def layout_v512(browser, url):
         about = page.evaluate("document.querySelector('#privacy .ab-psum').textContent")
         page.goto(url.split("?")[0].rstrip("/") + "/privacy.html"); page.wait_for_timeout(500)
         pol = page.inner_text("body")
-        record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "20 December 2026" in pol and "Courses you make and do" in pol
-               and "at least 3 months" in about, name + ": privacy policy and About say how long game history is kept (v5.14); v8.0: courses, updated 20 December 2026")
+        record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "27 December 2026" in pol and "allow playendgames+ to feature it" in pol and "Courses you make and do" in pol
+               and "at least 3 months" in about, name + ": privacy policy and About say how long game history is kept (v5.14); v9.6: featured courses, updated 27 December 2026")
     except Exception as e:
         record(False, name + " stopped with an error", str(e).splitlines()[0][:200])
     page.close()
@@ -3953,7 +3953,7 @@ def v91_checks(browser, base_url):
         tough = [P("T1%06d" % i, F[i], ["Trade into a won pawn ending", "Rook", "Queen mates", "Hold on", "Ladder", "Two", "Bishops"][i], *[(5, 4, 3), (3, 1, 0), (2, 0, 0), (1, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)][i]) for i in range(7)]
         return {"kind": kind, "calls": [], "sent": [], "current": "kp", "hearts": ["kp"], "swap": None, "wins": wins, "streak": streak, "sl": sl, "name": name, "fail": set(), "new": 0,
             "mine": [] if empty else [
-                {"id": "C1000001", "name": "Ted’s tough simplification", "description": "For a rainy day", "status": "shared", "official": True, "doing": 12, "sharing": 1, "level": "grandmaster", "rows": tough},
+                {"id": "C1000001", "name": "Ted’s tough simplification", "description": "For a rainy day", "status": "shared", "official": False, "doing": 12, "sharing": 1, "level": "grandmaster", "rows": tough},
                 {"id": "C1000002", "name": "Rook endgames intermediate xyz", "description": None, "status": "draft", "official": False, "doing": 0, "sharing": 0, "level": "master",
                  "rows": [P("U2000001", F[3], "Active rook, extra pawn on the h", 3, 2, 1), P("D2000002", F[1], "Mon 7 Dec 2026"), P("T2000003", F[2], "Queen")]},
                 {"id": "C1000003", "name": "Club night", "description": None, "status": "shared", "official": False, "doing": 2, "sharing": 1, "level": "beginner", "rows": [P("U300000%d" % i, F[i], "Club %d" % i) for i in range(4)]},
@@ -4008,10 +4008,6 @@ def v91_checks(browser, base_url):
                 c["rows"] = [r for r in c["rows"] if r["id"] != a["p_position"]]
                 if a["p_add"]: x = know[a["p_position"]]; c["rows"].append(P(x[0], x[1], x[2]))
                 return ok(len(c["rows"]))
-            if fn == "admin_set_course_official":
-                for r in by[a["p_id"]]["rows"]:
-                    if r["id"][0] != "T": r["id"] = "T8" + r["id"][2:]
-                return ok({"made": 1, "reused": 0})
             if fn == "save_position":
                 w["new"] += 1; x = ("U77%05d" % w["new"], a.get("p_fen"), "Position", True); w["saved"].append(x)
                 return ok([{"id": x[0], "fen": x[1], "title": x[2], "mine": True}])
@@ -4080,7 +4076,7 @@ def v91_checks(browser, base_url):
         record(order == ["C1000001", "C1000002", "C1000003", "C1000004", "C6000001", "C5000001", "kp", "C5000002"] and heads == ["MY COURSES", "SHARED WITH ME", "playendgames+ COURSES"] and label == "Courses ›" and page.inner_text("#pcs-t") == "Courses"
                and page.evaluate("!!(document.querySelector('#pcs-mine').compareDocumentPosition(document.querySelector('#pcs-newbox')) & 4)"), f"{n}: Courses: yours, shared with you, then playendgames+ by games played, none twice", f"{order} {heads} {label}")
         meta = {i: page.eval_on_selector(card(i) + ".pc-cmeta", "e => e.textContent.replace(/\\s+/g, ' ').trim()") for i in order}
-        record(meta == {"C1000001": "Grandmaster 7 positions playendgames+", "C1000002": "Master 3 positions Private", "C1000003": "Beginner 4 positions Shared 2 players ›", "C1000004": "1 position Hidden by playendgames+",
+        record(meta == {"C1000001": "Grandmaster 7 positions Shared 12 players ›", "C1000002": "Master 3 positions Private", "C1000003": "Beginner 4 positions Shared 2 players ›", "C1000004": "1 position Hidden by playendgames+",
                "C6000001": "Intermediate 1 position by Sam 0 mastered", "C5000001": "Beginner 1 position 1 mastered", "kp": "Beginner 30 positions 1 mastered", "C5000002": "Beginner 1 position 0 mastered"}, f"{n}: each course's details on one line, no players on playendgames+ ones (v9.2, v9.3)", str(meta))
         pens = {i: [page.locator(card(i) + "[data-open]").count(), page.locator(card(i) + "[data-pen]").count(), page.locator(card(i) + "[data-new]").count(), page.locator(card(i) + "[data-share]:not(.off)").count(), page.locator(card(i) + "[data-share].off").count(), page.locator(card(i) + '[data-heart][aria-pressed="false"]').count(), page.locator(card(i) + '[data-heart][aria-pressed="true"]').count()] for i in order}
         record(pens == {"C1000001": [1, 7, 1, 1, 0, 1, 0], "C1000002": [1, 2, 1, 0, 1, 1, 0], "C1000003": [1, 4, 1, 1, 0, 1, 0], "C1000004": [1, 1, 1, 0, 0, 0, 0], "C6000001": [0, 0, 0, 1, 0, 1, 0], "C5000001": [0, 1, 0, 1, 0, 1, 0], "kp": [0, 30, 0, 0, 0, 0, 1], "C5000002": [0, 1, 0, 1, 0, 1, 0]},
@@ -4160,8 +4156,8 @@ def v91_checks(browser, base_url):
         seen = page.evaluate("(() => { const s = document.querySelector('[data-strip=C1000002]').getBoundingClientRect(), b = document.querySelector('[data-strip=C1000002] .pc-sb:nth-child(5)').getBoundingClientRect(); return b.left >= s.left - 1 && b.right <= s.right + 1; })()")
         record("already in this course" in already and "title" in need and "isn’t in the course yet" in half and done == [False, False, True, "U77", 5, 0] and seen, f"{n}: Save keeps it and puts it in, once, then back to Courses with it in view; a failure can be tried again", f"{already} / {need} / {half} / {done} {seen}")
         page.click(card("C1000001") + "[data-new]"); page.wait_for_timeout(300); page.click('#pcn [data-pick="U9000002"]'); page.wait_for_timeout(300)
-        page.click('#pcn [data-pick="D2000002"]'); page.wait_for_timeout(300); page.wait_for_timeout(700); off = ids(w["mine"][0])
-        record(all(i[0] == "T" for i in off), f"{n}: a playendgames+ course only ever holds training copies", str(off))
+        page.click('#pcn [data-pick="D2000002"]'); page.wait_for_timeout(700); page.click('#pcn [data-pick="D2000002"]'); page.wait_for_timeout(1000); off = ids(w["mine"][0])
+        record("D2000002" in off and not any("official" in c[0] for c in w["calls"]), f"{n}: a daily position put in an admin's own course stays a daily (v9.6)", str(off))
         page.click("#pcn-x"); page.wait_for_timeout(300); page.click(card("C1000002") + "[data-open]"); page.wait_for_selector("#pce-list .pc-erow"); page.click("#pce-add"); page.wait_for_timeout(700); p1 = page.is_visible("#pcn"); page.click("#pcn-x"); page.wait_for_timeout(700)
         record(p1 and page.is_visible("#pce") and page.locator("#pce-list .pc-erow").count() == 5, f"{n}: Add positions in Edit course opens the same page and comes back", str(p1))
         page.click("#pce-x"); page.wait_for_timeout(300); page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("#pick-edit"); page.wait_for_timeout(200)
@@ -4182,12 +4178,12 @@ def v91_checks(browser, base_url):
         page.click(card("C1000002") + "[data-share]"); page.wait_for_timeout(200); priv = [page.inner_text("#pcsh-box"), w["mine"][1]["status"]]; page.click("#pcsh-go"); page.wait_for_timeout(500)
         shd = [w["mine"][1]["status"], "Shared" in page.inner_text(card("C1000002") + ".pc-cmeta"), page.is_visible("#pcsh-stop")]; page.on("dialog", lambda d: d.accept()); page.click("#pcsh-stop"); page.wait_for_timeout(500); un = w["mine"][1]["status"]; page.click("#pcsh-x")
         sent = page.evaluate("window.shared || []")
-        record("Everyone can choose it in Courses" in off and stop0 == 0 and "by Sam" in sam and "Stop" not in sam and "Anyone with the link" in priv[0] and priv[1] == "draft" and shd == ["shared", True, True] and un == "draft" and len(sent) == 2 and "?c=C6000001" in sent[0] and "?c=C1000002" in sent[1],
+        record("only people with the link" in off and stop0 == 1 and "by Sam" in sam and "Stop" not in sam and "Anyone with the link" in priv[0] and priv[1] == "draft" and shd == ["shared", True, True] and un == "draft" and len(sent) == 2 and "?c=C6000001" in sent[0] and "?c=C1000002" in sent[1],
                f"{n}: the share panel for each kind of course; opening it shares nothing", f"{off!r} {sam!r} {priv} {shd} {un} {sent}")
         page.click(card("C1000003") + "[data-players]"); page.wait_for_timeout(500); pl = page.inner_text("#pcpl"); page.click("#pcpl-list [data-pl]"); page.wait_for_timeout(100); det = page.locator("#pcpl .pc-pr").count(); page.screenshot(path=str(OUT / "v9.1-players.png")); page.click("#pcpl-x")
         offp = page.locator(card("C1000001") + "[data-players]").count(); w["pl"] = False; w["mine"][2]["doing"] = 0; page.wait_for_timeout(100)
         page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("#pick-mc"); page.wait_for_timeout(900); none = [page.locator(card("C1000003") + "[data-players]").count() == 0, "No players yet" in page.inner_text(card("C1000003") + ".pc-cmeta")]
-        record("2 players · 1 sharing progress" in pl and "KnightOwl_12" in pl and "1 player hasn’t shared" in pl and det == 4 and offp == 0 and none == [True, True] and page.locator(card("kp") + "[data-players]").count() == 0,
+        record("2 players · 1 sharing progress" in pl and "KnightOwl_12" in pl and "1 player hasn’t shared" in pl and det == 4 and offp == 1 and none == [True, True] and page.locator(card("kp") + "[data-players]").count() == 0,
                f"{n}: Players opens from your own courses' line, with the same numbers", f"{pl!r} {det} {offp} {none}")
         page.click(card("kp") + "[data-name]"); page.wait_for_timeout(700); c = [page.inner_text("#crs-name"), page.inner_text("#crs-desc"), page.get_attribute("#crs-heart", "aria-pressed")]; page.screenshot(path=str(OUT / "v9.2-course-page.png"))
         page.click("#crs-heart"); page.wait_for_timeout(500); c += [page.get_attribute("#crs-heart", "aria-pressed"), w["hearts"], page.inner_text("#crs-pcm")]
@@ -4392,7 +4388,7 @@ def v94_checks(browser, base_url):
             d = p.evaluate("""() => { const q = s => document.querySelector('#streak ' + s), R = s => q(s).getBoundingClientRect(), s = document.querySelector('#streak');
                 return [q('.stk-h').innerText, q('#stk-rl').innerText, q('#stk-sw').innerText, Math.abs(R('#stk-rc').height - R('#stk-streak').height) < 1, Math.abs(R('#stk-rn').top - R('#stk-n').top) < 1,
                     R('#stk-sd').left > R('#stk-sw').right && R('#stk-sd').right < R('#stk-streak').right, s.scrollHeight <= s.clientHeight]; }""")
-            record(d == ["How you’re doing", "Rating", want, True, True, True, True], f"{name}: the streak screen: its title, Rating and Streak, \"{want}\" beside the +1, the cards level, no scrolling", str(d))
+            record(d == ["My scoreboard", "Rating", want, True, True, True, True], f"{name}: the streak screen: its title, Rating and Streak, \"{want}\" beside the +1, the cards level, no scrolling", str(d))
             p.screenshot(path=str(OUT / f"v9.4-streak-{n}.png")); p.mouse.click(180, 20); p.wait_for_timeout(1200)
         p.context.close()
         # A premove, a fast reply and drawing the board part-way: one piece on each square, on the right one
@@ -4408,6 +4404,144 @@ def v94_checks(browser, base_url):
             return [now, again, after, G.chess.history().length >= 3 && G.chess.history()[2] === 'Ke2', board]; }""")
         record(e == [1, 1, 0, True, True], f"{name}: your move slides, carries on when the board is drawn again, and a premove follows Black's move", str(e)); p.context.close()
     except Exception as x: record(False, name + " stopped with an error", " ".join(str(x).split())[:400])
+
+
+# v9.6: late daily wins, My scoreboard, featured courses, no convert button, Notes in a table of their own, three tiles across
+def v96_checks(browser, base_url):
+    import datetime, json
+    name = "v9.6"; base = base_url.rsplit("/", 1)[0] + "/"
+    t = datetime.date.today(); y = (t - datetime.timedelta(days=1)).isoformat()
+    TF, LF = "7k/8/8/8/8/3K4/3P4/8 w - - 0 1", MATE_IN_ONE   # today's; an earlier daily, mated by Ra8
+    F = ["8/8/4k3/8/4P3/4K3/8/8 w - - 0 1", "8/8/8/8/8/1k6/8/K1R5 w - - 0 1", "8/8/8/3k4/8/8/3K4/3Q4 w - - 0 1", "8/5k2/8/4PK2/8/8/r7/7R w - - 0 1"]
+    P = lambda i, k: {"id": i, "fen": F[k % 4], "title": "Rook and pawn against rook %d" % k, "difficulty": "beginner", "theme": None, "tries": 0, "wins": 0, "wins_in_row": 0}
+    def go(w=390, h=844, signed=True, kind="free", wins=9, last=y, open_=True, page_="", scheme="light", feat=True, streak=4):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme); page = ctx.new_page(); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        st = page.st = {"calls": [], "wins": wins, "hearts": [], "saved": [], "ok": False, "featured": False, "name": "Club night", "status": "shared", "notes404": False, "row": None, "adm": [
+            {"id": "C1000003", "name": "Club night", "description": "", "status": "shared", "official": False, "by": "Ann", "owner": "Ann", "positions": 4, "doing": 1, "feature_ok": True, "featured": False, "feature_changed": False},
+            {"id": "C1000005", "name": "Not allowed", "description": "", "status": "shared", "official": False, "by": "Bo", "owner": "Bo", "positions": 4, "doing": 0, "feature_ok": False, "featured": False, "feature_changed": False},
+            {"id": "C1000006", "name": "Moved since", "description": "", "status": "shared", "official": False, "by": "Cy", "owner": "Cy", "positions": 4, "doing": 0, "feature_ok": True, "featured": True, "feature_changed": True}]}
+        def sb(r):
+            u = r.request.url; ok = lambda b: r.fulfill(status=200, content_type="application/json", body=json.dumps(b))
+            try: a = json.loads(r.request.post_data or "{}")
+            except Exception: a = {}
+            fn = u.split("/rpc/")[1].split("?")[0] if "/rpc/" in u else None
+            if fn: st["calls"].append((fn, a))
+            out = "Bearer t." not in r.request.headers.get("authorization", "")
+            if "/position_notes" in u: return r.fulfill(status=404, content_type="application/json", body='{"message":"no table"}') if st["notes404"] else ok([{"position_id": "D1000001", "note": "https://lichess.org/abc#61 · A v B"}])
+            if "/rest/v1/positions" in u:
+                if "or=" in u: return ok([{"id": "D1000001", "fen": F[0], "title": "One", "daily_date": t.isoformat(), "notes": "old place" if st["notes404"] else None, "status": "confirmed", "is_daily": True, "difficulty": "master", "tip": None, "source": None, "set_by_name": None, "created_at": "2026-12-01T10:00:00Z", "endgame_category": "pawn"}])
+                return ok([{"id": "D7000001", "fen": TF, "title": "Today", "material": "", "daily_date": t.isoformat(), "set_by_name": None, "source": None, "difficulty": "beginner"}] if "daily_date" in u else [{"tip": None}])
+            if "/rest/v1/profiles" in u: return ok([{"streak": streak, "streak_last_day": t.isoformat(), "daily_wins": st["wins"], "daily_wins_last_day": last, "rating": 700, "rated_games": 30, "first_name": "Rob", "player_name": "Rob_B", "account_type": kind, "avatar": None}])
+            if "/rest/v1/favourites" in u and r.request.method == "GET":
+                return ok([{"position_id": "U200000%d" % i, "created_at": "2026-12-10T10:0%d:00Z" % i, "removed_at": None, "positions": {"id": "U200000%d" % i, "fen": F[i % 4], "title": ["Two lines of a title: rook and pawn", "Short"][i % 2], "is_mine": True, "difficulty": "grandmaster", "created_at": None, "endgame_category": "rook"}} for i in range(4)])
+            if fn == "daily_win_open": return r.fulfill(status=404, content_type="application/json", body='{"message":"no function"}') if open_ is None else ok(open_)
+            if fn == "past_dailies": return ok([{"id": "D7000001", "day": t.isoformat(), "title": "Today", "fen": TF, "level": "beginner", "category": "pawn", "tries": 0, "last_result": None}, {"id": "D7000002", "day": y, "title": "Yesterday", "fen": LF, "level": "master", "category": "rook", "tries": 9, "last_result": "loss"}])
+            cj = lambda i, n, k, by=None, f=False: {"id": i, "name": n, "description": "", "status": "shared" if k == "player" else "live", "kind": k, "official": False, "mine": False, "by": by, "share": False, "level": "beginner", "positions": 4, "stages": [0, 0, 0, 0, 4], "games": 0,
+                "hearted": i in st["hearts"], "hearted_at": "2026-12-20T10:00:00Z" if i in st["hearts"] else None, "next": None, "featured": f, "saved": i in st["saved"]}
+            if fn == "my_courses":
+                l = [cj("kp", "King and pawn", "official")] + ([cj("C6000001", "Ann’s rooks", "player", "Ann", True)] if feat else []) + ([cj("C6000002", "Sam’s course", "player", "Sam")] if not out else [])
+                return ok({"current": "kp", "courses": l})
+            if fn == "my_course_positions": return ok([P(("T4%06d" if a["p_course"] == "kp" else "U60000%02d") % i, i) for i in range(4)])
+            mine = {"id": "C1000003", "name": st["name"], "description": "", "by": "Rob", "status": st["status"], "official": False, "level": "beginner", "feature_ok": st["ok"], "featured": st["featured"]}
+            if fn == "my_player_courses": return ok([dict(mine, positions=4, ids=[], fens=[], rows=[P("U300000%d" % i, i) for i in range(4)], doing=0, sharing=0)] if kind != "free" else [])
+            if fn == "player_course": return ok(dict(mine, mine=True, doing=False, saved=False, share=False, positions=[P("U300000%d" % i, i) for i in range(4)]))
+            if fn == "allow_course_feature": st["ok"] = a["p_ok"]; return ok(a["p_ok"])
+            if fn == "share_player_course": st["status"] = "shared" if a["p_share"] else "draft"; return ok(st["status"])
+            if fn == "save_player_course": st["name"] = a["p_name"]; return ok("C1000003")
+            if fn == "heart_course": st["hearts"].append(a["p_course"]); st["saved"].append(a["p_course"]); return ok({"hearted": True})
+            if fn == "admin_player_courses": return ok(st["adm"])
+            if fn == "admin_feature_course": return ok(a["p_on"])
+            if fn == "admin_save_position": return ok({"id": "D1000001", "fen": F[0], "title": "One", "daily_date": t.isoformat(), "notes": None, "status": "confirmed", "is_daily": True, "difficulty": "master", "tip": None, "source": None, "set_by_name": None, "created_at": "2026-12-01T10:00:00Z", "endgame_category": "pawn"})
+            return ok(None if fn else [])
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", sb)
+        a = json.dumps({"access_token": "t.e30.x", "refresh_token": "r1", "expires_at": 4102444800, "email": "t@example.com", "id": "u1"})
+        page.add_init_script("localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-pname', 'Rob_B'); localStorage.setItem('pe-streak', " + json.dumps(json.dumps({"n": streak, "last": t.isoformat()})) + ");" + ("localStorage.setItem('pe-auth', " + json.dumps(a) + ");" if signed else ""))
+        page.goto(base + page_)
+        if not page_: page.wait_for_function("typeof PE !== 'undefined'", timeout=10000)
+        page.wait_for_timeout(1000); return page
+    def late(page):   # yesterday's daily, from the Daily endgames list
+        page.click("#st-rep"); page.wait_for_timeout(700)
+        page.select_option("#rp-rep", "daily")
+        page.wait_for_timeout(700); page.click('#dh-tab [data-row="D7000002"]'); page.wait_for_timeout(300); page.click('#dh-tab [data-play="D7000002"]'); page.wait_for_timeout(1400); mate(page)
+    def mate(page): page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(3300)
+    try:
+        # A late win at yesterday's: the next segment, once
+        for o, wins, want in ((True, 9, "10 won"), (True, 20, "21 won"), (False, 9, None), (None, 9, None)):
+            p = go(open_=o, wins=wins); late(p)
+            got = p.inner_text("#stk-wl").split(" ·")[0] if p.is_visible("#streak") else None
+            asked = [a for f, a in p.st["calls"] if f == "daily_win_open"]
+            record(got == want and {"p_position": "D7000002"} in asked and not p.errors, f"{name}: a win at yesterday's daily: " + {True: "tried on its day, it counts", False: "not tried on its day, it doesn't", None: "an older database, it doesn't"}[o], f"{got} {p.errors[:2]}")
+            if o and wins == 9:
+                rows = [p.inner_text("#streak .stk-h"), p.inner_text("#stk-n"), p.evaluate("document.querySelector('#stk-sd').hidden"), "New badge!" in (p.get_attribute("#stk-badge", "aria-label") or "")]
+                p.mouse.click(60, 780); p.wait_for_timeout(1200); p.click("#endagain"); p.wait_for_timeout(1200); mate(p)
+                rows += [p.is_visible("#end") and not p.is_visible("#streak"), app(p, "G.dw.n"), app(p, "G.dw.last") == y]
+                record(rows == ["My scoreboard", "4", True, True, True, 10, True], f"{name}: … titled My scoreboard, the streak unmoved, the new badge; won again it doesn't count twice, and today's is still to win", str(rows))
+            p.context.close()
+        # Left open past midnight: the page's "today" is yesterday
+        for o in (True, False):
+            p = go(open_=o); p.evaluate("([d, f]) => { Object.assign(PE.TODAY, {id: 'D7000002', fen: f, day: d}); PE.G.dw = {n: 9, last: null}; return import('./js/state.js').then(m => m.loadFen(f)); }", [y, LF])
+            p.evaluate("document.querySelector('#start').classList.add('gone')"); p.wait_for_timeout(900); mate(p)
+            got = p.is_visible("#streak"); record(got == o, f"{name}: won just after midnight: " + ("counts after a try on the day" if o else "doesn't as the only game"), str(got)); p.context.close()
+        p = go(streak=0, wins=3); lab = p.get_attribute("#st-stk", "aria-label"); p.click("#st-stk"); p.wait_for_timeout(1500)
+        record(lab == "3 daily endgames completed: show My scoreboard" and p.inner_text("#streak .stk-h") == "My scoreboard", f"{name}: My scoreboard from the start screen, read out so too", str(lab)); p.context.close()
+
+        # Featured courses
+        heads = lambda p: p.eval_on_selector_all("#pcs-list .crs-sec", "e => e.map(x => x.textContent)")
+        def courses(p): p.click("#st-alt"); p.wait_for_timeout(600); p.click("#pick-mc"); p.wait_for_timeout(1200)
+        for w, h, scheme in ((390, 844, "light"), (360, 740, "dark")):
+            p = go(w, h, signed=False, scheme=scheme); courses(p)
+            m = p.inner_text('[data-card="C6000001"] .pc-cmeta'); wide = p.evaluate("document.querySelector('#pcs').scrollWidth <= innerWidth")
+            record(heads(p) == ["FEATURED COURSES", "playendgames+ COURSES"] and "by Ann" in m and wide and not p.errors, f"{name}: signed out at {w}px, {scheme}: featured courses, by their maker, above playendgames+ ones", f"{heads(p)} {m!r} {p.errors[:2]}")
+            p.screenshot(path=str(OUT / f"v9.6-courses-{w}.png")); p.context.close()
+        p = go(); courses(p); a = heads(p)
+        p.click('[data-card="C6000001"] [data-heart]'); p.wait_for_timeout(900)
+        b = [p.is_visible("#pcask"), p.inner_text("#pcask-t")]; p.click("#pcask-no"); p.wait_for_timeout(700); c = heads(p)
+        p.click("#pcs-x"); p.wait_for_timeout(400); p.click("#pick-mc"); p.wait_for_timeout(1200); d = p.eval_on_selector_all("#pcs-list [data-card]", "e => e.map(x => x.dataset.card)")
+        record(a == c == ["SHARED WITH ME", "FEATURED COURSES", "playendgames+ COURSES"] and b == [True, "Share your progress with Ann?"] and heads(p) == ["SHARED WITH ME", "playendgames+ COURSES"] and d.count("C6000001") == 1,
+               f"{name}: hearting a featured course asks about sharing and doesn't move it; next time it's under SHARED WITH ME, once", f"{a} {b} {c} {heads(p)} {d}"); p.context.close()
+        p = go(feat=False); courses(p); record("FEATURED COURSES" not in heads(p), f"{name}: nothing featured: no section", str(heads(p))); p.context.close()
+
+        # Edit course: the maker's tick; nothing to make it a playendgames+ course
+        p = go(kind="admin"); courses(p); dlg = []; p.on("dialog", lambda x: (dlg.append(x.message), x.accept()))
+        p.click('[data-open="C1000003"]'); p.wait_for_timeout(700)
+        a = [p.is_checked("#pce-feat"), p.is_visible("#pce-fn"), "Make it" in p.inner_text("#pce"), p.query_selector("#pce-off") is None]
+        p.locator("#pce-share").scroll_into_view_if_needed(); p.click("#pce-feat"); p.wait_for_timeout(500)
+        a += [("allow_course_feature", {"p_id": "C1000003", "p_ok": True}) in p.st["calls"], p.is_checked("#pce-feat")]
+        p.locator("#pce-share").screenshot(path=str(OUT / "v9.6-feature-tick.png"))
+        record(a == [False, False, False, True, True, True], f"{name}: Edit course: the feature tick is off at first and saves; no convert button, for an admin too", str(a))
+        p.click("#pce-stop"); p.wait_for_timeout(500); record(p.query_selector("#pce-feat") is None and p.is_visible("#pce-go"), f"{name}: a Private course has no feature tick"); p.context.close()
+        p = go(kind="admin"); p.st["ok"] = p.st["featured"] = True; courses(p); p.click('[data-open="C1000003"]'); p.wait_for_timeout(700)
+        a = [p.is_visible("#pce-fn"), "everyone can see it" in p.inner_text("#pce-share")]
+        p.fill("#pce-title", "Club evening"); p.screenshot(path=str(OUT / "v9.6-edit-featured.png")); p.click("#pce-x"); p.wait_for_timeout(300); a.append(p.is_visible("#pce-ask-fn")); p.evaluate("document.querySelector('#pce-ask').click()"); p.wait_for_timeout(200)
+        p.click("#pce-save"); p.wait_for_timeout(500); a += [p.inner_text("#pce-msg"), p.is_visible("#pce-fn")]
+        record(a == [True, True, True, "Saved. It’s out of Featured until playendgames+ has checked it.", False], f"{name}: a featured course says a new name takes it out, before and after saving", str(a)); p.context.close()
+
+        # Admin: Feature / Stop featuring / Keep featuring, and Notes
+        p = go(kind="admin", page_="admin.html"); p.on("dialog", lambda x: x.accept()); p.wait_for_selector("#grid .ad-t[data-id]", timeout=15000); p.evaluate("document.querySelector('#pcx-open').click()"); p.wait_for_timeout(600)
+        btn = lambda i: p.eval_on_selector_all(f"#pcx-o li:nth-child({i}) button", "e => e.map(x => x.textContent.trim())")
+        a = [btn(1), btn(2), btn(3), "Changed since featured" in p.text_content("#pcx-o li:nth-child(3)")]; p.screenshot(path=str(OUT / "v9.6-admin-courses.png"))
+        p.click("#pcx-o li:nth-child(1) [data-feat]"); p.wait_for_timeout(400); p.click("#pcx-o li:nth-child(3) [data-feat]"); p.wait_for_timeout(400); a += [btn(1), btn(3), [c[1] for c in p.st["calls"] if c[0] == "admin_feature_course"]]
+        record(a == [["Feature", "Hide"], ["Hide"], ["Keep featuring", "Stop featuring", "Hide"], True, ["Stop featuring", "Hide"], ["Stop featuring", "Hide"], [{"p_id": "C1000003", "p_on": True}, {"p_id": "C1000006", "p_on": True}]],
+               f"{name}: admin: Feature only once the maker allows it; Keep featuring clears Changed since featured", str(a)); p.click("#pcx-x")
+        def notes(p, put=None):
+            p.goto(base + "admin.html#p=D1000001"); p.reload(); p.wait_for_selector("textarea[name=notes]", timeout=15000); v = p.input_value("textarea[name=notes]")
+            if put is not None: p.fill("textarea[name=notes]", put)
+            else: p.fill("input[name=source]", "x")
+            p.click("#save"); p.wait_for_timeout(700); s = [c[1]["p_notes"] for c in p.st["calls"] if c[0] == "admin_save_position"][-1]; return [v, s, p.input_value("textarea[name=notes]")]
+        N = "https://lichess.org/abc#61 · A v B"; a = [notes(p), notes(p, "Mine")]; p.st["notes404"] = True; a.append(notes(p))
+        record(a == [[N, N, N], [N, "Mine", "Mine"], ["old place"] * 3] and not p.errors, f"{name}: Notes come from their own table and are kept by a Save; an older database's still work", f"{a} {p.errors[:2]}"); p.context.close()
+
+        # My endgames: three across at the full width, two on a phone
+        for w, h, n, scheme in ((1158, 756, 3, "light"), (756, 1158, 3, "dark"), (820, 1106, 3, "light"), (1366, 900, 3, "light"), (390, 844, 2, "light"), (360, 740, 2, "dark")):
+            p = go(w, h, scheme=scheme); p.click("#st-alt"); p.wait_for_timeout(1000)
+            g = p.evaluate("""() => { const R = e => e.getBoundingClientRect(), t = [...document.querySelectorAll('#pick-grid > *')].map(e => [e, R(e)]), top = t[0][1].top, row = t.filter(x => Math.abs(x[1].top - top) < 2), x = R(document.querySelector('#pick-x')), bad = [];
+                for (const [e, r] of t) { const b = [...e.querySelectorAll('.fx,.pe')].filter(k => k.offsetParent).map(R); b.forEach((p, i) => { if (p.left < r.left - 1 || p.right > r.right + 1 || b.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1)) bad.push(e.dataset.id || e.className); });
+                    for (const k of e.querySelectorAll('.mb,.nm,.tm,.lvl,.crs-l')) { const q = R(k); if (q.width && q.right > r.right + 1) bad.push('wide ' + (e.dataset.id || e.className)); } }
+                return [row.length, Math.abs(row[row.length - 1][1].right - x.right) <= 1, new Set(row.map(r => Math.round(r[1].height))).size, new Set(t.map(r => Math.round(r[1].width))).size, bad]; }""")
+            record(g[0] == n and (n == 2 or g[1]) and g[2:4] == [1, 1] and not g[4], f"{name}: My endgames at {w}x{h}: {n} across, " + ("in line with the page's buttons, " if n == 3 else "") + "one height a row, nothing overlapping", str(g))
+            p.screenshot(path=str(OUT / f"v9.6-tiles-{w}.png")); p.context.close()
+    except Exception as x: record(False, name + " stopped with an error", " ".join(str(x).split())[:500])
 
 
 def main():
@@ -4463,6 +4597,7 @@ def main():
         v90_checks(browser, new_url)
         v91_checks(browser, new_url)
         v94_checks(browser, new_url)
+        v96_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

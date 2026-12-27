@@ -12,7 +12,7 @@ import { tick } from "./clock.js";
 import { Engine } from "./engine.js";
 import { holdEnd, rateAt } from "./analysis.js";
 import { ordinal, readStreak, recordAttempt, recordPlay, recordWin } from "./storage.js";
-import { ratingAfter, saveTry } from "./cloud.js";
+import { countDailyWin, ratingAfter, saveTry } from "./cloud.js";
 import { endCourseCard } from "./courses.js";   // v6.16
 import { signedIn } from "./account.js";
 import { shareLink } from "./shared.js";
@@ -86,12 +86,9 @@ export function showEnd(c){
   // Show after a short pause so you see the final move first
   clearTimeout(G.endT);
   const toRes = () => { box.classList.add("show"); $("#endshare").focus(); };
-  // Daily wins (v4.9): the first win of the day at today's daily position adds one. The count is
-  // the account's (profiles.daily_wins, fetched when a game starts: js/cloud.js); the database adds
-  // the same one itself when the try is saved (record_try)
-  const wonDaily = t === "Win" && isTodays() && TODAY.saved;
-  let winsUp = false;
-  if (G.dw && wonDaily && G.dw.last !== TODAY.day) { G.dw = {n: G.dw.n + 1, last: TODAY.day}; winsUp = true; }
+  // Daily wins (v4.9): the first win at today's daily position adds one, and from v9.6 at an earlier one tried on
+  // its day. The count is the account's (profiles.daily_wins); the database adds the same one itself (record_try)
+  const winsUp = t === "Win" && countDailyWin();
   const o = {streak: sr.n, streakUp: !!up, dw: G.dw, winsUp, rateP};
   // v6.10: the streak screen also comes in when the rating moves. The game has to be saved first
   // (after its +score is worked out), so with nothing else new it waits up to RATE_WAIT_MS for the
@@ -110,7 +107,7 @@ export function showEnd(c){
 /* =====================================================================
    8b. STREAK SCREEN  (from v4.9)
    Spins in before the result screen when a game puts the streak up (you played yesterday
-   too) or the daily wins up (your first win of the day at today's daily position, signed in),
+   too) or the daily wins up (your first win at a daily position you tried on its day, signed in),
    so it can show twice in a day. The streak number grows for a moment if the streak went up;
    the next segment round the badge's ring fills in if the daily wins went up; or both.
    It stays until you tap anywhere (or press a key), then spins round to the result screen.
@@ -119,7 +116,7 @@ const NEW_BADGE_MS = 1700;       // a win that reaches a badge: the ring fills, 
 const RATE_WAIT_MS = 2500;       // v6.10: the longest the final position waits for a new rating (after the usual 900 ms)
 const COUNT_MS = 800;            // v6.10: the rating counting to the new one
 
-/* Daily wins badge (v4.9): daily positions won on their day, like parkrun's milestones, so it
+/* Daily wins badge (v4.9): daily positions won (v9.6: later too, if tried on their day), like parkrun's milestones, so it
    never goes back to 0. Badges at 5, 10, 25, then every 25 (50, 75, 100 …): a shield with the +
    at the top, the number, and a band in the badge's colour, inside a ring of one segment per win
    from this badge to the next. Signed in only. */

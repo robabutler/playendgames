@@ -135,7 +135,7 @@ export function ratingLine(){}   // v6.14: no rating line on the start screen (k
 export function greeting(){
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const r = readStreak(), live = r.last === t || r.last === y, streak = live && r.n >= 2;
-  // v9.1: no streak: how many daily endgames you've won on their day (the number under the shield), signed in
+  // v9.1: no streak: how many daily endgames you've won (the number under the shield), signed in
   const won = signedIn() && G.dw ? G.dw.n : 0;
   const el = $("#st-hello"), name = el.dataset.name || "";
   el.textContent = "";
@@ -143,7 +143,7 @@ export function greeting(){
     el.append((name ? "Hey " + name + ", you’" : "You’") + (streak ? "re on a " : "ve completed "));
     const b = document.createElement("button");
     b.type = "button"; b.className = "stk-link"; b.id = "st-stk"; b.textContent = streak ? r.n + " day" : won + " daily";
-    b.setAttribute("aria-label", streak ? r.n + " day streak: show the streak screen" : won + " daily endgame" + (won === 1 ? "" : "s") + " completed: show the streak screen");
+    b.setAttribute("aria-label", streak ? r.n + " day streak: show My scoreboard" : won + " daily endgame" + (won === 1 ? "" : "s") + " completed: show My scoreboard");
     b.addEventListener("click", () => showStreak({streak: live ? r.n : 0, streakUp: false, dw: G.dw, winsUp: false, again: true, home: true}, () => { const x = $("#st-stk"); if (x) x.focus(); }));
     el.append(b, streak ? " streak" : won === 1 ? " endgame" : " endgames");
   } else if (name) el.textContent = "Hey " + name;
