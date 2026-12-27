@@ -1482,7 +1482,7 @@ def reports_page(browser, url):
         u = r.request.url
         if "/rest/v1/positions" in u: r.abort()
         elif "/rest/v1/results" in u and "games" in u: r.fulfill(status=200, content_type="application/json", body=rows)
-        elif "/rest/v1/favourites" in u and r.request.method == "GET": r.fulfill(status=200, content_type="application/json", body='[{"position_id": "D5412935"}]')
+        elif "/rest/v1/favourites" in u and r.request.method == "GET": r.fulfill(status=200, content_type="application/json", body='[{"position_id": "D5412935", "created_at": "2026-12-01T00:00:00Z", "removed_at": null, "positions": {"id": "D5412935", "fen": "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", "title": "Favourite"}}]')
         else: r.fulfill(status=200, content_type="application/json", body="[]")
     page.route("**/*.supabase.co/**", sb)
     page.route("**/stockfish-*", lambda r: r.abort())
