@@ -8,10 +8,11 @@
      confirmed ones only (never a coming one), and signed in, your tries there and how your last game ended.
    - Mon … Sun across the top: every day at first, newest first; a day shows only that weekday's, and
      tapping it again shows them all. The filters icon has the category. 10 at a time.
-   - + opens the board, Play and your own games there (js/reports.js gamesAt); a game opens its review.
+   - v9.7: ▶ plays it; the rest of the row (with a chevron; a + until then) opens the board, its details and your
+     own games there (js/reports.js gamesAt); a game opens its review.
    - Today's (v9.1): anyone can Play it, exactly as from the start screen (clock, streak and daily wins).
    - Play: Pro and admins on all of them; Free players, signed in, on the ones they've played; otherwise
-     it has a padlock and a tap says why. (Only the button is locked: a shared link opens for anyone.) */
+     it is a padlock and a tap says why, under the row. (Only the button is locked: a shared link opens for anyone.) */
 
 import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
@@ -19,18 +20,16 @@ import { signedIn, proOrAdmin } from "./account.js";
 import { TODAY } from "./positions.js";
 import { loadToday } from "./today.js";
 import { startMeta } from "./controls.js";
-import { call, knowId, boardHtml, PLUS, MINUS } from "./courses.js";
+import { call, knowId, boardHtml } from "./courses.js";
+import { SHOW_GAMES, GO, LOCK, rowHtml as row, infoHtml } from "./endgame.js";   // v9.7
 import { openGameFrom, stepToGame } from "./rpnav.js";
 import { settled } from "./cloud.js";
-import { levelName } from "./level.js";
 import { loadFailed } from "./version.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
-const STEP = 10, GAMES = 5;
-const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-const TRI = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const STEP = 10;
 const RES = {win: ["Won", '<svg aria-hidden="true"><use href="#i-win"/></svg>'], draw: ["Drawn", '<span class="half" aria-hidden="true">½</span>'], loss: ["Lost", '<svg aria-hidden="true"><use href="#i-loss"/></svg>']};
-const S = {rows: null, failed: false, day: null, cat: "", n: STEP, open: null, all: false, say: "", from: null};
+const S = {rows: null, failed: false, day: null, cat: "", n: STEP, open: null, all: false, say: "", sayId: null, from: null};   // sayId: the row its padlock was tapped on
 const games = new Map();   // position code → {list, line} once fetched
 let play = null;
 export function onHistoryPlay(f){ play = f; }
@@ -45,20 +44,18 @@ const shown = () => (S.rows || []).filter(r => (S.day === null || weekday(r) ===
 function gamesHtml(r){
   const g = games.get(r.id);
   if (!g || !g.list.length) return "";
-  const list = S.all ? g.list : g.list.slice(0, GAMES);
+  const list = S.all ? g.list : g.list.slice(0, SHOW_GAMES);
   return `<p class="crs-glab">YOUR GAMES · ${g.list.length}</p><div class="crs-games">${list.map(g.line).join("")}`
     + (list.length < g.list.length ? `<button type="button" class="gl-all crs-gall">Show all ${g.list.length} games</button>` : "") + `</div>`;
 }
 function rowHtml(r){
-  const open = S.open === r.id, res = RES[r.last_result], ok = canPlay(r), t = r.title || r.day;
-  return `<div class="crs-r${open ? " open" : ""}"><div class="crs-row">`
-    + (res ? `<span class="ic ${r.last_result}" role="img" aria-label="Last game: ${res[0].toLowerCase()}">${res[1]}</span>` : `<span class="ic none" role="img" aria-label="Not played"></span>`)
-    + `<span class="crs-tt"><span class="dh-t">${esc(t)}</span>${r.level ? `<span class="lvl lvl-${esc(r.level)}">${esc(levelName(r.level))}</span>` : ""}</span>`
-    + `<span class="crs-g">${r.tries || "–"}</span>`
-    + `<button type="button" class="crs-more" data-row="${esc(r.id)}" aria-expanded="${open}" aria-label="${esc(t)}${open ? ": hide the board" : ": show the board"}">${open ? MINUS : PLUS}</button></div>`
-    + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, t)}<div class="dh-side">`
-      + `<button type="button" class="crs-play${ok ? "" : " locked"}" data-play="${esc(r.id)}"${ok ? "" : ' aria-describedby="dh-say"'}>${ok ? TRI : LOCK}Play</button>`
-      + `<p class="crs-note" id="dh-say" role="status">${esc(S.say)}</p></div></div>${gamesHtml(r)}</div>` : "") + `</div>`;
+  const open = S.open === r.id, res = RES[r.last_result], ok = canPlay(r), t = r.title || r.day, g = games.get(r.id), say = S.sayId === r.id ? S.say : "";
+  // v9.7: ▶ (or a padlock) straight to the game, a chevron for the rest of the row, and the level beside the board (js/endgame.js)
+  return row({attr: `data-row="${esc(r.id)}"`, title: t, n: r.tries, open,
+    icon: res ? `<span class="ic ${r.last_result}" role="img" aria-label="Last game: ${res[0].toLowerCase()}">${res[1]}</span>` : `<span class="ic none" role="img" aria-label="Not played"></span>`,
+    play: `<button type="button" class="crs-more crs-go${ok ? "" : " locked"}" data-play="${esc(r.id)}" aria-label="Play ${esc(t)}${ok ? "" : ": locked"}">${ok ? GO : LOCK}</button>`,
+    under: (say ? `<p class="crs-note dh-say" role="status">${esc(say)}</p>` : "")
+      + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, t)}${infoHtml({level: r.level, fen: r.fen, won: g && g.rec ? g.rec.wins : null, n: r.tries, rec: g && g.rec, known: signedIn()})}</div>${gamesHtml(r)}</div>` : "")});
 }
 const catName = () => { const o = [...$("#dh-cat").options].find(x => x.value === S.cat); return o ? o.textContent : ""; };
 function draw(){
@@ -132,7 +129,7 @@ export function escHistory(){
 }
 function loadGames(id){
   import("./reports.js").catch(e => { loadFailed(); throw e; }).then(m => m.gamesAt(id).then(list => {
-    games.set(id, {list, line: m.gameLineHtml});
+    games.set(id, {list, line: m.gameLineHtml, rec: m.recordAt(id)});
     if (S.open === id && isOpen()) draw();
   })).catch(() => {});
 }
@@ -165,7 +162,7 @@ export function initHistory(){
     const r = S.rows.find(x => x.id === p.dataset.play); if (!r) return;
     if (!canPlay(r)) {
       S.say = signedIn() ? "Playing earlier daily endgames is part of Pro." : "Sign in to replay daily endgames you’ve played. Playing the others is part of Pro.";
-      $("#dh-say").textContent = S.say; return;
+      S.sayId = r.id; draw(); returnFocus($(`#dh-tab [data-play="${CSS.escape(r.id)}"]`)); return;
     }
     const rep = inReports();
     if (rep) keep = true; else $("#dhist").classList.remove("show");

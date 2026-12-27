@@ -30,7 +30,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // Open My games. turn: with the card turn; before: run as the screens swap (from a game: show the
 // start screen underneath, so closing My games lands there); key: open at the latest game at the
 // same position as this game ("Play again" then the game's corner button)
-async function open({turn = true, before, key} = {}){
+async function open({turn = true, before, key, top = 0} = {}){
   // v8.7: the first time, ask for the live version as the code loads: if this page is older it reloads
   // (from the start screen; the address already says #my-games, so it opens there)
   const ask = !mod && turn ? newerLive() : null;
@@ -42,7 +42,7 @@ async function open({turn = true, before, key} = {}){
   if (turn) await Promise.race([ready, wait(700)]);   // turn once the games are in, if they're quick
   const swap = () => {
     if (before) before();
-    el().hidden = false; el().scrollTop = 0;
+    el().hidden = false; el().scrollTop = top;
     m.route(true);
   };
   turn ? flip(swap) : swap();
@@ -51,6 +51,7 @@ async function open({turn = true, before, key} = {}){
     const to = m.latestAt(key);
     if (to) { try { history.pushState({rp: depth() + 1}, "", "#g=" + encodeURIComponent(to)); } catch (e) {} }
   }
+  if (top && !el().hidden && key == null) el().scrollTop = top;   // v9.7: the list may only now be long enough
   if (!el().hidden) m.route(true);   // now the games are in (no turn: the screen was already showing)
 }
 function close(){
@@ -63,7 +64,9 @@ function close(){
 }
 
 // v9.0: a game started from Daily endgames in the reports: they go (run inside the caller's card turn)
+let keptTop = 0;   // v9.7: how far down it was, for coming back
 export function hideReports(){
+  keptTop = el().scrollTop;
   if (mod) mod.then(m => m.leave()).catch(() => {});
   el().hidden = true; el().classList.remove("over");
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
@@ -85,7 +88,8 @@ export function goHome(){
 // From a game started with "Play again" in My games (js/controls.js goBack): back into My games
 export function showGames(key, before){
   try { history.pushState({rp: depth() + 1}, "", "#my-games"); } catch (e) {}
-  return open({before, key: key || null});
+  const top = keptTop; keptTop = 0;
+  return open({before, key: key || null, top});
 }
 
 // v7.1: a game's review from My course (over it); its back button returns there with the row still open

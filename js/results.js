@@ -222,7 +222,6 @@ function drawRating(o){
 }
 export function showStreak(o, toRes){
   const s = $("#streak");
-  $("#stk-x").textContent = o.home || o.leave ? "Tap to go back" : "Tap to see your result";
   s.classList.toggle("home", !!o.home);   // above the start screen
   $("#stk-n").textContent = o.streak; $("#stk-sw").textContent = o.streak === 1 ? "day" : "days";
   $("#stk-streak").hidden = false;   // v6.10: always the streak card (a 1-day streak too)

@@ -112,7 +112,7 @@
 #reports .lt th:first-child,#reports .lt td:first-child{text-align:left;padding-left:12px}
 #reports #level-r .lt{table-layout:fixed}
 /* v8.7: fixed columns, so the table is always as wide as the period tabs and every figure is under its heading */
-#reports #level-r .lt th:nth-child(2){width:58px}#reports #level-r .lt th:nth-child(3){width:42px}#reports #level-r .lt th:nth-child(4){width:56px}
+#reports #level-r .lt th:nth-child(2){width:58px}#reports #level-r .lt th:nth-child(3){width:40px}
 #reports .lt thead th{border-top:0;font:600 .75rem Inter,system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:10px;padding-bottom:10px}
 #reports .lt td{font-variant-numeric:tabular-nums;font-weight:600}
 #reports .lt td .lvl{display:block;width:max-content;font-size:10px;padding:5px 8px 4px;border-radius:6px;margin:0}   /* v8.7: a block, so it sits on the figures' centre line */
@@ -122,10 +122,10 @@
 #reports .lt-note{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 0}
 /* v5.14: a blue + at the end of each level with games (and each endgame), opening the next list; the whole row taps */
 #reports .lt th.go-c,#reports .lt td.go-c{width:52px;padding:0 10px 0 2px;text-align:right}   /* the + as far from the edge as on Endgames */
-@media (max-width:350px){#reports #level-r .lt th:nth-child(2){width:50px}#reports #level-r .lt th:nth-child(3){width:38px}#reports #level-r .lt th:nth-child(4){width:50px}#reports .lt th:first-child,#reports .lt td:first-child{padding-left:8px}#reports .lt td .lvl{font-size:9px;letter-spacing:0;padding:5px 6px 4px}#reports .lt thead th{letter-spacing:0;font-size:.7rem}}
+@media (max-width:350px){#reports #level-r .lt th:nth-child(2){width:50px}#reports #level-r .lt th:nth-child(3){width:38px}#reports .lt th:first-child,#reports .lt td:first-child{padding-left:8px}#reports .lt td .lvl{font-size:9px;letter-spacing:0;padding:5px 6px 4px}#reports .lt thead th{letter-spacing:0;font-size:.7rem}}
 #reports #level-r .lt :is(tbody,tfoot) tr:not(.lt-end,.lt-gm) td{height:54px;box-sizing:border-box;padding-top:0;padding-bottom:0}   /* v8.7: as an Endgames row */
 #reports .lt tr.lt-go{cursor:pointer}
-#reports .lt tr.lt-go:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+@media (hover:hover){#reports .lt tr.lt-go:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}}   /* v9.7: only with a mouse, so it doesn't stay after a tap */
 #reports .lt td.go-c .crs-more{margin-left:auto}
 #reports .lt td.en{max-width:0;width:100%}
 #reports .lt td.en .enm{display:flex;align-items:center;gap:8px;min-width:0}
@@ -152,12 +152,6 @@
 #reports .lt tr.lt-end td{background:color-mix(in srgb,var(--bg) 60%,var(--panel));font-weight:500}
 #reports .lt tr.lt-end td.en{max-width:0;width:100%}
 #reports .lt tr.lt-end td.pl{color:var(--muted)}
-#reports .lt tr.lt-end td.pc{font-weight:800}
-/* v6.19: an endgame's title on one row (ellipsis), its figures on a second row under their headings; the + spans both */
-#reports .lt tr.lt-e1 td.en{padding-bottom:2px;max-width:0;width:auto}
-#reports .lt tr.lt-e2 td{border-top:0;padding-top:2px}
-#reports .lt tr.lt-e1 td.go-c{vertical-align:middle}
-#reports .lt tr.lt-e1:hover+tr.lt-e2 td,#reports .lt tr.lt-e1:has(+tr.lt-e2:hover) td{background:color-mix(in srgb,var(--accent) 6%,transparent)}   /* the two rows highlight together */
 /* v8.7: an opened endgame is the same block as on Endgames and My course (style.css .crs-drawer): the table's own type doesn't reach it */
 #reports .lt tr.lt-gm>td{padding:0;border-top:0;font-size:1rem;font-weight:400;font-variant-numeric:normal}
 /* v8.2: Copy PGN beside the game's level, result and date, under the heart and back buttons */
@@ -166,3 +160,14 @@
 #reports .pgnb{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 #reports .pgnb.ok{border-color:var(--green);color:var(--green)}
 #reports .pgnbox{width:100%;box-sizing:border-box;min-height:120px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:16px/1.4 ui-monospace,Menlo,monospace}
+/* v9.7: Endgames has no dates above its count; My level's chevron and ▶ columns, and titles on up to two lines */
+#reports #list-v[data-rep="ended"] .rp-sub{margin-top:14px}
+#reports #level-r .lt :is(th,td).go-c{width:24px;padding:0}
+#reports #level-r .lt :is(th,td).go-p{width:44px;padding:0 10px 0 0}
+#reports #level-r .lt .go-p .crs-go{margin-left:auto}
+#reports .crs-ch{width:24px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;border-radius:8px}
+#reports .crs-ch:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+#reports #level-r .lt tr.lt-end td{height:54px;box-sizing:border-box;padding-top:6px;padding-bottom:6px}
+#reports .lt tr.lt-end td.en .crs-tt{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;line-height:1.2;overflow-wrap:anywhere}
+#reports .lt tr.lt-go:active:not(:has(.crs-go:active)) td{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+#reports .lt .crs-info .lvl{margin:0 0 8px}
