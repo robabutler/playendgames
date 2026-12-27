@@ -110,7 +110,7 @@ const LEVELS = {beginner: "Beginner", intermediate: "Intermediate", master: "Mas
 const levelOf = n => n <= 2 ? "beginner" : n <= 4 ? "intermediate" : n <= 6 ? "master" : "grandmaster";
 // v6.8: five categories (private.fen_endgame_category): pawns only; rooks only; bishops and knights only;
 // rooks with minor pieces; anything with a queen
-const CATS = {pawn: "King and pawn", rook: "Rook endings", minor_piece: "Minor pieces", rook_minor: "Rook and minor", queen: "Queen endings"};
+const CATS = {pawn: "King and pawn", rook: "Rook endings", minor_piece: "Minor", rook_minor: "Mixed", queen: "Queen endings"};   // v9.8: Minor and Mixed, as players see; the others match training themes, which the list groups with them
 const MEASURES = [["length", "Length"], ["margin", "Margin"], ["narrow", "Narrow path"], ["material", "Material"], ["forgiveness", "Forgiveness"]];
 const nm = k => String(k).replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 const val = v => v == null ? "–" : typeof v === "object" ? JSON.stringify(v) : typeof v === "boolean" ? (v ? "yes" : "no") : String(v);

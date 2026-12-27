@@ -20,7 +20,7 @@ import { origin, setOrigin } from "./origin.js";   // v5.8
 import { hideReports, showGames } from "./rpnav.js";   // v6.9: My games on this page
 import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf, savePosition, savedOf } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
-import { recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
+import { LADDER, recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onNextGame, onCourseChange, escCourses, heartedCourses, recCourse, stageBar, setHeart } from "./courses.js";   // v6.16
 import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON, hideCourses, backToCourses, underSetUp, shareCourse, courseShare } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
@@ -412,9 +412,9 @@ function ownTile(){
 /* Filters (v6.6): level and category (the endgame type, positions.endgame_category), remembered on
    this device ("pe-pick-f"). They apply to your favourites, not to Set up a position or Recommended. */
 const PF = "pe-pick-f";
-// v6.8: five categories, every position in one: Pawn, Rook, Minor piece, Rook & minor (rooks with bishops or
+// v6.8: five categories, every position in one: Pawn, Rook, Minor, Mixed (v9.8: "Minor piece" and "Rook & minor" before; rooks with bishops or
 // knights), Queen (any queen). Mixed is gone; a filter saved as Mixed falls back to All categories.
-export const CATS = [["pawn", "Pawn"], ["rook", "Rook"], ["minor_piece", "Minor piece"], ["rook_minor", "Rook & minor"], ["queen", "Queen"]];
+export const CATS = [["pawn", "Pawn"], ["rook", "Rook"], ["minor_piece", "Minor"], ["rook_minor", "Mixed"], ["queen", "Queen"]];
 function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "{}"); return {level: f.level || "", cat: CATS.some(([k]) => k === f.cat) ? f.cat : ""}; } catch (e) { return {level: "", cat: ""}; } }
 function setPickFilters(f){ try { if (f.level || f.cat) localStorage.setItem(PF, JSON.stringify(f)); else localStorage.removeItem(PF); } catch (e) {} }
 const levelKey = o => LEVEL_ORDER.includes(o.level) ? o.level : "none";
@@ -1097,10 +1097,14 @@ $("#pick").addEventListener("click", e => { if (e.target.id === "pick") closePic
 // v9.0: Home on the Account menu when it was opened over the result screen: on to the start screen
 onAccountHome(() => { if ($("#start").classList.contains("gone")) { $("#end").classList.remove("show"); goHome(); } });
 
-/* How to play on a first visit, over the start screen: Home, Got it, Escape or tapping outside closes it.
+/* How to play on a first visit, over the start screen: Home, Got it (v9.8: "Go to the start page" under "Start with an
+   easy win", when easy), Escape or tapping outside closes it.
    Opening it marks it as seen in this browser ("pe-howto"). From the Account menu it's js/menu.js's. */
-export function openHowto(){
+export function openHowto(easy){
   howtoFrom(false);
+  $("#howto-easy").hidden = !easy;
+  const b = $("#howto-close");
+  b.textContent = easy ? "Go to the start page" : "Got it"; b.classList.toggle("st-alt", !!easy); b.classList.toggle("st-play", !easy);
   G.howFrom = document.activeElement;
   try { localStorage.setItem("pe-howto", "seen"); } catch (e) {}
   $("#howto").classList.add("show");
@@ -1114,6 +1118,14 @@ export function closeHowto(){
 const firstHowto = () => !$("#account").classList.contains("show");   // not the menu's
 $("#howto-x").addEventListener("click", () => { if (firstHowto()) closeHowto(); });
 $("#howto-close").addEventListener("click", closeHowto);
+// v9.8: the easy win: Ladder mate, straight to the board. Won, the result screen offers today's endgame (js/courses.js, G.easy)
+$("#howto-easy").addEventListener("click", () => {
+  G.fromRec = null; playingAs(null); setOrigin("home");
+  loadFen(LADDER.fen);
+  if (G.err) { closeHowto(); return; }
+  G.easy = LADDER.fen.split(" ").slice(0, 4).join(" ");
+  flip(() => { $("#howto").classList.remove("show"); $("#start").classList.add("gone"); window.scrollTo(0, 0); });
+});
 $("#howto").addEventListener("click", e => { if (e.target.id === "howto" && firstHowto()) closeHowto(); });
 
 // Share result: phone share sheet if available, otherwise copy to clipboard

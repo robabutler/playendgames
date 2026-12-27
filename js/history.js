@@ -25,6 +25,7 @@ import { SHOW_GAMES, GO, LOCK, rowHtml as row, infoHtml } from "./endgame.js";  
 import { openGameFrom, stepToGame } from "./rpnav.js";
 import { settled } from "./cloud.js";
 import { loadFailed } from "./version.js";
+import { isFavourite } from "./favourites.js";   // v9.8: no heart on a locked one: a favourite can always be played
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const STEP = 10;
@@ -55,7 +56,8 @@ function rowHtml(r){
     icon: res ? `<span class="ic ${r.last_result}" role="img" aria-label="Last game: ${res[0].toLowerCase()}">${res[1]}</span>` : `<span class="ic none" role="img" aria-label="Not played"></span>`,
     play: `<button type="button" class="crs-more crs-go${ok ? "" : " locked"}" data-play="${esc(r.id)}" aria-label="Play ${esc(t)}${ok ? "" : ": locked"}">${ok ? GO : LOCK}</button>`,
     under: (say ? `<p class="crs-note dh-say" role="status">${esc(say)}</p>` : "")
-      + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, t)}${infoHtml({level: r.level, fen: r.fen, won: g && g.rec ? g.rec.wins : null, n: r.tries, rec: g && g.rec, known: signedIn()})}</div>${gamesHtml(r)}</div>` : "")});
+      + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, t)}${infoHtml({level: r.level, fen: r.fen, won: g && g.rec ? g.rec.wins : null, n: r.tries, rec: g && g.rec, known: signedIn(),
+        fav: ok ? {id: r.id, title: t, on: isFavourite(r.id)} : null})}</div>${gamesHtml(r)}</div>` : "")});
 }
 const catName = () => { const o = [...$("#dh-cat").options].find(x => x.value === S.cat); return o ? o.textContent : ""; };
 function draw(){

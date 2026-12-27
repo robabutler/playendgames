@@ -39,6 +39,7 @@ import { showRecords } from "./records.js";
     const daily = TODAY.fen;   // today's position, from js/positions.js
     if (G.chess && G.chess.history().length && !G.endShown && !over()) { saveTry(true); recordAttempt(); }
     $("#end").classList.remove("show");
+    G.easy = null;   // v9.8
     setOrigin("home");   // v5.8
     playingAs(null);   // v8.9.1: today's endgame itself, not a course's copy
     loadFen(daily);
@@ -49,7 +50,10 @@ import { showRecords } from "./records.js";
   // First visit in this browser: show How to play over the start screen
   let seen = true;
   try { seen = !!localStorage.getItem("pe-howto"); } catch (e) {}
-  if (!seen) openHowto();
+  // v9.8: with an easy win to start with, except signed in, or at a link to something else (a shared position, a course …)
+  let auth = false;
+  try { auth = !!localStorage.getItem("pe-auth"); } catch (e) {}
+  if (!seen) openHowto(!auth && !location.hash && !/[?&](p|c|fen)=/.test(location.search));
 })();
 
 // Move the info panel onto the result screen while it is open, and back afterwards.

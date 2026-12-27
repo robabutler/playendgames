@@ -26,10 +26,11 @@ import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 import { SB_URL, SB_KEY } from "./today.js";
-import { stageOf } from "./favourites.js";
+import { isFavourite, stageOf } from "./favourites.js";
 import { progressRing, levelName } from "./level.js";
 import { openGameFrom } from "./rpnav.js";   // v7.1: a game's review from an open row
 import { isTrainingId, known, key } from "./train-core.js";
+import { TODAY } from "./positions.js";   // v9.8
 import { settled } from "./cloud.js";
 import { recNow, recDone, recToday, refreshRecommended } from "./training.js";   // v9.2: the course the recommended position came from
 import { miniBoard } from "./controls.js";
@@ -220,7 +221,7 @@ function drawCourse(c, list){
       // and the details are beside the board in place of a second Play (js/endgame.js)
       return rowHtml({attr: `data-row="${esc(r.id)}"`, icon: progressRing(stageOf(r)), title, n: r.tries, open,
         play: `<button type="button" class="crs-more crs-go" data-play="${esc(r.fen)}" data-pid="${esc(r.id)}" aria-label="Play ${esc(title)}">${GO}</button>`,
-        under: open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, title)}${infoHtml({level: r.difficulty, fen: r.fen, won: r.wins, n: r.tries, rec: g && g.rec, known: signedIn()})}</div>${gamesHtml(r.id)}</div>` : ""});
+        under: open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, title)}${infoHtml({level: r.difficulty, fen: r.fen, won: r.wins, n: r.tries, rec: g && g.rec, known: signedIn(), fav: {id: r.id, title, on: isFavourite(r.id)}})}</div>${gamesHtml(r.id)}</div>` : ""});
     }).join("")
     + (list.length > SHOW_FIRST && !all ? `<button type="button" class="crs-all" id="crs-all">Show all ${list.length} positions</button>` : "");
 }
@@ -263,10 +264,15 @@ export function onCourseChange(f){ onChange = f; }
    it, as the Recommended tile does; once they're all played, a thank you. "Just mastered" is beside the reason */
 let gen = 0, nextHook = null;
 export function onNextGame(fn){ nextHook = fn; }   // js/controls.js: start it
-export async function endCourseCard(){
+export async function endCourseCard(won){
   const box = $("#end-course"), jm = $("#endj"); if (!box) return;
   const me = ++gen;
   box.hidden = true; box.innerHTML = ""; jm.hidden = true;
+  if (G.easy && G.easy === key(G.fen0) && won) {   // v9.8: the first visit's easy win: on to today's endgame
+    box.innerHTML = `<button type="button" class="nx" id="end-today"><span class="nx-r">${miniBoard(TODAY.fen)}<span class="nx-m"><span class="nx-c">Nice work.</span><span class="nx-t">Ready for today’s endgame?</span></span>`
+      + `<span class="nx-p" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></span></button>`;
+    box.hidden = false; return;
+  }
   if (!signedIn()) return;
   const id = G.idOf && G.fen0 ? G.idOf(G.fen0) : null, at = G.courseAt, was = recNow();
   // its stage before this game: from any course's positions already fetched, or the Recommended tile (unknown: no "Just mastered")
@@ -337,5 +343,5 @@ export function initCourses(){
       catch (x) { $("#crs-pcm").textContent = "Couldn’t change that. Check you’re online and try again."; }
     }
   });
-  $("#end-course").addEventListener("click", e => { const r = recNow(); if (e.target.closest("#end-next") && r && nextHook) nextHook(r.fen); });   // v9.3
+  $("#end-course").addEventListener("click", e => { if (e.target.closest("#end-today")) { $("#st-play").click(); return; } const r = recNow(); if (e.target.closest("#end-next") && r && nextHook) nextHook(r.fen); });   // v9.3
 }
