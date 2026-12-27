@@ -37,6 +37,7 @@ import { $ } from "./dom.js";
 import { TODAY } from "./positions.js";
 import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
+import { heartSays } from "./endgame.js";   // v9.8
 
 const STORE = "pe-favs", ARCH = "pe-favs-arch";
 let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}], newest first (mine: you set it up;
@@ -82,8 +83,35 @@ function canFavourite(){
 }
 const isFav = id => favourites().some(x => x.id === id);
 
+/* v9.8: the hearts beside the boards on a course's page, Endgames, Daily endgames and My level (js/endgame.js draws
+   them), filled or not as the list changes; "pe-favs" tells a game's review (js/reports.js) */
+function paintHearts(){
+  document.querySelectorAll("button.ci-fav").forEach(b => {
+    const on = isFavourite(b.dataset.fav);
+    b.classList.toggle("on", on); b.setAttribute("aria-label", heartSays(b.dataset.title, on));
+  });
+  document.dispatchEvent(new Event("pe-favs"));
+}
+let tapped = false, sayT = null;
+async function tapHeart(b){
+  if (tapped) return;
+  tapped = true;
+  const {fav: id, fen, title, level} = b.dataset, on = !isFavourite(id);
+  let say = on ? "Added to My endgames" : "Removed from favourites";
+  try { await setFavourite({id, fen, title, level: level || null}, on); }
+  catch (e) { say = /favourites_limit/.test(e.message) ? e.details || "You’ve reached the most favourites for a Free account." : "Couldn’t update favourites. Check you’re online and try again."; }
+  tapped = false;
+  // the row may have been drawn again meanwhile
+  const now = b.isConnected ? b : [...document.querySelectorAll("button.ci-fav")].find(x => x.dataset.fav === id && x.offsetParent), m = now && now.nextElementSibling;
+  if (!m) return;
+  document.querySelectorAll(".ci-h .favmsg").forEach(x => { x.hidden = true; });
+  m.textContent = say; m.hidden = false;
+  clearTimeout(sayT); sayT = setTimeout(() => { m.hidden = true; }, 3500);
+}
+
 // Show, hide and fill the heart for the position being played
 export function updateHeart(){
+  paintHearts();
   const b = $("#fav"); if (!b) return;
   const id = currentId();
   b.hidden = !canFavourite();
@@ -291,6 +319,7 @@ export const isFavourite = id => isFav(id);
 // circle, so nothing here may use G while they are still loading)
 export function initFavourites(){
   $("#fav").addEventListener("click", toggle);
+  document.addEventListener("click", e => { const b = e.target.closest("button.ci-fav"); if (b) tapHeart(b); });   // v9.8
   G.onLoad = updateHeart;   // js/state.js calls this whenever a position is loaded
   G.idOf = idOf;            // tries are counted per position (js/storage.js, from v3.14)
   updateHeart();

@@ -28,6 +28,8 @@ import { slide } from "./slide.js";   // v8.4
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 import { SHOW_GAMES, GO, chevron, rowHtml as endRow, rowSays, infoHtml } from "./endgame.js";   // v9.7 (a new file, so there is no older version of it)
 
+import { isFavourite, refreshFavourites, setFavourite } from "./favourites.js";   // v9.8 (all three are older than v8.7)
+
 /* v8.7: this file is fetched when a report first opens, so it can be newer than the page (a version went live
    while the page was open). A part the page doesn't have is stood in for by an empty element that isn't on
    the page: setting it does nothing, and the rest carries on. Don't import anything new here for the same
@@ -202,7 +204,8 @@ async function fetchGames(){
     const at = new Date(g.played_at);
     if (isNaN(at)) return;
     const {kind, how} = outcome(g);
-    const plus = kind === "loss" ? 0 : Math.round(parseFloat(tag(g.pgn, "PlusRating")));
+    const plus = kind === "loss" && how === "Resigned" ? 0 :   // v9.8: a loss has its real +score; only a resignation is 0
+      Math.round(parseFloat(tag(g.pgn, "PlusRating")));
     const lv = (tag(g.pgn, "Difficulty") || (r.positions && r.positions.difficulty) || "").toLowerCase();
     out.push({key: [r.position_id, r.day, r.strength, g.try].join("."), at, id: r.position_id,
               fen: tag(g.pgn, "FEN") || (r.positions && r.positions.fen) || "", title: title(r, g),
@@ -330,7 +333,8 @@ function drawer(x, all){
   const list = all ? x.games : x.games.slice(0, SHOW_GAMES), r = recordAt(x.id);
   const best = Math.max(r.best, ...x.games.map(g => g.plus || 0));   // from the games too, for a position with no code
   return `<div class="crs-drawer"><div class="crs-det">${erBoard(x.fen)}`
-    + infoHtml({level: x.games[0].level, fen: x.fen, won: x.games.filter(g => g.kind === "win").length, n: x.games.length, rec: {best, fast: r.fast}}) + `</div>`
+    + infoHtml({level: x.games[0].level, fen: x.fen, won: x.games.filter(g => g.kind === "win").length, n: x.games.length, rec: {best, fast: r.fast},
+        fav: {id: x.id, title: x.title || x.games[0].title, on: isFavourite(x.id)}}) + `</div>`
     + `<p class="crs-glab">YOUR GAMES · ${x.games.length}</p><div class="crs-games">${list.map(g => gameLine(g, true)).join("")}`
     + (list.length < x.games.length ? `<button type="button" class="gl-all crs-gall">Show all ${x.games.length} games</button>` : "") + `</div></div>`;
 }
@@ -521,52 +525,35 @@ function openGame(key){
 }
 
 /* ---------- the heart (v5.3) ---------- */
-let favIds = null;   // codes of your favourites (null until known)
+// v9.8: from js/favourites.js, so every heart agrees (until v9.7 a list of its own)
 const favCode = () => cur.g && /^[DUT]\d{7}$/.test(cur.g.id) ? cur.g.id : null;
-async function loadFavs(){
-  // v6.5: current favourites only (removed ones are kept in the archive, removed_at filled in)
-  try { favIds = new Set(((await rest("favourites?select=position_id&removed_at=is.null")) || []).map(r => r.position_id)); }
-  catch (e) {
-    try { favIds = e.status === 400 ? new Set(((await rest("favourites?select=position_id")) || []).map(r => r.position_id)) : null; }
-    catch (e2) { favIds = null; }
-  }
-  drawHeart();
-}
+let favAt = 0;
+function loadFavs(){ if (Date.now() - favAt < 60000) return; favAt = Date.now(); refreshFavourites(); }   // another device's changes
 function drawHeart(){
   const b = $("#g-fav"), id = favCode();
-  b.hidden = !id || favIds === null;
-  const on = !!id && !!favIds && favIds.has(id);
+  b.hidden = !id;
+  const on = !!id && isFavourite(id);
   b.classList.toggle("on", on);
   b.setAttribute("aria-pressed", on ? "true" : "false");
   b.setAttribute("aria-label", on ? "Remove from favourites" : "Add to favourites");
   b.title = on ? "Remove from favourites" : "Add to favourites";
 }
+document.addEventListener("pe-favs", drawHeart);
 let favBusy = false, favT = null;
 function favNote(t){
   const m = $("#g-favmsg"); m.textContent = t; m.hidden = false;
   clearTimeout(favT); favT = setTimeout(() => { m.hidden = true; }, 2600);
 }
 async function toggleFav(){
-  const id = favCode();
-  if (!id || !favIds || favBusy) return;
+  const id = favCode(), g = cur.g;
+  if (!id || favBusy) return;
   favBusy = true;
-  const was = favIds.has(id);
-  if (was) favIds.delete(id); else favIds.add(id);
-  drawHeart();
+  const was = isFavourite(id);
   try {
-    // v6.5: set_favourite keeps a removed favourite in the archive and brings it back with its added date
-    try { await rest("rpc/set_favourite", {method: "POST", body: {p_id: id, p_on: !was}}); }
-    catch (e0) {
-      if (e0.status !== 404) throw e0;
-      if (was) await rest("favourites?position_id=eq." + encodeURIComponent(id), {method: "DELETE"});
-      else await rest("favourites", {method: "POST", body: {position_id: id}});
-    }
+    await setFavourite({id, fen: g.fen, title: g.title, level: g.level || null}, !was);
     favNote(was ? "Removed from favourites" : "Added to My endgames");
   } catch (e) {
-    if (was) favIds.add(id); else if (e.status !== 409) favIds.delete(id);   // 409: already a favourite
-    drawHeart();
-    if (/favourites_limit/.test(e.message)) favNote(e.details || "You’ve reached the most favourites for a Free account.");
-    else if (e.status !== 409) favNote("Couldn’t update favourites. Check you’re online and try again.");
+    favNote(/favourites_limit/.test(e.message) ? e.details || "You’ve reached the most favourites for a Free account." : "Couldn’t update favourites. Check you’re online and try again.");
   } finally { favBusy = false; }
 }
 
