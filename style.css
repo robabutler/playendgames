@@ -378,7 +378,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* Pill buttons used on both screens */
 .st-btn{width:min(230px,100%);height:48px;border-radius:999px;font:600 1.05rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
 .st-play{border:1.5px solid var(--accent);background:var(--accent);color:var(--onaccent)}   /* filled, blue: the main action */
-.st-alt{margin-top:12px;border:1.5px solid var(--ink);background:transparent;color:var(--ink)}  /* outline */
+.st-alt{margin-top:12px;border:1.5px solid var(--accent);background:var(--panel);color:var(--accent)}  /* v9.9: the fill and blue of the corner buttons */
 .st-share{margin-top:2px;padding:8px;border:0;background:none;color:var(--accent);font:600 1rem/1 Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}  /* text link */
 
 /* --- Start screen: logo, streak message, Play / Choose a position, date and puzzle number --- */
@@ -525,10 +525,6 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 /* --- How to play screen: same layout as About. Opened from the "?" button on the
    start screen and the link on About; opens by itself on the first visit ("pe-howto") --- */
 /* "?" button: top-left of the start screen, opposite the account button */
-/* Privacy on About (from v3.23): the short version in a box like the credits, then the link to privacy.html */
-.ab-psum{align-self:stretch;margin:0;padding:10px 12px 10px 30px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;color:var(--muted);font-size:.9rem}
-.ab-psum li{margin:4px 0}
-.ab-psum li::marker{color:var(--accent)}
 
 /* --- Settings screen: same layout as About, holding the setup panel --- */
 /* Account box (js/account.js): above the settings, same panel style */
@@ -1096,7 +1092,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* ---------- v8.5 ---------- */
 /* Set up a position: Play, Save and the heart in a row; Add to course under them */
 #edit .ed-act .st-btn{margin:0;padding:0 10px;white-space:nowrap}
-#edit #ed-save{border-color:var(--accent);background:var(--panel);color:var(--accent)}
 #edit #ed-save:disabled{opacity:.6;cursor:default}
 #edit #ed-course{margin-top:0}
 #edit :is(#ed-save,#ed-course).off{opacity:.4;border-color:var(--muted);color:var(--muted);cursor:default}
@@ -1407,12 +1402,17 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ci-fav.on svg{fill:currentColor}
 .ci-fav:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
 .ci-h .favmsg{top:32px;width:max-content;max-width:min(260px,70vw);font-weight:500}
-/* How to play: four points */
-.ht-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:20px;text-align:left}
+/* How to play: four points; v9.9: About and Privacy too. The heading is level with the middle of its icon */
+.ht-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left}
 .ht-l li{display:flex;gap:14px}
 .ht-i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,var(--bg));color:var(--accent)}
-.ht-l h3{margin:0;font:700 1.0625rem/1.3 Inter,system-ui,sans-serif}
-.ht-l p{margin:3px 0 0;font-size:.9375rem;line-height:1.4;color:var(--muted)}
+.ht-l h3{margin:0;min-height:44px;display:flex;align-items:center;font:700 1.0625rem/1.3 Inter,system-ui,sans-serif}
+.ht-l p{margin:-8px 0 0;font-size:.9375rem;line-height:1.4;color:var(--muted)}
 #howto .row{gap:12px;margin-top:20px}
 #howto .st-btn{margin:0}
 #howto .st-btn[hidden]{display:none}
+/* v9.9: the text on The + Method, as How to play's; About's version, engine and email */
+.kw-in{display:grid;gap:10px}
+.kw-in .ab-lead{font-size:.9375rem;line-height:1.4;color:var(--muted)}
+.ab-ft{margin:0;display:grid;justify-items:center;text-align:center;font-size:.85rem;line-height:1.4;color:var(--muted)}
+.ab-ft a{padding:6px 12px;color:var(--accent);font-weight:600;text-decoration:none}

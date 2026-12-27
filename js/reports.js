@@ -248,7 +248,7 @@ function paintRep(){
   $("#rp-in").hidden = daily || !inn || fresh;
   $("#daily-r").hidden = !daily;
   if (daily || !inn || fresh) { $("#rp-fb").hidden = true; showRpFilt(false); }
-  fitPicker();
+  paintName();
   document.dispatchEvent(new CustomEvent("pe-daily", {detail: daily}));
 }
 let loaded = false, signedOff = false;   // the games have been fetched; the sign-in turned out to have ended
@@ -283,15 +283,11 @@ function drawList(){
     : `<p class="empty">${games.length ? "No games in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
 }
 
-// The drop-down is as wide as the report's name (plus room for the arrow), not its longest option
-function fitPicker(){
-  const sel = $("#rp-rep"), m = document.createElement("span");
-  if (!sel.options || !sel.options[sel.selectedIndex]) return;
-  m.textContent = sel.options[sel.selectedIndex].text;
-  m.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:" + getComputedStyle(sel).font + ";letter-spacing:" + getComputedStyle(sel).letterSpacing;
-  document.body.appendChild(m);
-  sel.style.width = Math.ceil(m.getBoundingClientRect().width) + 34 + "px";
-  m.remove();
+// v9.9: the report's name is ordinary text, with the drop-down lying unseen over it, so it always has the room it
+// needs (until v9.8 the width was measured here, sometimes before Inter had loaded: "My le…"). An older page has no .rs-n
+function paintName(){
+  const sel = $("#rp-rep"), o = sel.options && sel.options[sel.selectedIndex];
+  if (o) $("#reports .rs-n").textContent = o.text;
 }
 
 /* ---------- Endgames (v8.6; "Endgames played" until v8.7) ----------
@@ -781,6 +777,4 @@ async function fetchAll(){
   }
   drawList();
   loadFavs();
-  fitPicker();
-  if (document.fonts) document.fonts.ready.then(fitPicker);   // again once Inter has loaded
 }
