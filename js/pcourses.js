@@ -11,7 +11,7 @@
    - Course editor (#pce): name, description and "by" name; the positions in your order (up/down, ×, Sort by
      level, Add positions: #pcn); Share once there are 4 (playendgames.com/?c=C1234567), Stop sharing.
    - The shared course page (#pcp), from a ?c= link: anyone can play its positions; its heart (v9.2, heartTap())
-     puts it in My endgames (Free one shared course at a time, Pro and admins any number), then asks
+     puts it in My endgames (Free one shared course at a time, featured ones not counted; Pro and admins any number), then asks
      whether to share your progress with its maker (#pcask: Share / Not now, neither picked; off unless Share).
    - Tips in player courses only show when Tip is tapped (as everywhere from v7.2). */
 
@@ -168,32 +168,35 @@ function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnF
 
 /* ---------- Courses (v9.1; My courses until v9.0) ----------
    Every course you can do, in one list: MY COURSES (the ones you've made, and New course), SHARED WITH ME,
-   playendgames+ COURSES (most games played first). A card (agreed look: "Player courses" canvas, 9b): the name
+   FEATURED COURSES (v9.6: a maker allows it, an admin features it; one you already have stays under SHARED WITH ME)
+   and playendgames+ COURSES (most games played first). A card (agreed look: "Player courses" canvas, 9b): the name
    (its progress page, js/courses.js openCourse) with a pencil on your own and Share; positions, level and pill;
    a row of boards that scrolls sideways (tap to play) with each one's name, your progress and level; the + board on
    your own. v9.2: Share top left, the heart top right, and the details on one line (metaOf()). S remembers the order, the scrolling and where you were,
    so going back from a game or another page changes nothing under your thumb. */
-const S = {order: null, y: 0, left: {}, at: null, rows: new Map(), loading: false, failed: false};
+const S = {order: null, feat: new Set(), y: 0, left: {}, at: null, rows: new Map(), loading: false, failed: false};
 let pcsFrom = null;
 const LV = c => { const i = LEVELS.indexOf(c.level); return i < 0 ? 9 : i; };
 const mastered = l => l.filter(r => stageOf(r) === 4).length;
 const key4 = f => String(f || "").trim().split(/\s+/).slice(0, 4).join(" ");
-// The cards, as one kind of thing: {id, name, own, group: "own" | "shared" | "official", rows (null: not loaded yet), …}
+// The cards, as one kind of thing: {id, name, own, group: "own" | "shared" | "featured" | "official", rows (null: not loaded yet), …}
 function allCards(){
   const d = courseList(), list = d ? d.courses : [], made = signedIn() ? mine || [] : [], own = new Set(made.map(c => c.id));
-  const cards = made.map(c => Object.assign({}, c, {own: true, group: "own", kind: c.official ? "official" : "player", mine: true,
+  const cards = made.map(c => Object.assign({}, c, {own: true, group: "own", kind: "player", mine: true,
     rows: c.rows || (c.fens || []).map((f, i) => ({id: (c.ids || [])[i], fen: f, title: ""}))}));
-  for (const c of list) if (!own.has(c.id) && !c.mine) cards.push(Object.assign({}, c, {own: false, group: c.kind === "player" ? "shared" : "official", rows: cachedRows(c.id)}));
+  for (const c of list) if (!own.has(c.id) && !c.mine) cards.push(Object.assign({}, c, {own: false, group: c.kind !== "player" ? "official" : c.featured && (S.feat.has(c.id) || !c.saved && !c.hearted) ? "featured" : "shared", rows: cachedRows(c.id)}));
   return cards;
 }
 const cardOf = id => allCards().find(c => c.id === id) || null;
-const RANK = {own: 0, shared: 1, official: 2};
+const RANK = {own: 0, shared: 1, featured: 2, official: 3};
 function ordered(){
+  if (!S.order) S.feat.clear();
   const cards = allCards();
+  for (const c of cards) if (c.group === "featured") S.feat.add(c.id);   // v9.6: hearting one doesn't move it while the page is open
   if (!S.order) {
     const at = new Map(cards.map((c, i) => [c.id, i]));
     S.order = [...cards].sort((a, b) => RANK[a.group] - RANK[b.group]
-      || (a.group === "official" ? (b.games || 0) - (a.games || 0) || LV(a) - LV(b) || String(a.name).localeCompare(b.name) : 0) || at.get(a.id) - at.get(b.id)).map(c => c.id);
+      || (RANK[a.group] > 1 ? (b.games || 0) - (a.games || 0) || LV(a) - LV(b) || String(a.name).localeCompare(b.name) : 0) || at.get(a.id) - at.get(b.id)).map(c => c.id);
   }
   // a course made or shared since goes in its own section, first
   const pos = c => { const i = S.order.indexOf(c.id); return i < 0 ? -1 : i; };
@@ -214,22 +217,21 @@ function boardItem(c, r, i){
 const addItem = c => `<div class="pc-sb pc-new1" role="listitem"><button type="button" class="pc-sbb own-b" data-new="${esc(c.id)}" aria-label="Add a position to ${esc(c.name)}">${ghostBoard()}</button>`
   + `<div class="pc-nm"><span class="pc-nt">Add a position</span></div></div>`;
 /* v9.2: the course's details on one line after its level: "7 positions · Shared · 3 players ›" (it wraps between the
-   parts on a narrow phone). The players, on your own shared and playendgames+ courses only, open the Players page */
+   parts on a narrow phone). The players, on your own shared courses only, open the Players page */
 function metaOf(c){
   const n = c.positions || 0, m = signedIn() ? c.rows ? mastered(c.rows) : c.stages ? c.stages[0] || 0 : null : null;
   const out = [n + " position" + (n === 1 ? "" : "s")];
-  if (!c.own) { if (c.group === "shared" && c.by) out.push("by " + esc(c.by)); if (m !== null) out.push(m + " mastered"); }
+  if (!c.own) { if (c.kind === "player" && c.by) out.push("by " + esc(c.by)); if (m !== null) out.push(m + " mastered"); }
   else if (c.status === "hidden") out.push("Hidden by playendgames+");
   else {
-    out.push(c.official ? "playendgames+" : STATUS(c.status));
-    // v9.3: not on playendgames+ courses for now (Rob: until the app has more players), so no way in to their Players page
-    if (!c.official && c.status === "shared") out.push(c.doing ? `<button type="button" class="pc-ppl" data-players="${esc(c.id)}">${c.doing} player${c.doing === 1 ? "" : "s"} ›</button>` : "No players yet");
+    out.push(STATUS(c.status));
+    if (c.status === "shared") out.push(c.doing ? `<button type="button" class="pc-ppl" data-players="${esc(c.id)}">${c.doing} player${c.doing === 1 ? "" : "s"} ›</button>` : "No players yet");
   }
   return out.map(t => `<span class="pc-mt">${t}</span>`).join(" ");   // v9.3: the "·" between them is in style.css, so a new line never has one
 }
-// A link to share: yours once it could be shared, and shared or playendgames+ ones made by players (not the admin page's courses)
+// A link to share: yours once it could be shared, and other players' (not the admin page's courses)
 const canShare = c => /^C\d{7}$/.test(c.id) && c.status !== "hidden";   // has, or could have, a link
-const sharable = c => canShare(c) && (!(c.own || c.mine) || c.official || c.status === "shared" || (c.positions || 0) >= SHARE_MIN);
+const sharable = c => canShare(c) && (!(c.own || c.mine) || c.status === "shared" || (c.positions || 0) >= SHARE_MIN);
 const needMore = c => { const k = SHARE_MIN - (c.positions || 0); return "Add " + k + " more position" + (k === 1 ? "" : "s") + " to share this course."; };
 function cardHtml(c){
   const n = c.positions || 0, on = signedIn() && isHearted(c.id), nm = esc(c.name);
@@ -254,10 +256,11 @@ function drawMine(){
   // the button, box or board with the focus keeps it through a redraw (by keyboard)
   const a = document.activeElement, had = a && box.contains(a) && a.matches("button") ? [a.closest("[data-card]"), [...a.attributes].find(x => x.name.startsWith("data-"))] : null;
   const cards = ordered(), of = g => cards.filter(c => c.group === g), head = t => `<h3 class="crs-sec">${t}</h3>`;
-  const own = of("own"), shared = of("shared"), off = of("official");
+  const own = of("own"), shared = of("shared"), feat = of("featured"), off = of("official");
   $("#pcs-mine").innerHTML = signedIn() && !mine ? head("MY COURSES") + `<p class="crs-note">${S.loading ? "Loading your courses…" : "Couldn’t load your courses. Check you’re online and try again."}</p>` : own.length ? head("MY COURSES") + own.map(cardHtml).join("") : "";
   $("#pcs-rest").innerHTML = (shared.length ? head("SHARED WITH ME") + shared.map(cardHtml).join("")
       + (proOrAdmin() ? "" : `<p class="crs-note">Free: one shared course at a time. Pro keeps every shared course you do here, to switch between.</p>`) : "")
+    + (feat.length ? head("FEATURED COURSES") + feat.map(cardHtml).join("") : "")
     + (off.length ? head("playendgames+ COURSES") + off.map(cardHtml).join("") : !courseList() ? `<p class="crs-note">${S.loading ? "Loading the courses…" : "Couldn’t load the courses. Check you’re online and try again."}</p>` : "");
   strips();
   if (had && had[0] && had[1]) { const b = box.querySelector(`[data-card="${had[0].dataset.card}"] [${had[1].name}="${CSS.escape(had[1].value)}"]`); if (b) b.focus({preventScroll: true}); }
@@ -373,7 +376,7 @@ async function shareTap(e){
   if (!on && !confirm(STOP_ASK)) return;
   try {
     const st = await rpc("share_player_course", {p_id: c.id, p_share: on}), m = (mine || []).find(x => x.id === c.id);
-    if (m) m.status = st || (on ? "shared" : "draft");
+    if (m) { m.status = st || (on ? "shared" : "draft"); if (!on) m.feature_ok = m.featured = false; }
     drawMine(); drawSharePanel(); refreshCourses(courseChanged);
     loadMine().then(() => { if (isOpen("#pcs")) drawMine(); });   // v9.2: with how many players have it
     if (on) shareLinkOut(out); else $("#pcsh-msg").textContent = "No longer shared";
@@ -384,12 +387,12 @@ const STOP_ASK = "Stop sharing? The link stops working and the course goes from 
 function shareHtml(c, pre){
   const n = c.positions && c.positions.length !== undefined ? c.positions.length : c.positions || 0, link = `<button type="button" class="st-btn st-play" id="${pre}-sl">Share link</button>`;
   if (c.status === "hidden") return `<p class="crs-note">This course has been hidden by playendgames+, so its link doesn’t work. Email hello@playendgames.com if you think that’s a mistake.</p>`;
-  if (c.official) return `<div class="pc-shh"><b>A playendgames+ course</b><span class="pc-st shared">playendgames+</span></div>`   // v8.1: everyone can choose it; it stays shared
-    + `<p class="pc-link">Everyone can choose it in Courses. Its link still works: ${esc(courseLink(c.id))}</p>` + link;
   if (c.own === false) return `<div class="pc-shh"><b>${c.by ? "by " + esc(c.by) : "Shared by link"}</b></div><p class="pc-link">${esc(courseLink(c.id))}</p>` + link;
   if (c.status === "shared") return `<div class="pc-shh"><b>Shared by link</b><span class="pc-st shared">Shared</span></div>`
-    + `<p class="pc-link">${esc(courseLink(c.id))} · only people with the link can see it</p>`
-    + `<div class="pc-two">${link}<button type="button" class="st-btn st-alt" id="${pre}-stop">Stop sharing</button></div>`;
+    + `<p class="pc-link">${esc(courseLink(c.id))} · ${c.featured ? "featured, so everyone can see it in Courses" : "only people with the link can see it"}</p>`
+    + `<div class="pc-two">${link}<button type="button" class="st-btn st-alt" id="${pre}-stop">Stop sharing</button></div>`
+    // v9.6: Edit course only: the maker's yes to being featured (nothing shows until an admin features it)
+    + (pre === "pce" && "feature_ok" in c ? `<label class="pc-tick pc-feat${c.feature_ok ? " on" : ""}"><input type="checkbox" id="pce-feat"${c.feature_ok ? " checked" : ""}><span class="pc-tt pc-wrap"><b>Allow playendgames+ to feature this course</b><span>If we pick it, every player will see it in Courses, with your “by” name.</span></span></label>` : "");
   return `<div class="pc-shh"><b>Share this course</b><span class="pc-st draft">Private</span></div>`
     + `<p class="crs-note">${n >= SHARE_MIN ? "Anyone with the link can see and play this course. Only you can change it." : `A course needs at least ${SHARE_MIN} positions to share: add ${SHARE_MIN - n} more.`}</p>`
     + `<button type="button" class="st-btn st-play" id="${pre}-go"${n >= SHARE_MIN ? "" : " disabled"}>Share course</button>`;
@@ -448,15 +451,13 @@ function pickTap(id){
     if (isOpen("#pcs")) drawMine();
   });
 }
-// Put a position in (at the end) or take it out; a playendgames+ course gets its training copy (the database
-// makes or finds it: "Make it a playendgames+ course" again copies only what isn't a training position yet)
+// Put a position in (at the end) or take it out
 async function putIn(id, o, on){
   const c = cardOf(id), r = c && (c.rows || []).find(x => key4(x.fen) === key4(o.fen));
   if (on && r) return;
   if (!on && !r) return;
   await rpc("add_to_course", {p_id: id, p_position: on ? o.id : r.id, p_add: on});
-  try { if (on && c && c.official && isAdmin() && !/^T/.test(o.id)) await rpc("admin_set_course_official", {p_id: id, p_on: true}); }
-  finally { await loadMine(); refreshCourses(courseChanged); }
+  await loadMine(); refreshCourses(courseChanged);
 }
 function closeAddPage(){
   const f = pn; hide("#pcn"); pn = null; if (!f) return;
@@ -514,9 +515,6 @@ function drawEditor(){
   }).join("")
     || `<p class="crs-note">No positions yet. Add some below, or from Add to course on a position.</p>`;
   drawShare();
-  const off = $("#pce-off");   // v8.1: admins: make it a playendgames+ course, or one of yours again
-  off.hidden = !isAdmin() || ed.status === "hidden";
-  off.textContent = ed.official ? "Make it one of your courses again" : "Make it a playendgames+ course";
 }
 async function savePositions(list, say){
   if (edBusy) return; edBusy = true;
@@ -544,16 +542,26 @@ function leaveEditor(then){ if (edDirtyC()) askC(then); else then(); }
 async function saveDetails(){
   const name = $("#pce-title").value.trim();
   if (!name) { $("#pce-msg").textContent = "A course needs a name."; $("#pce-title").focus(); return false; }
+  const changed = edDirtyC();
   try {
     await rpc("save_player_course", {p_id: ed.id, p_name: name, p_description: $("#pce-desc").value.trim(), p_by: $("#pce-by").value.trim()});
     ed.name = name; ed.description = $("#pce-desc").value.trim(); ed.by = $("#pce-by").value.trim() || ed.by;
-    $("#pce-msg").textContent = "Saved"; mine = null;
+    const out = ed.featured && changed;   // v9.6: the database has taken it out of Featured
+    if (out) { ed.featured = false; drawShare(); }
+    $("#pce-msg").textContent = out ? "Saved. It’s out of Featured until playendgames+ has checked it." : "Saved"; mine = null;
     return true;
   } catch (e) { $("#pce-msg").textContent = sayErr(e, "Couldn’t save. Check you’re online and try again."); return false; }
 }
-function drawShare(){ $("#pce-share").innerHTML = shareHtml(ed, "pce"); }
+function drawShare(){ $("#pce-share").innerHTML = shareHtml(ed, "pce"); $("#pce-fn").hidden = $("#pce-ask-fn").hidden = !ed.featured; }
+async function setFeature(box){   // v9.6
+  const on = box.checked, me = ed; box.disabled = true;
+  try { await rpc("allow_course_feature", {p_id: me.id, p_ok: on}); me.feature_ok = on; if (!on) me.featured = false; mine = null;
+    if (ed === me) $("#pce-msg").textContent = on ? "Thanks. If we feature it, it will show in Courses for everyone." : "It won’t be featured."; }
+  catch (e) { if (ed === me) $("#pce-msg").textContent = sayErr(e, "Couldn’t change that. Check you’re online and try again."); }
+  if (ed === me) { drawShare(); const b = $("#pce-feat"); if (b) b.focus({preventScroll: true}); }
+}
 async function setShared(on){
-  try { ed.status = await rpc("share_player_course", {p_id: ed.id, p_share: on}); mine = null; drawEditor(); if (on) shareLinkOut(); }
+  try { ed.status = await rpc("share_player_course", {p_id: ed.id, p_share: on}); if (!on && "feature_ok" in ed) ed.feature_ok = ed.featured = false; mine = null; drawEditor(); if (on) shareLinkOut(); }
   catch (e) { $("#pce-msg").textContent = sayErr(e, "Couldn’t change sharing. Check you’re online and try again."); }
 }
 export async function shareLinkOut(c = ed){
@@ -571,12 +579,11 @@ const ago = d => {
 };
 function drawPlayers(){
   const c = plId && cardOf(plId), box = $("#pcpl-list"); if (!c) return;
-  const nd = c.doing || 0, ns = c.official ? null : c.sharing || 0;
+  const nd = c.doing || 0, ns = c.sharing || 0;
   $("#pcpl-for").textContent = c.name;
-  $("#pcpl-n").textContent = nd + " player" + (nd === 1 ? "" : "s") + (ns === null ? "" : " · " + ns + " sharing progress");
-  $("#pcpl-off").hidden = !c.official;
+  $("#pcpl-n").textContent = nd + " player" + (nd === 1 ? "" : "s") + " · " + ns + " sharing progress";
   if (!players) { box.innerHTML = `<p class="crs-note">Loading…</p>`; $("#pcpl-filter").hidden = true; $("#pcpl-empty").hidden = true; return; }
-  const all = players.players || [], f = $("#pcpl-filter").value.trim().toLowerCase(), others = c.official ? 0 : players.others || 0;
+  const all = players.players || [], f = $("#pcpl-filter").value.trim().toLowerCase(), others = players.others || 0;
   const list = all.filter(p => !f || String(p.name).toLowerCase().includes(f)), none = !players.err && !all.length && !others && !nd;
   const titles = new Map((c.rows || []).map(p => [p.id, p.title || p.id]));
   $("#pcpl-filter").hidden = !all.length; $("#pcpl-empty").hidden = !none; $("#pcpl-tip").hidden = !all.length;
@@ -598,17 +605,6 @@ async function deleteCourse(){
   if (!confirm("Delete “" + ed.name + "”? It goes from other players’ My endgames too. This can’t be undone.")) return;
   try { await rpc("delete_player_course", {p_id: ed.id}); mine = null; S.at = null; ed = null; closeEditor(); await reloadMine(); }
   catch (e) { $("#pce-msg").textContent = "Couldn’t delete the course. Check you’re online and try again."; }
-}
-async function setOfficial(){
-  const on = !ed.official;
-  if (on && !confirm("Make “" + ed.name + "” a playendgames+ course? Everyone can then choose it in Courses. Every daily and own position in it becomes a training position (a copy; an existing training copy is used), so players start it fresh.")) return;
-  if (!on && !confirm("Make it one of your courses again? Other players won’t see it in Courses any more, unless they also have it as a shared course. The training positions stay in it.")) return;
-  try {
-    const r = await rpc("admin_set_course_official", {p_id: ed.id, p_on: on});
-    mine = null; refreshCourses(courseChanged);
-    await openEditor(ed.id);
-    $("#pce-msg").textContent = on ? "Now a playendgames+ course" + (r && (r.made || r.reused) ? ": " + (r.made || 0) + " training position" + (r.made === 1 ? "" : "s") + " made" + (r.reused ? ", " + r.reused + " already had one" : "") : "") : "Back to one of your courses";
-  } catch (e) { $("#pce-msg").textContent = sayErr(e, "Couldn’t change that. Check you’re online and try again."); }
 }
 /* v8.1: a daily or training board full size (view only): Previous / Next through the course, and Play */
 let bigAt = 0;
@@ -658,7 +654,7 @@ function drawPage(){
     : p.doing ? `<button type="button" class="st-btn st-alt pc-hb" id="pcp-do" aria-pressed="true">${HEART}<span>In My endgames</span></button>`
       + `<p class="crs-note pc-c"><button type="button" class="pc-lnk" id="pcp-mc">See your progress ›</button></p>`
     : `<button type="button" class="st-btn st-play pc-hb" id="pcp-do" aria-pressed="false">${HEART_O}<span>Add to My endgames</span></button>`
-      + `<p class="crs-note pc-c">Your Recommended games will come from it too.${proOrAdmin() || !signedIn() ? "" : " Free: one shared course at a time."}</p>`;
+      + `<p class="crs-note pc-c">Your Recommended games will come from it too.${proOrAdmin() || !signedIn() || p.featured ? "" : " Free: one shared course at a time."}</p>`;
   body.innerHTML = `<p class="pc-k">COURSE</p><h2 class="hd"><span class="ht">${esc(p.name)}</span></h2>`
     + `<p class="pc-meta">${[p.by ? "by " + esc(p.by) : "", list.length + (list.length === 1 ? " position" : " positions"), p.level ? esc(levelName(p.level)) : ""].filter(Boolean).join(" · ")}</p>`
     + (p.description ? `<p class="pc-desc">${esc(p.description)}</p>` : "")
@@ -765,7 +761,7 @@ export function initPc(){
   $("#pce-del").addEventListener("click", deleteCourse);
   $("#pce-sort").addEventListener("click", () => savePositions([...ed.positions].map((p, i) => [p, i]).sort((a, b) => lvlRank(a[0].difficulty) - lvlRank(b[0].difficulty) || a[1] - b[1]).map(x => x[0]), "Sorted by level, easiest first"));
   $("#pce-add").addEventListener("click", () => leaveEditor(async () => { if (!ed || !ed.id) return; const id = ed.id; await loadMine(); openAdd(id, "editor"); }));   // v9.1
-  $("#pce-off").addEventListener("click", setOfficial);   // v8.1
+  $("#pce-share").addEventListener("change", e => { if (e.target.id === "pce-feat") setFeature(e.target); });   // v9.6
   $("#pcbig-x").addEventListener("click", () => hide("#pcbig"));
   $("#pcbig").addEventListener("click", e => { if (e.target.id === "pcbig") hide("#pcbig"); });
   $("#pcbig-prev").addEventListener("click", () => openBig(bigAt - 1));

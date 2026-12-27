@@ -165,20 +165,35 @@ function order(a, b){
 }
 
 /* ---------- start ---------- */
+/* v9.6: Notes are in position_notes, which only admins can read. All of them come in with the list, and the page stops
+   with an error if they can't, so a Save can never clear a note that wasn't seen. A database from before v9.6 (no such
+   table: 404): they're still on the positions */
+async function loadNotes(){
+  const out = new Map();
+  try {
+    for (let at = 0; ; at += 1000) {
+      const r = await rest("position_notes?select=position_id,note&order=position_id&limit=1000&offset=" + at);
+      (r || []).forEach(x => out.set(x.position_id, x.note));
+      if (!r || r.length < 1000) return out;
+    }
+  } catch (e) { if (e.status === 404) return null; throw e; }
+}
 async function boot(){
   const out = t => { $("#ad-out").innerHTML = t; $("#ad-out").hidden = false; $("#ad-in").hidden = true; };
   if (!load()) { out(`Sign in with an admin account on the main page first, then come back. <a href="./">Sign in on playendgames+</a>`); return; }
   try {
     const me = await rest("profiles?select=account_type");
     if (!me || !me[0] || me[0].account_type !== "admin") { out("This account isn’t an admin. Only admins can use this page."); return; }
-    const [rows, rs, cs] = await Promise.all([
+    const [rows, rs, cs, notes] = await Promise.all([
       rest("positions?select=*&or=(id.like.D*,id.like.T*)&order=daily_date.asc.nullslast,created_at.asc"),
       rest("position_ratings?select=position_id,overall_difficulty,checks,fen").catch(() => []),
       rest("training_courses?select=id,name,description,status&order=name")   // v6.15: status; without it before the v6.15 database change
-        .catch(() => rest("training_courses?select=id,name,description&order=name")).catch(() => [])
+        .catch(() => rest("training_courses?select=id,name,description&order=name")).catch(() => []),
+      loadNotes()
     ]);
     courses = cs || [];
     all = rows || [];
+    if (notes) all.forEach(x => { x.notes = notes.get(x.id) || ""; });
     for (const r of rs || []) ratings.set(r.position_id, r);
   } catch (e) {
     out(e && e.status === 401 ? `Your sign-in has run out. <a href="./">Sign in on playendgames+</a>, then come back.` : "Couldn’t load the positions. Check you’re online and reload the page.");
@@ -964,6 +979,7 @@ async function save(){
   try {
     const r = await rest("rpc/admin_save_position", {method: "POST", body});
     const row = Array.isArray(r) ? r[0] : r;
+    row.notes = body.p_notes.trim();   // v9.6
     const i = all.findIndex(x => x.id === row.id);
     if (i >= 0) all[i] = row; else all.push(row);
     const wasNew = !!cur.new;
@@ -1447,6 +1463,7 @@ async function createCopy(){
   try {
     const r = await rest("rpc/admin_save_position", {method: "POST", body});
     const row = Array.isArray(r) ? r[0] : r;
+    row.notes = body.p_notes.trim();   // v9.6
     all.push(row); themes();
     flash = (tr ? "Training" : "Daily") + " position created from " + src.id + "." + (!tr && ev === null ? " Its start evaluation couldn’t be worked out: tap Work out." : "");
     cp.busy = false; closeCopy();
@@ -1477,7 +1494,7 @@ addEventListener("keydown", e => {
 boot();
 
 
-/* ---------- v8.0: player courses (made by players, shared by link): the list, with Hide ---------- */
+/* ---------- v8.0: player courses (made by players, shared by link): the list, with Hide; v9.6: Feature, once the maker allows it ---------- */
 let pcx = null;
 async function openPcx(){
   const o = $("#pcx-o"); o.hidden = false; document.body.style.overflow = "hidden";
@@ -1491,23 +1508,35 @@ function drawPcx(msg, bad){
   $("#pcx-o").innerHTML = `<div class="sh" role="document">
     <div class="sh-hd"><h2 id="pcx-h">Player courses</h2><button type="button" class="gear" id="pcx-x" aria-label="Close">${XICON}</button></div>
     ${pcx === null ? `<p class="hint">Loading…</p>` : `<ul class="pcx-list">${pcx.map(c => `<li>
-      <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "shared" ? " solid" : ""}">${st[c.status] || c.status}</span>${c.official ? ` <span class="pill solid">playendgames+</span>` : ""}</span>
+      <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "shared" ? " solid" : ""}">${st[c.status] || c.status}</span>${c.official ? ` <span class="pill solid">playendgames+</span>` : ""}${c.featured ? ` <span class="pill solid">Featured</span>` : c.feature_ok ? ` <span class="pill">Can be featured</span>` : ""}${c.featured && c.feature_changed ? ` <span class="pill pcx-chg">Changed since featured</span>` : ""}</span>
       <span class="cr-ds">${esc(c.id)} · by ${esc(c.by || "–")} (${esc(c.owner)}) · ${c.positions} position${c.positions === 1 ? "" : "s"} · ${c.doing} player${c.doing === 1 ? "" : "s"}</span>
       ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}
       ${c.status === "shared" ? `<a href="./?c=${esc(c.id)}" target="_blank" rel="noopener">Open its page</a>` : ""}</span>
-      <button type="button" class="btn2" data-hide="${esc(c.id)}" data-on="${c.status === "hidden" ? "0" : "1"}">${c.status === "hidden" ? "Show" : "Hide"}</button></li>`).join("") || `<li class="cr-none">No player courses yet.</li>`}</ul>`}
+      <span class="pcx-bs">${c.featured && c.feature_changed ? `<button type="button" class="btn2" data-feat="${esc(c.id)}" data-on="1">Keep featuring</button>` : ""}${c.featured || (c.feature_ok && c.status === "shared") ? `<button type="button" class="btn2" data-feat="${esc(c.id)}" data-on="${c.featured ? "0" : "1"}">${c.featured ? "Stop featuring" : "Feature"}</button>` : ""}
+      <button type="button" class="btn2" data-hide="${esc(c.id)}" data-on="${c.status === "hidden" ? "0" : "1"}">${c.status === "hidden" ? "Show" : "Hide"}</button></span></li>`).join("") || `<li class="cr-none">No player courses yet.</li>`}</ul>`}
     <p class="msg${bad ? " bad" : msg ? " good" : ""}" aria-live="polite">${esc(msg || "")}</p>
   </div>`;
 }
 $("#pcx-open").addEventListener("click", openPcx);
 $("#pcx-o").addEventListener("click", async e => {
   if (e.target.closest("#pcx-x") || e.target.id === "pcx-o") { closePcx(); return; }
+  const f = e.target.closest("[data-feat]");   // v9.6: Feature / Stop featuring; Keep featuring: its changes have been looked at
+  if (f) {
+    const on = f.dataset.on === "1", c = pcx.find(x => x.id === f.dataset.feat), was = c && c.featured;
+    if (on && !was && !confirm("Feature “" + c.name + "”? Every player will see it in Courses, “by " + (c.by || "–") + "”.")) return;
+    f.disabled = true;
+    try { await rest("rpc/admin_feature_course", {method: "POST", body: {p_id: f.dataset.feat, p_on: on}}); }
+    catch (err) { drawPcx(err.message || "Couldn’t change it.", true); return; }
+    if (c) { c.featured = on; c.feature_changed = false; }
+    drawPcx(on ? (was ? "Still featured: " : "Featured: ") + c.name : "No longer featured: " + c.name);
+    return;
+  }
   const b = e.target.closest("[data-hide]"); if (!b) return;
   const hide = b.dataset.on === "1";
   if (hide && !confirm("Hide this course? Its link will say it isn’t available, and it goes from players’ My endgames.")) return;
   try {
     const s2 = await rest("rpc/admin_hide_player_course", {method: "POST", body: {p_id: b.dataset.hide, p_hide: hide}});
-    const c = pcx.find(x => x.id === b.dataset.hide); if (c) c.status = s2;
+    const c = pcx.find(x => x.id === b.dataset.hide); if (c) { c.status = s2; if (hide) c.featured = c.feature_changed = false; }
     drawPcx((hide ? "Hidden " : "Shown again: ") + (c ? c.name : ""));
   } catch (err) { drawPcx(err.message || "Couldn’t change it.", true); }
 });

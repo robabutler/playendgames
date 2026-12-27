@@ -44,6 +44,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   box openCourses() with Live / In development, and Copy as training / daily openCopy(), found by fen_key twinOf()).
   v9.5: "Tip comments:" under the tip's Save (#tip-com, loadTipCom()): position_tip_comments, one row per position, admins only, read-only on the page;
   no row shows "No comments". Whoever drafts a tip writes the row in SQL. The comments themselves never go in this public repo.
+  v9.6: Notes are in position_notes (admins only), all loaded with the list (loadNotes()) and put on each row as r.notes; positions.notes goes with
+  20261227_v9.6_after_live.sql. Never save a note that wasn't loaded: an empty p_notes deletes it. Player courses: Feature / Stop featuring / Keep featuring (admin_feature_course).
 - js/main.js → js/app.js – start-up and the module list; app.js sets window.PE.
 - js/state.js – G (shared game state, fields listed at the top) and loadFen() (a new game: resets G).
 - js/moves.js – your moves, premoves, takeback undo(), Black's reply engineMove() (held after a slip
@@ -56,6 +58,8 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   plusRating() (+score).
 - js/results.js – result screen showEnd(), streak screen showStreak()/drawBadge()/drawRating() (v7.0: badge card
   first with "16 won · next badge at 25", rating and streak side by side, deltaPill() +8/+1),
+  v9.6: its title is "My scoreboard"; a first win at an earlier daily counts if it was tried on its day: cloud.js syncLate() (daily_win_open) and countDailyWin(),
+  private.count_daily_win and private.daily_wins_counted in the database,
   the share text (v7.2: plain +score, shieldLine() 🛡️10+).
 - js/controls.js – buttons and screens (v7.1: Today's endgame's calendar or tick paintToday(); Oops box buttons, Home and its "Leave this game?" box #rsc (v7.2: says draw/loss by cloud.js levelOrAhead, saved as said via G.leaveAs; leaving can show the streak screen, then goBack(true)), Settings,
   My endgames, editor, sharing).
@@ -78,7 +82,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   S keeps the order, scrolling and place while the page is open. Design: canvas "Player courses" 9b, 9c.
   v8.1: My courses cards with a sideways strip of 96px boards (.pc-strip) and Share ›; editor rows .pc-erow (× over ↑↓, pencil on U);
   full-size board #pcbig openBig(); your own position opens Set up a position locked (controls.js editOwnPosition, E.locked, #ed-code);
-  Private not Draft; admin "Make it a playendgames+ course" admin_set_course_official (copies D/U as T; kind "official").
+  Private not Draft ("Make it a playendgames+ course" went in v9.6: those are made only on the admin page).
   v8.2: every small board a fixed 156px (style.css --thumb: My courses .pc-sbb with the number .pc-num above it, editor .pc-eb
   with the number .pc-ii above the title, Add positions .pc-mb, My endgames tiles .pk .mb); `[hidden]{display:none !important}`.
   v8.3: My endgames' filters in a pop-up #pick-filt under the icon #pick-fb (count #pf-num); #pick-mc (v9.1: "Courses ›");
@@ -99,6 +103,9 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   a tap opens the course. On a course's screen ▶ (.crs-go) plays at once and the row (.crs-op) opens the board; origin "course" + G.backCourse go back to it. "Do this course"/"Doing" went.
   v9.4: one top row on every page, scrolling with it (.ab-x absolute, .topbar relative; no solid or pinned bar): 20px down, in line with the board's edges, pages 8 squares wide (My progress and Set up a position too). Courses' corner button is a back arrow to My endgames (v9.3).
   Every position tile: board, title (two lines of room), progress, level. Design: "playendgames+ shared tile mock-up".
+  v9.6: featured courses: the maker's tick #pce-feat (allow_course_feature), FEATURED COURSES on Courses (group "featured", S.feat), my_courses 'featured'/'saved';
+  a database trigger takes one out when its name, description, "by" or sharing changes, and marks changed positions. Not counted in the Free limit.
+  My endgames is three tiles across from 557px wide.
 - js/account.js – sign-in (6-digit code), rest() for Supabase calls, signedIn(), account type.
 - js/storage.js – this browser's streak (v9.4: "pe-streak" only days played signed out, handed to one new account; "pe-acct-streak" the account's copy for offline), tries, wins (v6.14) and day's best. js/clock.js – the clock and pauses.
 - js/keywords.js – v8.9: the five key words: kwHead() (a study's icon headings), kwBoard("m"|"l") (the flip board: under every study; v9.0: on its own page

@@ -1023,6 +1023,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-tick{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer}
 .pc-tick.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .pc-tick input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.pc-feat{margin-top:12px;text-align:left} .pc-feat b{color:var(--ink)} .pc-feat input{flex:none}   /* v9.6 */
 .pc-added{font:600 .78rem Inter,system-ui,sans-serif;color:var(--green)}
 .pc-done{margin:0;padding:10px 12px;border-radius:10px;border:1.5px solid var(--green);font-size:.88rem;line-height:1.35}
 .pc-done:empty{display:none}
@@ -1087,6 +1088,8 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 :root{--thumb:156px;--btnh:44px}   /* v8.4: --btnh, the usual button height */
 .pk .mb{width:min(var(--thumb),100%);align-self:flex-start}
 #pick-grid,#pick-arch-grid{grid-template-columns:repeat(auto-fill,minmax(min(140px,calc(50% - 7px)),min(calc(var(--thumb) + 18px),calc(50% - 7px))))}   /* always two across on a phone; on a laptop as many 174px tiles as fit */
+/* v9.6: three across where the page is its full 512px (iPad mini upwards, computers), filling it, the boards a little smaller */
+@media (min-width:557px){#pick-grid,#pick-arch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* My courses: the number above each board */
 .pc-sb{width:var(--thumb);height:auto;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .pc-sbb{display:block;width:var(--thumb);height:var(--thumb);border-radius:6px;overflow:hidden}
