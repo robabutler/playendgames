@@ -123,7 +123,7 @@ def layout_v512(browser, url):
                name + ": the tip card says Tap to close, top right by the heading (v6.4; Tap anywhere to close at the bottom from v5.12)")
         record(not real_errors(page), name + ": no errors in the page", str(real_errors(page)[:2]))
         # v5.14: how long game history is kept, in the privacy policy and About's short version
-        about = page.evaluate("document.querySelector('#privacy .ab-psum').textContent")
+        about = page.evaluate("document.querySelector('#privacy .ht-l').textContent")
         page.goto(url.split("?")[0].rstrip("/") + "/privacy.html"); page.wait_for_timeout(500)
         pol = page.inner_text("body")
         record("at least 3 months on a Free account" in pol and "at least 12 months on a Pro account" in pol and "27 December 2026" in pol and "allow playendgames+ to feature it" in pol and "Courses you make and do" in pol
@@ -2632,9 +2632,9 @@ def v73_checks(browser, base):
         page.click(t + " .rec-bd"); page.wait_for_timeout(1200)
         started = app(page, "G.chess.fen()") == rec[0]["fen"]
         record(opened and started, name + ": the strip opens My course; tapping the board starts the game", f"course {opened}, game {started}")
-        about = page.evaluate("document.querySelector('#about .ab-lead').textContent")
+        about = page.evaluate("document.querySelector('#about .ht-l p').textContent")
         record(about.startswith("Endgames are won at the board, not from memory.") and "On playendgames+ you play" in about and "Load any position" not in about,
-               name + ": About has the new paragraph", about[:80])
+               name + ": About opens with the new text", about[:80])
     except Exception as e:
         record(False, name + ": stopped with an error", " / ".join(str(e).splitlines()[:4])[:400])
     record(not errors, name + ": no errors", "; ".join(errors[:3]))
@@ -3550,7 +3550,7 @@ def v89_checks(browser, base_url):
             st["tip"] = "[study]\n**Evaluate**\nWords"; load(page, "7k/8/8/8/8/8/8/2R1K3 w - - 0 1", "D1234568"); p2 = page.evaluate("[document.querySelector('#tip-t').innerText, document.querySelector('#tip-b').textContent.trim(), document.querySelector('#tip-h').textContent, document.querySelectorAll('#tip-t .kw,#tip-t .tf-h').length]")
             load(page, page.evaluate("PE.TODAY.fen"), None); p3 = page.evaluate("document.querySelector('#tip-t').innerText")
             load(page, "7k/8/8/8/8/8/8/3RK3 w - - 0 1", "D1234569"); p4 = page.evaluate("document.querySelector('#tip-t').innerText")
-            record(p1 == ['<p class="tf-p">Plain<br><b>Attack</b><br>now</p>', "Tip"] and p2[1:] == ["Tip", "Tip", 0] and "Good luck! Take your time. This tip" in p2[0] and "You have 5 minutes of thinking time" in p3 and "Take your time." in p4 and "5 minutes" not in p4,
+            record(p1 == ['<p class="tf-p">Plain<br><b>Attack</b><br>now</p>', "Tip"] and p2[1:] == ["Tip", "Tip", 0] and "Good luck!</b> Use the + Method as well as this tip. Take your time. This tip" in p2[0].replace("Good luck! Use", "Good luck!</b> Use") and "Use the + Method as well as this tip. You have 5 minutes. The clock starts after your first move. This tip" in p3 and "Take your time." in p4 and "5 minutes" not in p4,
                    name + f": ordinary tips as before; a daily is a Tip with its own ending: 5 minutes for today's, Take your time for earlier days and No clock ({theme})", f"{p1} {p2} {p3!r} {p4!r}")
         except Exception as e:
             record(False, name + f": the study ({theme}) stopped with an error", " ".join(str(e).split())[:400])
@@ -4758,9 +4758,9 @@ def v98_checks(browser, base_url):
             record(a == [POINTS, EASY, [True if h > 800 else a[2][0], True], False, False, "T7671630", "Nice work. Ready for today’s endgame?", True, False, False, None], f"{v}: four points and two buttons; the easy win is Ladder mate; won, a tap plays today's endgame", str(a))
             page.reload(); page.wait_for_function("typeof PE !== 'undefined'"); page.wait_for_timeout(700); b = [page.is_visible("#howto")]
             page.click("#acct"); page.wait_for_timeout(400); page.click('#account [data-ac="howto"]'); page.wait_for_timeout(300); b += [btns(page), abs(page.evaluate("document.querySelector('#howto .hd').getBoundingClientRect().top") - ha) < 1, page.locator("#howto .ht-l li").count(), page.locator("#howto a").count()]
-            page.click("#howto-x"); page.wait_for_timeout(300); page.click('#account [data-ac="about"]'); page.wait_for_timeout(300); page.locator("#ab-rules").scroll_into_view_if_needed(); page.screenshot(path=str(OUT / f"v9.8-about-{w}.png")); b += [page.inner_text("#ab-rules").lower(), page.locator("#about .ab-cred dt").count()]
+            page.click("#howto-x"); page.wait_for_timeout(300); page.click('#account [data-ac="about"]'); page.wait_for_timeout(300); page.screenshot(path=str(OUT / f"v9.9-about-{w}.png")); b += [page.locator("#ab-rules").count(), page.locator("#about .ab-cred").count()]
             page.click("#about-x"); page.wait_for_timeout(300); b += [page.is_visible("#account"), page.is_visible("#about")]
-            record(b == [False, [], True, 4, 0, "scoring and rules", 8, True, False], f"{v}: not offered again; from the Account menu the title is in the same place and there are no buttons; Scoring and rules is on About", str(b))
+            record(b == [False, [], True, 4, 0, 0, 0, True, False], f"{v}: not offered again; from the Account menu the title is in the same place and there are no buttons; Scoring and rules is gone from About", str(b))
         except Exception as x: record(False, f"{v} stopped with an error", " ".join(str(x).split())[:400])
         record(not page.errors, f"{v}: no errors in the page", "; ".join(page.errors[:3])); page.context.close()
     got = []
@@ -4770,6 +4770,64 @@ def v98_checks(browser, base_url):
     got.append([app(page, "G.fen0 === PE.TODAY.fen"), app(page, "G.easy || null")]); page.context.close()
     page = go(390, 844, auth=False, first=True); page.click("#howto-easy"); page.wait_for_timeout(1200); page.click("#home"); page.wait_for_timeout(1300); got.append([page.is_visible("#start"), page.is_visible("#howto")]); page.context.close()
     record(got == [GOT, GOT, GOT, [False, True], [True, None], [True, False]], f"{name}: Got it when signed in or at a shared link; Go to the start page; leaving the easy win goes to the start page", str(got))
+
+
+def v99_checks(browser, base_url):
+    """v9.9: the Account pages in one style, The + Method, the light buttons, the report's name never cut short"""
+    name = "v9.9"
+    LV = """s => [...document.querySelectorAll(s + ' .ht-l li')].map(l => { const m = q => { const r = l.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(m('.ht-i') - m('h3')) < 1; })"""
+    STY = "s => { const c = getComputedStyle(document.querySelector(s)); return [c.fontFamily.split(',')[0], c.fontSize, c.fontWeight, c.lineHeight, c.color].join(); }"
+    ROOM = "s => { const e = document.querySelector(s); return [e.scrollHeight <= e.clientHeight, e.scrollWidth <= e.clientWidth]; }"
+    for w, h, scheme in ((393, 693, "light"), (360, 640, "dark")):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, color_scheme=scheme, has_touch=True)
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", lambda r: r.abort())
+        ctx.add_init_script("try { localStorage.setItem('pe-howto', '1'); } catch (e) {}")
+        page = ctx.new_page(); v = f"{name} ({w}px, {scheme})"
+        try:
+            page.goto(base_url + "#account"); page.wait_for_function("typeof PE !== 'undefined'"); page.wait_for_timeout(700)
+            row = page.evaluate("(() => { const s = document.querySelector('#account [data-ac=words] > span').cloneNode(true); s.querySelector('[aria-hidden]').remove(); return s.textContent; })()")
+            got = {}
+            for k in ("howto", "words", "about", "privacy", "credits"):
+                page.click(f"#account [data-ac={k}]"); page.wait_for_timeout(250); page.screenshot(path=str(OUT / f"v9.9-{k}-{w}.png"))
+                got[k] = [page.evaluate(LV, "#" + k), page.evaluate(ROOM, "#" + k)]
+                if k == "howto": want = page.evaluate(STY, "#howto .ht-l p")
+                if k in ("about", "privacy"): got[k].append(page.evaluate(STY, f"#{k} .ht-l p") == want)
+                if k == "words": got[k] += [page.evaluate(STY, "#words .ab-lead") == want, page.locator("#words .ab-lead").all_inner_texts()]
+                if k == "about": got[k] += [page.inner_text("#ab-ver") != "", page.get_attribute("#about .ab-ft a", "href"), page.evaluate("document.querySelector('#about .card').lastElementChild.className")]
+                if k == "credits": got[k] = [page.evaluate("[...document.querySelectorAll('#credits dd')].at(-1).textContent"), page.evaluate("document.querySelector('#credits').textContent.includes('https://github.com/robabutler/playendgames')")]
+                page.go_back(); page.wait_for_timeout(250)
+            record(got["howto"][0] == [True] * 4 and got["about"][0] == [True] * 4 and got["privacy"][0] == [True] * 5, f"{v}: every heading is level with its icon on How to play, About and Privacy", str(got))
+            fit = [got[k][1] for k in ("howto", "words", "about", "privacy")]
+            record(all(f[1] for f in fit) and (w < 393 or all(f[0] for f in fit)) and fit[0][0] and fit[1][0], f"{v}: nothing too wide; the four pages fit at 393 x 693, How to play and The + Method at 360 x 640", str(fit))
+            record(got["about"][2] and got["privacy"][2] and got["words"][2] and got["about"][3:] == [True, "mailto:hello@playendgames.com", "ab-ft"], f"{v}: the same text style on all four; About ends with the version, engine and email", str(got))
+            record(got["words"][3] == ["The playendgames+ approach to reviewing any endgame position.", "Always start with Evaluate. Consider the other four words to identify the best way forward.", "Tap a word to see what it means."] and row == "The Plus Method" and "Five key words" not in page.evaluate("document.body.innerText"), f"{v}: The + Method, its text, and read out as The Plus Method", f"{row!r} {got['words'][3]}")
+            record(got["credits"] == ["Source code at github.com · GNU GPL v3", True], f"{v}: the shorter This app line; the full address is still in the licence text", str(got["credits"]))
+            same = page.evaluate("""fetch('./privacy.html').then(r => r.text()).then(t => { const d = new DOMParser().parseFromString(t, 'text/html'), u = [...d.querySelectorAll('p')].find(p => p.textContent.trim() === 'The short version').nextElementSibling;
+                return JSON.stringify([...u.children].map(x => x.textContent)) === JSON.stringify([...document.querySelectorAll('#privacy .ht-l p')].map(x => x.textContent)); })""")
+            ic = page.evaluate("[document.querySelector('#howto .ht-l li:last-child svg').innerHTML, document.querySelector('#st-rep svg').innerHTML].map(x => (x.match(/M[^\"]+/g) || []).join(''))")
+            record(same and ic[0] == ic[1] != "", f"{v}: Privacy's points match the full policy's short version; Keep improving has My progress's icon", f"{same} {ic}")
+            page.click("#ac-x"); page.wait_for_timeout(400)
+            b = page.evaluate("(() => { const f = s => { const c = getComputedStyle(document.querySelector(s)); return [c.backgroundColor, c.borderTopColor, c.color].join(); }; return ['#ac-x', '#st-alt', '#st-rep', '#stk-x', '#endagain', '#ed-ex-amend', '#pce-save', '#slip-on'].map(f); })()")
+            record(len(set(b)) == 1 and "rgba(0, 0, 0, 0)" not in b[0], f"{v}: the light buttons have the corner buttons' fill and blue", str(b)); page.screenshot(path=str(OUT / f"v9.9-start-{w}.png"))
+            # The report's name: Inter held back, then let in
+            page.click("#st-rep"); page.wait_for_timeout(1500); bad = []
+            for font in ("Arial", ""):
+                page.evaluate("f => { document.querySelector('#reports .rsel').style.fontFamily = f; }", font)
+                for o, n in (("ended", "Endgames"), ("games", "My games"), ("level", "My level"), ("daily", "Daily endgames")):
+                    page.select_option("#rp-rep", o); page.wait_for_timeout(80)
+                    r = page.evaluate("(() => { const h = document.querySelector('#reports .rsel'), n = h.querySelector('.rs-n'), s = h.querySelector('select').getBoundingClientRect(), b = h.getBoundingClientRect(), c = h.querySelector('.chev').getBoundingClientRect(); return [n.textContent, h.scrollWidth <= h.clientWidth, n.getBoundingClientRect().right <= c.left + 1, Math.abs(s.width - b.width) < 1 && s.height >= 36 || [s.width, b.width, s.height], b.right <= innerWidth]; })()")
+                    if r != [n, True, True, True, True]: bad.append([font, r])
+                    if not font: page.screenshot(path=str(OUT / f"v9.9-report-{o}-{w}.png"))
+            page.focus("#rp-home"); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab"); page.focus("#rp-rep")
+            ring = page.evaluate("getComputedStyle(document.querySelector('#reports .rsel')).outlineStyle"); lab = page.evaluate("document.querySelector('#rp-rep').labels[0].textContent")
+            record(not bad and ring == "solid" and lab == "Report", f"{v}: all four report names show in full, with the stand-in font and with Inter; a focus ring by keyboard", f"{bad} {ring} {lab}")
+            # an older page has no .rs-n: the drop-down still works
+            page.evaluate("document.querySelector('.rs-n').remove(); document.querySelector('.rsel').classList.remove('rs-t')"); page.select_option("#rp-rep", "level"); page.wait_for_timeout(100)
+            record(page.evaluate("getComputedStyle(document.querySelector('#rp-rep')).opacity") == "1" and page.evaluate("document.querySelector('#list-v').dataset.rep") == "level", f"{v}: the reports still work in an older page")
+            end = page.evaluate("import('./js/tipfmt.js').then(m => { const d = document.createElement('div'); d.innerHTML = m.tipHtml('[study]\\nx', '8/8/8/4k3/8/4K3/4P3/8 w - - 0 1'); return [d.querySelector('.tf-end .tf-p').textContent, d.querySelector('.kw').getAttribute('aria-label')]; })")
+            record(end == ["Good luck! Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the + Method as you play, and come back to Evaluate whenever something changes.", "The Plus Method"], f"{v}: a study's ending names the + Method", str(end))
+        except Exception as x: record(False, f"{v} stopped with an error", " ".join(str(x).split())[:500])
+        ctx.close()
 
 
 def main():
@@ -4828,6 +4886,7 @@ def main():
         v96_checks(browser, new_url)
         v97_checks(browser, new_url)
         v98_checks(browser, new_url)
+        v99_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

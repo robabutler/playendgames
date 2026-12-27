@@ -1,6 +1,6 @@
 /* playendgames+ – js/menu.js (from v9.0)
    The Account screen: the menu the account button on the start screen opens (#account in index.html),
-   and its pages: Profile, Settings, How to play, Five key words, About, Privacy, Credits and licences.
+   and its pages: Profile, Settings, How to play, The + Method (words), About, Privacy, Credits and licences.
    In place of the Settings and About screens and the About link on the start screen.
    - The address says what's showing: #account is the menu, #account/settings a page. Opening one is a new
      history entry carrying {ac: n}, n steps deep, so the phone's Back goes back a step: the page, the

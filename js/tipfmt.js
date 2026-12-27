@@ -172,8 +172,8 @@ function textHtml(lines, study){
   return h;
 }
 // v8.9: the endings the app adds, the same on every study and daily tip (not counted in the characters)
-const STUDY_END = `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the five key words as you play, and come back to Evaluate whenever something changes.</p>${kwBoard("m")}</div>`;
-const dailyEnd = clock => `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> ${clock ? "You have 5 minutes of thinking time, and the clock stops while Black thinks." : "Take your time."} This tip is for the starting position, so look again as the game moves on.</p></div>`;
+const STUDY_END = `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the + Method as you play, and come back to Evaluate whenever something changes.</p>${kwBoard("m")}</div>`;
+const dailyEnd = clock => `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Use the + Method as well as this tip. ${clock ? "You have 5 minutes. The clock starts after your first move." : "Take your time."} This tip is for the starting position, so look again as the game moves on.</p></div>`;
 // opened (v8.8): how many Show mores have been tapped already (the live previews, while typing)
 // daily (v8.9): a daily position's tip: "clock" when the game ends at 5 minutes, "free" when it doesn't
 export function tipHtml(text, fen, opened = 0, daily = ""){
