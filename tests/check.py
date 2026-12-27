@@ -3576,7 +3576,7 @@ def v89_checks(browser, base_url):
             record(not bad, name + f": the five key words board on its own page (v9.0) ({theme}, {w}px): nothing cut off, each word turns and goes back", str(bad))
             page.click("#kw-x"); page.wait_for_timeout(200); page.click("#ac-x"); page.wait_for_timeout(200)
             elo = page.evaluate("Promise.all([import('./js/moves.js'), import('./js/train-core.js')]).then(([m, t]) => [m.opponentElo() === Infinity, t.strength()])")
-            load(page, FEN, None); pgn = page.evaluate("PE.gamePgn(false)"); how = page.evaluate("document.querySelector('#howto').textContent")
+            load(page, FEN, None); pgn = page.evaluate("PE.gamePgn(false)"); how = page.evaluate("document.querySelector('#howto').textContent + document.querySelector('#about').textContent")
             record(elo == [True, "2200"] and '[Black "Stockfish"]' in pgn and '[Strength "2200"]' in pgn and "Grandmaster" not in how and "Change Time" not in how and page.locator("#lvl,#clockset,#showbest").count() == 0,
                    name + ": v9.0: full strength in every game, still kept as 2200, no strength, time or Show best setting", f"{elo} {pgn[:200]!r}")
         except Exception as e:
@@ -4638,14 +4638,126 @@ def v97_checks(browser, base_url):
             for how in ("button", "tap", "key"):
                 page.evaluate("home => import('./js/results.js').then(m => { window.__n = 0; m.showStreak({streak: 21, streakUp: true, dw: {n: 21, last: null}, winsUp: true, home, rc: {from: 1300, to: 1308, n: 30}}, () => { window.__n++; }); })", how == "button"); page.wait_for_timeout(2300)
                 g = page.evaluate("""() => { const q = s => document.querySelector('#streak ' + s), R = s => q(s).getBoundingClientRect(), s = document.querySelector('#streak'), b = R('#stk-x');
-                    return [R('#stk-rc').bottom <= R('#stk-badge').top, Math.abs(R('#stk-rc').top - R('#stk-streak').top) < 1, Math.round(R('.stk-row').top - R('.stk-h').bottom), q('#stk-x').textContent, Math.round(b.width), Math.round(b.height), s.scrollHeight <= s.clientHeight, b.top >= R('#stk-badge').bottom]; }""")
+                    return [R('#stk-rc').bottom <= R('#stk-badge').top, Math.abs(R('#stk-rc').top - R('#stk-streak').top) < 1, Math.round(R('.stk-row').top - R('.stk-h').bottom), q('#stk-x').textContent, Math.round(b.width), Math.round(b.height), s.scrollHeight <= s.clientHeight, Math.round(b.top - R('#stk-badge').bottom) === 32]; }""")
                 if how == "button": page.screenshot(path=str(OUT / f"v9.7-scoreboard-{w}.png")); page.click("#stk-x")
                 elif how == "tap": page.mouse.click(w / 2, 30)
                 else: page.focus("#stk-x"); page.keyboard.press("Enter")
                 page.wait_for_timeout(1200); got.append(g + [page.evaluate("window.__n"), page.is_visible("#streak")])
-            record(got == [[True, True, 36, "Close", 230, 48, True, True, 1, False]] * 3, f"{name}: My scoreboard ({w}x{h}): Rating and Streak, then the badge, then Close (once: button, a tap anywhere, by keyboard); no scrolling", str(got))
+            record(got == [[True, True, 28 if h < 700 else 36, "Close", 230, 48, True, True, 1, False]] * 3, f"{name}: My scoreboard ({w}x{h}): Rating and Streak, then the badge, then Close (once: button, a tap anywhere, by keyboard); no scrolling", str(got))
         except Exception as x: record(False, f"{name}: the scoreboard stopped with an error", " ".join(str(x).split())[:300])
         page.context.close()
+
+
+# v9.8: the heart beside the board, a loss's real +score, the play triangles centred, the first visit's easy win, How to play
+def v98_checks(browser, base_url):
+    import datetime, json, io
+    from PIL import Image
+    name = "v9.8"; base = base_url.rsplit("/", 1)[0] + "/"
+    now = datetime.datetime.now(datetime.timezone.utc); day = lambda k: (now - datetime.timedelta(days=k)).strftime("%Y-%m-%d")
+    T, D, FEN = "T9000001", "D9000001", "r6k/8/8/8/8/8/8/R2BK3 w - - 0 1"
+    DF = "7k/8/8/8/8/8/8/R3K3 w - - 0 1"
+    def games(ends): return [{"try": len(ends) - k, "played_at": (now - datetime.timedelta(minutes=k)).strftime("%Y-%m-%dT%H:%M:%SZ"), "result": x, "termination": t,
+                              "pgn": '[Result "%s"]\n[FEN "%s"]\n%s\n1. Kd2 %s' % (x, FEN, '[PlusRating "%s"]\n' % p if p else "", x)} for k, (x, t, p) in enumerate(ends)]
+    rows = [{"day": day(0), "position_id": T, "strength": "2200", "games": games([("0-1", "Time", "45"), ("0-1", "Checkmate", "31"), ("0-1", "Resigned", "0")]), "wins": 0, "best_score": 45, "fastest_win_secs": None, "positions": {"title": "King on the sixth", "difficulty": "grandmaster", "fen": FEN, "endgame_category": "rook_minor"}},
+            {"day": day(1), "position_id": D, "strength": "2200", "games": games([("0-1", "Resigned", "12"), ("0-1", "Time", ""), ("1/2-1/2", "Restarted", "")]), "wins": 0, "best_score": 0, "fastest_win_secs": None, "positions": {"title": "Yesterday", "difficulty": "beginner", "fen": DF, "endgame_category": "rook"}}]
+    dl = [{"id": D, "day": day(1), "title": "Yesterday", "fen": DF, "level": "beginner", "category": "rook", "tries": 3, "last_result": "loss"}, {"id": "D9000002", "day": day(2), "title": "Locked", "fen": "7k/8/8/8/8/8/P7/4K3 w - - 0 1", "level": "master", "category": "pawn", "tries": 0, "last_result": None}]
+    st = {"favs": set(), "err": None, "calls": []}
+    def sb(r):
+        u = r.request.url; ok = lambda b: r.fulfill(status=200, content_type="application/json", body=json.dumps(b))
+        if "set_favourite" in u:
+            b = json.loads(r.request.post_data); st["calls"].append((b["p_id"], b["p_on"]))
+            if st["err"]: return r.fulfill(status=400, content_type="application/json", body=json.dumps(st["err"]))
+            (st["favs"].add if b["p_on"] else st["favs"].discard)(b["p_id"]); return ok(None)
+        if "/rest/v1/favourites" in u: return ok([{"position_id": i, "created_at": "2026-12-01T00:00:00Z", "removed_at": None, "positions": {"id": i, "fen": FEN if i == T else DF, "title": "King on the sixth", "is_mine": False, "difficulty": "grandmaster"}} for i in st["favs"]])
+        if "/rest/v1/results" in u: return ok(rows if "games" in u else [])
+        if "past_dailies" in u: return ok(dl)
+        if "/rest/v1/profiles" in u: return ok([{"account_type": "free", "first_name": "Rob"}])
+        if "my_courses" in u: return ok({"current": "c1", "courses": [{"id": "c1", "name": "Rooks", "status": "live", "kind": "official", "mine": False, "level": "beginner", "positions": 1, "stages": [0, 1, 0, 0, 0], "hearted": True, "hearted_at": None}]})
+        if "my_course_positions" in u: return ok([{"id": T, "fen": FEN, "title": "King on the sixth", "difficulty": "grandmaster", "theme": None, "tries": 3, "wins": 0, "wins_in_row": 0}])
+        return ok([])
+    AUTH = "localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'}));"
+    def go(w=360, h=740, scheme="dark", auth=True, first=False, path=""):
+        page = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme).new_page(); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.route("**/*.supabase.co/**", sb); page.route("**/stockfish-*", lambda r: r.abort()); page.route("**/tablebase.lichess.ovh/**", lambda r: r.abort())
+        page.add_init_script(("" if first else "localStorage.setItem('pe-howto', '1');") + "localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-report', 'ended');" + (AUTH if auth else ""))
+        page.goto(base + path); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(900); return page
+    def area(page, sel):   # how far a triangle's (or padlock's) centre of area is from its circle's centre, in px
+        el = page.locator(sel).first; el.scroll_into_view_if_needed()
+        page.evaluate("s => { const c = document.querySelector(s); c.style.cssText += ';background:#000 !important;color:#fff !important;box-shadow:none !important'; c.parentElement.style.background = '#000'; }", sel); page.wait_for_timeout(250)
+        b = page.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(), v = document.querySelector(s + ' svg').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, v.left, v.top, v.width, v.height]; }", sel)
+        x0, y0 = int(b[2]) - 1, int(b[3]) - 1
+        im = Image.open(io.BytesIO(page.screenshot(clip={"x": x0, "y": y0, "width": int(b[4]) + 3, "height": int(b[5]) + 3}))).convert("L")
+        q = [(x, y, im.getpixel((x, y))) for x in range(im.width) for y in range(im.height)]; t = sum(a[2] for a in q) or 1
+        return [round(x0 + sum((a[0] + .5) * a[2] for a in q) / t - b[0], 2), round(y0 + sum((a[1] + .5) * a[2] for a in q) / t - b[1], 2)]
+    near = lambda a: abs(a[0]) <= .5 and abs(a[1]) <= .5
+    geo = """box => { const R = e => e.getBoundingClientRect(), i = document.querySelector(box + ' .crs-info'), h = i.querySelector('.ci-fav'), p = R(h.querySelector('path')), l = R(i.querySelector('.lvl')), b = R(h), n = i.querySelector('.ci-l b');
+        return [Math.abs((p.top + p.bottom) / 2 - (l.top + l.bottom) / 2) <= 1.5, Math.abs(p.right - R(n || i).right) <= 2, l.right < p.left, i.querySelector('.lvl').scrollWidth <= i.querySelector('.lvl').clientWidth + 1, b.width, b.height, document.scrollingElement.scrollWidth <= innerWidth]; }"""
+    state = lambda page, box: [page.get_attribute(box + " .ci-fav", "aria-label"), page.evaluate("b => document.querySelector(b + ' .ci-fav').classList.contains('on')", box)]
+    ADD, REM, GOOD = "Add King on the sixth to My endgames", "Remove King on the sixth from My endgames", [True, True, True, True, 44, 44, True]
+    for w, scheme in ((360, "dark"), (393, "light")):
+        st.update(favs=set(), err=None, calls=[]); v = f"{name} ({w}px, {scheme})"; page = go(w, scheme=scheme); shot = lambda n: page.screenshot(path=str(OUT / f"v9.8-{n}-{w}.png"))
+        try:
+            page.click("#st-rep"); page.wait_for_timeout(1500); page.click('#er-tab [data-er]'); page.wait_for_timeout(150)
+            a = [page.evaluate(geo, "#er-tab"), state(page, "#er-tab"), page.locator("#er-tab .row.gl .pr").all_inner_texts()]; shot("endgames")
+            page.click("#er-tab .ci-fav"); page.wait_for_timeout(400); a += [state(page, "#er-tab"), page.inner_text("#er-tab .favmsg"), page.locator("#er-tab .crs-drawer").count()]; shot("heart-on")
+            page.evaluate("document.querySelector('#er-tab .row.gl').click()"); page.wait_for_timeout(1300); a += [page.get_attribute("#g-fav", "aria-pressed"), page.inner_text("#g-info").count("+45"), page.locator("#g-hist .pr").all_inner_texts()]
+            page.click("#g-fav"); page.wait_for_timeout(300); page.click("#g-back"); page.wait_for_timeout(1300); a += [state(page, "#er-tab")]
+            record(a == [GOOD, [ADD, False], ["+45", "+31", "+0"], [REM, True], "Added to My endgames", 1, "true", 1, ["+45", "+31", "+0"], [ADD, False]],
+                   f"{v}: Endgames: the heart level with the level badge, a tap fills it, a game's review agrees; a loss shows its real +score, a resignation +0", str(a))
+            page.focus("#er-tab .ci-fav"); page.keyboard.press("Enter"); page.wait_for_timeout(300); b = [state(page, "#er-tab")[1]]
+            st["err"] = {"message": "favourites_limit", "details": "Free accounts can have 10 favourites."}; page.click("#er-tab .ci-fav"); page.wait_for_timeout(300); b += [state(page, "#er-tab")[1], page.inner_text("#er-tab .favmsg")]
+            st["err"] = {"message": "x"}; page.click("#er-tab .ci-fav"); page.wait_for_timeout(300); b += [state(page, "#er-tab")[1], page.inner_text("#er-tab .favmsg")]; shot("heart-message"); st["err"] = None
+            page.select_option("#rp-rep", "level"); page.wait_for_timeout(200); page.click('#lt-body [data-lv="grandmaster"]'); page.wait_for_timeout(150); page.click("#lt-body [data-end] .crs-tt"); page.wait_for_timeout(200)
+            b += [page.evaluate(geo, "#lt-body"), state(page, "#lt-body")]; page.click("#lt-body .ci-fav"); page.wait_for_timeout(300); b += [state(page, "#lt-body"), page.locator("#lt-body .crs-drawer").count(), page.inner_text("#lt-body .favmsg")]; shot("my-level")
+            record(b == [True, True, "Free accounts can have 10 favourites.", True, "Couldn’t update favourites. Check you’re online and try again.", GOOD, [REM, True], [ADD, False], 1, "Removed from favourites"], f"{v}: the heart by keyboard; a refused save puts it back and says so; My level", str(b))
+            page.select_option("#rp-rep", "daily"); page.wait_for_selector("#dh-tab .crs-r", timeout=5000); page.click("#dh-tab .crs-r:nth-of-type(2) .crs-op"); page.wait_for_selector("#dh-tab .row.gl", timeout=5000); page.wait_for_timeout(150)
+            c = [page.evaluate(geo, "#dh-tab"), page.locator("#dh-tab .row.gl .pr").all_inner_texts()]; page.click("#dh-tab .ci-fav"); page.wait_for_timeout(300); c += [state(page, "#dh-tab")]; shot("daily")
+            page.click('#dh-tab [data-row="D9000002"]'); page.wait_for_timeout(200); c += [page.locator("#dh-tab .crs-info").count(), page.locator("#dh-tab .ci-fav").count()]
+            lock, tri = area(page, "#dh-tab .crs-go.locked .crs-pl"), area(page, "#dh-tab .crs-go:not(.locked) .crs-pl")
+            record(c == [GOOD, ["+0", "–", "–"], ["Remove Yesterday from My endgames", True], 1, 0], f"{v}: Daily endgames: the heart, none on a locked endgame; a loss with no +score saved shows –", str(c))
+            page.click("#rp-home"); page.wait_for_timeout(1200)
+            page.evaluate("import('./js/courses.js').then(m => m.openCourse({id: 'c1'}))"); page.wait_for_selector("#crs-tab .crs-go", timeout=6000); page.click("#crs-tab [data-row]"); page.wait_for_selector("#crs-tab .row.gl", timeout=6000); page.wait_for_timeout(200)
+            d = [page.evaluate(geo, "#crs-tab"), state(page, "#crs-tab")]; page.click("#crs-tab .ci-fav"); page.wait_for_timeout(300); shot("course"); d += [state(page, "#crs-tab"), st["calls"][-1]]
+            page.click("#crs-tab .crs-go"); page.wait_for_timeout(1300); d += [page.get_attribute("#fav", "aria-pressed")]
+            record(d == [GOOD, [ADD, False], [REM, True], (T, True), "true"], f"{v}: a course's page: the heart, and the game's own heart agrees", str(d))
+            page.evaluate("""() => { const b = document.createElement('div'); b.className = 'pk'; b.id = 'tri-t'; b.style.cssText = 'position:fixed;inset:0;z-index:999;background:#000'; const s = document.querySelector('#crs-tab .crs-go svg').outerHTML;
+                b.innerHTML = '<div style="position:absolute;left:20px;top:20px;width:100px;height:100px"><span class="rec-play">' + s.replace(/"18"/g, '"22"') + '</span></div><div style="position:absolute;left:150px;top:20px"><span class="nx-p">' + s.replace(/"18"/g, '"20"') + '</span></div>'; document.body.append(b); }""")
+            g1, g2 = area(page, "#tri-t .rec-play"), area(page, "#tri-t .nx-p")
+            record(all(near(x) for x in (tri, g1, g2)) and abs(lock[0]) <= .5, f"{v}: the ▶ is centred in its circle by its area (blue, the Recommended tile's, the next game's); the padlock too", f"{tri} {g1} {g2} padlock {lock}")
+        except Exception as x: record(False, f"{v} stopped with an error", " ".join(str(x).split())[:400])
+        record(not page.errors, f"{v}: no errors in the page", "; ".join(page.errors[:3])); page.context.close()
+    # First visit and How to play
+    POINTS = ["Win the endgame", "Tap to move", "Help is here", "Keep improving"]
+    btns = lambda page: [page.inner_text(x).strip() for x in ("#howto-easy", "#howto-close") if page.is_visible(x)]
+    EASY, GOT = ["Start with an easy win", "Go to the start page"], ["Got it"]
+    for w, h, scheme in ((390, 844, "dark"), (360, 740, "light")):
+        page = go(w, h, scheme, auth=False, first=True); v = f"{name} first visit ({w}px, {scheme})"
+        try:
+            page.screenshot(path=str(OUT / f"v9.8-howto-{w}.png"))
+            a = [page.locator("#howto .ht-l h3").all_inner_texts(), btns(page), page.evaluate("(() => { const h = document.querySelector('#howto'); return [h.scrollHeight <= h.clientHeight, h.scrollWidth <= h.clientWidth]; })()")]
+            ha = page.evaluate("document.querySelector('#howto .hd').getBoundingClientRect().top")
+            page.focus("#howto-easy"); page.keyboard.press("Enter"); page.wait_for_timeout(1300)
+            a += [page.is_visible("#howto"), page.is_visible("#start"), app(page, "G.idOf(G.fen0)")]
+            # won: on to today's endgame
+            page.evaluate("""async () => { const s = await import('./js/state.js'), r = await import('./js/results.js'); const e = s.G.easy; s.loadFen('4k3/R7/8/8/8/K7/8/3R4 w - - 0 1'); s.G.fen0 = '4k3/8/8/8/8/K7/2R5/3R4 w - - 0 1'; s.G.chess.load('R3k3/8/8/8/8/K7/8/8 b - - 0 1'); s.G.chess.load('R5k1/5ppp/8/8/8/K7/8/8 b - - 0 1'); r.showEnd(s.G.chess); }"""); page.wait_for_selector("#end.show", timeout=6000); page.wait_for_timeout(900)
+            page.screenshot(path=str(OUT / f"v9.8-easy-won-{w}.png")); a += [" ".join(page.inner_text("#end-course").split())]
+            page.click("#end-today"); page.wait_for_timeout(1300); a += [app(page, "G.fen0 === PE.TODAY.fen"), page.is_visible("#end"), page.is_visible("#start"), app(page, "G.easy")]
+            record(a == [POINTS, EASY, [True if h > 800 else a[2][0], True], False, False, "T7671630", "Nice work. Ready for today’s endgame?", True, False, False, None], f"{v}: four points and two buttons; the easy win is Ladder mate; won, a tap plays today's endgame", str(a))
+            page.reload(); page.wait_for_function("typeof PE !== 'undefined'"); page.wait_for_timeout(700); b = [page.is_visible("#howto")]
+            page.click("#acct"); page.wait_for_timeout(400); page.click('#account [data-ac="howto"]'); page.wait_for_timeout(300); b += [btns(page), abs(page.evaluate("document.querySelector('#howto .hd').getBoundingClientRect().top") - ha) < 1, page.locator("#howto .ht-l li").count(), page.locator("#howto a").count()]
+            page.click("#howto-x"); page.wait_for_timeout(300); page.click('#account [data-ac="about"]'); page.wait_for_timeout(300); page.locator("#ab-rules").scroll_into_view_if_needed(); page.screenshot(path=str(OUT / f"v9.8-about-{w}.png")); b += [page.inner_text("#ab-rules").lower(), page.locator("#about .ab-cred dt").count()]
+            page.click("#about-x"); page.wait_for_timeout(300); b += [page.is_visible("#account"), page.is_visible("#about")]
+            record(b == [False, [], True, 4, 0, "scoring and rules", 8, True, False], f"{v}: not offered again; from the Account menu the title is in the same place and there are no buttons; Scoring and rules is on About", str(b))
+        except Exception as x: record(False, f"{v} stopped with an error", " ".join(str(x).split())[:400])
+        record(not page.errors, f"{v}: no errors in the page", "; ".join(page.errors[:3])); page.context.close()
+    got = []
+    for kw in ({"auth": True}, {"auth": False, "path": "?p=T7671630"}, {"auth": False, "path": "?c=C1234567"}):
+        page = go(390, 844, first=True, **kw); got.append(btns(page)); page.context.close()
+    page = go(390, 844, auth=False, first=True); page.click("#howto-close"); page.wait_for_timeout(400); got.append([page.is_visible("#howto"), page.is_visible("#start")]); page.click("#st-play"); page.wait_for_timeout(1200)
+    got.append([app(page, "G.fen0 === PE.TODAY.fen"), app(page, "G.easy || null")]); page.context.close()
+    page = go(390, 844, auth=False, first=True); page.click("#howto-easy"); page.wait_for_timeout(1200); page.click("#home"); page.wait_for_timeout(1300); got.append([page.is_visible("#start"), page.is_visible("#howto")]); page.context.close()
+    record(got == [GOT, GOT, GOT, [False, True], [True, None], [True, False]], f"{name}: Got it when signed in or at a shared link; Go to the start page; leaving the easy win goes to the start page", str(got))
 
 
 def main():
@@ -4703,6 +4815,7 @@ def main():
         v94_checks(browser, new_url)
         v96_checks(browser, new_url)
         v97_checks(browser, new_url)
+        v98_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

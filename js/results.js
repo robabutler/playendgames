@@ -46,7 +46,7 @@ export function showEnd(c){
   if (gameResult() === "win") recordWin();   // v6.14: "Try 3 (won 1)" on the status line
   const rWas = signedIn() && G.rating ? {...G.rating} : null;   // v6.10: the rating before this game
   saveTry(false);                // to the account, if signed in (js/cloud.js)
-  endCourseCard();               // v9.3: the next recommended game, and Just mastered (js/courses.js)
+  endCourseCard(gameResult() === "win");   // v9.3: the next recommended game, and Just mastered (js/courses.js)
   // v6.10: a game that may move the rating (the first try at this position today, at Master strength;
   // the database decides the rest): its new rating, once the game is saved (ratingAfter, js/cloud.js)
   const rateP = rWas && G.attempt === 1 ? ratingAfter(rWas).catch(() => null) : null;

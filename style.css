@@ -524,9 +524,6 @@ h1.logo{margin-top:0}                                 /* h1 keeps the logo's siz
 
 /* --- How to play screen: same layout as About. Opened from the "?" button on the
    start screen and the link on About; opens by itself on the first visit ("pe-howto") --- */
-#howto .ab-cred{margin-top:8px}
-#howto .row{width:100%;flex-direction:column;align-items:center;margin-top:16px}
-#howto .st-btn{height:var(--btnh)}
 /* "?" button: top-left of the start screen, opposite the account button */
 /* Privacy on About (from v3.23): the short version in a box like the credits, then the link to privacy.html */
 .ab-psum{align-self:stretch;margin:0;padding:10px 12px 10px 30px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;color:var(--muted);font-size:.9rem}
@@ -741,7 +738,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #streak .stk-c[hidden]{display:none}
 /* v6.10: three cards of the same size (the tallest sets them all), like the design canvas's option D */
-#streak .stk-cards{display:grid;gap:16px;padding:36px 0 12px;width:100%}   /* v7.0: the badge card, then rating and streak side by side */
+#streak .stk-cards{display:grid;gap:16px;padding:36px 0 20px;width:100%}   /* v7.0: the badge card, then rating and streak side by side */
 #streak .stk-row{display:flex;gap:12px}
 #streak .stk-row > .stk-c{flex:1 1 0;min-width:0}
 #streak .stk-h{margin:0;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;color:var(--ink)}   /* v9.4 */
@@ -858,7 +855,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
    course strip as a button of its own ("MY TRAINING", name up to two lines, round blue ›) */
 .pk .rec-bd{position:relative;display:block}
 .pk .rec-play{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:color-mix(in srgb,var(--green) 72%,transparent);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.3);pointer-events:none}
-.pk .rec-play svg{margin-left:3px}
+.pk .rec-play svg{transform:translateX(-2%)}
 .pk .rec-n{font:600 .8rem/1.3 Inter,system-ui,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk .crs-l{gap:6px;margin:2px 0 0;padding:8px 9px 9px;border:1.5px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .pk .crs-l:hover,.pk .crs-l:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -1339,7 +1336,7 @@ button.pc-sbb:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .crs-row.crs-row2{grid-template-columns:minmax(0,1fr) 40px;padding-left:0}
 .crs-op{display:grid;grid-template-columns:28px minmax(0,1fr) 24px 14px;align-items:center;gap:8px;min-width:0;min-height:54px;padding:0 0 0 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .crs-op:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:8px}
-.crs-go .crs-pl svg{margin-left:2px}
+.crs-go .crs-pl svg{transform:translateX(-2%)}   /* v9.8: the ▶ centred by its area (its shape leans 2% right), as on the green ones */
 /* A shared course's page: the heart with its words */
 .pc-hb{display:flex;align-items:center;justify-content:center;gap:8px}
 /* ---------- v9.3: the result screen (agreed look: "playendgames+ next recommended game mock-up") ---------- */
@@ -1367,7 +1364,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .nx .sbar{height:8px;margin-top:7px}
 .nx-s{margin-top:2px;font:500 12px/15px Inter,system-ui,sans-serif;color:var(--muted)}   /* v9.3.1 */
 .nx-p{flex:none;width:44px;height:44px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center}
-.nx-p svg{margin-left:3px}
+.nx-p svg{transform:translateX(-2%)}
 .nx-n{padding-top:9px;border-top:1px solid color-mix(in srgb,var(--green) 30%,transparent);font:500 13px/17px Inter,system-ui,sans-serif;color:var(--muted)}
 .nx-n b{font-weight:700;color:var(--green)}
 .nx-d{flex-direction:row;align-items:center;gap:14px;padding:16px 14px}
@@ -1389,7 +1386,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .crs-row2:has(.crs-op:active),.crs-r.open .crs-row2:has(.crs-op:active){background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .crs-go{color:inherit;text-decoration:none}
 .crs-go.locked .crs-pl{background:var(--line);color:var(--muted)}
-.crs-go.locked .crs-pl svg{margin-left:0}
+.crs-go.locked .crs-pl svg{transform:none}
 .dh-say{padding:0 14px 12px}
 .crs-info{align-self:stretch;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
 .crs-info .lvl{display:block;width:max-content;max-width:100%;box-sizing:border-box;margin:0 0 8px;font-size:10px;padding:5px 8px 4px}
@@ -1399,3 +1396,23 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .crs-info .ci-l span,.crs-info .ci-n{color:var(--muted);font-size:.82rem}
 .crs-info .ci-l b{font-size:.92rem;font-weight:700;font-variant-numeric:tabular-nums}
 .crs-info .ci-l i{font-style:normal;font-weight:500;color:var(--muted)}
+/* ---------- v9.8 ---------- */
+@media (max-height:700px){#streak .stk-cards{padding-top:28px}}   /* Close 32px under the badge card, without scrolling */
+/* The heart beside the board, level with the level badge; its edge in line with the figures (44px to tap) */
+.crs-info .ci-h{position:relative}
+.ci-h .lvl{max-width:calc(100% - 28px)}
+.ci-h .ci-c:first-child{padding-right:28px}
+.ci-fav{position:absolute;top:-13.5px;right:-14px;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:none;color:var(--accent);display:grid;place-items:center;cursor:pointer}
+.ci-fav svg{fill:none}
+.ci-fav.on svg{fill:currentColor}
+.ci-fav:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.ci-h .favmsg{top:32px;width:max-content;max-width:min(260px,70vw);font-weight:500}
+/* How to play: four points */
+.ht-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:20px;text-align:left}
+.ht-l li{display:flex;gap:14px}
+.ht-i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,var(--bg));color:var(--accent)}
+.ht-l h3{margin:0;font:700 1.0625rem/1.3 Inter,system-ui,sans-serif}
+.ht-l p{margin:3px 0 0;font-size:.9375rem;line-height:1.4;color:var(--muted)}
+#howto .row{gap:12px;margin-top:20px}
+#howto .st-btn{margin:0}
+#howto .st-btn[hidden]{display:none}
