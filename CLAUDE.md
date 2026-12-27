@@ -73,6 +73,7 @@ up to date: add a line when a file's job changes. Not published on the site (.as
   which also sends "pe-favs" to a game's review; reports.js has no favourites list of its own now. A loss shows its real +score, only a resignation +0 (reports.js fetchGames()).
 - v9.8: a first visit's How to play has "Start with an easy win" (controls.js #howto-easy: Ladder mate, G.easy; not signed in or at a link, startup.js) and "Go to the start page"
   (#howto-close, else "Got it"); won, the result screen's box is #end-today (courses.js endCourseCard(won)). How to play is four points (.ht-l); its detail is on About, "Scoring and rules" (#ab-rules).
+  Category names (v9.8): Pawn, Rook, Minor, Mixed, Queen; the saved values stay minor_piece and rook_minor (index.html filters, controls.js and adminpage.js CATS, endgame.js category()).
   The ▶ in a circle is centred by its area: translateX(-2%), no margin.
 - js/training.js – training positions, the Recommended tile (finished tile from v6.16: recDone(); v7.3: "1 of 3 today" recCountText() from my_recommended_count), the tip card. Tiles drawn in js/controls.js recTile()/doneTile().
 - js/courses.js – v6.16: courses for players: the tile's course line (v7.3: a button, "MY TRAINING", courseLine()), My course #course (v9.1: any course's page, by its name on Courses: view; Change course went),

@@ -2104,7 +2104,7 @@ def v68_checks(browser, base):
         page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: '', cat: 'mixed_piece'}))")
         fell = page.evaluate("""async () => { const m = await import('./js/controls.js'); m.fillPick(); return document.querySelector('#pf-cat').value; }""")
         record(opts == ["", "pawn", "rook", "minor_piece", "rook_minor", "queen"] and fell == "",
-               name + ": My endgames categories are Pawn, Rook, Minor piece, Rook & minor, Queen; a saved Mixed filter falls back to All", f"{opts}, after Mixed {fell!r}")
+               name + ": My endgames categories are Pawn, Rook, Minor, Mixed, Queen; a saved Mixed filter falls back to All", f"{opts}, after Mixed {fell!r}")
     except Exception as e:
         record(False, name + ": categories stopped with an error", str(e).splitlines()[0][:200])
     page.close()
@@ -4551,7 +4551,7 @@ def v97_checks(browser, base_url):
     name = "v9.7"; base = base_url.rsplit("/", 1)[0] + "/"
     now = datetime.datetime.now(datetime.timezone.utc); day = lambda k: (now - datetime.timedelta(days=k)).strftime("%Y-%m-%d")
     LONG = "Pawn on 6th, king beside it"
-    ENDS = [("T9000001", LONG, "grandmaster", "r6k/8/8/8/8/8/8/R2BK3 w - - 0 1", ["1-0", "0-1", "1-0", "1-0"], 91.6, 47, 0, "Rook & minor"),   # today
+    ENDS = [("T9000001", LONG, "grandmaster", "r6k/8/8/8/8/8/8/R2BK3 w - - 0 1", ["1-0", "0-1", "1-0", "1-0"], 91.6, 47, 0, "Mixed"),   # today
             ("T9000002", "Rook mate", "beginner", "7k/8/8/8/8/8/8/R3K3 w - - 0 1", ["1/2-1/2"], 0, None, 40, "Rook"),   # 40 days ago, never won
             ("T9000003", "Pawns", "beginner", "7k/8/8/8/8/8/P7/4K3 w - - 0 1", ["1-0", "1-0", "1-0"], 100, 125, 41, "Pawn")]
     ENDS += [("T90001%02d" % i, "Filler %d" % i, "master", "7k/8/8/8/8/8/P7/%dK%d w - - 0 1" % (i % 6 + 1, 6 - i % 6), ["1-0"], 50, 60, 50 + i, "Pawn") for i in range(12)]
@@ -4595,7 +4595,7 @@ def v97_checks(browser, base_url):
             page.click("#er-tab .gl-all"); page.wait_for_timeout(100); a.append(page.locator("#er-tab .row.gl").count())
             for x in ("T9000002", "T9000003"): page.click(f'#er-tab [data-er="{x}"]'); page.wait_for_timeout(120); a += [info(page, "#er-tab"), page.locator("#er-tab .gl-all").count()]
             page.select_option("#rp-rep", "games"); page.wait_for_timeout(150); a.append(page.get_attribute('#reports .seg [data-span="day"]', "aria-pressed"))
-            record(a == ["4 games · 1 endgame", "20 games · 15 endgames", 10, [False] * 3, "GRANDMASTER Rook & minor Won 3 of 4 Best +score 92 Fastest win 0:47", 3, "Show all 4 games", [[], 1, 1, True, True], 4,
+            record(a == ["4 games · 1 endgame", "20 games · 15 endgames", 10, [False] * 3, "GRANDMASTER Mixed Won 3 of 4 Best +score 92 Fastest win 0:47", 3, "Show all 4 games", [[], 1, 1, True, True], 4,
                          "BEGINNER Rook Won 0 of 1 Best +score – Fastest win –", 0, "BEGINNER Pawn Won 3 of 3 Best +score 100 Fastest win 2:05", 0, "true"],
                    f"{v}: Endgames: no dates, everything played, the details beside the board, 3 games then all; My games keeps its period", str(a))
             # ▶ straight to the game, on this page, and back to the same place; a review too
@@ -4611,11 +4611,11 @@ def v97_checks(browser, base_url):
             shot("my-level"); c = [info(page, "#lt-body"), page.locator("#lt-body .row.gl").count(), page.evaluate(fits, "#level-r"), page.locator('#lt-body [data-lv="beginner"] .crs-cv').count(), page.get_attribute('#lt-body [data-end] .crs-ch', "aria-expanded")]
             page.keyboard.press("Tab"); page.focus('#lt-body [data-end] .crs-ch'); page.keyboard.press("Enter"); page.wait_for_timeout(150); c += [page.locator("#lt-body .crs-drawer").count(), page.evaluate("document.activeElement.className")]
             page.click("#lt-body [data-end] .crs-go"); page.wait_for_timeout(1400); c += [app(page, "G.idOf(G.fen0)")]; page.click("#home"); page.wait_for_timeout(2300); c += [page.input_value("#rp-rep"), page.locator("#lt-body [data-end]").count(), page.get_attribute('#reports .seg [data-span="day"]', "aria-pressed")]
-            record(c == ["GRANDMASTER Rook & minor Won 3 of 4 Best +score 92 Fastest win 0:47", 3, [[], 1, 1, True, True], 0, "true", 0, "crs-ch", "T9000001", "level", 1, "true"], f"{v}: My level: the chevron and ▶, the details, by keyboard, and back with the level open and the same period", str(c))
+            record(c == ["GRANDMASTER Mixed Won 3 of 4 Best +score 92 Fastest win 0:47", 3, [[], 1, 1, True, True], 0, "true", 0, "crs-ch", "T9000001", "level", 1, "true"], f"{v}: My level: the chevron and ▶, the details, by keyboard, and back with the level open and the same period", str(c))
             # Daily endgames: a padlock in place of ▶, its words under the row, and not played yet
             page.select_option("#rp-rep", "daily"); page.wait_for_selector("#dh-tab .crs-r", timeout=5000); page.click("#dh-tab .crs-go"); page.wait_for_timeout(100); d = [page.inner_text("#dh-tab .dh-say"), page.locator("#dh-tab .crs-drawer").count(), page.is_visible("#reports")]
             page.click("#dh-tab .crs-op"); page.wait_for_timeout(150); shot("daily"); d += [info(page, "#dh-tab"), page.locator("#dh-tab .crs-glab").count(), page.locator("#dh-tab .crs-row .lvl").count(), page.evaluate(fits, "#dh-tab")]
-            record(d == ["Playing earlier daily endgames is part of Pro.", 0, True, "GRANDMASTER Rook & minor Not played yet", 0, 0, [[], 1, 1, True, True]], f"{v}: Daily endgames: the padlock says why without opening the row; the level beside the board; not played yet", str(d))
+            record(d == ["Playing earlier daily endgames is part of Pro.", 0, True, "GRANDMASTER Mixed Not played yet", 0, 0, [[], 1, 1, True, True]], f"{v}: Daily endgames: the padlock says why without opening the row; the level beside the board; not played yet", str(d))
             page.click("#rp-home"); page.wait_for_timeout(1200)
             # A course's page
             page.evaluate("import('./js/courses.js').then(m => m.openCourse({id: 'c1'}))"); page.wait_for_selector("#crs-tab .crs-go", timeout=6000); page.wait_for_timeout(400); e = []
@@ -4626,7 +4626,7 @@ def v97_checks(browser, base_url):
             tt = page.evaluate("(() => { const t = document.querySelector('#crs-tab [data-row=T9000001] .crs-tt'); return t.scrollWidth <= t.clientWidth; })()")
             page.click('#crs-tab [data-row="T9000009"]'); page.wait_for_timeout(150); e.append(info(page, "#crs-tab"))
             page.click('#crs-tab [data-pid="T9000009"]'); page.wait_for_timeout(1000); e.append(app(page, "G.idOf(G.fen0)"))
-            record(e == [1, 0, 1, 0, "GRANDMASTER Rook & minor Won 3 of 4 Best +score 92 Fastest win 0:47", 3, LONG + ", 4 games: hide the board and your games", [[], 1, 1, True, True], "BEGINNER Queen Not played yet", "T9000009"] and (tt or w < 393),
+            record(e == [1, 0, 1, 0, "GRANDMASTER Mixed Won 3 of 4 Best +score 92 Fastest win 0:47", 3, LONG + ", 4 games: hide the board and your games", [[], 1, 1, True, True], "BEGINNER Queen Not played yet", "T9000009"] and (tt or w < 393),
                    f"{v}: a course's page: the ring, title, number and chevron each open and close the row; the details; ▶ plays", f"{e} title {tt}")
         except Exception as x: record(False, f"{v} stopped with an error", " ".join(str(x).split())[:400])
         record(not page.errors, f"{v}: no errors in the page", "; ".join(page.errors[:3])); page.context.close()
@@ -4727,6 +4727,18 @@ def v98_checks(browser, base_url):
             record(all(near(x) for x in (tri, g1, g2)) and abs(lock[0]) <= .5, f"{v}: the ▶ is centred in its circle by its area (blue, the Recommended tile's, the next game's); the padlock too", f"{tri} {g1} {g2} padlock {lock}")
         except Exception as x: record(False, f"{v} stopped with an error", " ".join(str(x).split())[:400])
         record(not page.errors, f"{v}: no errors in the page", "; ".join(page.errors[:3])); page.context.close()
+    # Item 7: the category names; the saved values are as they were
+    page = go(393, scheme="light"); NAMES = ["All categories", "Pawn", "Rook", "Minor", "Mixed", "Queen"]
+    try:
+        page.evaluate("localStorage.setItem('pe-ended-f', JSON.stringify({level: '', cat: 'rook_minor'}))"); page.reload(); page.wait_for_function("typeof PE !== 'undefined'"); page.wait_for_timeout(700)
+        a = [page.evaluate("s => [...document.querySelector(s).options].map(o => o.textContent)", x) == NAMES for x in ("#pf-cat", "#dh-cat", "#rpf-cat")]
+        page.click("#st-rep"); page.wait_for_timeout(1500); a += [page.inner_text("#rp-fl-t"), page.locator("#er-tab .crs-r").count()]
+        page.click("#er-tab [data-er]"); page.wait_for_timeout(150); a += [page.inner_text("#er-tab .ci-c")]; page.screenshot(path=str(OUT / "v9.8-mixed.png"))
+        a += [page.evaluate("import('./js/endgame.js').then(m => ['7k/8/8/8/8/8/P7/4K3', '7k/8/8/8/8/8/8/R3K3', '7k/8/8/8/8/8/8/2B1K3', '6nk/8/8/8/8/8/8/R3K3', 'r6k/8/8/8/8/8/8/Q1B1K3'].map(m.category))"), page.evaluate("fetch('./js/adminpage.js').then(r => r.text()).then(t => /minor_piece: \"Minor\", rook_minor: \"Mixed\"/.test(t))"),
+              page.evaluate("Promise.all([fetch('./').then(r => r.text()), fetch('./js/controls.js').then(r => r.text())]).then(t => t.some(x => />Minor piece<|Rook &amp; minor/.test(x)))")]
+        record(a == [True] * 3 + ["Mixed", 1, "Mixed", NAMES[1:], True, False], name + ": categories are Pawn, Rook, Minor, Mixed and Queen in every filter, beside the board and on the admin page; a filter saved before still works", str(a))
+    except Exception as x: record(False, f"{name}: the category names stopped with an error", " ".join(str(x).split())[:400])
+    page.context.close()
     # First visit and How to play
     POINTS = ["Win the endgame", "Tap to move", "Help is here", "Keep improving"]
     btns = lambda page: [page.inner_text(x).strip() for x in ("#howto-easy", "#howto-close") if page.is_visible(x)]

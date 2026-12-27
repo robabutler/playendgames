@@ -25,7 +25,7 @@ export const rowSays = (title, n, open) => title + ", " + (n ? n + (n === 1 ? " 
 // The category, from the pieces on the board (pawns ignored): the same rule as private.fen_endgame_category
 export function category(fen){
   const b = String(fen || "").split(" ")[0].toLowerCase(), has = c => b.includes(c), minor = has("b") || has("n");
-  return has("q") ? "Queen" : has("r") ? (minor ? "Rook & minor" : "Rook") : minor ? "Minor piece" : "Pawn";
+  return has("q") ? "Queen" : has("r") ? (minor ? "Mixed" : "Rook") : minor ? "Minor" : "Pawn";
 }
 const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 /* The details beside the board. won, n: games won of games played; rec: {best, fast} at the position (all time), or
