@@ -1,5 +1,5 @@
 /* playendgames+ – js/keywords.js (from v8.9)
-   The five key words (Rob's): Evaluate, Simplify, Weaken, Attack, Defend. Five ways of looking at a
+   The + Method (its name from v9.9): the five key words (Rob's): Evaluate, Simplify, Weaken, Attack, Defend. Five ways of looking at a
    position, not steps, so nothing here is numbered. The wording and picture were agreed in the project
    doc "playendgames – Study key words (draft)".
      kwHead(word)    a study's heading: its icon in a white square, then the word (js/tipfmt.js)
@@ -36,7 +36,7 @@ export function kwBoard(size){
   let h = "";
   for (let i = 0; i < 9; i++) h += at[i]
     ? `<button type="button" class="kw-q" data-kw="${at[i]}">${icon(at[i], 24)}<b>${at[i]}</b>${size === "l" ? `<span>${WORDS[at[i]].short}</span>` : ""}</button>` : "<i></i>";
-  return `<div class="kw kw-${size}" role="group" aria-label="The five key words"><div class="kw-g">${h}</div></div>`;
+  return `<div class="kw kw-${size}" role="group" aria-label="The Plus Method"><div class="kw-g">${h}</div></div>`;
 }
 
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
