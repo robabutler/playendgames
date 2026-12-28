@@ -230,15 +230,13 @@ document.addEventListener("keydown", e => {
 
 export function toBoard(){ flip(() => { hideCourses(); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
-/* Position picker (My endgames; "Choose endgame" before v3.8): the Set up a position card,
+/* Position picker (My endgames): the Set up a position card,
    which opens the board editor, then your favourites (from v3.6, js/favourites.js). The
    built-in example boards were removed in v3.8.
    Each favourite shows its title (never more than two lines), and "Set up by you" with a
    pencil after the title for positions you set up: the pencil opens a box on the tile to
    change the title (up to TITLE_MAX characters, so it fits in two lines).
-   From v3.19 to v5.9 tapping a favourite opened its position card (stats, board and Share); from
-   v5.10 every tile starts the game straight away (the card and js/poscard.js were removed: My games
-   on reports.html has the stats). */
+   A tap on a tile starts the game straight away. */
 /* A small board drawn from a FEN, White at the bottom: My endgames tiles, the position card and
    (from v4.18) the Key moments on the result screen. marks (optional, v4.18) adds a class to
    some squares, e.g. {g1: "mv", h7: "chk"}: "mv" the move played, "bad" a slip or taken-back

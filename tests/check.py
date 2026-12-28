@@ -4930,7 +4930,7 @@ def v100_checks(browser, base_url):
         record(not bad, f"{name}: no pop-up signed in, or while a sign-in is being renewed", str(bad)[:400])
         p = go(auth=3600); p.click("#st-rep"); p.wait_for_timeout(1500); p.evaluate("localStorage.removeItem('pe-auth')")
         p.evaluate("import('./js/reports.js').then(m => m.refresh())"); p.wait_for_timeout(500)
-        t = " ".join((p.text_content("#rp-out") or "").split())
+        t = " ".join((p.text_content("#rp-out p") or "").split())
         record(t == SAY, f"{name}: My progress has the same words for a sign-in that has run out", t); p.context.close()
     part("signed in", signed_in)
     def shared():
@@ -5089,6 +5089,13 @@ def v102_checks(browser, base_url):
                    f"{v}: Courses: New course first; Mine, Shared and playendgames+ show one group, a second tap all of them; the words fit", f"{out} {first} {a} {b} {c} {d} {tag} {p.errs[:2]}")
             p.context.close()
     part("the Courses buttons", filters)
+    def keeps():
+        p = go(at="#courses"); p.wait_for_timeout(700); p.click("#pcs-f [data-g=official]"); p.wait_for_timeout(200)
+        state = lambda: [p.eval_on_selector_all("#pcs-f [aria-pressed=true]", "e => e.map(b => b.textContent)"), p.is_visible("#pcs"), p.is_visible("#pcs-newbox")]
+        p.click("[data-card=rook-endgames-beginner] [data-name]"); p.wait_for_timeout(900); open_ = p.is_visible("#course"); p.click("#crs-x"); p.wait_for_timeout(700); a = state()
+        p.click("[data-card=rook-endgames-beginner] [data-play='1']"); p.wait_for_timeout(1200); game = not p.is_visible("#pcs"); p.click("#home"); p.wait_for_timeout(900); b = state()
+        record(open_ and game and a == b == [["playendgames+"], True, False] and not p.errs, f"{name}: back from a course and from a game, Courses still shows the same group", f"{open_} {game} {a} {b} {p.errs[:2]}"); p.context.close()
+    part("coming back to Courses", keeps)
     def share():
         p = go(at="#courses"); p.wait_for_timeout(700); p.click("[data-card=pawn-endgames-beginner] [data-share]"); p.wait_for_timeout(500); t = p.inner_text("#pcshare")
         p.click("#pcshare .st-play" if p.locator("#pcshare .st-play").count() else "#pcshare .st-btn"); p.wait_for_timeout(400); sent = p.evaluate("window.shared || []")
