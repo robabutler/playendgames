@@ -42,6 +42,7 @@ faster; check 3 then makes sure Stockfish itself loads.
 Results are printed, written to the GitHub summary when run there, and screenshots of any
 differences are saved in tests/output/ (uploaded with the run on GitHub).
 """
+import re
 import argparse, functools, http.server, os, sys, threading
 from pathlib import Path
 
@@ -82,7 +83,7 @@ def record(ok, name, detail=""):
 # matter signed in, so for them the page is served with needsAccount() saying no. The rule itself is checked with
 # the real file, in v100_checks. Nothing in the app can switch it off.
 OPEN_TO_ALL = {"on": True}
-NEEDS = "export const needsAccount = () => !signedIn();"
+NEEDS = re.compile(r"export const needsAccount = \(\) => [^\n]*;")   # any version's: the screens are compared with the one before
 
 
 def serve(directory):
@@ -92,8 +93,8 @@ def serve(directory):
         def do_GET(self):
             if self.path.split("?")[0].endswith("/js/needacct.js") and OPEN_TO_ALL["on"]:
                 src = Path(self.translate_path(self.path)).read_text(encoding="utf-8")
-                assert NEEDS in src, "js/needacct.js: needsAccount() has changed; update NEEDS in tests/check.py"
-                body = src.replace(NEEDS, "export const needsAccount = () => false;").encode()
+                assert NEEDS.search(src), "js/needacct.js: needsAccount() has changed; update NEEDS in tests/check.py"
+                body = NEEDS.sub("export const needsAccount = () => false;", src).encode()
                 self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.send_header("Content-Length", str(len(body))); self.end_headers()
                 self.wfile.write(body); return
             super().do_GET()
