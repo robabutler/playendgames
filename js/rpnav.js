@@ -12,11 +12,13 @@
    - js/reports.js draws My games; it is only loaded the first time My games opens. Each time it
      opens, it fetches your games again (you may have played since).
    - reports.html still works for old links and Home Screen bookmarks: it sends you to ./#my-games.
-   One of the app's script files (modules): uses js/dom.js and js/state.js. */
+   - v10.0: signed out, the button and the addresses show the pop-up instead (js/needacct.js).
+   One of the app's script files (modules). */
 
 import { returnFocus } from "./focus.js";
 import { $ } from "./dom.js";
 import { flip } from "./state.js";
+import { needsAccount, askAccount, askAtAddress } from "./needacct.js";   // v10.0
 import { newerLive, reloadIfSafe, loadFailed } from "./version.js";   // v8.7
 
 export const isRp = h => /^#(my-games$|g=|lv=)/.test(h || "");
@@ -105,6 +107,7 @@ export function initReportsNav(){
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab: the link as it is
     e.preventDefault();
     if (reportsOpen()) return;
+    if (needsAccount()) { askAccount($("#st-rep")); return; }
     try { history.pushState({rp: 1}, "", "#my-games"); } catch (x) {}
     open();
   });
@@ -116,9 +119,10 @@ export function initReportsNav(){
   });
   // Back and forward (and a typed address)
   addEventListener("hashchange", () => {
-    if (isRp(location.hash)) { if (reportsOpen()) load().then(m => m.route()); else open(); }
+    if (isRp(location.hash)) { if (reportsOpen()) load().then(m => m.route()); else if (needsAccount()) askAtAddress(); else open(); }
     else if (reportsOpen()) close();
+    else if (location.hash === "#courses" && needsAccount()) askAtAddress();
   });
   // Opened at My games (reports.html sends you here, or the page was reloaded there)
-  if (isRp(location.hash)) open({turn: false});
+  if (isRp(location.hash)) { if (needsAccount()) askAtAddress(); else open({turn: false}); }
 }

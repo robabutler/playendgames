@@ -158,5 +158,9 @@ up to date: add a line when a file's job changes. Not published on the site (.as
 - js/slide.js – v8.4: slide(board, move, back): a piece glides to its square, called after drawing the board (game review, Watch pill, admin Solution).
   v9.4: a game's own moves too: moves.js sliding() sets G.sl, screen.js slideOn() starts it and carries it on when render() draws mid-slide; admin Play.
 - js/version.js – v8.7: version.json (newerLive()), reload at a safe moment (reloadIfSafe(): start screen or My endgames), the Reload line loadFailed().
+- js/needacct.js – v10.0: signed out, My endgames, Courses and My progress need a free account: the pop-up #na (askAccount(), askAtAddress() for #my-games
+  and #courses). Every rule goes through needsAccount(). Today's endgame and shared links (?p=, ?c=) stay open; signed out, the corner button only goes to the
+  start page or the shared course's page (controls.js goBack(), G.backShared, pcourses.js backToShared()). Checks from before v10.0 are served with
+  needsAccount() off (tests/check.py OPEN_TO_ALL); a new check of something signed out should turn it on, as v100_checks does.
 - js/focus.js – v6.19: returnFocus(el): focus back to a button only with keyboard use (no ring after a tap on iPhone).
 - supabase/migrations/ – every database change, by date and version.
