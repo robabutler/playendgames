@@ -2985,10 +2985,8 @@ def v86_checks(browser, base_url):
         first = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), !!document.querySelector('#acct .av'), getComputedStyle(document.querySelector('#st-tick')).display !== 'none', getComputedStyle(document.querySelector('#st-cal')).display]")
         page.evaluate("localStorage.setItem('pe-won-day', '2020-01-01'); localStorage.removeItem('pe-auth')"); page.reload(); page.wait_for_timeout(500)
         none = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), getComputedStyle(document.querySelector('#st-tick')).display]")
-        page.wait_for_selector("#bd-std button", state="attached", timeout=15000)
-        opts = page.eval_on_selector_all("#bd-std button", "o => o.map(x => x.getAttribute('aria-label'))")
-        record(first == [True, True, True, "none"] and none == [False, "none"] and opts[:3] == ["Slate blue", "Wood brown", "Newspaper"] and "Brown" not in opts,
-               name + ": the avatar and today's tick show before the app has loaded (not signed out, not another day); board colours Slate blue, Wood brown, Newspaper first", f"{first} {none} {opts}")
+        record(first == [True, True, True, "none"] and none == [False, "none"],
+               name + ": the avatar and today's tick show before the app has loaded (not signed out, not another day)", f"{first} {none}")
     except Exception as e:
         record(False, name + ": the first moment stopped with an error", " ".join(str(e).split())[:300])
     page.close()
@@ -5045,6 +5043,7 @@ def v102_checks(browser, base_url):
             p = go(w, h, scheme, "#account/settings"); v = f"{name} ({w}px, {scheme})"
             p.click("#board-row"); p.wait_for_timeout(300)
             start = [p.is_visible("#boards"), p.url.endswith("#account/boards"), p.inner_text("#bd-now")]
+            std = p.eval_on_selector_all("#bd-std button", "e => e.map(b => b.getAttribute('aria-label'))")
             n = [p.locator("#bd-std button").count(), p.locator("#bd-more button").count()]
             looks = p.eval_on_selector_all("#boards button[data-board]", "e => new Set(e.map(b => getComputedStyle(b).getPropertyValue('--light') + getComputedStyle(b).getPropertyValue('--dark'))).size")
             square = p.evaluate("(() => { const h = [...document.querySelectorAll('#bd-pv .sq')].map(s => s.getBoundingClientRect().height); return Math.max(...h) - Math.min(...h) < 1; })()"); small = p.eval_on_selector_all("#boards button[data-board]", "e => e.filter(b => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 34).length")
@@ -5056,7 +5055,7 @@ def v102_checks(browser, base_url):
             p.click("#bd-more [data-board=stone-6]"); p.wait_for_timeout(150); top = p.evaluate("(() => { const r = document.querySelector('#bd-pv').getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; })()")
             p.focus("#bd-std [data-board=turquoise]"); p.keyboard.press("Enter"); key = p.inner_text("#bd-now")
             p.focus("#bd-x"); p.keyboard.press("Enter"); p.wait_for_timeout(300); back = [p.is_visible("#settings"), p.is_visible("#boards"), p.inner_text("#board-now"), p.evaluate("document.activeElement.id")]
-            record(start == [True, True, "Slate blue"] and n == [7, 48] and looks == 55 and square and not small and wide, f"{v}: Board colours has its own page: 55 different boards, easy to tap, nothing sideways", f"{start} {n} {looks} small {small} {wide}")
+            record(start == [True, True, "Slate blue"] and n == [7, 48] and std == ["Slate blue", "Wood brown", "Newspaper", "Turquoise", "Tournament green", "Purple", "Grey"] and looks == 55 and square and not small and wide, f"{v}: Board colours has its own page: 55 different boards, easy to tap, nothing sideways", f"{start} {n} {looks} small {small} {wide}")
             record(got == ["Blue 4", "blue-4", "true", 1] and same and top and key == "Turquoise", f"{v}: a tap changes and saves every board, the preview stays in view, and the keyboard works", f"{got} {same} {top} {key}")
             record(back == [True, False, "Turquoise", "board-row"] and not p.errs, f"{v}: Back goes to Settings, which names the board", f"{back} {p.errs[:2]}")
             p.context.close()
