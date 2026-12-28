@@ -1126,7 +1126,8 @@ def admin_page(browser, base):
         def day(x):
             for _ in range(2):
                 if page.locator(f'#cal .cal-d[data-d="{x}"]').count(): break
-                page.click('#cal [data-step="1"]'); page.wait_for_timeout(100)
+                first = page.locator("#cal .cal-d[data-d]").first.get_attribute("data-d")   # v10.0: back a month too (d(3) after d(4) at a month's end)
+                page.click('#cal [data-step="%s"]' % ("-1" if x < first else "1")); page.wait_for_timeout(100)
             return page.locator(f'#cal .cal-d[data-d="{x}"]')
         day(d(4)).click(); page.wait_for_timeout(100)
         said = page.inner_text("#cal-m")
