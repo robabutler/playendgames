@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=10.3" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.4" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=10.3">
-<link rel="stylesheet" href="reports.css?v=10.3">
+<link rel="stylesheet" href="style.css?v=10.4">
+<link rel="stylesheet" href="reports.css?v=10.4">
 </head>
 
 <body>
@@ -245,7 +245,7 @@
     <div class="pk-none" id="pf-none" hidden><p id="pf-n" aria-live="polite"></p><button type="button" class="crs-chg" id="pf-clear2">Clear filters</button></div>
     <!-- v6.5: Pro and admin only, the favourites they've removed (js/controls.js fillArchive) -->
     <button type="button" class="st-btn st-alt pk-arch-b" id="pick-arch-b" aria-expanded="false" aria-controls="pick-arch" hidden>Show saved positions</button>
-    <section class="pk-arch" id="pick-arch" aria-labelledby="pick-arch-t" hidden><h3 id="pick-arch-t">Saved positions</h3><p class="pk-sub">Positions you’ve saved that aren’t in My endgames. Tap the heart to add one.</p><div id="pick-arch-grid"></div></section>
+    <section class="pk-arch" id="pick-arch" aria-labelledby="pick-arch-t" hidden><h3 id="pick-arch-t">Saved positions</h3><p class="pk-sub">Positions you’ve saved that aren’t in My endgames. Once you’ve played one, tap its heart to add it.</p><div id="pick-arch-grid"></div></section>
   </div>
   <!-- v5.15: after a tile's heart is tapped, "Removed from My endgames" with Undo, for 5 seconds -->
   <div class="pick-undo" id="pick-undo" role="status" aria-live="polite"><span id="pick-undo-t"></span><button type="button" id="pick-undo-b">Undo</button></div>
@@ -266,6 +266,15 @@
      BOARD EDITOR (first card in My endgames). Tap a piece in the tray,
      then tap squares to place it; tap it again on a square to remove it.
      ===================================================================== -->
+<!-- v6.5: the first time a position you set up is made a favourite (js/favourites.js dailyNote(); on this screen's heart until v10.3) -->
+<div class="ed-dnote top" id="ed-note" role="dialog" aria-modal="true" aria-labelledby="ed-note-h" hidden>
+  <div class="ed-dnote-in">
+    <h3 id="ed-note-h">Your favourites may become daily endgames</h3>
+    <p>Positions you set up and favourite may be chosen as a daily endgame for everyone, shown as “Set up by” your first name.</p>
+    <button class="st-btn st-play" id="ed-note-ok" type="button">OK</button>
+  </div>
+</div>
+
 <div id="edit" role="dialog" aria-modal="true" aria-labelledby="ed-t">
   <button class="gear ab-x" id="ed-x" type="button" aria-label="Back to My endgames" title="Back">   <!-- back arrow: goes back one step -->
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -340,17 +349,15 @@
         <p class="ed-n" style="margin:6px 0 0">Any other word (e.g. yellow) is shown in red under the tip box, and the tip won’t save until it’s fixed.</p>
       </details>
     </section>
-    <!-- v6.5: Play, and the heart (add to favourites): an outline, filled once it's a favourite, greyed out until the position can be played -->
     <div class="ed-act">
       <button class="st-btn st-play" id="ed-play" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button>
-      <!-- v8.5: Save keeps the position without the heart (in the archive), and later its title and tip -->
+      <!-- v8.5: Save keeps the position (in Saved positions), and later its title and tip. v10.4: no heart here: play it first -->
       <button class="st-btn st-alt" id="ed-save" type="button">Save</button>
-      <button class="ed-fav" id="ed-fav" type="button" aria-pressed="false" aria-label="Add to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
     </div>
     <button class="st-btn st-alt ed-save" id="ed-course" type="button">Add to course</button>   <!-- v8.0; always there from v8.5, saving the position first if needed -->
     <p class="ed-favmsg" id="ed-favmsg" role="status" hidden></p>
   </div>
-  <!-- v6.6: the heart found the position already saved by someone else: load it, or change the pieces -->
+  <!-- v6.6: Save found the position already kept by someone else: load it, or change the pieces -->
   <div class="ed-dnote" id="ed-exist" role="dialog" aria-modal="true" aria-labelledby="ed-ex-h" hidden>
     <div class="ed-dnote-in">
       <h3 id="ed-ex-h">This position already exists</h3>
@@ -364,14 +371,6 @@
     <div class="ed-dnote-in">
       <h3 id="ed-ask-h">Save changes?</h3>
       <div class="pc-two pc-eq"><button class="st-btn st-alt" id="ed-ask-y" type="button">Yes</button><button class="st-btn st-alt" id="ed-ask-n" type="button">No</button></div>
-    </div>
-  </div>
-  <!-- v6.5: the first time the heart is tapped, a one-off note that favourites may become daily endgames -->
-  <div class="ed-dnote" id="ed-note" role="dialog" aria-modal="true" aria-labelledby="ed-note-h" hidden>
-    <div class="ed-dnote-in">
-      <h3 id="ed-note-h">Your favourites may become daily endgames</h3>
-      <p>Positions you set up and favourite may be chosen as a daily endgame for everyone, shown as “Set up by” your first name.</p>
-      <button class="st-btn st-play" id="ed-note-ok" type="button">OK</button>
     </div>
   </div>
 </div>
@@ -629,7 +628,7 @@ Full licence text: https://openfontlicense.org</pre>
   </button>
   <div class="card">
     <h2 id="endt"></h2>     <!-- result and try: "Win 3rd try" / "Draw 1st try" / "Loss 2nd try" -->
-    <p class="end-why"><span id="endd"></span><span class="end-jm" id="endj" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1B5A35"/><path d="M6.5 12.5l3.7 3.7L17.5 8.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Just mastered</span></p>       <!-- reason: "Checkmate" / "Stalemate" … (no full stop) -->
+    <p class="end-why"><span id="endd"></span><span class="end-jm" id="endj" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1B5A35"/><path d="M12 2.6l2.85 5.98 6.55.86-4.8 4.55 1.2 6.5L12 17.3l-5.8 3.19 1.2-6.5-4.8-4.55 6.55-.86z" fill="#fff" transform="translate(12 11.9) scale(.7) translate(-12 -11.7)"/></svg>Just mastered</span></p>       <!-- reason: "Checkmate" / "Stalemate" … (no full stop) -->
     <div id="endbox"></div> <!-- the info panel is moved in here -->
     <p id="ends"></p>       <!-- time   (hidden, used for sharing) -->
     <div class="row">
@@ -882,17 +881,14 @@ Full licence text: https://openfontlicense.org</pre>
     <div class="rp-top">
       <!-- Which report (v4.35): Endgames, My games (the list) or My level (a table by level); same period and filters -->
       <h2 class="rsel rs-t"><span class="rs-n" aria-hidden="true">Endgames</span><label class="sr-only" for="rp-rep">Report</label><select id="rp-rep"><option value="ended">Endgames</option><option value="games">My games</option><option value="level">My level</option><option value="daily">Daily endgames</option></select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="sr-only" id="rp-t">Reports</span></h2>
-      <!-- v8.6: the filters (level, category), as My endgames'; v8.7: one set for all three reports -->
-      <button class="gear rp-fb" id="rp-fb" type="button" aria-label="Filters" title="Filters" aria-expanded="false" aria-controls="rp-filt" hidden>
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
-        <span class="pk-fn" id="rpf-num" aria-hidden="true" hidden></span>
-      </button>
-      <div class="pk-filt rp-filt" id="rp-filt" role="group" aria-label="Filters" hidden>
-        <label>Level<select id="rpf-level"><option value="">All levels</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="master">Master</option><option value="grandmaster">Grandmaster</option><option value="none">Not rated</option></select></label>
-        <label>Category<select id="rpf-cat"><option value="">All categories</option><option value="pawn">Pawn</option><option value="rook">Rook</option><option value="minor_piece">Minor</option><option value="rook_minor">Mixed</option><option value="queen">Queen</option></select></label>
-        <button type="button" class="crs-chg" id="rpf-clear" hidden>Clear filters</button>
-      </div>
-      <span id="rp-dslot" hidden>   <!-- v9.0: Daily endgames' own filter button and pop-up, while it shows -->
+      <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
+    </div>
+    <div class="rp-note" id="rp-out" hidden><p>Sign in or create an account, it’s free and no passwords are required.</p><a class="st-btn st-play rp-link" href="./">Sign in</a></div>   <!-- v10.0: a sign-in that has run out; signed out, the start screen shows #na instead -->
+    <p class="rp-note" id="rp-new" hidden>Nothing here yet. Finish an endgame and it will show up here, with your results and your levels.</p>   <!-- v9.0: no games at all yet -->
+    <div id="daily-r" hidden>   <!-- v9.0: Daily endgames (js/history.js) -->
+    <div class="rp-row">
+    <div class="dh-days" id="dh-days" role="group" aria-label="Day of the week"><button type="button" data-d="1" aria-pressed="false" aria-label="Mondays">Mon</button><button type="button" data-d="2" aria-pressed="false" aria-label="Tuesdays">Tue</button><button type="button" data-d="3" aria-pressed="false" aria-label="Wednesdays">Wed</button><button type="button" data-d="4" aria-pressed="false" aria-label="Thursdays">Thu</button><button type="button" data-d="5" aria-pressed="false" aria-label="Fridays">Fri</button><button type="button" data-d="6" aria-pressed="false" aria-label="Saturdays">Sat</button><button type="button" data-d="0" aria-pressed="false" aria-label="Sundays">Sun</button></div>
+      <span class="rp-f" id="rp-dslot" hidden>   <!-- v9.0: Daily endgames' own filter button and pop-up, while it shows -->
   <button class="gear ab-x dh-fb" id="dh-fb" type="button" aria-label="Filters" title="Filters" aria-expanded="false" aria-controls="dh-filt">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
     <span class="pk-fn" id="dh-num" aria-hidden="true" hidden>1</span>
@@ -902,12 +898,7 @@ Full licence text: https://openfontlicense.org</pre>
     <button type="button" class="crs-chg" id="dh-clear" hidden>Clear filters</button>
   </div>
       </span>
-      <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
-    <div class="rp-note" id="rp-out" hidden><p>Sign in or create an account, it’s free and no passwords are required.</p><a class="st-btn st-play rp-link" href="./">Sign in</a></div>   <!-- v10.0: a sign-in that has run out; signed out, the start screen shows #na instead -->
-    <p class="rp-note" id="rp-new" hidden>Nothing here yet. Finish an endgame and it will show up here, with your results and your levels.</p>   <!-- v9.0: no games at all yet -->
-    <div id="daily-r" hidden>   <!-- v9.0: Daily endgames (js/history.js) -->
-    <div class="dh-days" id="dh-days" role="group" aria-label="Day of the week"><button type="button" data-d="1" aria-pressed="false" aria-label="Mondays">Mon</button><button type="button" data-d="2" aria-pressed="false" aria-label="Tuesdays">Tue</button><button type="button" data-d="3" aria-pressed="false" aria-label="Wednesdays">Wed</button><button type="button" data-d="4" aria-pressed="false" aria-label="Thursdays">Thu</button><button type="button" data-d="5" aria-pressed="false" aria-label="Fridays">Fri</button><button type="button" data-d="6" aria-pressed="false" aria-label="Saturdays">Sat</button><button type="button" data-d="0" aria-pressed="false" aria-label="Sundays">Sun</button></div>
     <p class="dh-sub" id="dh-sub" aria-live="polite"></p>
     <p class="dh-sub" id="dh-fl" hidden><b id="dh-fl-t"></b> · <button type="button" id="dh-fl-x" aria-label="Clear filters">Clear</button></p>
     <section class="crs-box crs-tab" id="dh-tab" aria-label="Daily endgames"></section>
@@ -916,13 +907,26 @@ Full licence text: https://openfontlicense.org</pre>
       <!-- v10.3: whose endgames show, on Endgames and My games: one group or none, and favourites only -->
       <div class="rp-g" id="rp-g">
         <div class="rp-seg" id="rp-grp" role="group" aria-label="Show only"><button type="button" data-g="daily" aria-pressed="false">Daily</button><button type="button" data-g="training" aria-pressed="false">Training</button><button type="button" data-g="shared" aria-pressed="false">Shared</button><button type="button" data-g="mine" aria-pressed="false">Mine</button></div>
-        <button type="button" class="rp-hb" id="rp-hb" aria-label="Favourites only" title="Favourites only" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
+        <div class="rp-two"><button type="button" class="rp-hb" id="rp-hb" aria-label="Favourites only" title="Favourites only" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button><span class="rp-f" id="rp-f">   <!-- v10.4: the filters (level, category) in this row; on My level beside the period (js/reports.js) -->
+      <button class="gear rp-fb" id="rp-fb" type="button" aria-label="Filters" title="Filters" aria-expanded="false" aria-controls="rp-filt" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+        <span class="pk-fn" id="rpf-num" aria-hidden="true" hidden></span>
+      </button>
+      <div class="pk-filt rp-filt" id="rp-filt" role="group" aria-label="Filters" hidden>
+        <label>Level<select id="rpf-level"><option value="">All levels</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="master">Master</option><option value="grandmaster">Grandmaster</option><option value="none">Not rated</option></select></label>
+        <label>Category<select id="rpf-cat"><option value="">All categories</option><option value="pawn">Pawn</option><option value="rook">Rook</option><option value="minor_piece">Minor</option><option value="rook_minor">Mixed</option><option value="queen">Queen</option></select></label>
+        <button type="button" class="crs-chg" id="rpf-clear" hidden>Clear filters</button>
       </div>
+        </span></div>
+      </div>
+      <div class="rp-row">
       <div class="seg" role="group" aria-label="Period">
         <button type="button" data-span="day" aria-pressed="true">Today</button>
         <button type="button" data-span="week" aria-pressed="false">Week</button>
         <button type="button" data-span="month" aria-pressed="false">Month</button>
         <button type="button" data-span="all" aria-pressed="false">All</button>
+      </div>
+        <span id="rp-fhost"></span>
       </div>
       <div class="dstep" id="dstep">
         <button type="button" id="d-prev" aria-label="Earlier">‹</button>
@@ -1002,7 +1006,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=10.3"></script>
+<script src="chess.js?v=10.4"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1011,7 +1015,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "10.3" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.4" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -1026,58 +1030,58 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=10.3",
-    "./js/app.js": "./js/app.js?v=10.3",
-    "./js/dom.js": "./js/dom.js?v=10.3",
-    "./js/pieces.js": "./js/pieces.js?v=10.3",
-    "./js/positions.js": "./js/positions.js?v=10.3",
-    "./js/state.js": "./js/state.js?v=10.3",
-    "./js/screen.js": "./js/screen.js?v=10.3",
-    "./js/clock.js": "./js/clock.js?v=10.3",
-    "./js/moves.js": "./js/moves.js?v=10.3",
-    "./js/engine.js": "./js/engine.js?v=10.3",
-    "./js/analysis.js": "./js/analysis.js?v=10.3",
-    "./js/results.js": "./js/results.js?v=10.3",
-    "./js/storage.js": "./js/storage.js?v=10.3",
-    "./js/controls.js": "./js/controls.js?v=10.3",
-    "./js/startup.js": "./js/startup.js?v=10.3",
-    "./js/account.js": "./js/account.js?v=10.3",
-    "./js/cloud.js": "./js/cloud.js?v=10.3",
-    "./js/favourites.js": "./js/favourites.js?v=10.3",
-    "./js/haptics.js": "./js/haptics.js?v=10.3",
-    "./js/shared.js": "./js/shared.js?v=10.3",
-    "./js/level.js": "./js/level.js?v=10.3",
-    "./js/gamelog.js": "./js/gamelog.js?v=10.3",
-    "./js/keymoments.js": "./js/keymoments.js?v=10.3",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.3",
-    "./js/par.js": "./js/par.js?v=10.3",
-    "./js/records.js": "./js/records.js?v=10.3",
-    "./js/training.js": "./js/training.js?v=10.3",
-    "./js/courses.js": "./js/courses.js?v=10.3",
-    "./js/pcourses.js": "./js/pcourses.js?v=10.3",
-    "./js/gametitle.js": "./js/gametitle.js?v=10.3",
-    "./js/kinds.js": "./js/kinds.js?v=10.3",
-    "./js/train-core.js": "./js/train-core.js?v=10.3",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.3",
-    "./js/edtip.js": "./js/edtip.js?v=10.3",
-    "./js/origin.js": "./js/origin.js?v=10.3",
-    "./js/rpnav.js": "./js/rpnav.js?v=10.3",
-    "./js/version.js": "./js/version.js?v=10.3",
-    "./js/focus.js": "./js/focus.js?v=10.3",
-    "./js/peek.js": "./js/peek.js?v=10.3",
-    "./js/slide.js": "./js/slide.js?v=10.3",
-    "./js/history.js": "./js/history.js?v=10.3",
-    "./js/endgame.js": "./js/endgame.js?v=10.3",
-    "./js/keywords.js": "./js/keywords.js?v=10.3",
-    "./js/menu.js": "./js/menu.js?v=10.3",
-    "./js/boards.js": "./js/boards.js?v=10.3",
-    "./js/session.js": "./js/session.js?v=10.3",
-    "./js/needacct.js": "./js/needacct.js?v=10.3",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.3",
-    "./js/reports.js": "./js/reports.js?v=10.3"
+    "./js/today.js": "./js/today.js?v=10.4",
+    "./js/app.js": "./js/app.js?v=10.4",
+    "./js/dom.js": "./js/dom.js?v=10.4",
+    "./js/pieces.js": "./js/pieces.js?v=10.4",
+    "./js/positions.js": "./js/positions.js?v=10.4",
+    "./js/state.js": "./js/state.js?v=10.4",
+    "./js/screen.js": "./js/screen.js?v=10.4",
+    "./js/clock.js": "./js/clock.js?v=10.4",
+    "./js/moves.js": "./js/moves.js?v=10.4",
+    "./js/engine.js": "./js/engine.js?v=10.4",
+    "./js/analysis.js": "./js/analysis.js?v=10.4",
+    "./js/results.js": "./js/results.js?v=10.4",
+    "./js/storage.js": "./js/storage.js?v=10.4",
+    "./js/controls.js": "./js/controls.js?v=10.4",
+    "./js/startup.js": "./js/startup.js?v=10.4",
+    "./js/account.js": "./js/account.js?v=10.4",
+    "./js/cloud.js": "./js/cloud.js?v=10.4",
+    "./js/favourites.js": "./js/favourites.js?v=10.4",
+    "./js/haptics.js": "./js/haptics.js?v=10.4",
+    "./js/shared.js": "./js/shared.js?v=10.4",
+    "./js/level.js": "./js/level.js?v=10.4",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.4",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.4",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.4",
+    "./js/par.js": "./js/par.js?v=10.4",
+    "./js/records.js": "./js/records.js?v=10.4",
+    "./js/training.js": "./js/training.js?v=10.4",
+    "./js/courses.js": "./js/courses.js?v=10.4",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.4",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.4",
+    "./js/kinds.js": "./js/kinds.js?v=10.4",
+    "./js/train-core.js": "./js/train-core.js?v=10.4",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.4",
+    "./js/edtip.js": "./js/edtip.js?v=10.4",
+    "./js/origin.js": "./js/origin.js?v=10.4",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.4",
+    "./js/version.js": "./js/version.js?v=10.4",
+    "./js/focus.js": "./js/focus.js?v=10.4",
+    "./js/peek.js": "./js/peek.js?v=10.4",
+    "./js/slide.js": "./js/slide.js?v=10.4",
+    "./js/history.js": "./js/history.js?v=10.4",
+    "./js/endgame.js": "./js/endgame.js?v=10.4",
+    "./js/keywords.js": "./js/keywords.js?v=10.4",
+    "./js/menu.js": "./js/menu.js?v=10.4",
+    "./js/boards.js": "./js/boards.js?v=10.4",
+    "./js/session.js": "./js/session.js?v=10.4",
+    "./js/needacct.js": "./js/needacct.js?v=10.4",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.4",
+    "./js/reports.js": "./js/reports.js?v=10.4"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=10.3"></script>
+<script type="module" src="./js/main.js?v=10.4"></script>
 </body>
 </html>

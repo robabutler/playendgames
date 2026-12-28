@@ -30,14 +30,15 @@ export function category(fen){
 const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 /* The details beside the board. won, n: games won of games played; rec: {best, fast} at the position (all time), or
    undefined while they're being fetched; known: false when signed out (your games aren't known, so no figures).
-   fav (v9.8): {id, title, on}: the heart top right, for a position with a code; left out for none. The tap, and
+   fav (v9.8): {id, title, on}: the heart top right, for a position with a code; left out for none, and (v10.4) on one
+   you haven't played, unless it's already a favourite. The tap, and
    keeping it in step with the other hearts, are js/favourites.js's */
 const HEART = '<svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg>';
 export const heartSays = (title, on) => on ? `Remove ${title} from My endgames` : `Add ${title} to My endgames`;
 export function infoHtml({level, fen, won, n, rec, known = true, fav}){
   const line = (k, v) => `<span class="ci-l"><span>${k}</span><b>${v}</b></span>`, wait = rec === undefined;
   const best = rec && rec.best > 0 ? Math.round(rec.best) : "–", fast = rec && rec.fast != null ? mmss(rec.fast) : "–";
-  const heart = known && fav && /^[DUT]\d{7}$/.test(fav.id || "")
+  const heart = known && fav && (n || fav.on) && /^[DUT]\d{7}$/.test(fav.id || "")
     ? `<button type="button" class="ci-fav${fav.on ? " on" : ""}" data-fav="${esc(fav.id)}" data-fen="${esc(fen)}" data-title="${esc(fav.title)}" data-level="${LEVELS[level] ? level : ""}" aria-label="${esc(heartSays(fav.title, fav.on))}">${HEART}</button><p class="favmsg" role="status" aria-live="polite" hidden></p>` : "";
   return `<div class="crs-info"><div${heart ? ' class="ci-h"' : ""}>${LEVELS[level] ? `<span class="lvl lvl-${level}">${LEVELS[level]}</span>` : ""}<span class="ci-c">${esc(category(fen))}</span>${heart}</div>`
     + (!known ? "" : !n ? `<div class="ci-s"><span class="ci-n">Not played yet</span></div>`

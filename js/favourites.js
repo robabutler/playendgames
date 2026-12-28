@@ -38,6 +38,8 @@ import { TODAY } from "./positions.js";
 import { G } from "./state.js";
 import { rest, signedIn } from "./account.js";
 import { heartSays } from "./endgame.js";   // v9.8
+import { sharedNow } from "./shared.js";
+import { returnFocus } from "./focus.js";
 
 const STORE = "pe-favs", ARCH = "pe-favs-arch";
 let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}], newest first (mine: you set it up;
@@ -47,6 +49,16 @@ let favs = readLocal();   // [{id, fen, title, mine, level, made, stage, best}],
                           // tries, wins: games played and won there (v5.15))
 let arch = readLocal(ARCH);   // removed favourites and saved positions, newest first: [{id, fen, title, mine, level, made, added, removed, saved}] (v6.5; saved v8.5)
 let busy = false;
+
+/* v10.4: only a position you've played can be made a favourite: any saved game there, won, drawn or lost, or left after a
+   move. played: the codes you've played, from my_progress() (kept in this browser as "pe-played"; null until known, and
+   then the hearts work as before). here: played since the page loaded, before the account has it (js/cloud.js saveTry). */
+const PLAYED = "pe-played";
+let played = null; const here = new Set();
+try { const a = JSON.parse(localStorage.getItem(PLAYED) || "null"); if (Array.isArray(a)) played = new Set(a); } catch (e) {}
+export const hasPlayed = (id, fen) => !played || played.has(id) || here.has(key(fen));
+export const PLAY_FIRST = "Finish a game here first, then you can add it.";
+function markPlayed(){ if (G.fen0) here.add(key(G.fen0)); updateHeart(); }
 
 function readLocal(k){
   try { const a = JSON.parse(localStorage.getItem(k || STORE) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -116,10 +128,12 @@ export function updateHeart(){
   const id = currentId();
   b.hidden = !canFavourite();
   const on = !!id && isFav(id);
-  b.classList.toggle("on", on);
+  const off = !on && signedIn() && !hasPlayed(id, G.fen0), says = on ? "Remove from favourites" : "Add to favourites";   // v10.4: greyed out in a first game
+  b.classList.toggle("on", on); b.classList.toggle("off", off);
   b.setAttribute("aria-pressed", on ? "true" : "false");
-  b.setAttribute("aria-label", on ? "Remove from favourites" : "Add to favourites");
-  b.title = on ? "Remove from favourites" : "Add to favourites";
+  b.setAttribute("aria-disabled", String(off));
+  b.setAttribute("aria-label", off ? says + ", once you’ve finished a game here" : says);
+  b.title = says;
 }
 
 /* Progress at a position (v4.6; rules from v6.17, Rob 18 December 2026), from your tries:
@@ -138,7 +152,7 @@ export function stageOf(p){
 
 // Get the list from the database (and keep a copy in this browser)
 export async function refreshFavourites(){
-  if (!signedIn()) { favs = []; arch = []; writeLocal(); updateHeart(); return; }
+  if (!signedIn()) { favs = []; arch = []; played = null; here.clear(); try { localStorage.removeItem(PLAYED); } catch (e) {} writeLocal(); updateHeart(); return; }
   try {
     const ask = (cols, rm) => rest("favourites?select=position_id,created_at" + (rm ? ",removed_at" : "") + ",positions(" + cols + ")&order=created_at.desc");
     let rows;
@@ -164,6 +178,7 @@ export async function refreshFavourites(){
     let prog = null;
     try { prog = {}; ((await rest("rpc/my_progress", {method: "POST", body: {}})) || []).forEach(x => prog[x.position_id] = x); }
     catch (e) { prog = null; }
+    if (prog) { played = new Set(Object.keys(prog).filter(id => prog[id].tries > 0)); try { localStorage.setItem(PLAYED, JSON.stringify([...played])); } catch (e) {} }
     // Your best +score at each position (v4.21), for the Recommended tile in My endgames
     const best = {};
     try {
@@ -212,8 +227,10 @@ function note(text){
 async function toggle(){
   if (!signedIn()) { $("#acct").click(); return; }   // opens the Account menu, with the sign-in box
   if (busy || !canFavourite()) return;
-  busy = true;
   const id = currentId(), was = !!id && isFav(id), fen = G.fen0;
+  if (!was && !hasPlayed(id, fen)) { note(PLAY_FIRST); return; }   // v10.4
+  busy = true;
+  if (!was && (id ? isOwn(id) : !sharedNow())) await dailyNote();   // no code yet: a position you've just set up
   // Show the change straight away; put it back if the database says no
   const before = favs.slice(), archBefore = arch.slice();
   const b = $("#fav");
@@ -257,21 +274,6 @@ async function setOn(id, on){
   }
 }
 
-/* Favourite a position set up in Set up a position (v6.5, the heart there): the database finds or
-   makes its code (as the game's heart does), or brings a removed one back. Resolves with
-   {id, fen, title}. Signed out: an error with status 401. */
-export async function favouriteFen(fen){
-  if (!signedIn()) { const e = new Error("signed_out"); e.status = 401; throw e; }
-  const rows = await rest("rpc/favourite_position", {method: "POST", body: {p_fen: fen}});
-  const p = Array.isArray(rows) ? rows[0] : rows;
-  if (!p || !p.id) throw new Error("no_position");
-  favs = [{id: p.id, fen: p.fen, title: p.title || "Favourite", mine: false}].concat(favs.filter(x => x.id !== p.id));
-  arch = arch.filter(x => x.id !== p.id);
-  writeLocal(); updateHeart();
-  await refreshFavourites();   // is_mine: a new position is credited to you
-  if (!favs.some(x => x.id === p.id)) { favs = [{id: p.id, fen: p.fen, title: p.title || "Favourite", mine: false}].concat(favs); writeLocal(); updateHeart(); }   // not in the list yet
-  return p;
-}
 /* Save a position set up in Set up a position without making it a favourite (v8.5): the database finds
    or makes its code. Resolves with {id, fen, title, mine}; mine is false when it's already a daily
    position or another player's (nothing is kept then). An error with status 404: the database doesn't
@@ -300,6 +302,7 @@ export const favouriteOf = fen => favourites().find(x => key(x.fen) === key(fen)
 export async function setFavourite(o, on){
   if (!signedIn()) { const e = new Error("signed_out"); e.status = 401; throw e; }
   if (on === isFav(o.id)) return;
+  if (on && isOwn(o.id)) await dailyNote();
   const before = favs.slice(), archBefore = arch.slice();
   const was = favs.find(x => x.id === o.id);
   favs = on ? [Object.assign({title: "Favourite", mine: false}, o)].concat(favs) : favs.filter(x => x.id !== o.id);
@@ -315,12 +318,31 @@ export async function setFavourite(o, on){
 }
 export const isFavourite = id => isFav(id);
 
+/* The first time you make a position you set up a favourite, a one-off note that it may become a daily endgame (v6.5, on
+   Set up a position's heart; v10.4: here, as you play it first). Resolves once it's been read. */
+const NOTE_SEEN = "pe-ed-daily-note";
+const isOwn = id => /^U/.test(id) && arch.some(x => x.id === id && x.mine && x.saved);   // saved, never a favourite: not for Undo
+function dailyNote(){
+  const box = $("#ed-note"), ok = $("#ed-note-ok"); let seen = "";
+  try { seen = localStorage.getItem(NOTE_SEEN) || ""; if (!seen) localStorage.setItem(NOTE_SEEN, "1"); } catch (e) {}
+  if (seen || !box) return Promise.resolve();
+  const from = document.activeElement;
+  box.hidden = false; ok.focus();
+  return new Promise(done => {
+    const shut = () => { box.hidden = true; box.onclick = null; document.removeEventListener("keydown", key1, true); returnFocus(from); done(); };
+    const key1 = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(); } else if (e.key === "Tab") { e.preventDefault(); ok.focus(); } };
+    document.addEventListener("keydown", key1, true);
+    box.onclick = e => { if (e.target === box || e.target.closest("#ed-note-ok")) shut(); };
+  });
+}
+
 // Set-up: called by js/app.js once every file has loaded (the files load each other in a
 // circle, so nothing here may use G while they are still loading)
 export function initFavourites(){
   $("#fav").addEventListener("click", toggle);
   document.addEventListener("click", e => { const b = e.target.closest("button.ci-fav"); if (b) tapHeart(b); });   // v9.8
   G.onLoad = updateHeart;   // js/state.js calls this whenever a position is loaded
+  G.onTry = markPlayed;     // a game here has been finished or left after a move (js/cloud.js, v10.4)
   G.idOf = idOf;            // tries are counted per position (js/storage.js, from v3.14)
   updateHeart();
   refreshFavourites();

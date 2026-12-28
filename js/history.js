@@ -23,7 +23,9 @@ import { SHOW_GAMES, GO, LOCK, rowHtml as row, infoHtml } from "./endgame.js";  
 import { stepToGame } from "./rpnav.js";
 import { settled } from "./cloud.js";
 import { loadFailed } from "./version.js";
-import { isFavourite } from "./favourites.js";   // v9.8: no heart on a locked one: a favourite can always be played
+import { progressRing } from "./level.js";
+import { rest } from "./session.js";
+import { isFavourite, stageOf } from "./favourites.js";   // v9.8: no heart on a locked one: a favourite can always be played
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const STEP = 10;
@@ -48,10 +50,10 @@ function gamesHtml(r){
     + (list.length < g.list.length ? `<button type="button" class="gl-all crs-gall">Show all ${g.list.length} games</button>` : "") + `</div>`;
 }
 function rowHtml(r){
-  const open = S.open === r.id, res = RES[r.last_result], ok = canPlay(r), t = r.title || r.day, g = games.get(r.id), say = S.sayId === r.id ? S.say : "";
+  const open = S.open === r.id, res = RES[r.best], ok = canPlay(r), t = r.title || r.day, g = games.get(r.id), say = S.sayId === r.id ? S.say : "";
   // v9.7: ▶ (or a padlock) straight to the game, a chevron for the rest of the row, and the level beside the board (js/endgame.js)
   return row({attr: `data-row="${esc(r.id)}"`, title: t, n: r.tries, open,
-    icon: res ? `<span class="ic ${r.last_result}" role="img" aria-label="Last game: ${res[0].toLowerCase()}">${res[1]}</span>` : `<span class="ic none" role="img" aria-label="Not played"></span>`,
+    icon: r.stage === 4 ? progressRing(4) : res ? `<span class="ic ${r.best}" role="img" aria-label="Best result: ${res[0].toLowerCase()}">${res[1]}</span>` : `<span class="ic none" role="img" aria-label="Not played"></span>`,
     play: `<button type="button" class="crs-more crs-go${ok ? "" : " locked"}" data-play="${esc(r.id)}" aria-label="Play ${esc(t)}${ok ? "" : ": locked"}">${ok ? GO : LOCK}</button>`,
     under: (say ? `<p class="crs-note dh-say" role="status">${esc(say)}</p>` : "")
       + (open ? `<div class="crs-drawer"><div class="crs-det">${boardHtml(r.fen, t)}${infoHtml({level: r.level, fen: r.fen, won: g && g.rec ? g.rec.wins : null, n: r.tries, rec: g && g.rec, known: signedIn(),
@@ -93,7 +95,13 @@ async function load(){
   S.failed = false; games.clear();
   draw(); filt(false);
   await settled();   // the game just finished may still be on its way to your account
-  try { const d = await call("past_dailies"); if (!Array.isArray(d)) throw new Error("No list"); 
+  try {
+    // v10.4: your best result at each (past_dailies() has only the last one), and which are mastered; without them, the last result
+    const mine = signedIn() ? Promise.all([rest("results?select=position_id,best_result"), rest("rpc/my_progress", {method: "POST", body: {}})]).catch(() => null) : null;
+    const d = await call("past_dailies"), m = await mine; if (!Array.isArray(d)) throw new Error("No list");
+    const best = {}, prog = {}, RANK = {loss: 1, draw: 2, win: 3};
+    if (m) { (m[0] || []).forEach(x => { if (RANK[x.best_result] > (RANK[best[x.position_id]] || 0)) best[x.position_id] = x.best_result; }); (m[1] || []).forEach(x => { prog[x.position_id] = x; }); }
+    d.forEach(x => { x.best = RANK[best[x.id]] > (RANK[x.last_result] || 0) ? best[x.id] : x.last_result; x.stage = stageOf(prog[x.id]); });
     if (d[0] && (!TODAY.day || d[0].day > TODAY.day)) { await loadToday(); startMeta(); }
     S.rows = d; S.failed = false; }
   catch (e) { S.failed = true; }
