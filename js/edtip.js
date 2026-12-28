@@ -32,7 +32,6 @@ export function tipDraw(typed){
   more();
   changed();
 }
-export function clearPicks(){ picks = []; }
 // Is the tip fine to save? {ok, text}
 export function tipOk(){
   const v = ($("#ed-tip") || {}).value || "";

@@ -802,7 +802,7 @@ export function initPc(){
   $("#pcask-yes").addEventListener("click", () => answerShare(true));
   $("#pcask-no").addEventListener("click", () => answerShare(false));
   // v9.1: back from the admin page, or its own Back button
-  if (location.hash === "#courses" && !(typeof PE_TEST !== "undefined" && PE_TEST)) {
+  if (location.hash === "#courses") {
     if (needsAccount()) askAtAddress();   // v10.0
     else { openPick(); coursesFromAddress(); pcsFrom = $("#pick-mc"); }
   }
@@ -814,7 +814,7 @@ export function initPc(){
   // A course link (?c=C1234567) opens its page over the start screen
   try {
     const params = new URLSearchParams(location.search), c = (params.get("c") || "").trim().toUpperCase();
-    if (params.has("c") && (typeof PE_TEST === "undefined" || !PE_TEST)) {
+    if (params.has("c")) {
       params.delete("c");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
       if (/^C\d{7}$/.test(c)) openSharedCourse(c);

@@ -59,7 +59,7 @@ export function recommendedTile(stageOf){
 }
 // Ask the database which training position is due (after each game and when My endgames opens)
 export function refreshRecommended(then){
-  if (!signedIn() || PE_TEST) { rec = null; recLoaded = true; if (then) then(); return Promise.resolve(); }
+  if (!signedIn()) { rec = null; recLoaded = true; if (then) then(); return Promise.resolve(); }
   if (asking) return asking.then(() => { if (then) then(); });
   const day = dayKey(new Date());
   // v7.3: "1 of 3 today" – played today and still due today (my_recommended_count; none on an older database)
@@ -78,8 +78,8 @@ export function refreshRecommended(then){
 }
 /* ---------- tips ---------- */
 export async function fetchTip(){
-  G.tip = PE_TEST ? (G.testTip || null) : null; updateTip();   // v6.4: admin's Play shows the tip as typed there (js/testmode.js)
-  if (PE_TEST || !G.fen0 || typeof fetch === "undefined") return;
+  G.tip = null; updateTip();
+  if (!G.fen0 || typeof fetch === "undefined") return;
   const fen = G.fen0, ver = G.ver, id = G.idOf ? G.idOf(fen) : null;
   try {
     const headers = {apikey: SB_KEY, "Content-Type": "application/json"};

@@ -68,7 +68,7 @@ const WAIT_MS = 20000;   // longest wait for a finished game's +score
 
 // Call when a try ends: resigned = true for a game left part-way
 export function saveTry(resigned){
-  if (PE_TEST || !G.chess) return;
+  if (!G.chess) return;
   if (!signedIn()) { anonPlay(resigned); return; }   // v6.2
   const id = gameId();
   if (!id) {   // no code: just keep the streak going (from v3.14)
@@ -208,7 +208,7 @@ function writeUnsent(a){
 // if there are more than this browser knows about, use that number: for the restart badge,
 // which try this game is (and so its +score), and the start screen.
 export async function syncTries(){
-  if (PE_TEST || !signedIn() || !G.fen0) return;
+  if (!signedIn() || !G.fen0) return;
   const id = gameId();
   if (!id) return;
   const fen = G.fen0, ver = G.ver;
@@ -246,7 +246,7 @@ const ukDay = () => new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/London",
 async function syncLate(){
   late = null;
   const id = G.fen0 ? gameId() : null;
-  if (PE_TEST || !signedIn() || !/^D/.test(id || "")) return;
+  if (!signedIn() || !/^D/.test(id || "")) return;
   const me = late = {id, open: false};
   try { me.open = await rest("rpc/daily_win_open", {method: "POST", body: {p_position: id}}) === true; } catch (e) {}
 }
@@ -261,7 +261,7 @@ export function countDailyWin(){
   return true;
 }
 export async function syncAccount(){
-  if (PE_TEST || !signedIn()) { G.acct = null; G.dw = null; return; }
+  if (!signedIn()) { G.acct = null; G.dw = null; return; }
   try {
     const r = await rest("profiles?select=streak,streak_last_day,daily_wins,daily_wins_last_day");
     const p = r && r[0];
@@ -285,23 +285,13 @@ export async function syncAccount(){
 // when a try is saved (record_try), so it's fetched again after each try is sent. Fetched on its own,
 // so a database without it doesn't stop the streak above.
 export async function syncRating(){
-  if (PE_TEST || !signedIn()) { G.rating = null; return; }
+  if (!signedIn()) { G.rating = null; return; }
   try {
     const r = await rest("profiles?select=rating,rated_games");
     const p = r && r[0];
     G.rating = p && typeof p.rating === "number" ? {r: p.rating, n: p.rated_games || 0} : null;
   } catch (e) { return; }   // offline: keep what's shown
   if (!$("#start").classList.contains("gone")) startMeta();
-}
-// v6.10: today's rating change for the streak screen ("+8 increase today"): the rated games since
-// midnight on this device's clock (rating_games, the player's own rows). Null when it can't be told.
-export async function ratingToday(){
-  if (PE_TEST || !signedIn()) return null;
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  try {
-    const r = await rest("rating_games?select=change&played_at=gte." + encodeURIComponent(d.toISOString()));
-    return (r || []).reduce((s, x) => s + (x.change || 0), 0);
-  } catch (e) { return null; }
 }
 // v6.10: after a game that may be rated (js/results.js): once it's saved, the rating again, and how it
 // moved: {from, to, n}, or null if it didn't move (or couldn't be told)
@@ -316,7 +306,7 @@ export async function ratingAfter(was){
 // longer than the account's. The database checks all of that (adopt_streak).
 async function adoptStreak(){
   const r = readLocalStreak();
-  if (PE_TEST || !signedIn() || !r.last || r.n < 1) return;
+  if (!signedIn() || !r.last || r.n < 1) return;
   try {
     const n = await rest("rpc/adopt_streak", {method: "POST", body: {p_n: r.n, p_last: r.last}});
     if (n === r.n || n === r.n + 1) clearLocalStreak();   // v9.4: taken (+1: the account had played today too), so only once

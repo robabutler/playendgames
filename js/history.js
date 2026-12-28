@@ -1,10 +1,8 @@
 /* playendgames+ – js/history.js (from v8.9)
-   Daily endgames: the past daily endgames, opened from the link on the result screen (in place of
-   "Watch a solution"). #dhist in index.html, laid out as the Endgames report with My course's styles.
+   Daily endgames: the past daily endgames, a report in My progress (#daily-r in index.html, its filter button
+   and pop-up in #rp-dslot; js/reports.js sends "pe-daily" when it shows or goes). Laid out with My course's styles.
    One of the app's script files (modules): what it uses from the others is listed below.
-   - v9.0: also a report in My progress (js/reports.js sends "pe-daily"): the same parts (#dh-body, the filter
-     button and pop-up) move into #daily-r and #rp-dslot while it shows there, and back when it goes.
-   - Anyone can open it. The list is the database's past_dailies(): today's (v9.1) and the days before it,
+   - The list is the database's past_dailies(): today's (v9.1) and the days before it,
      confirmed ones only (never a coming one), and signed in, your tries there and how your last game ended.
    - Mon … Sun across the top: every day at first, newest first; a day shows only that weekday's, and
      tapping it again shows them all. The filters icon has the category. 10 at a time.
@@ -22,7 +20,7 @@ import { loadToday } from "./today.js";
 import { startMeta } from "./controls.js";
 import { call, knowId, boardHtml } from "./courses.js";
 import { SHOW_GAMES, GO, LOCK, rowHtml as row, infoHtml } from "./endgame.js";   // v9.7
-import { openGameFrom, stepToGame } from "./rpnav.js";
+import { stepToGame } from "./rpnav.js";
 import { settled } from "./cloud.js";
 import { loadFailed } from "./version.js";
 import { isFavourite } from "./favourites.js";   // v9.8: no heart on a locked one: a favourite can always be played
@@ -30,7 +28,7 @@ import { isFavourite } from "./favourites.js";   // v9.8: no heart on a locked o
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const STEP = 10;
 const RES = {win: ["Won", '<svg aria-hidden="true"><use href="#i-win"/></svg>'], draw: ["Drawn", '<span class="half" aria-hidden="true">½</span>'], loss: ["Lost", '<svg aria-hidden="true"><use href="#i-loss"/></svg>']};
-const S = {rows: null, failed: false, day: null, cat: "", n: STEP, open: null, all: false, say: "", sayId: null, from: null};   // sayId: the row its padlock was tapped on
+const S = {rows: null, failed: false, day: null, cat: "", n: STEP, open: null, all: false, say: "", sayId: null};   // sayId: the row its padlock was tapped on
 const games = new Map();   // position code → {list, line} once fetched
 let play = null;
 export function onHistoryPlay(f){ play = f; }
@@ -73,33 +71,17 @@ function draw(){
   tab.innerHTML = `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>` + list.slice(0, S.n).map(rowHtml).join("")
     + (list.length > S.n ? `<button type="button" class="crs-all" id="dh-more">Show ${Math.min(STEP, list.length - S.n)} more</button>` : "");
 }
-const inReports = () => !!$("#daily-r").querySelector("#dh-body");   // v9.0
-const isOpen = () => inReports() || $("#dhist").classList.contains("show");
+let on = false;   // showing in My progress
 function filt(on){ $("#dh-filt").hidden = !on; $("#dh-fb").setAttribute("aria-expanded", String(on)); }
 function reset(){ S.n = STEP; S.open = null; S.all = false; S.say = ""; }
 
 function fresh(){ S.day = null; S.cat = ""; reset(); }
-// v9.3: nothing opens this screen now (the result screen's link went); the list is in My progress
-export function openHistory(){
-  mount(false); fresh();
-  S.from = document.activeElement;
-  $("#dhist").classList.add("show"); $("#dhist").scrollTop = 0;
-  $("#dh-x").focus({preventScroll: true});
-  load();
-}
-// v9.0: into the reports (on), or back to its own screen
-function mount(on){
-  if (on === inReports()) return;
-  filt(false);
-  const body = $("#dh-body"), fb = $("#dh-fb"), pop = $("#dh-filt");
-  if (on) { $("#daily-r").append(body); $("#rp-dslot").append(fb, pop); }
-  else { $("#dhist .card").append(body); $("#dh-x").after(fb, pop); }
-}
 let keep = false;   // a game was started from the reports: come back to the same tab, filter and open row
-function onDaily(on){
-  if (on && $("#reports").classList.contains("over")) return;   // a game's review from the result screen's list
-  if (on === inReports()) return;
-  mount(on);
+function onDaily(now){
+  if (now && $("#reports").classList.contains("over")) return;   // a game's review from the result screen's list
+  if (now === on) return;
+  filt(false);
+  on = now; $("#rp-dslot").hidden = !on;
   if (!on) return;
   if (!keep) fresh();
   keep = false;
@@ -113,32 +95,26 @@ async function load(){
     if (d[0] && (!TODAY.day || d[0].day > TODAY.day)) { await loadToday(); startMeta(); }
     S.rows = d; S.failed = false; }
   catch (e) { S.failed = true; }
-  if (!isOpen()) return;
+  if (!on) return;
   draw();
   const r = S.open && S.rows && S.rows.find(x => x.id === S.open);
   if (r && r.tries > 0 && signedIn()) loadGames(r.id);   // the row left open
 }
-export function closeHistory(){
-  filt(false); $("#dhist").classList.remove("show");
-  if (S.from && S.from.isConnected) returnFocus(S.from);
-}
-// Escape (js/controls.js asks): the filters first, then the screen; true if it closed one
+// Escape (js/controls.js asks): the filters; true if it closed them
 export function escHistory(){
-  if (inReports()) { if ($("#dh-filt").hidden || $("#reports").hidden) return false; filt(false); returnFocus($("#dh-fb")); return true; }
-  if (!isOpen() || !$("#reports").hidden) return false;
-  if (!$("#dh-filt").hidden) { filt(false); returnFocus($("#dh-fb")); } else closeHistory();
+  if (!on || $("#dh-filt").hidden || $("#reports").hidden) return false;
+  filt(false); returnFocus($("#dh-fb"));
   return true;
 }
 function loadGames(id){
   import("./reports.js").catch(e => { loadFailed(); throw e; }).then(m => m.gamesAt(id).then(list => {
     games.set(id, {list, line: m.gameLineHtml, rec: m.recordAt(id)});
-    if (S.open === id && isOpen()) draw();
+    if (S.open === id && on) draw();
   })).catch(() => {});
 }
 function setCat(v){ S.cat = v; reset(); draw(); }
 
 export function initHistory(){
-  $("#dh-x").addEventListener("click", closeHistory);
   document.addEventListener("pe-daily", e => onDaily(!!e.detail));   // v9.0
   $("#dh-days").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -158,7 +134,7 @@ export function initHistory(){
       const r = S.rows.find(x => x.id === S.open); if (r && r.tries > 0 && signedIn()) loadGames(r.id);
       return;
     }
-    const gl = e.target.closest(".row.gl"); if (gl) { (inReports() ? stepToGame : openGameFrom)(gl.dataset.key); return; }
+    const gl = e.target.closest(".row.gl"); if (gl) { stepToGame(gl.dataset.key); return; }
     if (e.target.closest(".crs-gall")) { S.all = true; draw(); return; }
     const p = e.target.closest("[data-play]"); if (!p) return;
     const r = S.rows.find(x => x.id === p.dataset.play); if (!r) return;
@@ -166,9 +142,8 @@ export function initHistory(){
       S.say = signedIn() ? "Playing earlier daily endgames is part of Pro." : "Sign in to replay daily endgames you’ve played. Playing the others is part of Pro.";
       S.sayId = r.id; draw(); returnFocus($(`#dh-tab [data-play="${CSS.escape(r.id)}"]`)); return;
     }
-    const rep = inReports();
-    if (rep) keep = true; else $("#dhist").classList.remove("show");
+    keep = true;
     if (!isToday(r)) knowId(r.fen, r.id);   // so the game is saved against this daily endgame
-    if (play) play(isToday(r) ? TODAY.fen : r.fen, rep);
+    if (play) play(isToday(r) ? TODAY.fen : r.fen);
   });
 }

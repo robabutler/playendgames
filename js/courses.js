@@ -157,13 +157,12 @@ function gamesHtml(id){
     + (g.list.length > SHOW_GAMES && !allGames ? `<button type="button" class="gl-all crs-gall">Show all ${g.list.length} games</button>` : "") + `</div>`;
 }
 function loadGames(id){
-  if (!signedIn() || PE_TEST_C()) return;
+  if (!signedIn()) return;
   import("./reports.js").catch(e => { loadFailed(); throw e; }).then(m => m.gamesAt(id).then(list => {   // v8.7: says so if it can't load
     rowGames.set(id, {list, line: m.gameLineHtml, rec: m.recordAt(id)});
     if (openRow === id && $("#course").classList.contains("show")) { const c = shownCourse(); drawCourse(c, rows.get(c.id)); }
   })).catch(() => {});
 }
-const PE_TEST_C = () => typeof PE_TEST !== "undefined" && PE_TEST;
 export async function openCourse(v){
   if (!(v && v.id)) { const r = recCourse(); v = r ? {id: r.id} : null; }
   view = v;

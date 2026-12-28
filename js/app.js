@@ -21,7 +21,6 @@ import "./startup.js";
 import "./account.js";   // sign-in (Supabase)
 import { initCloud } from "./cloud.js";   // saving tries to the account
 import { initFavourites } from "./favourites.js";   // the heart and the favourites in My endgames
-import "./testmode.js";   // admin.html's test mode (from v3.10)
 import { initShared } from "./shared.js";   // shared links: playendgames.com/?p=D1234567 (from v3.17)
 import { gamePgn } from "./gamelog.js";   // the game record (from v4.16)
 import { initPar } from "./par.js";   // par and the move score on the result screen (from v4.21)

@@ -27,11 +27,6 @@ export function isoDay(day){
 export function weekdayName(day){
   return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][isoDay(day) - 1];
 }
-// "Monday 7 December" for a "YYYY-MM-DD" day (or today on this device)
-export function longDay(day){
-  const d = day ? new Date(day + "T12:00:00Z") : new Date();
-  return d.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", ...(day ? {timeZone: "UTC"} : {})});
-}
 
 // Make el a badge for difficulty d (hidden if the difficulty isn't known)
 export function setBadge(el, d){

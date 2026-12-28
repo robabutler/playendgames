@@ -28,7 +28,6 @@ const had = v => { try { return sessionStorage.getItem("pe-reloaded") === v; } c
 
 // Ask the site for the live version; true if it's newer than this page (false if it can't say within 1.2 seconds)
 export function newerLive(){
-  if (PE_TEST) return Promise.resolve(false);
   asked = Date.now();
   const ask = fetch("version.json?t=" + asked, {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(d => {
     const v = d && String(d.version || "");

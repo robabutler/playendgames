@@ -73,7 +73,7 @@
 }
 
 /* Admin (v6.2; here from v6.4): a sand background, warm near-black in dark mode, so it's obvious this is
-   admin. admin.html, and the game opened from it for Play and Solution (index.html in test mode) */
+   admin. admin.html only */
 :root.pe-admin{--bg:#F2ECE1}
 @media (prefers-color-scheme:dark){:root.pe-admin:not([data-theme="light"]){--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}}
 :root.pe-admin[data-theme="dark"]{--bg:#1D1A16;--panel:#27231E;--line:#3A342C;--ink:#E9E4DC;--muted:#A89F92}
@@ -181,7 +181,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* Tip under the board, before the first move (v5.5). From v5.10 a large Show tip button, the size of the
    start screen's buttons (.st-btn .st-play), in the middle under "Your move" */
 #tip-b svg{width:18px;height:18px;flex:none}   /* v6.20: in the row under the board (a 230px Show tip button, v5.11–v6.19) */
-.pk.editing .pe-tip{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .8rem/1.3 Inter,system-ui,sans-serif;resize:vertical}   /* v5.5 */
 
 /* Tip card (v5.10): opened by Show tip, near the bottom of the screen over a dimmed game. As tall as the
    tip needs, up to 70% of the screen; a longer tip scrolls inside the card. Tapping anywhere closes it. */
@@ -349,11 +348,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .topbar{position:relative;z-index:5}   /* the favourites message is placed from it */
 .favmsg{position:absolute;right:0;top:calc(100% + 6px);z-index:20;max-width:90%;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:.85rem;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .favmsg[hidden]{display:none}
-.pk .nm .fh{color:var(--accent);margin-right:4px}   /* heart before a favourite's name in Choose endgame */
 .gear{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}   /* v5.12: every corner button with the blue outline, as the game screen's */
 .gear:disabled{opacity:.4;cursor:default}
 /* small blue badge: tries so far, on the Restart button */
-.ub{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--onaccent);font:700 11px/17px Inter,system-ui,sans-serif;text-align:center;pointer-events:none}
 
 
 /* =====================================================================
@@ -364,7 +361,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 /* The panel sits inside the Settings screen (see section 8) */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
-.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 label{display:grid;gap:4px;font-size:.9rem;color:var(--muted)}
 textarea,select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
 button.btn{font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
@@ -379,7 +375,6 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 .st-btn{width:min(230px,100%);height:48px;border-radius:999px;font:600 1.05rem/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
 .st-play{border:1.5px solid var(--accent);background:var(--accent);color:var(--onaccent)}   /* filled, blue: the main action */
 .st-alt{margin-top:12px;border:1.5px solid var(--accent);background:var(--panel);color:var(--accent)}  /* v9.9: the fill and blue of the corner buttons */
-.st-share{margin-top:2px;padding:8px;border:0;background:none;color:var(--accent);font:600 1rem/1 Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}  /* text link */
 
 /* --- Start screen: logo, streak message, Play / Choose a position, date and puzzle number --- */
 #start{z-index:60;display:flex}
@@ -451,7 +446,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 .km-x{text-decoration:line-through;text-decoration-color:#D66040;text-decoration-thickness:2px}
 .km-p{font:600 11px/1 Inter,system-ui,sans-serif;padding:4px 8px;border-radius:999px;color:#fff;background:var(--accent);white-space:nowrap}
 .km-p.km-best{background:#178A6A}.km-p.km-exc{background:#2E7D2E}.km-p.km-good{background:#4F6F8C}
-.km-p.km-inacc{background:#8A6700}.km-p.km-mist{background:#B0520F}.km-p.km-blun{background:#B3302C}.km-p.km-taken{background:#A8452B}
+.km-p.km-inacc{background:#8A6700}.km-p.km-mist{background:#B0520F}.km-p.km-blun{background:#B3302C}
 .km-ti{font:600 14px/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
 .km-w{font:400 13px/1.4 Inter,system-ui,sans-serif;color:var(--ink)}
 .km-m{font:400 12px/1.3 Inter,system-ui,sans-serif;color:var(--muted)}
@@ -595,10 +590,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk.editing{cursor:default}
 .pk.editing input{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--accent);border-radius:8px;background:var(--bg);color:var(--ink);font:600 .9rem/1.25 Inter,system-ui,sans-serif}
 .pk.editing input:focus{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
-.pk.editing .pe-row{display:flex;gap:6px}
-.pk.editing .pe-row button{flex:1;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 .8rem Inter,system-ui,sans-serif;cursor:pointer}
-.pk.editing .pe-row .pe-save{background:var(--accent);border-color:var(--accent);color:#fff}
-.pk.editing .pe-err{margin:0;font-size:.75rem;color:var(--muted)}
 .pk .tm{font-size:.78rem;color:var(--muted)}
 /* Set up a position (v4.31): a faded board with a green + on it, under a "Create" pill */
 .pk .own-b{position:relative;display:block}
@@ -649,8 +640,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .ed-tray button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:2px;cursor:pointer;display:grid;place-items:center;color:var(--ink)}
 .ed-tray button img{width:100%;height:100%}
 .ed-tray button[aria-pressed="true"]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
-.ed-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
-.ed-row select{width:auto}
 #edit .ed-sub{margin:-6px 0 0;color:var(--muted);font-size:.9rem}
 .ed-tray button.ed-clear{font:600 .72rem/1 Inter,system-ui,sans-serif}
 #ed-msg{align-self:stretch;margin:-4px 0 0;font-size:.85rem;line-height:1.3;font-weight:600;color:var(--muted);text-align:center}   /* v6.5: one thin line, only when there's something to say */
@@ -845,8 +834,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-a{color:var(--accent);font-size:16px;line-height:1}
 .crs-lv{display:flex}   /* v7.0: the level pill on the Recommended tile's course panel */
 .crs-lv .lvl{font-size:10px;padding:5px 8px 4px;margin:0}
-.crs-m{font:500 11px/1.3 Inter,system-ui,sans-serif;color:var(--muted)}
-.crs-m b{color:var(--green)}
 /* v7.3: the Recommended tile: a see-through green ▶ on the board, "1 of 3 today" under it, and the
    course strip as a button of its own ("MY TRAINING", name up to two lines, round blue ›) */
 .pk .rec-bd{position:relative;display:block}
@@ -893,7 +880,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-row .prog{width:28px;height:28px}   /* v8.8: 22px before */
 .crs-tt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crs-g{text-align:right;color:var(--muted)}
-.crs-w{text-align:right;font-weight:700}
 .crs-more{width:40px;height:40px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
 .crs-pl{width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center}
 .crs-det{display:flex;align-items:center;gap:12px;padding:2px 12px 14px 12px}   /* v6.18: the board and Play */
@@ -943,12 +929,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-st{flex:none;font:600 11px/1 Inter,system-ui,sans-serif;padding:5px 9px;border-radius:99px;border:1.5px solid var(--accent);color:var(--accent)}
 .pc-st.shared{background:var(--accent);color:var(--onaccent)}
 .pc-st.hidden{border-color:var(--muted);color:var(--muted)}
-.pc-boards{display:flex;gap:4px}
-.pc-boards .mb,.pc-mb .mb{display:grid;grid-template-columns:repeat(8,1fr);width:52px;height:52px;border-radius:3px;overflow:hidden;flex:none}
-.pc-mb .mb{width:40px;height:40px}
-.pc-boards .mb img,.pc-mb .mb img{width:100%;height:100%;display:block}
-.pc-more{width:52px;height:52px;border-radius:3px;background:var(--line);display:grid;place-items:center;font:700 .85rem Inter,system-ui,sans-serif;color:var(--muted)}
-.pc-note{font:600 .78rem Inter,system-ui,sans-serif;color:var(--muted)} .pc-note.ok{color:var(--green)}
 .pc-new{display:flex;flex-direction:column;gap:8px;padding:12px;border:1.5px dashed var(--line);border-radius:14px}
 .pc-new label,.pc-form label{font:600 .85rem Inter,system-ui,sans-serif;color:var(--muted)}
 .pc-two{display:flex;gap:8px;align-items:stretch}
@@ -963,7 +943,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-hh h3{margin:0;font:800 1.15rem Inter,system-ui,sans-serif}
 .pc-row{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;width:100%}
 .pc-row:last-child{border-bottom:0}
-.pc-i{width:18px;text-align:center;font:700 .8rem Inter,system-ui,sans-serif;color:var(--muted)}
 .pc-ud{display:flex;flex-direction:column}
 .pc-ic{width:36px;height:22px;padding:0;border:0;background:transparent;color:var(--accent);display:grid;place-items:center;cursor:pointer}
 .pc-ic:disabled{opacity:.3;cursor:default}
@@ -988,7 +967,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-meta{margin:-6px 0 0;font-size:.88rem;color:var(--muted)}
 .pc-desc{margin:0;font-size:.95rem;line-height:1.45}
 .pc-c{text-align:center;margin-top:-4px}
-.pc-doing{margin:0;font-weight:600;color:var(--green)}
 .pc-tab .crs-hd,.pc-prow{display:grid;grid-template-columns:28px minmax(0,1fr) 52px 44px;align-items:center;gap:8px}
 .pc-tab .crs-hd{grid-template-columns:minmax(0,1fr) 52px 44px} .pc-tab .crs-hd span{text-align:right} .pc-tab .crs-hd span:first-child{text-align:left}
 .pc-prow{min-height:48px;padding:4px 10px 4px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -1016,10 +994,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-done{margin:0;padding:10px 12px;border-radius:10px;border:1.5px solid var(--green);font-size:.88rem;line-height:1.35}
 .pc-done:empty{display:none}
 .pc-name{margin:0;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:.92rem} .pc-name span{font-size:.78rem;color:var(--muted)}
-.pc-boards .mb i,.pc-mb .mb i{position:relative;display:block}
-.pc-boards .mb i.l,.pc-mb .mb i.l{background:var(--light)} .pc-boards .mb i.d,.pc-mb .mb i.d{background:var(--dark)}
-.pc-boards .mb img,.pc-mb .mb img{position:absolute;inset:0}
-:root[data-board="news"] :is(.pc-boards .mb i.d,.pc-mb .mb i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
 :is(.pc-prow,.pc-pr) .prog{width:22px;height:22px;display:block}
 :is(.pc-prow,.pc-pr) .prog .trk{stroke:var(--line)} :is(.pc-prow,.pc-pr) .prog .arc{stroke:var(--green)} :is(.pc-prow,.pc-pr) .prog .full{fill:#1B5A35}
 :is(.pc-sh,.pc-scr) .pc-two .st-btn{width:auto;flex:none;padding:0 18px;margin:0;height:44px}
@@ -1038,10 +1012,8 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 :is(.pc-sb,.pc-eb,.pc-bigb) .mb img{position:absolute;inset:0;width:100%;height:100%}
 :root[data-board="news"] :is(.pc-sb,.pc-eb,.pc-bigb) .mb i.d{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
 .pc-num{position:absolute;left:4px;top:4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:rgba(17,24,31,.78);color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center}
-.pc-cbot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:12px;min-height:32px}
 /* The course editor: 96px boards; × at the top right, up and down below; a pencil on your own positions */
 .pc-erow{align-items:stretch;padding:10px 4px 10px 10px}
-.pc-erow .pc-i{align-self:center}
 .pc-eb{position:relative;flex:none;width:96px;height:96px;padding:0;border:0;border-radius:4px;overflow:hidden;cursor:pointer;background:none}
 .pc-pen{position:absolute;right:4px;bottom:4px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .pc-wrap{align-self:center}
@@ -1086,7 +1058,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-eb{width:var(--thumb);height:var(--thumb);border-radius:6px}
 .pc-ii{font:700 .8rem Inter,system-ui,sans-serif;color:var(--muted)}
 .pc-pen{width:30px;height:30px;right:6px;bottom:6px}
-.pc-mb .mb{width:var(--thumb);height:var(--thumb);border-radius:6px}
 /* v8.4: a captured piece while the piece taking it slides in (js/slide.js) */
 .sq .slide-cap{position:absolute;inset:0}
 /* ---------- v8.5 ---------- */
@@ -1157,13 +1128,11 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media (min-width:350px){.kw-l .kw-b{gap:10px}}
 @media (prefers-reduced-motion:reduce){.kw-f{transition:none}}
 /* Daily endgames (js/history.js): My course's rows, the date over its level */
-#dhist h2{padding-right:112px}
 /* v9.0: in the reports (My progress): the filter button in the row with Home, the parts spaced as on its own screen */
 #rp-dslot{display:contents}
 #rp-dslot .dh-fb{position:relative;margin-left:auto}
 #reports #daily-r{margin-top:14px}
-#dh-body{display:flex;flex-direction:column;gap:14px}
-.crs-scr .dh-fb{right:calc(50% - var(--sq) * 4 + 52px)}
+#daily-r{display:flex;flex-direction:column;gap:14px}
 .dh-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .dh-days button{min-height:44px;padding:0;border:0;border-radius:9px;background:none;color:var(--muted);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
 .dh-days button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}

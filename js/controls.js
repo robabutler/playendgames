@@ -131,7 +131,6 @@ export function paintToday(){
   try { if (won) localStorage.setItem("pe-won-day", dayKey(new Date())); else if (TODAY.saved) localStorage.removeItem("pe-won-day"); } catch (e) {}   // v8.6: index.html shows the tick at once next time
   if (won) b.setAttribute("aria-label", "Today’s endgame, won"); else b.removeAttribute("aria-label");
 }
-export function ratingLine(){}   // v6.14: no rating line on the start screen (kept so callers still work)
 // Greeting line (v4.4): "Hey Rob, you’re on a 4 day streak", just "Hey Rob" with no streak, or
 // "You’re on a 4 day streak" when not signed in. The streak only counts from 2 days and while
 // still alive (played today or yesterday). The name comes from js/account.js (data-name).
@@ -184,13 +183,6 @@ $("#slip-on").addEventListener("click", () => {
   if (over() && !G.endShown) showEnd(G.chess);
 });
 
-/* Restart: top-left of the game screen. Asks first if a move has been played,
-   then starts the position again. Counts as a try, like Resign did. */
-export function restartGame(){
-  closeRestart();
-  if (G.chess.history().length && !G.endShown) { saveTry(true); recordAttempt(); }
-  loadFen(G.fen0 || TODAY.fen);
-}
 export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; clearInterval(G.leaveT); G.leaveShown = null; }
 // v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
 $("#rsc-y").addEventListener("click", leaveGame);   // v6.13: the box asks before Home ("Leave"); Restart's from v1.54 to v6.11
@@ -237,7 +229,7 @@ $("#endagain").addEventListener("click", () => flip(() => { $("#end").classList.
 $("#end").addEventListener("click", e => { if (e.target.id === "end") $("#end").classList.remove("show"); });   // tap outside to close
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (escHistory()) return;   // v8.9: Daily endgames, over the result screen
+  if (escHistory()) return;   // v8.9: Daily endgames' filters
   if (escPc()) return;   // v8.0: player courses' screens and sheets sit on top
   if (escCourses()) return;   // v6.16: My course, or a course's page (v9.1)
   if (escAccount()) return;   // v9.0: the Account menu and its pages
@@ -586,12 +578,11 @@ onNextGame(fen => {
 // v8.9: Play on Daily endgames: from the result screen, Home goes to the start screen, as for a shared link;
 // from the reports (v9.0) the corner button goes back to them, with the row still open
 onHistoryPlay(playFromList);
-function playFromList(fen, reports){
-  G.fromRec = null; playingAs(null); setOrigin(reports ? "games" : "home");
+function playFromList(fen){   // from a report in My progress
+  G.fromRec = null; playingAs(null); setOrigin("games");
   $("#end").classList.remove("show");
   loadFen(fen);
   if (G.err) return;
-  if (!reports) { toBoard(); window.scrollTo(0, 0); return; }
   flip(() => { hideReports(); $("#pick").classList.remove("show"); $("#start").classList.add("gone"); window.scrollTo(0, 0); });
 }
 // v9.7: ▶ on Endgames and My level (js/reports.js) plays on this page too, so back comes to the same place
@@ -601,7 +592,7 @@ document.addEventListener("pe-play", e => {
   e.preventDefault();
   const today = TODAY.saved && id === TODAY.id;
   if (!today) setShared(id ? {id, fen, title} : null);   // as its link would: its code, so the try is saved, and its title
-  playFromList(today ? TODAY.fen : fen, true);
+  playFromList(today ? TODAY.fen : fen);
 });
 // v6.16: a new course chosen: the Recommended tile follows it
 onCourseChange(() => refreshRecommended(() => refreshCourses(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); })));
@@ -1135,7 +1126,7 @@ $("#howto").addEventListener("click", e => { if (e.target.id === "howto" && firs
 // Share result: phone share sheet if available, otherwise copy to clipboard
 // Signed out, after sharing (from v3.18): suggest an account, at most once a day
 function nudge(){
-  if (signedIn() || PE_TEST) return;
+  if (signedIn()) return;
   const t = dayKey(new Date());
   try { if (localStorage.getItem("pe-nudge") === t) return; localStorage.setItem("pe-nudge", t); } catch (e) {}
   $("#end-nudge").hidden = false;

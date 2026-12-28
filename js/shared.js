@@ -96,7 +96,6 @@ async function open(){
   try { await openLink(); } finally { shown(); }
 }
 async function openLink(){
-  if (PE_TEST) return;   // not inside admin.html
   const params = new URLSearchParams(location.search), id = (params.get("p") || "").trim().toUpperCase();
   if (!params.has("p") && !params.has("fen")) return;
   direct = params.get("from") === "games";
