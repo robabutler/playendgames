@@ -2985,6 +2985,7 @@ def v86_checks(browser, base_url):
         first = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), !!document.querySelector('#acct .av'), getComputedStyle(document.querySelector('#st-tick')).display !== 'none', getComputedStyle(document.querySelector('#st-cal')).display]")
         page.evaluate("localStorage.setItem('pe-won-day', '2020-01-01'); localStorage.removeItem('pe-auth')"); page.reload(); page.wait_for_timeout(500)
         none = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), getComputedStyle(document.querySelector('#st-tick')).display]")
+        page.wait_for_selector("#bd-std button", state="attached", timeout=15000)
         opts = page.eval_on_selector_all("#bd-std button", "o => o.map(x => x.getAttribute('aria-label'))")
         record(first == [True, True, True, "none"] and none == [False, "none"] and opts[:3] == ["Slate blue", "Wood brown", "Newspaper"] and "Brown" not in opts,
                name + ": the avatar and today's tick show before the app has loaded (not signed out, not another day); board colours Slate blue, Wood brown, Newspaper first", f"{first} {none} {opts}")
