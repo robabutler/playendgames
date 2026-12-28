@@ -75,16 +75,18 @@ let on = false;   // showing in My progress
 function filt(on){ $("#dh-filt").hidden = !on; $("#dh-fb").setAttribute("aria-expanded", String(on)); }
 function reset(){ S.n = STEP; S.open = null; S.all = false; S.say = ""; }
 
-function fresh(){ S.day = null; S.cat = ""; reset(); }
-let keep = false;   // a game was started from the reports: come back to the same tab, filter and open row
+// v10.3: the day and category stay while My progress is in use (and through a reload: "pe-rp-d"); opening it from the start
+// screen clears them ("pe-rp-fresh", js/reports.js)
+const KEPT = "pe-rp-d";
+function store(){ try { if (S.day !== null || S.cat) sessionStorage.setItem(KEPT, JSON.stringify({day: S.day, cat: S.cat})); else sessionStorage.removeItem(KEPT); } catch (e) {} }
+try { const k = JSON.parse(sessionStorage.getItem(KEPT) || "{}"); if (k.day >= 0 && k.day <= 6) S.day = k.day; if (typeof k.cat === "string") S.cat = k.cat; } catch (e) {}
+function fresh(){ S.day = null; S.cat = ""; reset(); store(); }
 function onDaily(now){
   if (now && $("#reports").classList.contains("over")) return;   // a game's review from the result screen's list
   if (now === on) return;
   filt(false);
   on = now; $("#rp-dslot").hidden = !on;
   if (!on) return;
-  if (!keep) fresh();
-  keep = false;
   load();
 }
 async function load(){
@@ -112,13 +114,14 @@ function loadGames(id){
     if (S.open === id && on) draw();
   })).catch(() => {});
 }
-function setCat(v){ S.cat = v; reset(); draw(); }
+function setCat(v){ S.cat = v; reset(); store(); draw(); }
 
 export function initHistory(){
   document.addEventListener("pe-daily", e => onDaily(!!e.detail));   // v9.0
+  document.addEventListener("pe-rp-fresh", fresh);   // v10.3
   $("#dh-days").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
-    S.day = S.day === +b.dataset.d ? null : +b.dataset.d; reset(); draw();
+    S.day = S.day === +b.dataset.d ? null : +b.dataset.d; reset(); store(); draw();
   });
   $("#dh-fb").addEventListener("click", () => filt($("#dh-filt").hidden));
   $("#dh-cat").addEventListener("change", e => setCat(e.target.value));
@@ -142,7 +145,6 @@ export function initHistory(){
       S.say = signedIn() ? "Playing earlier daily endgames is part of Pro." : "Sign in to replay daily endgames you’ve played. Playing the others is part of Pro.";
       S.sayId = r.id; draw(); returnFocus($(`#dh-tab [data-play="${CSS.escape(r.id)}"]`)); return;
     }
-    keep = true;
     if (!isToday(r)) knowId(r.fen, r.id);   // so the game is saved against this daily endgame
     if (play) play(isToday(r) ? TODAY.fen : r.fen);
   });

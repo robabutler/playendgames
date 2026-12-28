@@ -11,6 +11,8 @@
      back past all of them at once (history.go(-n)) and the phone's Back after it doesn't reopen them.
    - js/reports.js draws My games; it is only loaded the first time My games opens. Each time it
      opens, it fetches your games again (you may have played since).
+   - v10.3: opened from the start screen it starts fresh: Endgames, no filters. Coming back from a game or a
+     review, or after a reload, it's as it was left (js/reports.js startFresh, "pe-rp").
    - reports.html still works for old links and Home Screen bookmarks: it sends you to ./#my-games.
    - v10.0: signed out, the button and the addresses show the pop-up instead (js/needacct.js).
    One of the app's script files (modules). */
@@ -32,7 +34,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // Open My games. turn: with the card turn; before: run as the screens swap (from a game: show the
 // start screen underneath, so closing My games lands there); key: open at the latest game at the
 // same position as this game ("Play again" then the game's corner button)
-async function open({turn = true, before, key, top = 0} = {}){
+// v10.3: fresh: from the start screen, so on Endgames with nothing filtered; otherwise as it was left
+async function open({turn = true, before, key, top = 0, fresh = false} = {}){
   // v8.7: the first time, ask for the live version as the code loads: if this page is older it reloads
   // (from the start screen; the address already says #my-games, so it opens there)
   const ask = !mod && turn ? newerLive() : null;
@@ -40,6 +43,7 @@ async function open({turn = true, before, key, top = 0} = {}){
   try { m = await load(); } catch (e) { mod = null; }
   if (ask && await ask && reloadIfSafe()) return;
   if (!m) { loadFailed(); return; }   // couldn't load: stay put and say so
+  if (fresh) { keptTop = 0; if (m.startFresh) m.startFresh(); }
   const ready = m.refresh();
   if (turn) await Promise.race([ready, wait(700)]);   // turn once the games are in, if they're quick
   const swap = () => {
@@ -108,8 +112,9 @@ export function initReportsNav(){
     e.preventDefault();
     if (reportsOpen()) return;
     if (needsAccount()) { askAccount($("#st-rep")); return; }
+    try { sessionStorage.removeItem("pe-rp"); } catch (x) {}   // v10.3: also if the page has to reload for a new version first
     try { history.pushState({rp: 1}, "", "#my-games"); } catch (x) {}
-    open();
+    open({fresh: true});
   });
   // Sign in (signed out in My games): back to the start screen, then the account box
   $("#rp-out a").addEventListener("click", e => { e.preventDefault(); goHome(); setTimeout(() => $("#acct").click(), 700); });
