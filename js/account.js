@@ -4,7 +4,7 @@
    One of the app's script files (modules): what it uses from the others is listed below.
 
    How it works
-   - Sign-in is run by Supabase Auth. This file talks to it directly with fetch (no library),
+   - Sign-in is run by Supabase Auth. The app talks to it directly with fetch (no library),
      so nothing is loaded from any other site.
    - "Email me a sign-in code" asks Supabase to email a code (POST /otp, Supabase's
      "email OTP"). The Account box then shows six boxes; the code typed there is checked with
@@ -29,9 +29,7 @@
    - Nothing is sent to Supabase when the page loads unless the address holds sign-in details:
      a signed-in player is shown from what is saved in this browser.
 
-   session() gives a signed-in player's details, renewing the sign-in when it has run out
-   (about an hour). rest() sends a request to the database (tables profiles and results,
-   see supabase/migrations) as the signed-in player; js/cloud.js uses it to save each try.
+   The saved sign-in itself, renewing it, and rest() for the database are in js/session.js (from v10.1).
 
    Your profile (from v4.24; a page of its own, #profile, from v9.0): first name, public name and avatar.
    From v4.25 the account button on the start screen shows the avatar when signed in.
@@ -58,40 +56,15 @@
 import { $ } from "./dom.js";
 import { accountPage, backAccount, openAccount, profileAllowed } from "./menu.js";   // v9.0
 import { PIMG } from "./pieces.js";
+import { load, save, signedIn, session, rest, authCall } from "./session.js";   // v10.1
+export { signedIn, session, rest };   // the other files get them from here
 
-// The Supabase project. The publishable key is meant to be public: what each player can
-// read or change in the database is controlled by the database's own rules (row-level
-// security). Never put the secret key (sb_secret_…) in the site.
-/* v6.8.1: the test copy (uat.playendgames.com, or a .pages.dev preview) has its own database,
-   playendgames-uat, so testing never touches live players' data. Same rule as UAT in index.html. */
-const SB_UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const SB_URL = SB_UAT ? "https://abcuuwnytjmciszicwhh.supabase.co" : "https://xsxnqamuvterdsabmdyt.supabase.co";
-const SB_KEY = SB_UAT ? "sb_publishable_-nOICM6Vh1ELQPmS_zJFnA_yYjlFjm0" : "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";
-const STORE = "pe-auth";
+/* ---------- saved sign-in (js/session.js, from v10.1) ---------- */
+function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem("pe-auth"); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); localStorage.removeItem("pe-av-html"); localStorage.removeItem("pe-acct-streak"); } catch (e) {} profDirty = false; profFetched = false; }
 
-/* ---------- saved sign-in ---------- */
-function load(){
-  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.access_token && s.refresh_token) return s; } catch (e) {}
-  return null;
-}
-function save(s){ try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
-function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem(STORE); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); localStorage.removeItem("pe-av-html"); localStorage.removeItem("pe-acct-streak"); } catch (e) {} profDirty = false; profFetched = false; }
+document.addEventListener("pe-session-over", () => { forget(); show(); });   // no longer valid: signed out here too
 
-/* ---------- talking to Supabase Auth ---------- */
-async function call(path, {method = "GET", body, token} = {}){
-  const headers = {apikey: SB_KEY};
-  if (body) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = "Bearer " + token;
-  const r = await fetch(SB_URL + "/auth/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
-  let data = null;
-  try { data = await r.json(); } catch (e) {}
-  if (!r.ok) {
-    const err = new Error((data && (data.msg || data.error_description || data.message || data.error)) || ("Error " + r.status));
-    err.status = r.status; err.code = data && (data.error_code || data.code);
-    throw err;
-  }
-  return data;
-}
+/* ---------- signing in ---------- */
 // Where an emailed link brings the player back to: this page, on this address (live or UAT).
 // Still sent with each code request, so a link works if a template still holds one.
 const backTo = () => location.origin + location.pathname;
@@ -105,73 +78,6 @@ function plain(e){
   if (/not authorized/i.test(e.message)) return "Sign-in emails can’t be sent to this address yet. Please try again later.";
   if (e instanceof TypeError) return "Couldn’t reach the sign-in service. Check you’re online and try again.";
   return "Something went wrong (" + e.message + "). Please try again.";
-}
-
-/* ---------- the signed-in player ---------- */
-// When the sign-in's access token runs out (seconds): the earlier of the saved time and the
-// time written inside the token itself (from v3.11, so a wrong saved time can't keep an
-// expired token in use)
-function expiry(s){
-  let exp = +s.expires_at || 0;
-  try {
-    const part = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const t = +JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).exp;
-    if (t && (!exp || t < exp)) exp = t;
-  } catch (e) {}
-  return exp;
-}
-// The current sign-in, renewed if it has run out (or null if not signed in).
-// force = true renews it even if it looks current (rest() does this when the database says
-// the token has expired).
-let renewing = null;   // a renewal in progress: requests at the same moment share it (v3.11)
-export async function session(force){
-  const s = load();
-  if (!s) return null;
-  if (!force && Date.now() < (expiry(s) - 60) * 1000) return s;
-  if (renewing) return renewing;
-  renewing = (async () => {
-    try {
-      const d = await call("token?grant_type=refresh_token", {method: "POST", body: {refresh_token: s.refresh_token}});
-      const n = {access_token: d.access_token, refresh_token: d.refresh_token,
-                 expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
-                 email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
-      save(n); return n;
-    } catch (e) {
-      if (e.status >= 400 && e.status < 500) { forget(); show(); return null; }   // sign-in no longer valid
-      return s;   // offline or the service is down: keep the sign-in and try again later
-    } finally { renewing = null; }
-  })();
-  return renewing;
-}
-export const signedIn = () => !!load();
-
-/* ---------- the database, as the signed-in player ---------- */
-// rest("profiles?select=first_name&id=eq.…") or rest("rpc/record_try", {method: "POST", body})
-export async function rest(path, {method = "GET", body, prefer} = {}){
-  let s = await session();
-  if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
-  const ask = tok => {
-    const headers = {apikey: SB_KEY, Authorization: "Bearer " + tok};
-    if (body) headers["Content-Type"] = "application/json";
-    if (prefer) headers.Prefer = prefer;   // e.g. "return=representation": send back the changed rows
-    return fetch(SB_URL + "/rest/v1/" + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
-  };
-  let r = await ask(s.access_token);
-  // The database says the token has run out (from v3.11): renew it and try once more
-  if (r.status === 401) {
-    const n = await session(true);
-    if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; }
-    if (n.access_token !== s.access_token) { s = n; r = await ask(s.access_token); }
-  }
-  let data = null;
-  try { data = await r.json(); } catch (e) {}   // PATCH answers with no body
-  if (!r.ok) {
-    const err = new Error((data && (data.message || data.msg)) || ("Error " + r.status));
-    err.status = r.status;
-    err.details = data && data.details;
-    throw err;
-  }
-  return data;
 }
 
 /* ---------- first name ---------- */
@@ -307,7 +213,7 @@ function show(state){
   if (view === "sent" && p) $("#acct-sent-to").textContent = p.email;
   // Admin page link in the menu (from v3.12): admins only, and not inside
   // admin.html itself. Only a link: the database decides what admin.html can see.
-  $("#set-admin").hidden = !(s && getLocal(ADMIN) === "1" && !PE_TEST);
+  $("#set-admin").hidden = !(s && getLocal(ADMIN) === "1");
   $("#ac-in").hidden = !s;   // v9.0: Admin page and Sign out
   if (!s && accountPage() === "profile") backAccount();   // signed out or deleted: back to the menu
   if (s) $("#acct-email-in").textContent = s.email || "your account";
@@ -366,7 +272,7 @@ async function sendCode(again){
   const btn = again ? $("#acct-resend") : $("#acct-send");
   btn.disabled = true; message(again ? "Sending a new code…" : "Sending…");
   try {
-    await call("otp?redirect_to=" + encodeURIComponent(backTo()), {method: "POST", body: {email, create_user: true}});
+    await authCall("otp?redirect_to=" + encodeURIComponent(backTo()), {method: "POST", body: {email, create_user: true}});
     setPending(email);
     $("#acct-code").value = ""; paint();
     show("sent");
@@ -399,7 +305,7 @@ async function checkCode(){
   const btn = $("#acct-verify");
   checking = true; btn.disabled = true; message("Signing in…");
   try {
-    const d = await call("verify", {method: "POST", body: {type: "email", email: p.email, token}});
+    const d = await authCall("verify", {method: "POST", body: {type: "email", email: p.email, token}});
     setPending("");
     box.value = ""; paint();
     signedInWith({access_token: d.access_token, refresh_token: d.refresh_token,
@@ -428,7 +334,7 @@ async function signOut(){
   const s = load();
   forget(); editing = false; show(); message("");   // forget() also tells js/cloud.js (pe-signed-out): back to this browser's streak (v4.10)
   // Tell Supabase too, so the sign-in can't be renewed (this device only)
-  if (s) { try { await call("logout?scope=local", {method: "POST", token: s.access_token}); } catch (e) {} }
+  if (s) { try { await authCall("logout?scope=local", {method: "POST", token: s.access_token}); } catch (e) {} }
 }
 
 /* ---------- delete account (from v3.24) ---------- */
@@ -482,7 +388,7 @@ async function fromLink(){
   const s = {access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
              expires_at: +p.get("expires_at") || Math.floor(Date.now() / 1000) + (+p.get("expires_in") || 3600)};
   try {
-    const u = await call("user", {token: s.access_token});
+    const u = await authCall("user", {token: s.access_token});
     s.email = u.email; s.id = u.id;
   } catch (e) {}
   setPending("");
@@ -524,7 +430,7 @@ window.addEventListener("hashchange", () => { fromLink(); fromDeleteLink(); });
 setTimeout(fromDeleteLink, 0);   // once every file has loaded (it opens your profile)
 // Signed in already: check the account type (from v3.12), for the Admin page link
 (async () => {
-  if (!load() || PE_TEST) return;
+  if (!load()) return;
   try {
     const rows = await rest("profiles?select=account_type");
     setLocal(ADMIN, rows && rows[0] && rows[0].account_type === "admin" ? "1" : "");

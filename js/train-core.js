@@ -47,7 +47,7 @@ const TIPS = "pe-tip-open";
 const localDay = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 function readTips(){ try { const t = JSON.parse(localStorage.getItem(TIPS) || "null"); if (t && t.day === localDay() && Array.isArray(t.ids)) return t; } catch (e) {} return {day: localDay(), ids: []}; }
 export function markTipOpened(id = codeNow()){
-  if (!id || PE_TEST) return;   // v6.4: nothing saved from admin's Play
+  if (!id) return;
   const t = readTips();
   if (!t.ids.includes(id)) { t.ids.push(id); try { localStorage.setItem(TIPS, JSON.stringify(t)); } catch (e) {} }
 }
@@ -63,7 +63,7 @@ export function updateTip(){
   if (!b) return;
   const before = G.chess && G.chess.history().length === 0 && !G.endShown && !G.peek;
   // v8.9: a daily position's is always a Tip. With no code known, only a daily's tip is ever sent (position_tip)
-  const id = codeNow(), daily = !!G.tip && !PE_TEST && (!id || id[0] === "D");
+  const id = codeNow(), daily = !!G.tip && (!id || id[0] === "D");
   const has = !!G.tip && !tipEmpty(G.tip), study = has && !daily && tipStudy(G.tip);   // v8.8: Study in place of Tip
   // v8.9: a study can also be opened part-way through a game, on your turn: the clock waits (js/clock.js)
   const mine = study && G.chess && !G.endShown && !G.peek && !G.busy && !G.held && !G.confirming && !G.paused && !G.chess.game_over() && G.chess.turn() === G.human;

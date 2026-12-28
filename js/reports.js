@@ -20,9 +20,9 @@
    - From v6.9 My games is a screen on the main page (#reports in index.html), not a page of its
      own: js/rpnav.js opens and closes it, and loads this file the first time. Each step in it is a
      history entry carrying {rp: n} (n steps deep), so Home can go straight back to the start screen.
-     It still keeps its own small copy of js/account.js's session() and rest().
    ===================================================================== */
 import { returnFocus } from "./focus.js";
+import { load, rest } from "./session.js";   // v10.1 (a new file, so there is no older version of it)
 import { PIMG } from "./pieces.js";
 import { slide } from "./slide.js";   // v8.4
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
@@ -35,61 +35,11 @@ import { isFavourite, refreshFavourites, setFavourite } from "./favourites.js"; 
    the page: setting it does nothing, and the rest carries on. Don't import anything new here for the same
    reason: the page's other files may be the older version's. */
 const $ = s => document.querySelector(s) || document.createElement("div");
-/* v6.8.1: the test copy (uat.playendgames.com, or a .pages.dev preview) has its own database,
-   playendgames-uat, so testing never touches live players' data. Same rule as UAT in index.html. */
-const SB_UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const SB_URL = SB_UAT ? "https://abcuuwnytjmciszicwhh.supabase.co" : "https://xsxnqamuvterdsabmdyt.supabase.co";
-const SB_KEY = SB_UAT ? "sb_publishable_-nOICM6Vh1ELQPmS_zJFnA_yYjlFjm0" : "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
-const STORE = "pe-auth";
 const PLAY_MS = 900;   // a move every 0.9 s when playing through
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LEVELS = {beginner: "Beginner", intermediate: "Intermediate", master: "Master", grandmaster: "Grandmaster"};
-
-/* ---------- sign-in (as js/account.js) ---------- */
-function load(){
-  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.access_token && s.refresh_token) return s; } catch (e) {}
-  return null;
-}
-function expiry(s){
-  let exp = +s.expires_at || 0;
-  try {
-    const part = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const t = +JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).exp;
-    if (t && (!exp || t < exp)) exp = t;
-  } catch (e) {}
-  return exp;
-}
-async function session(force){
-  const s = load();
-  if (!s) return null;
-  if (!force && Date.now() < (expiry(s) - 60) * 1000) return s;
-  try {
-    const r = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {method: "POST",
-      headers: {apikey: SB_KEY, "Content-Type": "application/json"}, body: JSON.stringify({refresh_token: s.refresh_token})});
-    if (r.status >= 400 && r.status < 500) return null;   // the sign-in is no longer valid: sign in again on the main page
-    if (!r.ok) return s;
-    const d = await r.json();
-    const n = {access_token: d.access_token, refresh_token: d.refresh_token,
-               expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
-               email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
-    try { localStorage.setItem(STORE, JSON.stringify(n)); } catch (e) {}
-    return n;
-  } catch (e) { return s; }   // offline: try with what we have
-}
-async function rest(path, {method = "GET", body} = {}){
-  let s = await session();
-  if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
-  const ask = t => fetch(SB_URL + "/rest/v1/" + path, {method, body: body ? JSON.stringify(body) : undefined,
-    headers: Object.assign({apikey: SB_KEY, Authorization: "Bearer " + t}, body ? {"Content-Type": "application/json"} : {})});
-  let r = await ask(s.access_token);
-  if (r.status === 401) { const n = await session(true); if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; } r = await ask(n.access_token); }
-  let data = null;
-  try { data = await r.json(); } catch (e) {}   // DELETE answers with no body
-  if (!r.ok) { const e = new Error((data && (data.message || data.msg)) || ("Error " + r.status)); e.status = r.status; e.details = data && data.details; throw e; }
-  return data;
-}
 
 /* ---------- reading a saved game ---------- */
 // A PGN header's value, e.g. tag(pgn, "PlusRating")

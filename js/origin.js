@@ -25,9 +25,7 @@ const KINDS = {
   // v9.1: a course on the Courses page (a list), and Set up a position opened from one (a back arrow)
   courses: {label: "Back to Courses", icon: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>')},
   course: {label: "Back to the course", icon: svg('<path d="M15 5l-7 7 7 7"/>')},   // v9.2: ▶ on a course's screen
-  setup: {label: "Back to Set up a position", icon: svg('<path d="M15 5l-7 7 7 7"/>')},
-  // v6.4: the game opened from admin.html for Play and Solution: a back arrow (js/testmode.js)
-  admin: {label: "Back to admin", icon: svg('<path d="M15 5l-7 7 7 7"/>')}
+  setup: {label: "Back to Set up a position", icon: svg('<path d="M15 5l-7 7 7 7"/>')}
 };
 
 // Set where the game comes from; key is the game in My games to go back to (for "games")

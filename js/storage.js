@@ -59,7 +59,6 @@ export function readAttempts(fen){
 }
 // One more try at the position being played; returns which try it was (1 for the first)
 export function recordAttempt(){
-  if (PE_TEST) return 1;   // admin.html's test mode: nothing saved (index.html)
   const r = readMap("pe-tries"), k = posKey();
   r.by[k] = (r.by[k] || 0) + 1;
   writeMap("pe-tries", r);
@@ -71,14 +70,13 @@ export function readWins(fen, code){
   return names(fen, code).reduce((n, k) => n + (by[k] || 0), 0);
 }
 export function recordWin(){
-  if (PE_TEST) return;
   const r = readMap("pe-wins"), k = posKey();
   r.by[k] = (r.by[k] || 0) + 1;
   writeMap("pe-wins", r);
 }
 // The account says there have been n wins today at this position (js/cloud.js): use it if it's more
 export function winsAtLeast(fen, n){
-  if (PE_TEST || !(n > readWins(fen))) return false;
+  if (!(n > readWins(fen))) return false;
   const r = readMap("pe-wins"), k = posKey(fen), other = readWins(fen) - (r.by[k] || 0);
   r.by[k] = n - other;
   writeMap("pe-wins", r);
@@ -87,7 +85,7 @@ export function winsAtLeast(fen, n){
 // The database says there have been n tries today at this position (js/cloud.js): use it
 // if it's more than this browser knows about
 export function triesAtLeast(fen, n){
-  if (PE_TEST || !(n > readAttempts(fen))) return false;
+  if (!(n > readAttempts(fen))) return false;
   const r = readMap("pe-tries"), k = posKey(fen), other = readAttempts(fen) - (r.by[k] || 0);
   r.by[k] = n - other;
   writeMap("pe-tries", r);
@@ -100,7 +98,6 @@ export function readDayBest(){
   return v.length ? Math.max(...v) : null;
 }
 export function writeDayBest(score){
-  if (PE_TEST) return;
   const r = readMap("pe-day-best");
   r.by[posKey()] = score;
   writeMap("pe-day-best", r);
@@ -110,7 +107,6 @@ export const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : ({1: 
 // Called when a game finishes: +1 if you also played yesterday, otherwise start again at 1
 // Signed in, the account's copy goes up the same way (the database does it too when the try is saved)
 export function recordPlay(){
-  if (PE_TEST) return;
   const now = new Date(), t = dayKey(now), y = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const next = r => r.last === t ? r : {n: r.last === y ? r.n + 1 : 1, last: t};   // already counted today: as it was
   if (signedIn()) {   // v9.4: the account's only

@@ -3,9 +3,8 @@
    =====================================================================
    A page of its own: it doesn't load the game's code (js/main.js), only the piece images
    (js/pieces.js), chess.js, the tip format (js/tipfmt.js) and the kind icons (js/kinds.js).
-   Stockfish (js/engine.js, js/tablebase.js) is loaded only when asked to work something out, and the
-   game itself (index.html?test, js/testmode.js) only for Play and Solution. Its sign-in handling is a
-   small copy of js/account.js's session() and rest(), as in js/reports.js.
+   Stockfish (js/engine.js, js/tablebase.js) is loaded only when asked to work something out. The sign-in
+   is js/session.js, as in the game (from v10.1).
 
    - The list: every daily (D) and training (T) position. Admins see them all (row-level security);
      anyone else gets a note. Filters: Daily / Training, level, theme and status, kept on this device
@@ -21,26 +20,21 @@
        and Check failed (a check in the rating failed, or the rating was done on other pieces).
    - A position (#p=D1234567; #new for a new one): the board; Edit pieces (a tray of pieces, the
      eraser and Clear, or paste a FEN; a Black-to-move FEN with Black winning is turned round and the
-     colours swapped, as from v4.23); Confirm (admin_confirm_position), Play and Solution (the game over
-     the page), Rate now (to come in v6) and Delete (asks first; admin_delete_position); the details;
+     colours swapped, as from v4.23); Confirm (admin_confirm_position), Play and Solution (on the
+     page's own board), Rate now (to come in v6) and Delete (asks first; admin_delete_position); the details;
      the tip, written with the richer format and shown in a live preview exactly as players will see
      it; the engine rating; private notes; more about the position; Save (admin_save_position, which
      checks the rules: one position per day, today or later, no duplicate pieces, dates and pieces
      fixed once used or played).
    ===================================================================== */
 import { PIMG } from "./pieces.js";
+import { load, rest } from "./session.js";   // v10.1
 import { liveEval } from "./liveeval.js";   // v9.0
 import { slide, SLIDE_MS } from "./slide.js";   // v8.4
 import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, tipPlain, endOfBoard } from "./tipfmt.js";
 import { kindSvg } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
-/* v6.8.1: the test copy (uat.playendgames.com, or a .pages.dev preview) has its own database,
-   playendgames-uat, so testing never touches live players' data. Same rule as UAT in index.html. */
-const SB_UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const SB_URL = SB_UAT ? "https://abcuuwnytjmciszicwhh.supabase.co" : "https://xsxnqamuvterdsabmdyt.supabase.co";
-const SB_KEY = SB_UAT ? "sb_publishable_-nOICM6Vh1ELQPmS_zJFnA_yYjlFjm0" : "sb_publishable_IbyPv6zW33ChyhF0IDfjng_e4s4lD81";   // public key; see js/account.js
-const STORE = "pe-auth";
 const FILTERS = "pe-admin-f";
 // v6.21: Solution / Play on the page's own board (tStart, tStop, tTap below)
 const T = {mode: null, c: null, last: null, sel: null, msg: "", ver: 0, t: null, start: "", busy: false};
@@ -54,50 +48,6 @@ function titleCount(){
 }   // positions.tip's limit (280 before v6.1)
 const START_FEN = "4k3/8/8/8/8/8/8/4K3 w - - 0 1";   // a new position starts with the two kings
 const STILL_WIN_CP = 150;   // as js/analysis.js: over +1.5 is winning
-
-/* ---------- sign-in (as js/account.js) ---------- */
-function load(){
-  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.access_token && s.refresh_token) return s; } catch (e) {}
-  return null;
-}
-function expiry(s){
-  let exp = +s.expires_at || 0;
-  try {
-    const part = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const t = +JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).exp;
-    if (t && (!exp || t < exp)) exp = t;
-  } catch (e) {}
-  return exp;
-}
-async function session(force){
-  const s = load();
-  if (!s) return null;
-  if (!force && Date.now() < (expiry(s) - 60) * 1000) return s;
-  try {
-    const r = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {method: "POST",
-      headers: {apikey: SB_KEY, "Content-Type": "application/json"}, body: JSON.stringify({refresh_token: s.refresh_token})});
-    if (r.status >= 400 && r.status < 500) return null;
-    if (!r.ok) return s;
-    const d = await r.json();
-    const n = {access_token: d.access_token, refresh_token: d.refresh_token,
-               expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
-               email: (d.user && d.user.email) || s.email, id: (d.user && d.user.id) || s.id};
-    try { localStorage.setItem(STORE, JSON.stringify(n)); } catch (e) {}
-    return n;
-  } catch (e) { return s; }
-}
-async function rest(path, {method = "GET", body, prefer} = {}){
-  let s = await session();
-  if (!s) { const e = new Error("Not signed in"); e.status = 401; throw e; }
-  const ask = t => fetch(SB_URL + "/rest/v1/" + path, {method, body: body ? JSON.stringify(body) : undefined,
-    headers: Object.assign({apikey: SB_KEY, Authorization: "Bearer " + t}, body ? {"Content-Type": "application/json"} : {}, prefer ? {Prefer: prefer} : {})});
-  let r = await ask(s.access_token);
-  if (r.status === 401) { const n = await session(true); if (!n) { const e = new Error("Not signed in"); e.status = 401; throw e; } r = await ask(n.access_token); }
-  let data = null;
-  try { data = await r.json(); } catch (e) {}
-  if (!r.ok) { const e = new Error((data && (data.message || data.msg)) || ("Error " + r.status)); e.status = r.status; e.details = data && data.details; throw e; }
-  return data;
-}
 
 /* ---------- small helpers ---------- */
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -309,7 +259,6 @@ $("#grid").addEventListener("click", e => {
 
 /* ---------- the two pages (the address after #) ---------- */
 function route(){
-  closeGame();
   const h = location.hash;
   const m = /^#p=([DT]\d{7})$/.exec(h);
   if (fromCourses && h !== fromCourses) fromCourses = null;   // gone on to something else here: Back is this page's again
@@ -1054,7 +1003,7 @@ async function deleteIt(){
   } finally { busy = false; }
 }
 
-/* v6.21: Solution and Play on the page's own board (before: the game over the page, index.html?test).
+/* v6.21: Solution and Play on the page's own board.
    T.mode "sol": the best line for both sides (full strength, the tablebase from 7 pieces) at Watch
    solution's pace; Stop or a tap on the board goes back. "play": you play White, Black replies at Master
    (2200); Reset goes back. Nothing is saved; the position itself never changes. */
@@ -1141,32 +1090,6 @@ async function tTap(sq){
   T.msg = end ? end + " Tap Reset to start again." : r ? "Your move." : "Black couldn’t find a move.";
   tPaint(); slide($("#bd"), r);
 }
-
-/* Play and Solution: the game over the page (index.html?test, js/testmode.js); not used from v6.21 */
-let frame = null, ready = false, pending = null;
-function openGame(type){
-  const fen = liveFen();
-  const pr = problem(boardFrom(fen));
-  if (pr) { say(pr, "bad"); return; }
-  $("#game-o").hidden = false;
-  document.body.style.overflow = "hidden";
-  pending = {type, fen, tip: cur.tip || ""};   // v6.4: the tip as typed, shown from the first try
-  if (!frame) {
-    frame = document.createElement("iframe");
-    frame.title = "Game (test mode)"; frame.src = "./?test";
-    $("#game-o").appendChild(frame);
-  } else if (ready) send();
-  frame.focus();
-}
-function send(){ if (pending && frame && frame.contentWindow) { frame.contentWindow.postMessage(pending, location.origin); pending = null; } }
-function closeGame(){ const o = $("#game-o"); if (o && !o.hidden) { o.hidden = true; document.body.style.overflow = ""; const b = $("#t-play"); if (b) b.focus({preventScroll: true}); } }
-addEventListener("message", e => {
-  if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin) return;
-  const m = e.data || {};
-  if (m.type === "pe-test-ready") { ready = true; send(); }
-  else if (m.type === "pe-test-error") { closeGame(); say(m.text || "That position can’t be played.", "bad"); }
-  else if (m.type === "pe-test-close") closeGame();   // v6.4: the game's back arrow (where Home is)
-});
 
 /* ---------- the edit page's taps and typing (one set of listeners) ---------- */
 const ev = $("#edit-v");
@@ -1262,7 +1185,6 @@ ev.addEventListener("click", e => {
 ["input", "change"].forEach(t => ev.addEventListener(t, e => { if (e.target.name === "start_eval") drawStats(); setTimeout(paintSave); }));
 ev.addEventListener("scroll", e => { if (e.target.id === "tip-p") previewMore(); }, true);   // v6.4
 addEventListener("resize", () => { if ($("#tip-p")) previewMore(); });
-addEventListener("keydown", e => { if (e.key === "Escape" && !$("#game-o").hidden) closeGame(); });
 addEventListener("beforeunload", e => { if (dirty && cur) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ---------- v6.15: the Courses box (Add/edit course) ---------- */
