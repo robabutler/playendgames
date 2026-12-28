@@ -76,10 +76,26 @@ def record(ok, name, detail=""):
     print(("PASS " if ok else "FAIL ") + name + (f" – {detail}" if detail else ""), flush=True)
 
 
+# v10.0: signed out, My endgames, Courses and My progress need an account (js/needacct.js). Many checks from before
+# then look at those screens signed out, as the quickest way in (tiles, layout, filters, going back). They still
+# matter signed in, so for them the page is served with needsAccount() saying no. The rule itself is checked with
+# the real file, in v100_checks. Nothing in the app can switch it off.
+OPEN_TO_ALL = {"on": True}
+NEEDS = "export const needsAccount = () => !signedIn() && !PE_TEST;"
+
+
 def serve(directory):
     """Serve a folder on a free local port; returns the base address."""
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
+        def do_GET(self):
+            if self.path.split("?")[0].endswith("/js/needacct.js") and OPEN_TO_ALL["on"]:
+                src = Path(self.translate_path(self.path)).read_text(encoding="utf-8")
+                assert NEEDS in src, "js/needacct.js: needsAccount() has changed; update NEEDS in tests/check.py"
+                body = src.replace(NEEDS, "export const needsAccount = () => false;").encode()
+                self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.send_header("Content-Length", str(len(body))); self.end_headers()
+                self.wfile.write(body); return
+            super().do_GET()
     handler = functools.partial(Quiet, directory=directory)
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -4830,6 +4846,122 @@ def v99_checks(browser, base_url):
         ctx.close()
 
 
+def v100_checks(browser, base_url):
+    """v10.0: signed out, My endgames and My progress ask for a free account; shared links stay open"""
+    OPEN_TO_ALL["on"] = False
+    name = "v10.0"
+    SAY = "Sign in or create an account, it’s free and no passwords are required. Click here"
+    FEN = "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"
+    COURSE = {"id": "C7000001", "status": "ok", "name": "King and pawn", "by": "Rob", "level": "beginner", "description": "", "mine": False, "doing": False,
+              "positions": [{"id": f"T700000{i}", "fen": f"8/8/8/{i}k{7 - i}/8/8/4P3/4K3 w - - 0 1", "title": f"Position {i}", "tries": 0, "wins": 0} for i in range(1, 5)]}
+    def supabase(route):
+        u = route.request.url
+        if "/rpc/player_course" in u and "players" not in u: route.fulfill(json=COURSE)
+        elif "/rpc/shared_position" in u: route.fulfill(json=[{"id": "U7000001", "fen": FEN, "title": "Shared one"}])
+        elif "/auth/v1/token" in u: route.abort()   # a renewal that can't be reached: still signed in
+        elif "/rpc/" in u or "/rest/" in u: route.fulfill(json=[])
+        else: route.abort()
+    def go(w=390, h=844, scheme="light", auth=None, at="", howto=True):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2)
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", supabase)
+        if howto: ctx.add_init_script("localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');")
+        if auth is not None: ctx.add_init_script("localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + (%d), email: 't@example.com', id: 'u1'}));" % auth)
+        page = ctx.new_page(); page.errs = []; page.on("pageerror", lambda e: page.errs.append(str(e)))
+        page.goto(base_url + at); page.wait_for_function("typeof PE !== 'undefined'", timeout=15000); page.wait_for_timeout(900)
+        return page
+    LOOK = """() => ({na: !document.querySelector('#na').hidden, pick: document.querySelector('#pick').classList.contains('show'), rp: !document.querySelector('#reports').hidden,
+      pcs: document.querySelector('#pcs').classList.contains('show'), pcp: document.querySelector('#pcp').classList.contains('show'), start: !document.querySelector('#start').classList.contains('gone'),
+      acct: document.querySelector('#account').classList.contains('show'), hash: location.hash, focus: document.activeElement && document.activeElement.id})"""
+    look = lambda p: p.evaluate(LOOK)
+    only = lambda a, *on: all(a[k] == (k in on) for k in ("na", "pick", "rp", "pcs", "pcp", "acct"))
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what}", str(e)[:300])
+    # the two buttons, every way of closing, light and dark
+    def buttons():
+        for w, h, scheme in ((390, 844, "light"), (360, 640, "dark"), (1366, 900, "light")):
+            p = go(w, h, scheme); bad = []; v = f"{name} ({w}px, {scheme})"
+            for b in ("#st-alt", "#st-rep"):
+                closes = {"not now": lambda: p.click("#na-no"), "Escape": lambda: p.keyboard.press("Escape"), "Back": lambda: p.go_back(), "outside": lambda: p.mouse.click(8, h - 8)}
+                for how, shut in closes.items():
+                    n = p.evaluate("history.length"); p.click(b); p.wait_for_timeout(250); a = look(p); t = " ".join(p.inner_text("#na-p").split())
+                    inside = p.evaluate("document.querySelector('#na').contains(document.activeElement)")
+                    if not (only(a, "na") and a["start"] and t == SAY and inside): bad.append((b, how, "open", a, t))
+                    if b == "#st-alt" and how == "not now": p.screenshot(path=str(OUT / f"v10.0-signed-out-{w}.png"))
+                    shut(); p.wait_for_timeout(300); a = look(p)
+                    if not (only(a) and a["start"] and a["hash"] == ""): bad.append((b, how, "closed", a))
+            record(not bad and not p.errs, f"{v}: My endgames and My progress show the pop-up over the start page; Not now, Escape, Back and a tap outside close it", str(bad or p.errs)[:400])
+            fits = p.evaluate("""() => { document.querySelector('#st-alt').click(); const r = document.querySelector('#na .ed-dnote-in').getBoundingClientRect(), t = document.elementFromPoint(innerWidth / 2, r.top + 12);
+              return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && document.querySelector('#na').contains(t); }""")
+            record(fits, f"{v}: the pop-up fits and is on top"); p.context.close()
+    part("the pop-up", buttons)
+    def keys():
+        p = go(); p.focus("#st-alt"); p.keyboard.press("Enter"); p.wait_for_timeout(250); order = []
+        for k in ("Tab", "Tab", "Tab", "Shift+Tab"): p.keyboard.press(k); order.append(look(p)["focus"])
+        p.keyboard.press("Escape"); p.wait_for_timeout(300); back = look(p)["focus"]
+        label = p.get_attribute("#na-go", "aria-label")
+        record(order == ["na-go", "na-no", "na-go", "na-no"] and back == "st-alt" and label == "Click here to sign in or create an account", f"{name}: Tab stays in the pop-up, the focus goes back to the button, and the link's name is read in full", f"{order} {back} {label}")
+        p.click("#st-rep"); p.wait_for_timeout(250); p.click("#na-go"); p.wait_for_timeout(500); a = look(p); box = p.is_visible("#acct-h")
+        p.go_back(); p.wait_for_timeout(400); b = look(p)
+        record(only(a, "acct") and box and only(b) and b["start"], f"{name}: Click here opens the sign-in box; Back from it is the start page", f"{a} {box} {b}"); p.context.close()
+    part("keys and Click here", keys)
+    def addresses():
+        bad = []
+        for at in ("#courses", "#my-games", "#g=abc", "#lv=beginner"):
+            p = go(at=at); a = look(p); p.click("#na-no"); p.wait_for_timeout(300); b = look(p)
+            if not (only(a, "na") and a["start"] and a["hash"] == "" and only(b) and b["hash"] == ""): bad.append((at, a, b))
+            p.evaluate("h => { location.hash = h; }", at); p.wait_for_timeout(500); a = look(p)
+            if not (only(a, "na") and a["hash"] == ""): bad.append((at, "typed", a))
+            if p.errs: bad.append(p.errs)
+            p.context.close()
+        record(not bad, f"{name}: the addresses for Courses and My progress show the start page with the pop-up, signed out", str(bad)[:400])
+    part("addresses", addresses)
+    def signed_in():
+        bad = []
+        for what, left in (("signed in", 3600), ("a sign-in being renewed", -60)):
+            p = go(auth=left); p.click("#st-alt"); p.wait_for_timeout(900); a = look(p)
+            if not only(a, "pick"): bad.append((what, a))
+            p.context.close(); p = go(auth=left); p.click("#st-rep"); p.wait_for_timeout(1600); a = look(p)
+            if not only(a, "rp"): bad.append((what, a))
+            p.context.close()
+        p = go(auth=3600, at="#courses"); a = look(p); p.context.close()
+        if not a["pcs"] or a["na"]: bad.append(("#courses", a))
+        record(not bad, f"{name}: no pop-up signed in, or while a sign-in is being renewed", str(bad)[:400])
+        p = go(auth=3600); p.click("#st-rep"); p.wait_for_timeout(1500); p.evaluate("localStorage.removeItem('pe-auth')")
+        p.evaluate("import('./js/reports.js').then(m => m.refresh())"); p.wait_for_timeout(500)
+        t = " ".join((p.text_content("#rp-out") or "").split())
+        record(t == SAY, f"{name}: My progress has the same words for a sign-in that has run out", t); p.context.close()
+    part("signed in", signed_in)
+    def shared():
+        MOVE = "() => { const g = PE.G.chess, m = g.moves({verbose: true})[0]; return [m.from, m.to]; }"
+        def play_and_leave(p):
+            for q in p.evaluate(MOVE): p.click(f'#board [data-sq="{q}"]'); p.wait_for_timeout(150)
+            p.wait_for_timeout(500); p.click("#home"); p.wait_for_timeout(300)
+            asked = p.is_visible("#rsc")
+            if asked: p.click("#rsc-y")
+            p.wait_for_timeout(1200); return asked
+        for at, what in (("?p=U7000001", "a shared position"), ("?fen=" + FEN.replace(" ", "_"), "a position shared by its pieces")):
+            p = go(at=at); p.wait_for_timeout(900); a = look(p); label = p.get_attribute("#home", "aria-label"); asked = play_and_leave(p); b = look(p)
+            record(only(a) and not a["start"] and label == "Home" and asked and only(b) and b["start"] and not p.errs, f"{name}: {what} plays signed out with no pop-up, and leaving it goes to the start page", f"{a} {label} {asked} {b} {p.errs}"); p.context.close()
+        p = go(at="?c=C7000001"); a = look(p); p.click("#pcp-body [data-pid=T7000002]"); p.wait_for_timeout(1000); g = look(p); label = p.get_attribute("#home", "aria-label")
+        p.click("#home"); p.wait_for_timeout(1000); b = look(p)
+        p.click("#pcp-body [data-pid=T7000003]"); p.wait_for_timeout(1000); asked = play_and_leave(p); c = look(p)
+        p.click("#pcp-body [data-pid=T7000004]"); p.wait_for_timeout(1000); p.evaluate("document.querySelector('#end').classList.add('show')"); p.wait_for_timeout(200); p.evaluate("document.querySelector('#end-home').click()"); p.wait_for_timeout(1000); d = look(p)
+        p.click("#pcp-do"); p.wait_for_timeout(300); say = p.inner_text("#pcp-msg"); p.click("#pcp-x"); p.wait_for_timeout(400); e = look(p)
+        p.click("#st-play"); p.wait_for_timeout(1000); p.click("#home"); p.wait_for_timeout(1000); f = look(p)
+        record(only(a, "pcp") and only(g) and not g["start"] and label == "Back to the course" and only(b, "pcp") and asked and only(c, "pcp") and only(d, "pcp") and not p.errs,
+               f"{name}: a shared course plays signed out with no pop-up; leaving a game (before a move, part-way, from the result) comes back to the course's page", f"{a} {g} {label} {b} {asked} {c} {d} {p.errs}"[:700])
+        record("Sign in" in say and only(e) and e["start"] and only(f) and f["start"], f"{name}: its page closes to the start page, and Today's endgame after it goes back there too", f"{say} {e} {f}"); p.context.close()
+        p = go(auth=3600, at="?c=C7000001"); p.click("#pcp-body [data-pid=T7000002]"); p.wait_for_timeout(1000); p.click("#home"); p.wait_for_timeout(1200); a = look(p)
+        record(a["pick"] and not a["na"], f"{name}: signed in, a shared course's game goes back to My endgames, as before", str(a)); p.context.close()
+    part("shared links", shared)
+    def first_visit():
+        p = go(howto=False); easy = p.is_visible("#howto-easy"); p.click("#howto-easy"); p.wait_for_timeout(1000); a = look(p); p.click("#home"); p.wait_for_timeout(900); b = look(p)
+        record(easy and only(a) and not a["start"] and only(b) and b["start"], f"{name}: Start with an easy win still plays signed out, and goes back to the start page", f"{easy} {a} {b}"); p.context.close()
+    part("first visit", first_visit)
+    OPEN_TO_ALL["on"] = True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -4887,6 +5019,7 @@ def main():
         v97_checks(browser, new_url)
         v98_checks(browser, new_url)
         v99_checks(browser, new_url)
+        v100_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

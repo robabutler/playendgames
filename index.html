@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=9.9" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.0" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=9.9">
-<link rel="stylesheet" href="reports.css?v=9.9">
+<link rel="stylesheet" href="style.css?v=10.0">
+<link rel="stylesheet" href="reports.css?v=10.0">
 </head>
 
 <body>
@@ -102,6 +102,14 @@
     <!-- Plain description: readable by search engines and link previews without running the script -->
     <p class="st-desc sr-only">Practise chess endgames daily and from any position. These are not tactics they are real games to finish. Load a FEN, play it out against the engine, and get every move rated.</p>
     <noscript><p class="st-desc">playendgames+ needs JavaScript turned on to play.</p></noscript>
+  </div>
+</div>
+
+<!-- v10.0: signed out, My endgames and My progress ask for a free account (js/needacct.js) -->
+<div class="ed-dnote" id="na" role="dialog" aria-modal="true" aria-labelledby="na-p" hidden>
+  <div class="ed-dnote-in" tabindex="-1">
+    <p id="na-p">Sign in or create an account, it’s free and no passwords are required. <button type="button" class="pc-lnk" id="na-go" aria-label="Click here to sign in or create an account">Click here</button></p>
+    <button class="st-btn st-alt" id="na-no" type="button">Not now</button>
   </div>
 </div>
 
@@ -902,7 +910,7 @@ Full licence text: https://openfontlicense.org</pre>
       <span id="rp-dslot"></span>   <!-- v9.0: Daily endgames' own filter button and pop-up, while it shows -->
       <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
-    <p class="rp-note" id="rp-out" hidden>Sign in to see how you’re getting on: your games, your results and your levels. <a class="rp-link" href="./">Sign in or create an account</a></p>
+    <p class="rp-note" id="rp-out" hidden>Sign in or create an account, it’s free and no passwords are required. <a class="rp-link" href="./" aria-label="Click here to sign in or create an account">Click here</a></p>   <!-- v10.0: a sign-in that has run out; signed out, the start screen shows #na instead -->
     <p class="rp-note" id="rp-new" hidden>Nothing here yet. Finish an endgame and it will show up here, with your results and your levels.</p>   <!-- v9.0: no games at all yet -->
     <div id="daily-r" hidden></div>   <!-- v9.0: Daily endgames (js/history.js), signed in or not -->
     <div id="rp-in" hidden>
@@ -988,7 +996,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=9.9"></script>
+<script src="chess.js?v=10.0"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -997,7 +1005,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "9.9" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.0" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 // Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
 // only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
@@ -1016,56 +1024,57 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=9.9",
-    "./js/app.js": "./js/app.js?v=9.9",
-    "./js/dom.js": "./js/dom.js?v=9.9",
-    "./js/pieces.js": "./js/pieces.js?v=9.9",
-    "./js/positions.js": "./js/positions.js?v=9.9",
-    "./js/state.js": "./js/state.js?v=9.9",
-    "./js/screen.js": "./js/screen.js?v=9.9",
-    "./js/clock.js": "./js/clock.js?v=9.9",
-    "./js/moves.js": "./js/moves.js?v=9.9",
-    "./js/engine.js": "./js/engine.js?v=9.9",
-    "./js/analysis.js": "./js/analysis.js?v=9.9",
-    "./js/results.js": "./js/results.js?v=9.9",
-    "./js/storage.js": "./js/storage.js?v=9.9",
-    "./js/controls.js": "./js/controls.js?v=9.9",
-    "./js/startup.js": "./js/startup.js?v=9.9",
-    "./js/account.js": "./js/account.js?v=9.9",
-    "./js/cloud.js": "./js/cloud.js?v=9.9",
-    "./js/favourites.js": "./js/favourites.js?v=9.9",
-    "./js/testmode.js": "./js/testmode.js?v=9.9",
-    "./js/haptics.js": "./js/haptics.js?v=9.9",
-    "./js/shared.js": "./js/shared.js?v=9.9",
-    "./js/level.js": "./js/level.js?v=9.9",
-    "./js/gamelog.js": "./js/gamelog.js?v=9.9",
-    "./js/keymoments.js": "./js/keymoments.js?v=9.9",
-    "./js/tablebase.js": "./js/tablebase.js?v=9.9",
-    "./js/par.js": "./js/par.js?v=9.9",
-    "./js/records.js": "./js/records.js?v=9.9",
-    "./js/training.js": "./js/training.js?v=9.9",
-    "./js/courses.js": "./js/courses.js?v=9.9",
-    "./js/pcourses.js": "./js/pcourses.js?v=9.9",
-    "./js/gametitle.js": "./js/gametitle.js?v=9.9",
-    "./js/kinds.js": "./js/kinds.js?v=9.9",
-    "./js/train-core.js": "./js/train-core.js?v=9.9",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=9.9",
-    "./js/edtip.js": "./js/edtip.js?v=9.9",
-    "./js/origin.js": "./js/origin.js?v=9.9",
-    "./js/rpnav.js": "./js/rpnav.js?v=9.9",
-    "./js/version.js": "./js/version.js?v=9.9",
-    "./js/focus.js": "./js/focus.js?v=9.9",
-    "./js/peek.js": "./js/peek.js?v=9.9",
-    "./js/slide.js": "./js/slide.js?v=9.9",
-    "./js/history.js": "./js/history.js?v=9.9",
-    "./js/endgame.js": "./js/endgame.js?v=9.9",
-    "./js/keywords.js": "./js/keywords.js?v=9.9",
-    "./js/menu.js": "./js/menu.js?v=9.9",
-    "./js/liveeval.js": "./js/liveeval.js?v=9.9",
-    "./js/reports.js": "./js/reports.js?v=9.9"
+    "./js/today.js": "./js/today.js?v=10.0",
+    "./js/app.js": "./js/app.js?v=10.0",
+    "./js/dom.js": "./js/dom.js?v=10.0",
+    "./js/pieces.js": "./js/pieces.js?v=10.0",
+    "./js/positions.js": "./js/positions.js?v=10.0",
+    "./js/state.js": "./js/state.js?v=10.0",
+    "./js/screen.js": "./js/screen.js?v=10.0",
+    "./js/clock.js": "./js/clock.js?v=10.0",
+    "./js/moves.js": "./js/moves.js?v=10.0",
+    "./js/engine.js": "./js/engine.js?v=10.0",
+    "./js/analysis.js": "./js/analysis.js?v=10.0",
+    "./js/results.js": "./js/results.js?v=10.0",
+    "./js/storage.js": "./js/storage.js?v=10.0",
+    "./js/controls.js": "./js/controls.js?v=10.0",
+    "./js/startup.js": "./js/startup.js?v=10.0",
+    "./js/account.js": "./js/account.js?v=10.0",
+    "./js/cloud.js": "./js/cloud.js?v=10.0",
+    "./js/favourites.js": "./js/favourites.js?v=10.0",
+    "./js/testmode.js": "./js/testmode.js?v=10.0",
+    "./js/haptics.js": "./js/haptics.js?v=10.0",
+    "./js/shared.js": "./js/shared.js?v=10.0",
+    "./js/level.js": "./js/level.js?v=10.0",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.0",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.0",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.0",
+    "./js/par.js": "./js/par.js?v=10.0",
+    "./js/records.js": "./js/records.js?v=10.0",
+    "./js/training.js": "./js/training.js?v=10.0",
+    "./js/courses.js": "./js/courses.js?v=10.0",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.0",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.0",
+    "./js/kinds.js": "./js/kinds.js?v=10.0",
+    "./js/train-core.js": "./js/train-core.js?v=10.0",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.0",
+    "./js/edtip.js": "./js/edtip.js?v=10.0",
+    "./js/origin.js": "./js/origin.js?v=10.0",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.0",
+    "./js/version.js": "./js/version.js?v=10.0",
+    "./js/focus.js": "./js/focus.js?v=10.0",
+    "./js/peek.js": "./js/peek.js?v=10.0",
+    "./js/slide.js": "./js/slide.js?v=10.0",
+    "./js/history.js": "./js/history.js?v=10.0",
+    "./js/endgame.js": "./js/endgame.js?v=10.0",
+    "./js/keywords.js": "./js/keywords.js?v=10.0",
+    "./js/menu.js": "./js/menu.js?v=10.0",
+    "./js/needacct.js": "./js/needacct.js?v=10.0",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.0",
+    "./js/reports.js": "./js/reports.js?v=10.0"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=9.9"></script>
+<script type="module" src="./js/main.js?v=10.0"></script>
 </body>
 </html>

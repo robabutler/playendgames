@@ -23,6 +23,7 @@ import { progressRing, levelName, tileBadge } from "./level.js";
 import { settled } from "./cloud.js";   // v9.1
 import { returnFocus } from "./focus.js";
 import { tipEmpty, tipStudy } from "./tipfmt.js";   // v8.8
+import { needsAccount, askAtAddress } from "./needacct.js";   // v10.0
 import { stageBar, refreshCourses, knowId, playFen, courseChanged, openCourse, loadCourses, courseList, courseById, cachedRows, loadRows, isHearted, setHeart } from "./courses.js";
 import { miniBoard, openPick, editOwnPosition, newForCourse, playedLine, ghostBoard, byLevel, SHARE as SHARE_ICON, HEART, HEART_O } from "./controls.js";
 
@@ -672,6 +673,12 @@ async function heartPage(){
   await heartTap({id: p.id, name: p.name, kind: p.official ? "official" : "player", mine: p.mine, by: p.by, share: p.share}, t => { $("#pcp-msg").textContent = t; },
     on => { p.doing = on; if (page === p) drawPage(); });
 }
+// v10.0: signed out, back from a game started on a shared course's page: that page again
+export function backToShared(){
+  if (!page) return false;
+  show("#pcp"); $("#pcp-x").focus({preventScroll: true});
+  return true;
+}
 function closePage(){ hide("#pcp"); if (pageFrom && pageFrom.isConnected) returnFocus(pageFrom); }
 
 /* ---------- Share your progress? (after Do this course; Share / Not now, neither picked) ---------- */
@@ -790,12 +797,15 @@ export function initPc(){
     if (e.target.closest("#pcp-share")) { shareLinkOut(page); return; }
     const r = e.target.closest("[data-pfen]");
     if (r) { const x = (page.positions || []).find(y => y.id === r.dataset.pid);
-      playFen(r.dataset.pfen, x ? {fen: x.fen, id: x.id, title: x.title, course: page.name} : null); }   // v8.9.1
+      playFen(r.dataset.pfen, x ? {fen: x.fen, id: x.id, title: x.title, course: page.name, from: "shared"} : null); }   // v8.9.1
   });
   $("#pcask-yes").addEventListener("click", () => answerShare(true));
   $("#pcask-no").addEventListener("click", () => answerShare(false));
   // v9.1: back from the admin page, or its own Back button
-  if (location.hash === "#courses" && !(typeof PE_TEST !== "undefined" && PE_TEST)) { openPick(); coursesFromAddress(); pcsFrom = $("#pick-mc"); }
+  if (location.hash === "#courses" && !(typeof PE_TEST !== "undefined" && PE_TEST)) {
+    if (needsAccount()) askAtAddress();   // v10.0
+    else { openPick(); coursesFromAddress(); pcsFrom = $("#pick-mc"); }
+  }
   addEventListener("pageshow", e => {
     if (!e.persisted || location.hash !== "#courses") return;
     try { history.replaceState(null, "", location.pathname + location.search); sessionStorage.removeItem("pe-courses-at"); } catch (x) {}
