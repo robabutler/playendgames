@@ -33,7 +33,8 @@ import { positionLink } from "./shared.js";   // v10.3 (older than v8.7)
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 import { SHOW_GAMES, GO, chevron, rowHtml as endRow, rowSays, infoHtml } from "./endgame.js";   // v9.7 (a new file, so there is no older version of it)
 
-import { isFavourite, refreshFavourites, setFavourite } from "./favourites.js";   // v9.8 (all three are older than v8.7)
+import { progressRing } from "./level.js";   // v10.4 (older than v8.7)
+import { isFavourite, refreshFavourites, setFavourite, stageOf } from "./favourites.js";   // v9.8 (all three are older than v8.7)
 
 /* v8.7: this file is fetched when a report first opens, so it can be newer than the page (a version went live
    while the page was open). A part the page doesn't have is stood in for by an empty element that isn't on
@@ -155,6 +156,7 @@ function title(r, g){
 }
 async function fetchGames(){
   let rows;
+  const prog = rest("rpc/my_progress", {method: "POST", body: {}}).catch(() => null);   // v10.4: which are mastered; without it the icons stop at the trophy
   const ask = cols => rest("results?select=day,position_id,strength,games,wins,best_score,fastest_win_secs,positions(" + cols + ")&order=updated_at.desc");
   try {   // v8.6: the category, for the Endgames report; v10.3: whether you set it up
     try { rows = await ask("title,difficulty,fen,endgame_category,is_mine"); }
@@ -165,6 +167,7 @@ async function fetchGames(){
     try { rows = await rest("results?select=day,position_id,strength,games,positions(title,difficulty,fen)&order=updated_at.desc"); }
     catch (e1) { if (e1.status !== 400) throw e1; rows = await rest("results?select=day,position_id,strength,games&order=updated_at.desc"); }   // without the positions link
   }
+  const p = await prog; if (Array.isArray(p)) mastered = new Set(p.filter(x => stageOf(x) === 4).map(x => x.position_id));
   recs = new Map();
   (rows || []).forEach(r => {
     const x = recs.get(r.position_id) || {best: 0, fast: null, wins: 0};
@@ -201,8 +204,16 @@ const plusText = p => p === null ? "–" : "+" + p;
 
 // v8.7: the three reports share these: the round blue + and − (My course's), and a result icon
 const PLUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>';
-// An endgame's icon: how its latest game in the period ended (games are newest first)
-const lastIcon = list => `<span class="ic ${list[0].kind}" role="img" aria-label="Last game: ${WORD[list[0].kind].toLowerCase()}">${ICON[list[0].kind]}</span>`;
+/* v10.4: an endgame's icon is your best result there (the last one until v10.3): the fallen king, ½, the trophy, and a star
+   once it's mastered (js/level.js), whatever the period. list: its games; ever: all time (Endgames), so a win from before
+   games were saved counts too */
+let mastered = new Set();   // the codes of the positions you've mastered
+function bestIcon(list, ever){
+  const id = list[0].id;
+  if (mastered.has(id)) return progressRing(4);
+  const k = ever && recordAt(id).wins > 0 ? "win" : ["win", "draw", "loss"].find(x => list.some(g => g.kind === x));
+  return `<span class="ic ${k}" role="img" aria-label="Best result: ${WORD[k].toLowerCase()}">${ICON[k]}</span>`;
+}
 // One game in a list: icon, title over level and how it ended, +score and the + mark; the whole row opens the game
 function rowHtml(g, withDay, current){
   return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
@@ -243,6 +254,9 @@ function drawList(){
   const ends = new Set(shown.map(posKey));   // v8.7: as the reports group them
   $("#rp-sub").textContent = shown.length === 1 ? "1 game · 1 endgame" : shown.length + " games · " + ends.size + (ends.size === 1 ? " endgame" : " endgames");
   $("#rp-g").hidden = !groups;
+  // v10.4: the filter button is at the end of the first row: after the heart, or beside the period on My level
+  const host = document.querySelector(groups ? "#rp-g .rp-two" : "#rp-fhost"), ff = document.querySelector("#rp-f");
+  if (host && ff && ff.parentNode !== host) host.append(ff);
   document.querySelectorAll("#rp-grp button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.g === f.grp)));
   $("#rp-hb").setAttribute("aria-pressed", String(f.fav));
   const to = asTiles() ? "list" : "tiles", vw = $("#rp-vw"), says = to === "list" ? "Show as a list" : "Show as tiles";
@@ -273,8 +287,7 @@ function paintName(){
 }
 
 /* ---------- Endgames (v8.6; "Endgames played" until v8.7) ----------
-   Every endgame you've played (v9.7: all time, no dates), laid out like My course: how your last game there ended
-   (v8.7, in place of the progress ring), title, games (#), and v9.7: a chevron (the row opens the board, its details
+   Every endgame you've played (v9.7: all time, no dates), laid out like My course: your best result there (v10.4; bestIcon()), title, games (#), and v9.7: a chevron (the row opens the board, its details
    and YOUR GAMES; each game opens its review, and back comes here with it still open) and ▶, straight to the game.
    Latest game first, 10 at a time.
    The filters, level and category, cover all three reports from v8.7 and stay while My progress is in use (view, v10.3). */
@@ -325,7 +338,7 @@ function noneSays(f, groups, ever){
 }
 
 /* ---------- Endgames as tiles (v10.3) ----------
-   As My endgames' tiles: Share and the heart, the board (a tap plays it), title, your last game's result with the number
+   As My endgames' tiles: Share and the heart, the board (a tap plays it), title, your best result with the number
    of games, and level. The ⌄ opens the same block as in the list, across the page under that row of tiles (the grid
    fills the gap beside it: reports.css .rt-g, dense). */
 const svg = (d, w = 2.2) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -341,7 +354,7 @@ function tileHtml(x, open){
   return `<article class="rt${open ? " open" : ""}"><div class="rt-t"><button type="button" data-shr="${esc(x.k)}" aria-label="Share ${t}" title="Share">${SHARE_I}</button>`
     + (/^[DUT]\d{7}$/.test(x.id) ? `<button type="button" class="ci-fav${on ? " on" : ""}" data-fav="${x.id}" data-fen="${esc(x.fen)}" data-title="${t}" data-level="${lv}" aria-label="${on ? "Remove" : "Add"} ${t} ${on ? "from" : "to"} My endgames">${HEART_I}</button><span class="favmsg" role="status" hidden></span>` : "") + `</div>`
     + `<a class="rt-b" ${playAttrs(x)} aria-label="Play ${t}">${erBoard(x.fen)}</a><h3 class="rt-n">${t}</h3>`
-    + `<button type="button" class="rt-o" data-er="${esc(x.k)}" aria-expanded="${open}" aria-label="${esc(rowSays(x.title, n, open))}">${lastIcon(x.games)}<span>${n === 1 ? "1 game" : n + " games"}</span>${chevron(open)}</button>`
+    + `<button type="button" class="rt-o" data-er="${esc(x.k)}" aria-expanded="${open}" aria-label="${esc(rowSays(x.title, n, open))}">${bestIcon(x.games, true)}<span>${n === 1 ? "1 game" : n + " games"}</span>${chevron(open)}</button>`
     + (lvlPill(lv) || '<span class="lvl lvl-pending">Not rated</span>') + `</article>` + (open ? `<div class="rt-d">${drawer(x, ER.all)}</div>` : "");
 }
 // The line at the bottom of the screen: a link copied, or a favourite taken off with Undo
@@ -392,7 +405,7 @@ function drawEnded(shown){
   $("#er-tab").innerHTML = (tl ? "" : `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`)
     + ends.slice(0, ER.n).map(x => { const open = ER.open === x.k;
       if (tl) return tileHtml(x, open);
-      return endRow({attr: `data-er="${esc(x.k)}"`, icon: lastIcon(x.games), title: x.title, n: x.games.length, open, play: playLink(x), under: open ? drawer(x, ER.all) : ""}); }).join("")
+      return endRow({attr: `data-er="${esc(x.k)}"`, icon: bestIcon(x.games, true), title: x.title, n: x.games.length, open, play: playLink(x), under: open ? drawer(x, ER.all) : ""}); }).join("")
     + (ends.length > ER.n ? `<button type="button" class="crs-all" id="er-more">Show ${Math.min(ER_STEP, ends.length - ER.n)} more</button>` : "");
 }
 const optText = (sel, v) => { const o = [...(sel.options || [])].find(x => x.value === v); return o ? o.textContent : ""; };
@@ -462,7 +475,7 @@ function drawLevels(shown, only){   // only (v8.7): the level filter: just that 
     const ends = byEndgame(list).sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
     for (const x of ends) {
       const eo = open.end === x.k;   // v9.7: one row again (two from v6.19): the title has the room % won took
-      h += `<tr class="lt-go lt-end" data-end="${esc(x.k)}"><td class="en"><span class="enm">${lastIcon(x.games)}<span class="crs-tt">${esc(x.title)}</span></span></td>`
+      h += `<tr class="lt-go lt-end" data-end="${esc(x.k)}"><td class="en"><span class="enm">${bestIcon(x.games)}<span class="crs-tt">${esc(x.title)}</span></span></td>`
         + `<td class="pl">${x.games.length}</td><td class="pl">${won(x.games)}</td>${btn(eo, rowSays(x.title, x.games.length, eo))}<td class="go-p">${playLink(x)}</td></tr>`;
       if (eo) h += `<tr class="lt-gm"><td colspan="5">${drawer(x, open.all)}</td></tr>`;
     }

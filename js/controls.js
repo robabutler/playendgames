@@ -18,7 +18,7 @@ import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./stora
 import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { hideReports, showGames } from "./rpnav.js";   // v6.9: My games on this page
-import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, favouriteFen, favouriteOf, savePosition, savedOf } from "./favourites.js";
+import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, stageOf, savePosition, savedOf, hasPlayed } from "./favourites.js";
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { LADDER, recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onNextGame, onCourseChange, escCourses, heartedCourses, recCourse, stageBar, setHeart } from "./courses.js";   // v6.16
@@ -416,7 +416,7 @@ export function fillPick(){
   // v8.4: while a filter is on, always how many match, with Clear filters under it
   $("#pf-none").hidden = !(n && all.length);
   $("#pf-n").textContent = (favs.length || "No") + (favs.length === 1 ? " favourite matches " : " favourites match ") + (n === 1 ? "this filter." : "these filters.");
-  $("#pick-sub").textContent = all.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on any position to keep it here";
+  $("#pick-sub").textContent = all.length ? "Tap the board to play… tap the heart to remove" : "Tap ♥ on a position you’ve played to keep it here";
   $("#pick-grid").innerHTML = ownTile()
     + (rec ? recTile(rec) : recDone() ? doneTile() : "") + heartedCourses().map(courseTile).join("") + byLevel(favs.filter(o => !rec || o.id !== rec.id)).map(favTile).join("");
   fillArchive();
@@ -431,7 +431,7 @@ const shortDate = t => t ? new Date(t).toLocaleDateString("en-GB", {day: "numeri
 export const HEART_O = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6h2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>`;
 function archTile(o){
   return `<button class="pk arch" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">`
-    + `<span class="pk-top">${tileTools(o)}<span class="fx" role="button" tabindex="0" data-refav="${esc(o.id)}" aria-label="Bring ${esc(o.title)} back to My endgames" title="Bring back to My endgames">${HEART_O}</span></span>`
+    + `<span class="pk-top">${tileTools(o)}${hasPlayed(o.id, o.fen) ? `<span class="fx" role="button" tabindex="0" data-refav="${esc(o.id)}" aria-label="${o.saved ? "Add" : "Bring"} ${esc(o.title)} ${o.saved ? "" : "back "}to My endgames" title="${o.saved ? "Add" : "Bring back"} to My endgames">${HEART_O}</span>` : ""}</span>`   // v10.4: once you've played it
     + miniBoard(o.fen)
     + `<span class="nm"><span class="ki">${kindSvg(kindOf(o.id))}</span>${esc(o.title)}${tilePencil(o)}</span>`
     + `<span class="tm">${o.saved ? "Saved " + esc(shortDate(o.added)) : `Added ${esc(shortDate(o.added))}<br>Removed ${esc(shortDate(o.removed))}`}</span><span class="pk-bot">${tileBadge(o.level, o.made || o.added)}</span></button>`;
@@ -656,7 +656,6 @@ function edRender(){
   $("#ed-fen").value = fen;   // the board as a FEN (it can be copied from here; Copy FEN was removed in v6.5)
   $("#ed-play").disabled = !!pr;
   $("#ed-play").style.opacity = pr ? ".45" : "";
-  edHeart(pr);
   edKnown(fen);
   edCode(fen, pr);   // v8.1: "Position U1234567", or not saved yet
   $("#edit").classList.toggle("ed-locked", !!E.locked);
@@ -681,18 +680,6 @@ function tipHead(id){ const h = $("#ed-tip-h"); if (h) h.innerHTML = "Tip" + (id
 /* v8.1: a saved position opened to edit (the pencil, or a course) keeps its pieces: only the title and tip change */
 const LOCKED = "Saved positions keep their pieces: you can change the title and tip.";
 const edLocked = () => { if (!E.locked) return false; edMsg(LOCKED); return true; };
-/* The heart (v6.5): an outline until the position is one of your favourites, then filled, as on the
-   game screen; greyed out while the position can't be played (e.g. a king missing). */
-function edHeart(pr){
-  const b = $("#ed-fav"); if (!b) return;
-  const fen = edFen(), on = !pr && !!favouriteOf(fen), grey = !!pr || (!on && !savedOf(fen) && !$("#ed-title").value.trim());   // v8.6: a new position needs a title
-  b.classList.toggle("on", on);
-  b.classList.toggle("off", grey);
-  b.setAttribute("aria-disabled", grey ? "true" : "false");
-  b.setAttribute("aria-pressed", on ? "true" : "false");
-  b.setAttribute("aria-label", on ? "Remove from favourites" : "Add to favourites");
-  b.title = pr ? "Set up a position that can be played first" : on ? "Remove from favourites" : "Add to favourites";
-}
 /* A position that's already your own saved position (from v8.5 in the archive too): fill in its title and tip, if the boxes are empty */
 let knownId = null, savedTT = null, ttFailed = false;   // savedTT (v6.6): the title and tip as saved, for Save
 function edKnown(fen){
@@ -733,7 +720,7 @@ function edSaveBtn(){
   off(b, !!pr || (!!f && !knownId) || noTitle);
   off(c, !!pr || (!!f && !courseable(f)));
 }
-const titleCount = () => { $("#ed-title-n").textContent = $("#ed-title").value.length + " of 30 characters"; edSaveBtn(); edHeart(edProblem(edFen())); };
+const titleCount = () => { $("#ed-title-n").textContent = $("#ed-title").value.length + " of 30 characters"; edSaveBtn(); };
 // The pieces of a FEN as E.b ({e1: "wk", …}); flipped: White and Black swapped (a Black-to-move FEN)
 function fenBoard(f, flipped){
   const b = {};
@@ -785,7 +772,7 @@ const edAskOpen = () => !$("#ed-ask").hidden;
 function edAsk(on){ $("#ed-ask").hidden = !on; if (on) $("#ed-ask-y").focus(); }
 export function backEditor(){
   if (edAskOpen()) { edAsk(false); return; }
-  if (!$("#ed-exist").hidden || !$("#ed-note").hidden) return;
+  if (!$("#ed-exist").hidden) return;
   if (edDirty()) { edAsk(true); return; }
   closeEditor();
 }
@@ -806,11 +793,11 @@ const redrawPick = () => { if ($("#pick").classList.contains("show")) fillPick()
 // v8.1: open Set up a position on a saved position of yours from a course (js/pcourses.js); back() on closing
 export function editOwnPosition(o, back){ openEditor(Object.assign({}, o, {back})); }
 /* v9.1: Set up a position for a course (js/pcourses.js, its + board): c = {id, name, has(fen): in it already,
-   add(position): put it in, done(): once it is, back(): left without}. Save, or the heart, keeps the position and
+   add(position): put it in, done(): once it is, back(): left without}. Save keeps the position and
    puts it in the course in one go. One you already have, or a daily or training position with the same pieces, is
    simply put in. If putting it in fails it stays saved, and Save tries that again. */
 export function newForCourse(c){ openEditor({course: c, back: c.back}); }
-async function saveForCourse(heart){
+async function saveForCourse(){
   const c = E.course, fen = edFen(), pr = edProblem(fen);
   if (!c || c.busy) return;
   if (pr) { edFavMsg(pr); return; }
@@ -823,14 +810,14 @@ async function saveForCourse(heart){
   c.busy = true; edSaveBtn();
   const stop = t => { c.busy = false; if (E.course === c) { edState(); edFavMsg(t); } };
   try {
-    if (heart ? !favouriteOf(fen) : isNew) f = await (heart ? favouriteFen(fen) : savePosition(fen)) || edSaved(fen);
+    if (isNew) f = await savePosition(fen) || edSaved(fen);
     if (!/^[DT]/.test(f.id) && !(edSaved(fen) || f).mine) { stop("This is another player’s position, so it can’t go in a course. Change the pieces to make your own."); return; }
     if (/^U/.test(f.id) && (isNew || changed)) {
       try { await saveTitleTip(fen, true, tt); }
       catch (e) { stop("Saved, but the title and tip weren’t, so it isn’t in the course yet. " + (/title_long/.test(e.message) ? "Keep the title to 30 characters." : "Tap Save to try again.")); return; }
     }
   } catch (e) {
-    stop(/favourites_limit/.test(e.message) ? e.details || "You’ve reached the most favourites for a Free account. Save keeps it without the heart." : /invalid_fen/.test(e.message) ? e.details || "That position can’t be saved." : "Couldn’t save. Check you’re online and try again.");
+    stop(/invalid_fen/.test(e.message) ? e.details || "That position can’t be saved." : "Couldn’t save. Check you’re online and try again.");
     return;
   }
   try { await c.add(edSaved(fen) || f); }
@@ -895,54 +882,46 @@ $("#ed-play").addEventListener("click", () => {
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edMsg(pr, true); return; }
   saveTitleTip(fen).catch(() => {});   // a favourite of your own: keep any change to its title and tip
+  if (E.own && !E.locked && key4(E.own.fen) === key4(fen)) setShared({id: E.own.id, fen, title: E.own.title});   // v10.4: a loaded one: its games are saved there
   setOrigin(E.course ? "setup" : E.over ? "courses" : "pick");   // where it was opened from (v5.8; v9.1: Courses)
   playingAs(null);   // v8.9.1
   loadFen(fen);
   if (!G.err) { live.stop(); toBoard(); } else edMsg(G.err, true);
 });
 const key4 = f => String(f || "").trim().split(/\s+/).slice(0, 4).join(" ");
-/* v6.6: the heart found the position already saved (by another player, or as a daily position), so the
-   title and tip typed here can't be used. Load existing position keeps it as a favourite and fills in
-   its own title and tip; Amend this position takes it off again (nothing kept) and goes back to the
-   board, keeping what's typed. */
+/* v6.6: Save found the position already there (another player's, or a daily position), so the title and tip typed here
+   can't be used. Load existing position fills in its own title and tip (v10.4: without making it a favourite), and a
+   game played from here is saved against it; Amend this position goes back to the board, keeping what's typed. */
 let existing = null;
-function askExisting(p, archived, viaSave){
+function askExisting(p){
   if (!$("#edit").classList.contains("show")) return;   // v8.5: gone back before the answer came
-  existing = {p, archived, viaSave};
-  const daily = /^D/.test(p.id);
-  $("#ed-ex-t").textContent = (p.title ? "“" + p.title + "”" : "This position") + (daily ? " is already a daily position" : " was already saved by another player")
+  existing = p;
+  $("#ed-ex-t").textContent = (p.title ? "“" + p.title + "”" : "This position") + (/^D/.test(p.id) ? " is already a daily position" : " was already saved by another player")
     + ", so your title and tip can’t be used.";
   $("#ed-exist").hidden = false; $("#ed-ex-load").focus();
 }
 async function existingChoice(load){
-  const x = existing; existing = null; $("#ed-exist").hidden = true;
-  if (!x) return;
-  if (load && x.viaSave) {   // v8.5: Save kept nothing: loading it adds it to favourites, as the heart does
-    try { await favouriteFen(x.p.fen); }
-    catch (e) { edFavMsg(/favourites_limit/.test(e.message) ? e.details || "You’ve reached the most favourites for a Free account." : "Couldn’t load it. Check you’re online and try again."); return; }
-  }
+  const p = existing; existing = null; $("#ed-exist").hidden = true;
+  if (!p) return;
   if (load) {
-    $("#ed-title").value = x.p.title ? x.p.title.slice(0, 30) : ""; titleCount();
+    const fen = edFen();
+    E.own = {id: p.id, fen, title: p.title || "", mine: false};
+    $("#ed-title").value = (p.title || "").slice(0, 30); titleCount();
     $("#ed-tip").value = "";
     try {
-      const t = await rest("rpc/position_tip", {method: "POST", body: {p_id: x.p.id}});
-      $("#ed-tip").value = typeof t === "string" ? t : "";
+      const t = await rest("rpc/position_tip", {method: "POST", body: {p_id: p.id}});
+      if (E.own && E.own.id === p.id) $("#ed-tip").value = typeof t === "string" ? t : "";
     } catch (e) {}
     tipDraw();
-    edFavMsg("Added to My endgames");
+    edFavMsg("Loaded");
   } else {
-    try {
-      if (x.viaSave) {}   // nothing was kept
-      else if (x.archived) await setFavourite(favouriteOf(edFen()) || {id: x.p.id, fen: x.p.fen}, false);
-      else { await rest("favourites?position_id=eq." + encodeURIComponent(x.p.id), {method: "DELETE"}); await refreshFavourites(); }
-    } catch (e) {}
     edMsg("Not saved: change the pieces to make your own position");
     $("#ed-board").scrollIntoView({behavior: "smooth", block: "start"});
   }
   edState();
 }
 // The buttons and the code under the board after a save (v8.5), without redrawing the board
-function edState(){ const fen = edFen(), pr = edProblem(fen); edHeart(pr); edKnown(fen); edCode(fen, pr); }
+function edState(){ const fen = edFen(), pr = edProblem(fen); edKnown(fen); edCode(fen, pr); }
 $("#ed-ex-load").addEventListener("click", () => existingChoice(true));
 $("#ed-ex-amend").addEventListener("click", () => existingChoice(false));
 const NEED_TITLE = "Add a title to save this position.";
@@ -961,13 +940,13 @@ async function edSave(){
   edBusy = true; $("#ed-save").disabled = true;
   try {
     const p = f || await savePosition(fen);
-    if (!f && !p.mine) { askExisting(p, false, true); return null; }
+    if (!f && !p.mine) { askExisting(p); return null; }
     try { await saveTitleTip(fen, !!f, tt); }
     catch (e) { edFavMsg((f ? "" : "Saved, but the title and tip weren’t. ") + (/title_long/.test(e.message) ? "Keep the title to 30 characters." : "Couldn’t save them. Check you’re online and try again.")); return null; }
     edFavMsg(f ? "Saved" : "Saved: it’s in Saved positions, at the end of My endgames");
     return edSaved(fen) || p;
   } catch (e) {
-    edFavMsg(e.status === 404 ? "Saving isn’t ready yet. Tap ♥ to keep this position." : /invalid_fen/.test(e.message) ? e.details || "That position can’t be saved." : "Couldn’t save. Check you’re online and try again.");
+    edFavMsg(e.status === 404 ? "Saving isn’t ready yet. Try again later." : /invalid_fen/.test(e.message) ? e.details || "That position can’t be saved." : "Couldn’t save. Check you’re online and try again.");
     return null;
   } finally { edBusy = false; edAfter(); }
 }
@@ -984,12 +963,7 @@ function takeSaved(id, title, tip){
   titleCount();
 }
 
-/* The heart on Set up a position (v6.5). The first time it's ever tapped, a one-off note says favourites
-   may be chosen as a daily endgame (before v6.5 that was a line at the top of the page). Then it adds
-   the position to your favourites (the database finds or makes its code, js/favourites.js
-   favouriteFen), with the title and tip typed above when it's your own position; tapped again it
-   takes it off (kept in the archive). */
-const NOTE_SEEN = "pe-ed-daily-note";
+// Set up a position's messages, under its buttons
 let edBusy = false;
 function edFavMsg(t){
   const m = $("#ed-favmsg"); m.textContent = t; m.hidden = !t;
@@ -1004,50 +978,6 @@ async function saveTitleTip(fen, always, typed){
   takeSaved(f.id, t || title, tip);
   return true;
 }
-async function edFav(){
-  const fen = edFen(), pr = edProblem(fen);
-  if (pr) { edMsg(pr, true); return; }
-  if (!signedIn()) { edFavMsg("You’ve been signed out. Sign in again from the start page to keep favourites."); return; }
-  if (edBusy) return;
-  if (!favouriteOf(fen) && !savedOf(fen) && !$("#ed-title").value.trim()) { needTitle(); return; }   // v8.6
-  let seen = ""; try { seen = localStorage.getItem(NOTE_SEEN) || ""; } catch (e) {}
-  if (!seen) {
-    try { localStorage.setItem(NOTE_SEEN, "1"); } catch (e) {}
-    $("#ed-note").hidden = false; $("#ed-note-ok").focus();
-    return;   // OK on the note carries on
-  }
-  if (E.course) { saveForCourse(true); return; }   // v9.1
-  const was = favouriteOf(fen), archived = archive().some(x => x.id && key4(x.fen) === key4(fen));
-  if (!was && !savedOf(fen) && !$("#ed-title").value.trim()) { needTitle(); return; }   // v8.6: a new position needs a title
-  if (!was) { const t = tipOk(); if (!t.ok) { edFavMsg(t.text); $("#ed-tip").focus(); return; } }
-  const tt = typedTT();   // as typed now: the boxes may have been cleared before the database answers
-  edBusy = true;
-  $("#ed-fav").classList.toggle("on", !was);   // shown straight away
-  try {
-    if (was) { await setFavourite(was, false); edFavMsg("Removed from favourites"); }
-    else {
-      const p = await favouriteFen(fen);
-      let note = "Added to My endgames";
-      if (tt.title || tt.tip) {
-        const f = favouriteOf(fen);
-        if (f && f.mine && /^U/.test(f.id)) {
-          try { await saveTitleTip(fen, false, tt); } catch (e) { note = /title_long/.test(e.message) ? "Added to My endgames, but keep the title to 30 characters, then Save." : "Added to My endgames, but the title and tip couldn’t be saved. Try again."; }
-        } else { askExisting(p, archived); return; }   // v6.6: load it, or change the pieces
-      }
-      edFavMsg(note);
-    }
-  } catch (e) {
-    if (/favourites_limit/.test(e.message)) edFavMsg(e.details || "You’ve reached the most favourites for a Free account.");
-    else if (/invalid_fen/.test(e.message)) edFavMsg(e.details || "That position can’t be saved.");
-    else edFavMsg("Couldn’t update favourites. Check you’re online and try again.");
-  } finally {
-    edBusy = false;
-    edAfter();
-  }
-}
-$("#ed-fav").addEventListener("click", edFav);
-$("#ed-note-ok").addEventListener("click", () => { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); });
-$("#ed-note").addEventListener("click", e => { if (e.target.id === "ed-note") { $("#ed-note").hidden = true; $("#ed-fav").focus(); edFav(); } });
 $("#ed-title").addEventListener("input", titleCount);
 // Add to course (v8.0; always there from v8.5): a position not kept yet is saved first, without the heart
 $("#ed-course").addEventListener("click", async () => {

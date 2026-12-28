@@ -698,9 +698,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 /* v6.5: Play and the heart under the boxes */
 .ed-act{align-self:stretch;display:flex;align-items:center;gap:10px}
 #edit .ed-act .st-btn{flex:1;width:auto;height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:1.1rem;font-weight:700}
-.ed-fav{flex:none;display:grid;place-items:center;width:52px;height:52px;padding:0;border-radius:50%;border:1.5px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}
-.ed-fav.on svg{fill:currentColor}
-.ed-fav.off{opacity:.4;border-color:var(--muted);color:var(--muted);cursor:default}
 .ed-favmsg{align-self:stretch;margin:-4px 0 0;font-size:.85rem;font-weight:600;color:var(--muted)}
 .ed-favmsg[hidden]{display:none}
 /* v6.5: the one-off note the first time the heart is tapped */
@@ -1095,9 +1092,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #na .st-btn{flex:1 1 0;margin:0;height:var(--btnh)}
 /* The reports: the filters icon left of Home, its pop-up under it */
 #reports .rp-top{position:relative}
-#reports .rp-fb{position:relative;flex:none;margin-left:auto}
-#reports .rp-fb + .pk-filt + .gear{margin-left:0}
-#reports .rp-filt{position:absolute;top:52px;right:0}
 /* ---------- v8.7 ---------- */
 /* A tip always opens at its start: nothing drawn later may shift it */
 #tip-t{overflow-anchor:none}
@@ -1135,8 +1129,6 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){.kw-f{transition:none}}
 /* Daily endgames (js/history.js): My course's rows, the date over its level */
 /* v9.0: in the reports (My progress): the filter button in the row with Home, the parts spaced as on its own screen */
-#rp-dslot{display:contents}
-#rp-dslot .dh-fb{position:relative;margin-left:auto}
 #reports #daily-r{margin-top:14px}
 #daily-r{display:flex;flex-direction:column;gap:14px}
 .dh-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
@@ -1442,3 +1434,10 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bd-s{aspect-ratio:1;max-height:64px;width:100%;box-shadow:inset 0 0 0 1px var(--line)}
 .bd-m{background:var(--dark)}
 .bd-g [aria-pressed="true"]::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--bg)}
+
+/* =====================================================================
+   v10.4
+   ===================================================================== */
+.gear.fav.off{opacity:.45}   /* a first game here: finish it, then it can be a favourite */
+.ed-dnote.top{z-index:90}
+.prog.st4 .full{fill:#1B5A35!important}   /* mastered: dark green everywhere, with a star */

@@ -70,6 +70,7 @@ const WAIT_MS = 20000;   // longest wait for a finished game's +score
 export function saveTry(resigned){
   if (!G.chess) return;
   if (!signedIn()) { anonPlay(resigned); return; }   // v6.2
+  if (G.onTry) G.onTry();   // v10.4: it can be a favourite now
   const id = gameId();
   if (!id) {   // no code: just keep the streak going (from v3.14)
     track(send({fn: "record_play", body: {p_day: dayKey(new Date())}}));
