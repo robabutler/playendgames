@@ -22,8 +22,9 @@ import { favourites, archive, refreshFavourites, renameFavourite, setFavourite, 
 import { kindOf, kindSvg } from "./kinds.js";   // v5.15
 import { LADDER, recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onNextGame, onCourseChange, escCourses, heartedCourses, recCourse, stageBar, setHeart } from "./courses.js";   // v6.16
-import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON, hideCourses, backToCourses, underSetUp, shareCourse, courseShare } from "./pcourses.js";   // v8.0: player courses
+import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON, hideCourses, backToCourses, backToShared, underSetUp, shareCourse, courseShare } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn, proOrAdmin } from "./account.js";
+import { needsAccount } from "./needacct.js";   // v10.0
 import { escAccount, howtoFrom, onAccountHome, openAccount } from "./menu.js";   // v9.0
 import { liveEval } from "./liveeval.js";   // v9.0
 import { escHistory, onHistoryPlay } from "./history.js";   // v8.9
@@ -82,7 +83,8 @@ function leaveGame(){
 $("#end-home").addEventListener("click", goBack);
 let leaving = false;
 function goBack(flipped){
-  const to = origin();
+  // v10.0: signed out, only to the start screen, or the shared course's own page
+  const to = needsAccount() && origin() !== "home" ? (origin() === "course" && G.backShared ? "shared" : "home") : origin();
   if (to === "games") {   // My games: wait for the try to be saved first (at most 8 seconds), so it's in the list
     if (leaving) return;
     leaving = true;
@@ -99,6 +101,7 @@ function goBack(flipped){
   (flipped ? f => f() : flip)(() => {   // v7.2: straight under the streak screen's own flip
     $("#end").classList.remove("show");
     startMeta(); $("#start").classList.remove("gone");
+    if (to === "shared") { if (!backToShared()) $("#st-play").focus(); return; }
     if (to !== "home") { $("#st-alt").focus({preventScroll: true}); openPick(); }   // closing it comes back to its button
     if (to === "courses") backToCourses();   // v9.1: over My endgames, where it was opened from
     else if (to === "course") { const b = G.backCourse; if (b) { if (b.from === "courses") backToCourses(); openCourse(b); } }   // v9.2: the course it was played from
@@ -562,7 +565,8 @@ function playTile(b){
 // v6.16: Play on My course (opened from My endgames or the result screen) starts the position; back goes to that course (v9.2)
 // v8.9.1: p is the course's own position {fen, id, title, course}
 onPlay((fen, p) => {
-  G.fromRec = null; playingAs(p); setOrigin(p && (p.from === "courses" || p.from === "course") ? p.from : "pick");   // v9.1; v9.2: "course", a course's screen
+  G.fromRec = null; playingAs(p); G.backShared = !!p && p.from === "shared" && needsAccount();   // v10.0: a shared course, signed out
+  setOrigin(G.backShared ? "course" : p && (p.from === "courses" || p.from === "course") ? p.from : needsAccount() ? "home" : "pick");   // v9.1; v9.2: "course", a course's screen
   G.courseAt = p && p.courseId || null;
   $("#end").classList.remove("show");
   loadFen(fen);
@@ -970,7 +974,7 @@ function needTitle(){ edFavMsg(NEED_TITLE); $("#ed-title").focus(); }
 async function edSave(){
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edFavMsg(pr); return null; }
-  if (!signedIn()) { edFavMsg("Sign in to save positions: Settings, at the top."); return null; }
+  if (!signedIn()) { edFavMsg("You’ve been signed out. Sign in again from the start page to save positions."); return null; }
   if (edBusy) return null;
   const f = edSaved(fen);
   if (f && !ownU(f)) { edFavMsg(/^[DT]/.test(f.id) ? "This position is already saved. Its title and tip can’t be changed." : "This is another player’s position, so its title and tip can’t be changed."); return null; }
@@ -1026,7 +1030,7 @@ async function saveTitleTip(fen, always, typed){
 async function edFav(){
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edMsg(pr, true); return; }
-  if (!signedIn()) { edFavMsg("Sign in to keep favourites: Settings, at the top."); return; }
+  if (!signedIn()) { edFavMsg("You’ve been signed out. Sign in again from the start page to keep favourites."); return; }
   if (edBusy) return;
   if (!favouriteOf(fen) && !savedOf(fen) && !$("#ed-title").value.trim()) { needTitle(); return; }   // v8.6
   let seen = ""; try { seen = localStorage.getItem(NOTE_SEEN) || ""; } catch (e) {}
@@ -1072,7 +1076,7 @@ $("#ed-title").addEventListener("input", titleCount);
 $("#ed-course").addEventListener("click", async () => {
   const fen = edFen(), pr = edProblem(fen);
   if (pr) { edFavMsg(pr); return; }
-  if (!signedIn()) { edFavMsg("Sign in to make courses: Settings, at the top."); return; }
+  if (!signedIn()) { edFavMsg("You’ve been signed out. Sign in again from the start page to make courses."); return; }
   const f = edSaved(fen);
   if (f && !courseable(f)) { edFavMsg(NOT_YOURS); return; }
   const p = f || await edSave();

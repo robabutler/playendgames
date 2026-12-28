@@ -33,6 +33,7 @@ import { initHistory } from "./history.js";   // v8.9: Daily endgames, from the 
 import "./keymoments.js";   // key moments on the result screen (from v4.16)
 import { initReportsNav } from "./rpnav.js";   // My games on this page (from v6.9; js/reports.js loads when it first opens)
 import { initMenu } from "./menu.js";   // v9.0: the Account menu and its pages
+import { initNeedAccount } from "./needacct.js";   // v10.0: My endgames and My progress need an account
 import { initVersion } from "./version.js";   // v8.7: reloads an old page once a newer version is live
 
 /* A few parts of the app, reachable from the browser's developer console and used by the
@@ -41,6 +42,7 @@ import { initVersion } from "./version.js";   // v8.7: reloads an old page once 
 // PE.plusRating(a) (v6.11): the +score for accuracy a
 window.PE = { G, TODAY, Engine, shareText, gamePgn, plusRating };
 
+initNeedAccount();   // first: the addresses below may ask for an account (js/needacct.js, from v10.0)
 initFavourites();
 initTraining(); // training positions, the Recommended tile and tips (js/training.js, from v5.5)
 initCourses();  // v6.16: My course (js/courses.js)

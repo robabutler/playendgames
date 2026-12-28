@@ -1110,6 +1110,12 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #ed-ask .pc-two,#pce-ask .pc-two{display:flex;gap:10px}
 #ed-ask .pc-two .st-btn,#pce-ask .pc-two .st-btn{flex:1 1 0;margin:0;height:var(--btnh)}
 #pce-ask{z-index:5}
+/* v10.0: signed out, "Sign in or create an account…" over the start screen (js/needacct.js) */
+#na{z-index:90}
+#na .ed-dnote-in{outline:none}
+#na-p{color:var(--ink);font-size:1.05rem}
+#na-go{font-size:inherit;line-height:inherit}
+#na .st-btn{margin:0;height:var(--btnh)}
 /* The reports: the filters icon left of Home, its pop-up under it */
 #reports .rp-top{position:relative}
 #reports .rp-fb{position:relative;flex:none;margin-left:auto}

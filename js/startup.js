@@ -12,6 +12,7 @@ import { recordAttempt } from "./storage.js";
 import { saveTry } from "./cloud.js";
 import { openHowto, openPick, startMeta } from "./controls.js";
 import { openAccount } from "./menu.js";   // v9.0
+import { needsAccount, askAccount } from "./needacct.js";   // v10.0
 import { moveList } from "./screen.js";
 import { showRecords } from "./records.js";
 
@@ -45,7 +46,7 @@ import { showRecords } from "./records.js";
     loadFen(daily);
     close();
   });
-  $("#st-alt").addEventListener("click", () => flip(openPick));   // boards to pick from; v5.11: the card turns over, as for Today's endgame
+  $("#st-alt").addEventListener("click", () => needsAccount() ? askAccount($("#st-alt")) : flip(openPick));   // boards to pick from; v5.11: the card turns over, as for Today's endgame
   $("#st-play").focus();
   // First visit in this browser: show How to play over the start screen
   let seen = true;
