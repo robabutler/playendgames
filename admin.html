@@ -12,8 +12,7 @@
     (title, date from the page's own calendar, Set up by, theme, start evaluation, source); the tip with
     the richer format (bold, a board with arrows and squares, js/tipfmt.js) and a live preview; the engine
     rating; private notes; Save.
-  - Play and Solution open the real game (index.html?test) over the page, only when first tapped: that is
-    the only time the game's code is loaded. Nothing is saved while testing (index.html's PE_TEST).
+  - Play and Solution run on the page's own board (from v6.21). Nothing is saved.
   - Sign in with an admin account on the main page first. The page only loads what it needs: the piece
     images, chess.js, the tip format, and Stockfish only when it's asked to work something out
     (js/adminpage.js has the details).
@@ -31,10 +30,10 @@
      .pages.dev preview) uses one labelled "UAT", the admin page one labelled "Admin" (both on UAT);
      the same files go live unchanged. -->
 <script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);document.getElementById('touch-icon').href=uat?'apple-touch-icon-uat-admin.png':'apple-touch-icon-admin.png';}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=10.0">
+<link rel="stylesheet" href="style.css?v=10.1">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
-/* v6.2: the sand background is html.pe-admin in style.css (from v6.4, so the game opened from here has it too) */
+/* v6.2: the sand background is html.pe-admin in style.css */
 .adm-tag{flex:none;font:700 .68rem/1 Inter,system-ui,sans-serif;letter-spacing:.1em;color:var(--onaccent);background:var(--accent);border-radius:6px;padding:5px 8px}
 .ad-hl{display:flex;align-items:center;gap:10px;min-width:0}
 .ad{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 32px);box-sizing:border-box}
@@ -304,8 +303,6 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 .save .btn2{height:50px;font-size:1rem}
 .save .btn2.main{flex:1}
 /* Play and Solution: the game over the page */
-#game-o{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--bg)}
-#game-o iframe{flex:1;width:100%;border:0;display:block}
 [hidden]{display:none!important}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* v8.0: player courses (admin_player_courses, admin_hide_player_course) */
@@ -322,15 +319,16 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/pieces.js": "./js/pieces.js?v=10.0",
-    "./js/slide.js": "./js/slide.js?v=10.0",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.0",
-    "./js/dom.js": "./js/dom.js?v=10.0",
-    "./js/engine.js": "./js/engine.js?v=10.0",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.0",
-    "./js/kinds.js": "./js/kinds.js?v=10.0",
-    "./js/keywords.js": "./js/keywords.js?v=10.0",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.0"
+    "./js/session.js": "./js/session.js?v=10.1",
+    "./js/pieces.js": "./js/pieces.js?v=10.1",
+    "./js/slide.js": "./js/slide.js?v=10.1",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.1",
+    "./js/dom.js": "./js/dom.js?v=10.1",
+    "./js/engine.js": "./js/engine.js?v=10.1",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.1",
+    "./js/kinds.js": "./js/kinds.js?v=10.1",
+    "./js/keywords.js": "./js/keywords.js?v=10.1",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.1"
   }
 }
 </script>
@@ -371,13 +369,12 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 </main>
 
 <!-- Play and Solution: the real game in test mode, loaded the first time it's needed -->
-<div id="game-o" hidden role="dialog" aria-modal="true" aria-label="Test the position (nothing is saved)"></div>
 <!-- v6.15: the Courses box (Add/edit course) and the Copy as training / Copy as daily box, over the page -->
 <div class="sh-o" id="crs-o" hidden role="dialog" aria-modal="true"></div>
 <div class="sh-o" id="cp-o" hidden role="dialog" aria-modal="true"></div>
 <div class="sh-o" id="pcx-o" hidden role="dialog" aria-modal="true" aria-labelledby="pcx-h"></div>   <!-- v8.0: player courses, with Hide -->   <!-- v6.4: no bar; the game's back arrow closes it -->
 
-<script src="chess.js?v=10.0"></script>
-<script type="module" src="./js/adminpage.js?v=10.0"></script>
+<script src="chess.js?v=10.1"></script>
+<script type="module" src="./js/adminpage.js?v=10.1"></script>
 </body>
 </html>

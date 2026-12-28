@@ -42,6 +42,7 @@ faster; check 3 then makes sure Stockfish itself loads.
 Results are printed, written to the GitHub summary when run there, and screenshots of any
 differences are saved in tests/output/ (uploaded with the run on GitHub).
 """
+import re
 import argparse, functools, http.server, os, sys, threading
 from pathlib import Path
 
@@ -67,6 +68,7 @@ SCREENS = [
 SUPABASE_HOST = "xsxnqamuvterdsabmdyt.supabase.co"   # the site's own database
 IGNORED_ERRORS = ("fonts.googleapis", "fonts.gstatic", "ERR_TUNNEL_CONNECTION_FAILED", "net::ERR_FAILED")
 
+ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(__file__).parent / "output"
 results = []          # (ok, name, detail)
 
@@ -81,7 +83,7 @@ def record(ok, name, detail=""):
 # matter signed in, so for them the page is served with needsAccount() saying no. The rule itself is checked with
 # the real file, in v100_checks. Nothing in the app can switch it off.
 OPEN_TO_ALL = {"on": True}
-NEEDS = "export const needsAccount = () => !signedIn() && !PE_TEST;"
+NEEDS = re.compile(r"export const needsAccount = \(\) => [^\n]*;")   # any version's: the screens are compared with the one before
 
 
 def serve(directory):
@@ -91,8 +93,8 @@ def serve(directory):
         def do_GET(self):
             if self.path.split("?")[0].endswith("/js/needacct.js") and OPEN_TO_ALL["on"]:
                 src = Path(self.translate_path(self.path)).read_text(encoding="utf-8")
-                assert NEEDS in src, "js/needacct.js: needsAccount() has changed; update NEEDS in tests/check.py"
-                body = src.replace(NEEDS, "export const needsAccount = () => false;").encode()
+                assert NEEDS.search(src), "js/needacct.js: needsAccount() has changed; update NEEDS in tests/check.py"
+                body = NEEDS.sub("export const needsAccount = () => false;", src).encode()
                 self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.send_header("Content-Length", str(len(body))); self.end_headers()
                 self.wfile.write(body); return
             super().do_GET()
@@ -3633,14 +3635,12 @@ def v89_checks(browser, base_url):
     for who, theme, w in (("out", "light", 360), ("free", "light", 393), ("pro", "dark", 393)):
         st["acct"] = "free" if who == "out" else who; st["rows"] = games(2, "D1000001"); page = new_page(who != "out", theme, w)
         try:
-            page.click("#st-play"); page.wait_for_timeout(700); load(page, "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", None); page.click('[data-sq="f7"]'); page.click('[data-sq="g7"]'); page.wait_for_timeout(2500)
-            if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1000)
-            page.evaluate("import('./js/history.js').then(m => m.openHistory())"); page.wait_for_selector("#dh-tab .crs-r", timeout=5000); page.wait_for_timeout(200)
+            page.click("#st-rep"); page.wait_for_timeout(1500); page.select_option("#rp-rep", "daily"); page.wait_for_selector("#dh-tab .crs-r", timeout=5000); page.wait_for_timeout(200)
             q = lambda: [page.locator("#dh-tab .crs-r").count(), page.inner_text("#dh-more") if page.locator("#dh-more").count() else "", page.inner_text("#dh-sub")]
-            a = q(); wide = page.evaluate("document.querySelector('#dhist').scrollWidth <= innerWidth && document.querySelector('#dhist').getBoundingClientRect().height === innerHeight"); page.screenshot(path=str(OUT / f"v8.9-history-{who}.png"))
+            a = q(); wide = page.evaluate("document.querySelector('#reports').scrollWidth <= innerWidth && document.querySelector('#reports').getBoundingClientRect().height === innerHeight"); page.screenshot(path=str(OUT / f"v8.9-history-{who}.png"))
             page.click("#dh-more"); b = q(); page.click('#dh-days [data-d="1"]'); page.wait_for_timeout(100)
             mon = page.eval_on_selector_all("#dh-tab .crs-tt", "e => e.map(x => x.textContent.slice(0, 3))"); page.click('#dh-days [data-d="1"]'); c = q()
-            page.click("#dh-fb"); page.select_option("#dh-cat", "rook"); page.wait_for_timeout(100); f = [q()[2], page.is_visible("#dh-fl"), page.is_visible("#dh-num")]; page.screenshot(path=str(OUT / f"v8.9-history-filter-{who}.png")); page.click("#dh-h", position={"x": 5, "y": 5}); f.append(not page.is_visible("#dh-filt")); page.click("#dh-fl-x"); page.wait_for_timeout(100)
+            page.click("#dh-fb"); page.select_option("#dh-cat", "rook"); page.wait_for_timeout(100); f = [q()[2], page.is_visible("#dh-fl"), page.is_visible("#dh-num")]; page.screenshot(path=str(OUT / f"v8.9-history-filter-{who}.png")); page.click("#dh-sub", position={"x": 2, "y": 2}); f.append(not page.is_visible("#dh-filt")); page.click("#dh-fl-x"); page.wait_for_timeout(100)
             n = sum(d.weekday() == 0 for d in days)
             record(a == [10, "Show 10 more", "23 endgames"] and b[:2] == [20, "Show 3 more"] and mon == ["Mon"] * n and c == a and f == ["8 endgames", True, True, True] and wide,
                    name + f": Daily endgames ({who}, {w}px): 10 at a time, a day's tab on and off, the category filter", f"{a} {b} {mon} {c} {f} wide {wide}")
@@ -3653,8 +3653,8 @@ def v89_checks(browser, base_url):
             if gl:
                 page.click("#dh-tab .row.gl"); page.wait_for_timeout(1500); back = page.is_visible("#game-v"); page.click("#g-back"); page.wait_for_timeout(1500); back = back and page.is_visible("#dh-tab .row.gl") and not page.is_visible("#game-v")
             want = {"out": (1, 1, 0, "Sign in to replay"), "free": (1, 0, 2, "Playing earlier daily endgames is part of Pro."), "pro": (0, 0, 2, "")}[who]
-            if who == "out": page.keyboard.press("Escape"); page.wait_for_timeout(200); go = page.is_visible("#end") and not page.is_visible("#dhist")
-            else: page.click("#dh-tab .crs-r.open .crs-go"); page.wait_for_timeout(800); go = not page.is_visible("#dhist") and not page.is_visible("#end") and app(page, "G.idOf(G.fen0)") == "D1000001" and page.get_attribute("#home", "aria-label") == "Home"
+            if who == "out": page.keyboard.press("Escape"); page.wait_for_timeout(200); go = page.is_visible("#dh-tab")
+            else: page.click("#dh-tab .crs-r.open .crs-go"); page.wait_for_timeout(1300); go = not page.is_visible("#reports") and not page.is_visible("#end") and app(page, "G.idOf(G.fen0)") == "D1000001" and page.get_attribute("#home", "aria-label") == "Back to My games"
             record((lock0, lock1, gl) == want[:3] and say.startswith(want[3]) and bool(say) == bool(want[3]) and back and go, name + f": Daily endgames ({who}): who can Play, the padlock's words, your games and their review, then back or the game", f"{lock0} {lock1} {gl} {say!r} back {back} go {go}")
         except Exception as e:
             record(False, name + f": Daily endgames ({who}) stopped with an error", " ".join(str(e).split())[:400])
@@ -4355,7 +4355,7 @@ TOP_JS = """id => {
 def v94_checks(browser, base_url):
     import datetime, json
     name = "v9.4"; base = base_url.rsplit("/", 1)[0] + "/"
-    screens = "game start pick edit account profile settings words about privacy credits howto end course dhist pcs pcn pcpl pce pcp reports".split()
+    screens = "game start pick edit account profile settings words about privacy credits howto end course pcs pcn pcpl pce pcp reports".split()
     for w, h in ((1158, 756), (820, 1106), (390, 760), (360, 640)):
         page = open_page(browser, base_url, w, h); bad = {}
         page.evaluate("document.querySelectorAll('#start').forEach(e => e.classList.add('gone'))")
@@ -4963,6 +4963,53 @@ def v100_checks(browser, base_url):
     OPEN_TO_ALL["on"] = True
 
 
+def v101_checks(browser, base_url):
+    """v10.1: one copy of the sign-in (js/session.js), used by the game, My progress and the admin page"""
+    name = "v10.1"; base = base_url.rsplit("/", 1)[0] + "/"
+    def go(at, left, answer):
+        """left: seconds the sign-in has; answer: how a renewal goes (ok, bad, offline)"""
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}); page = ctx.new_page(); page.n = 0; page.toks = []; page.errs = []
+        page.on("pageerror", lambda e: page.errs.append(str(e)))
+        def supabase(route):
+            u = route.request.url
+            if "/auth/v1/token" in u:
+                page.n += 1
+                if answer == "offline": route.abort()
+                elif answer == "bad": route.fulfill(status=400, json={"error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"})
+                else: route.fulfill(json={"access_token": "new.e30.x", "refresh_token": "r2", "expires_in": 3600, "user": {"id": "u1", "email": "t@example.com"}})
+                return
+            tok = (route.request.headers.get("authorization") or "").replace("Bearer ", "")
+            if tok and not tok.startswith("sb_"): page.toks.append(tok)
+            if answer == "offline": route.abort(); return
+            if tok == "old.e30.x": route.fulfill(status=401, json={"message": "JWT expired"})
+            else: route.fulfill(json=[])
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", supabase)
+        ctx.add_init_script("localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); if (!sessionStorage.getItem('in')) { sessionStorage.setItem('in', '1'); localStorage.setItem('pe-auth', JSON.stringify({access_token: 'old.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + (%d), email: 't@example.com', id: 'u1'})); }" % left)
+        page.goto(base + at); page.wait_for_timeout(1800); return page
+    kept = lambda p: p.evaluate("(JSON.parse(localStorage.getItem('pe-auth') || 'null') || {}).access_token || null")
+    BOTH = """async () => { const s = await import('./js/session.js'), a = await import('./js/account.js'), r = await import('./js/reports.js');
+      const got = await Promise.all([s.session(true), a.session(true), s.session(true), a.rest('profiles?select=x'), r.refresh()].map(p => Promise.resolve(p).then(x => x && x.access_token || 'ok', e => e.status || e.message)));
+      return got; }"""
+    try:
+        for left, what in ((-60, "run out"), (3600, "refused by the database")):
+            p = go("", left, "ok"); p.click("#st-rep"); p.wait_for_timeout(1500)
+            record(p.n == 1 and kept(p) == "new.e30.x" and p.toks[-1] == "new.e30.x" and not p.errs, f"{name}: a sign-in that has {what} is renewed once, for the game and My progress together", f"{p.n} {kept(p)} {p.toks} {p.errs}")
+            n = p.n; got = p.evaluate(BOTH); record(p.n == n + 1 and got[:3] == ["new.e30.x"] * 3, f"{name}: requests at the same moment share one renewal ({what})", f"{p.n - n} {got}"); p.context.close()
+        p = go("", -60, "offline"); p.click("#st-rep"); p.wait_for_timeout(1500); record(kept(p) == "old.e30.x" and p.is_visible("#reports") and not p.is_visible("#rp-out") and not p.errs, f"{name}: offline keeps you signed in", f"{kept(p)} {p.errs}"); p.context.close()
+        p = go("", 3600, "ok"); p.click("#st-rep"); p.wait_for_timeout(1500)
+        p.context.route("**/auth/v1/token*", lambda r: r.fulfill(status=400, json={"msg": "Invalid Refresh Token"})); p.evaluate("() => { const s = JSON.parse(localStorage.getItem('pe-auth')); s.expires_at = 1; localStorage.setItem('pe-auth', JSON.stringify(s)); return import('./js/reports.js').then(m => m.refresh()); }"); p.wait_for_timeout(900)
+        record(kept(p) is None and p.is_visible("#rp-out") and not p.errs, f"{name}: a sign-in that's no longer valid, in My progress: signed out, with the words to sign in", f"{kept(p)} {p.errs}"); p.context.close()
+        for left, answer, want in ((3600, "ok", "new.e30.x"), (-60, "ok", "new.e30.x"), (-60, "bad", "old.e30.x")):
+            p = go("admin.html", left, answer); say = p.inner_text("#ad-out") if p.is_visible("#ad-out") else ""
+            game = p.evaluate("performance.getEntriesByType('resource').some(e => /js\\/(account|main|app)\\.js/.test(e.name))")
+            ok = kept(p) == want and p.n == 1 and not game and not p.errs and (answer != "bad" or "sign-in has run out" in say)
+            record(ok, f"{name}: the admin page renews the sign-in, or says it has run out, without the game's code ({left}, {answer})", f"{kept(p)} {p.n} {say!r} game {game} {p.errs}"); p.context.close()
+    except Exception as e: record(False, f"{name}: the sign-in checks stopped with an error", " ".join(str(e).split())[:400])
+    left = [f"{f.name}: {w}" for f in [*(ROOT / "js").glob("*.js"), ROOT / "index.html", ROOT / "admin.html"] for w in ("PE_TEST", "testmode", "dhist") if w in f.read_text(encoding="utf-8")]
+    urls = [f.name for f in (ROOT / "js").glob("*.js") if "supabase.co" in f.read_text(encoding="utf-8")]
+    record(not left and urls == ["session.js"], f"{name}: the old test mode has gone, and the database's address is written once", f"{left} {urls}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -5021,6 +5068,7 @@ def main():
         v98_checks(browser, new_url)
         v99_checks(browser, new_url)
         v100_checks(browser, new_url)
+        v101_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

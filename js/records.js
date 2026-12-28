@@ -28,7 +28,7 @@ import { dayKey } from "./storage.js";
 // When a game starts: G.rec = {acc, fast} (numbers or null), or null if there's nothing to show
 export async function fetchRecords(){
   G.rec = null;
-  if (PE_TEST || !G.fen0 || !signedIn()) return;
+  if (!G.fen0 || !signedIn()) return;
   const fen = G.fen0, ver = G.ver, id = G.idOf ? G.idOf(fen) : null;
   if (!id) return;
   const day = dayFor(id);

@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=10.0" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.1" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=10.0">
-<link rel="stylesheet" href="reports.css?v=10.0">
+<link rel="stylesheet" href="style.css?v=10.1">
+<link rel="stylesheet" href="reports.css?v=10.1">
 </head>
 
 <body>
@@ -664,27 +664,6 @@ Full licence text: https://openfontlicense.org</pre>
     <section class="crs-box crs-tab" id="crs-tab" aria-label="Positions in this course"></section>
   </div>
 </div>
-<!-- v8.9: Daily endgames, the past daily endgames, over the result screen (js/history.js) -->
-<div id="dhist" class="crs-scr" role="dialog" aria-modal="true" aria-labelledby="dh-h">
-  <button class="gear ab-x" id="dh-x" type="button" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <button class="gear ab-x dh-fb" id="dh-fb" type="button" aria-label="Filters" title="Filters" aria-expanded="false" aria-controls="dh-filt">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
-    <span class="pk-fn" id="dh-num" aria-hidden="true" hidden>1</span>
-  </button>
-  <div class="pk-filt" id="dh-filt" role="group" aria-label="Filters" hidden>
-    <label>Category<select id="dh-cat"><option value="">All categories</option><option value="pawn">Pawn</option><option value="rook">Rook</option><option value="minor_piece">Minor</option><option value="rook_minor">Mixed</option><option value="queen">Queen</option></select></label>
-    <button type="button" class="crs-chg" id="dh-clear" hidden>Clear filters</button>
-  </div>
-  <div class="card">
-    <h2 class="hd" id="dh-h"><span class="ht">Daily endgames</span></h2>
-    <div id="dh-body">   <!-- v9.0: moves into the reports (#daily-r) while Daily endgames shows there (js/history.js) -->
-    <div class="dh-days" id="dh-days" role="group" aria-label="Day of the week"><button type="button" data-d="1" aria-pressed="false" aria-label="Mondays">Mon</button><button type="button" data-d="2" aria-pressed="false" aria-label="Tuesdays">Tue</button><button type="button" data-d="3" aria-pressed="false" aria-label="Wednesdays">Wed</button><button type="button" data-d="4" aria-pressed="false" aria-label="Thursdays">Thu</button><button type="button" data-d="5" aria-pressed="false" aria-label="Fridays">Fri</button><button type="button" data-d="6" aria-pressed="false" aria-label="Saturdays">Sat</button><button type="button" data-d="0" aria-pressed="false" aria-label="Sundays">Sun</button></div>
-    <p class="dh-sub" id="dh-sub" aria-live="polite"></p>
-    <p class="dh-sub" id="dh-fl" hidden><b id="dh-fl-t"></b> · <button type="button" id="dh-fl-x" aria-label="Clear filters">Clear</button></p>
-    <section class="crs-box crs-tab" id="dh-tab" aria-label="Daily endgames"></section>
-    </div>
-  </div>
-</div>
 <!-- v8.0: player courses (js/pcourses.js): Courses, the course editor, a shared course's page (?c=), and two
      sheets: Add to course, and Share your progress? -->
 <div id="pcs" class="crs-scr pc-scr" role="dialog" aria-modal="true" aria-labelledby="pcs-t">   <!-- v9.1: "Courses", every course you can do (My courses, only your own, until v9.0) -->
@@ -907,12 +886,26 @@ Full licence text: https://openfontlicense.org</pre>
         <label>Category<select id="rpf-cat"><option value="">All categories</option><option value="pawn">Pawn</option><option value="rook">Rook</option><option value="minor_piece">Minor</option><option value="rook_minor">Mixed</option><option value="queen">Queen</option></select></label>
         <button type="button" class="crs-chg" id="rpf-clear" hidden>Clear filters</button>
       </div>
-      <span id="rp-dslot"></span>   <!-- v9.0: Daily endgames' own filter button and pop-up, while it shows -->
+      <span id="rp-dslot" hidden>   <!-- v9.0: Daily endgames' own filter button and pop-up, while it shows -->
+  <button class="gear ab-x dh-fb" id="dh-fb" type="button" aria-label="Filters" title="Filters" aria-expanded="false" aria-controls="dh-filt">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+    <span class="pk-fn" id="dh-num" aria-hidden="true" hidden>1</span>
+  </button>
+  <div class="pk-filt" id="dh-filt" role="group" aria-label="Filters" hidden>
+    <label>Category<select id="dh-cat"><option value="">All categories</option><option value="pawn">Pawn</option><option value="rook">Rook</option><option value="minor_piece">Minor</option><option value="rook_minor">Mixed</option><option value="queen">Queen</option></select></label>
+    <button type="button" class="crs-chg" id="dh-clear" hidden>Clear filters</button>
+  </div>
+      </span>
       <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
     <p class="rp-note" id="rp-out" hidden>Sign in or create an account, it’s free and no passwords are required. <a class="rp-link" href="./" aria-label="Click here to sign in or create an account">Click here</a></p>   <!-- v10.0: a sign-in that has run out; signed out, the start screen shows #na instead -->
     <p class="rp-note" id="rp-new" hidden>Nothing here yet. Finish an endgame and it will show up here, with your results and your levels.</p>   <!-- v9.0: no games at all yet -->
-    <div id="daily-r" hidden></div>   <!-- v9.0: Daily endgames (js/history.js), signed in or not -->
+    <div id="daily-r" hidden>   <!-- v9.0: Daily endgames (js/history.js) -->
+    <div class="dh-days" id="dh-days" role="group" aria-label="Day of the week"><button type="button" data-d="1" aria-pressed="false" aria-label="Mondays">Mon</button><button type="button" data-d="2" aria-pressed="false" aria-label="Tuesdays">Tue</button><button type="button" data-d="3" aria-pressed="false" aria-label="Wednesdays">Wed</button><button type="button" data-d="4" aria-pressed="false" aria-label="Thursdays">Thu</button><button type="button" data-d="5" aria-pressed="false" aria-label="Fridays">Fri</button><button type="button" data-d="6" aria-pressed="false" aria-label="Saturdays">Sat</button><button type="button" data-d="0" aria-pressed="false" aria-label="Sundays">Sun</button></div>
+    <p class="dh-sub" id="dh-sub" aria-live="polite"></p>
+    <p class="dh-sub" id="dh-fl" hidden><b id="dh-fl-t"></b> · <button type="button" id="dh-fl-x" aria-label="Clear filters">Clear</button></p>
+    <section class="crs-box crs-tab" id="dh-tab" aria-label="Daily endgames"></section>
+    </div>
     <div id="rp-in" hidden>
       <div class="seg" role="group" aria-label="Period">
         <button type="button" data-span="day" aria-pressed="true">Today</button>
@@ -996,7 +989,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=10.0"></script>
+<script src="chess.js?v=10.1"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1005,12 +998,8 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "10.0" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.1" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
-// Test mode (from v3.10): this page inside admin.html (address ending ?test). From v6.1 admin.html
-// only opens it for Play and Solution (js/testmode.js); nothing is saved (tries, streak, day's best).
-const PE_TEST = window.parent !== window && new URLSearchParams(location.search).has("test");
-if (PE_TEST) document.documentElement.classList.add("pe-admin");   // v6.4: the admin sand background (style.css)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
   document.head.appendChild(m);
@@ -1024,57 +1013,57 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=10.0",
-    "./js/app.js": "./js/app.js?v=10.0",
-    "./js/dom.js": "./js/dom.js?v=10.0",
-    "./js/pieces.js": "./js/pieces.js?v=10.0",
-    "./js/positions.js": "./js/positions.js?v=10.0",
-    "./js/state.js": "./js/state.js?v=10.0",
-    "./js/screen.js": "./js/screen.js?v=10.0",
-    "./js/clock.js": "./js/clock.js?v=10.0",
-    "./js/moves.js": "./js/moves.js?v=10.0",
-    "./js/engine.js": "./js/engine.js?v=10.0",
-    "./js/analysis.js": "./js/analysis.js?v=10.0",
-    "./js/results.js": "./js/results.js?v=10.0",
-    "./js/storage.js": "./js/storage.js?v=10.0",
-    "./js/controls.js": "./js/controls.js?v=10.0",
-    "./js/startup.js": "./js/startup.js?v=10.0",
-    "./js/account.js": "./js/account.js?v=10.0",
-    "./js/cloud.js": "./js/cloud.js?v=10.0",
-    "./js/favourites.js": "./js/favourites.js?v=10.0",
-    "./js/testmode.js": "./js/testmode.js?v=10.0",
-    "./js/haptics.js": "./js/haptics.js?v=10.0",
-    "./js/shared.js": "./js/shared.js?v=10.0",
-    "./js/level.js": "./js/level.js?v=10.0",
-    "./js/gamelog.js": "./js/gamelog.js?v=10.0",
-    "./js/keymoments.js": "./js/keymoments.js?v=10.0",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.0",
-    "./js/par.js": "./js/par.js?v=10.0",
-    "./js/records.js": "./js/records.js?v=10.0",
-    "./js/training.js": "./js/training.js?v=10.0",
-    "./js/courses.js": "./js/courses.js?v=10.0",
-    "./js/pcourses.js": "./js/pcourses.js?v=10.0",
-    "./js/gametitle.js": "./js/gametitle.js?v=10.0",
-    "./js/kinds.js": "./js/kinds.js?v=10.0",
-    "./js/train-core.js": "./js/train-core.js?v=10.0",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.0",
-    "./js/edtip.js": "./js/edtip.js?v=10.0",
-    "./js/origin.js": "./js/origin.js?v=10.0",
-    "./js/rpnav.js": "./js/rpnav.js?v=10.0",
-    "./js/version.js": "./js/version.js?v=10.0",
-    "./js/focus.js": "./js/focus.js?v=10.0",
-    "./js/peek.js": "./js/peek.js?v=10.0",
-    "./js/slide.js": "./js/slide.js?v=10.0",
-    "./js/history.js": "./js/history.js?v=10.0",
-    "./js/endgame.js": "./js/endgame.js?v=10.0",
-    "./js/keywords.js": "./js/keywords.js?v=10.0",
-    "./js/menu.js": "./js/menu.js?v=10.0",
-    "./js/needacct.js": "./js/needacct.js?v=10.0",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.0",
-    "./js/reports.js": "./js/reports.js?v=10.0"
+    "./js/today.js": "./js/today.js?v=10.1",
+    "./js/app.js": "./js/app.js?v=10.1",
+    "./js/dom.js": "./js/dom.js?v=10.1",
+    "./js/pieces.js": "./js/pieces.js?v=10.1",
+    "./js/positions.js": "./js/positions.js?v=10.1",
+    "./js/state.js": "./js/state.js?v=10.1",
+    "./js/screen.js": "./js/screen.js?v=10.1",
+    "./js/clock.js": "./js/clock.js?v=10.1",
+    "./js/moves.js": "./js/moves.js?v=10.1",
+    "./js/engine.js": "./js/engine.js?v=10.1",
+    "./js/analysis.js": "./js/analysis.js?v=10.1",
+    "./js/results.js": "./js/results.js?v=10.1",
+    "./js/storage.js": "./js/storage.js?v=10.1",
+    "./js/controls.js": "./js/controls.js?v=10.1",
+    "./js/startup.js": "./js/startup.js?v=10.1",
+    "./js/account.js": "./js/account.js?v=10.1",
+    "./js/cloud.js": "./js/cloud.js?v=10.1",
+    "./js/favourites.js": "./js/favourites.js?v=10.1",
+    "./js/haptics.js": "./js/haptics.js?v=10.1",
+    "./js/shared.js": "./js/shared.js?v=10.1",
+    "./js/level.js": "./js/level.js?v=10.1",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.1",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.1",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.1",
+    "./js/par.js": "./js/par.js?v=10.1",
+    "./js/records.js": "./js/records.js?v=10.1",
+    "./js/training.js": "./js/training.js?v=10.1",
+    "./js/courses.js": "./js/courses.js?v=10.1",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.1",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.1",
+    "./js/kinds.js": "./js/kinds.js?v=10.1",
+    "./js/train-core.js": "./js/train-core.js?v=10.1",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.1",
+    "./js/edtip.js": "./js/edtip.js?v=10.1",
+    "./js/origin.js": "./js/origin.js?v=10.1",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.1",
+    "./js/version.js": "./js/version.js?v=10.1",
+    "./js/focus.js": "./js/focus.js?v=10.1",
+    "./js/peek.js": "./js/peek.js?v=10.1",
+    "./js/slide.js": "./js/slide.js?v=10.1",
+    "./js/history.js": "./js/history.js?v=10.1",
+    "./js/endgame.js": "./js/endgame.js?v=10.1",
+    "./js/keywords.js": "./js/keywords.js?v=10.1",
+    "./js/menu.js": "./js/menu.js?v=10.1",
+    "./js/session.js": "./js/session.js?v=10.1",
+    "./js/needacct.js": "./js/needacct.js?v=10.1",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.1",
+    "./js/reports.js": "./js/reports.js?v=10.1"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=10.0"></script>
+<script type="module" src="./js/main.js?v=10.1"></script>
 </body>
 </html>

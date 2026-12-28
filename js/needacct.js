@@ -12,7 +12,7 @@ import { signedIn } from "./account.js";
 import { openAccount } from "./menu.js";
 import { returnFocus } from "./focus.js";
 
-export const needsAccount = () => !signedIn() && !PE_TEST;
+export const needsAccount = () => !signedIn();
 
 const isOpen = () => !$("#na").hidden;
 let from = null, next = null;

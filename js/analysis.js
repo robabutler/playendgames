@@ -128,21 +128,6 @@ export function updateSlip(){
   $("#slip-b").setAttribute("aria-label", tb ? "Takeback (" + G.undos + " left)" : "Restart from the start position");
 }
 
-/* How much worse the move that reached ply k was than the best move, in pawns from the
-   mover's side: the evaluation after the best move minus the evaluation after the move played.
-   Shown as "−1.8"; forced mates are named instead ("missed mate in 3", "allows mate in 2"). */
-export function lossText(k){
-  const a = anAt(k - 1), b = anAt(k);
-  if (!a || !b) return "";
-  const best = a.s, played = -b.s, M = 90000;
-  const mateIn = x => typeof x.mate === "number" && x.mate !== 0 ? " in " + Math.abs(x.mate) : "";
-  if (best > M && played <= M) return "missed mate" + mateIn(a);
-  if (played < -M && best >= -M) return "allows mate" + mateIn(b);
-  if (best > M) return "slower mate";
-  if (best < -M) return "mate either way";
-  return "−" + (Math.max(0, best - played) / 100).toFixed(1);
-}
-
 /* True if the move that reached ply k is the engine's own top move in the position before it.
    That move always rates Best: the separate searches before and after a move can disagree
    slightly, which would otherwise mark the engine's own choice down. */

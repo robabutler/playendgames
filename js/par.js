@@ -23,7 +23,7 @@ export const PAR_PENALTY = 2;   // points off for each move over par
 // When a game starts: fetch the position's par (G.par: a number, or null while unknown or if none)
 export async function fetchPar(){
   G.par = null;
-  if (PE_TEST || !G.fen0 || typeof fetch === "undefined") return;
+  if (!G.fen0 || typeof fetch === "undefined") return;
   const fen = G.fen0, ver = G.ver, id = G.idOf ? G.idOf(fen) : null;
   try {
     const headers = {apikey: SB_KEY, "Content-Type": "application/json"};
