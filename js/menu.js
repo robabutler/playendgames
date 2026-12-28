@@ -8,6 +8,7 @@
    - Home on the menu goes back past all of them; opened from the result screen, on to the start screen
      (onAccountHome, js/controls.js).
    - How to play opens by itself on a first visit without any of this (js/controls.js openHowto).
+   - Board colours (boards, js/boards.js) is opened from Settings, so back from it is Settings.
    - Sign-in, the card and the profile are js/account.js's; it hears "pe-account-open" each time.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
@@ -15,7 +16,7 @@ import { $ } from "./dom.js";
 import { returnFocus } from "./focus.js";
 import { kwBoard } from "./keywords.js";
 
-const PAGES = {profile: "#pr-x", settings: "#set-x", howto: "#howto-x", words: "#kw-x", about: "#about-x", privacy: "#pv-x", credits: "#cr-x"};
+const PAGES = {profile: "#pr-x", settings: "#set-x", boards: "#bd-x", howto: "#howto-x", words: "#kw-x", about: "#about-x", privacy: "#pv-x", credits: "#cr-x"};
 const HOME = $("#howto-x").innerHTML, BACK = $("#set-x").innerHTML;
 let at = null;        // what's showing: null nothing, "" the menu, or a page
 let from = null;      // the button that opened it
@@ -48,7 +49,7 @@ function paint(){
     if (to === "howto") howtoFrom(true);
     const el = $("#" + to);
     el.classList.add("show"); el.scrollTop = 0;
-    $(PAGES[to]).focus({preventScroll: true});
+    if (to === "settings" && was === "boards") returnFocus($("#board-row")); else $(PAGES[to]).focus({preventScroll: true});
   } else if (to === "") {
     if (was) returnFocus($(`#account [data-ac="${was}"]`));   // the row it was opened from
     else { $("#account").scrollTop = 0; $("#ac-x").focus({preventScroll: true}); }
@@ -67,8 +68,9 @@ export function openAccount(page){
 // One step back: a page to the menu, the menu to where it was opened from
 export function backAccount(){
   if (at === null) return;
-  if (depth() > (at ? 1 : 0)) { history.back(); return; }
-  try { history.replaceState(null, "", address(at ? "" : null)); } catch (e) {}   // the page was opened at this address
+  const up = at === "boards" ? "settings" : at ? "" : null;
+  if (depth() > (at === "boards" ? 2 : at ? 1 : 0)) { history.back(); return; }
+  try { history.replaceState(null, "", address(up)); } catch (e) {}   // the page was opened at this address
   paint();
 }
 function goHome(){

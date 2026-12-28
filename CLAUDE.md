@@ -53,7 +53,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 
 ## Pages
 - index.html: every screen's markup, the import map and the version. Screens: game, #end (result), #streak ("My scoreboard"),
-  #start, #account (the Account menu; its pages .ac-scr: #profile #settings #howto #words #about #privacy #credits),
+  #start, #account (the Account menu; its pages .ac-scr: #profile #settings #boards #howto #words #about #privacy #credits),
   #pick (My endgames), #edit (Set up a position), #reports (My progress), #pcs (Courses), #course (one course), #pce (Edit course),
   #pcp (a shared course, ?c=), #pcn (Add a position), #pcpl (Players); sheets and boxes #pcadd #pcshare #pcask #rsc #ed-ask #pce-ask #na.
   Small scripts draw the avatar and Today's tick ("pe-av-html", "pe-won-day") before the app loads.
@@ -75,11 +75,12 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - account.js: signing in (6-digit code), profile, account type (proOrAdmin(), isAdmin()), deleting the account; passes on session.js's names.
 - needacct.js: signed out, My endgames, Courses and My progress show the pop-up #na (askAccount(); askAtAddress() for #my-games and
   #courses). Today's endgame and shared links stay open; a shared course's game goes back to that course (G.backShared).
+- boards.js: Board colours (#boards, opened from Settings, so Back is Settings): the swatches; the colours are in style.css ([data-board]).
 - menu.js: the Account menu and its addresses #account/<page> (history state {ac: n}). version.js: version.json, reload at a safe moment, loadFailed().
 - storage.js: this browser's tries, wins, best, and the streak ("pe-streak" signed out only, handed to one new account; "pe-acct-streak" the account's copy).
 
 ## js: the game
-- controls.js: buttons and screens: Home and "Leave this game?" (#rsc), goBack(), Settings (Board colours, Appearance, Share text),
+- controls.js: buttons and screens: Home and "Leave this game?" (#rsc), goBack(), Settings (Appearance, Share text),
   My endgames' tiles and filters (fillPick()), Set up a position (E; edSave(), edState(), newForCourse(), editOwnPosition()), sharing,
   playFromList() (▶ in a report). origin.js: what the corner button goes back to.
 - moves.js: your moves, premoves, takeback, Black's reply engineMove() (full strength, 1 second; held after a slip: G.held).
@@ -99,6 +100,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - favourites.js: hearts, saved positions (a favourites row with removed_at = created_at), stageOf() (Mastered: 4 games and 3 wins in a row, then stays).
 - courses.js: a course's page #course, hearted courses, Recommended's course; the result screen's last box endCourseCard() (3 recommended a day).
 - pcourses.js: Courses (allCards(), cardHtml()), player courses: Add to course, Edit course, Share (4 positions or more), Players, featured courses,
+  labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
 - reports.js + rpnav.js: My progress: Endgames, My games, My level, one set of filters ("pe-ended-f"), a game's review, Copy PGN. rpnav.js opens

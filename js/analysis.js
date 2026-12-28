@@ -3,8 +3,8 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
-import { G, over } from "./state.js";
-import { paintMine, refreshArrow, updateAcc, updateEval, updateRow, updateStatus, updateTally } from "./screen.js";
+import { G } from "./state.js";
+import { paintMine, refreshArrow, updateAcc, updateEval, updateRow, updateTally } from "./screen.js";
 import { uciMove } from "./moves.js";
 import { Engine } from "./engine.js";
 import { updateMoments } from "./keymoments.js";

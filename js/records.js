@@ -6,7 +6,7 @@
    One of the app's script files (modules): what it uses from the others is listed below.
 
    - "Today" is the day the tries count for, as js/cloud.js saves them (today's position keeps the
-     day it was opened on). Any opponent strength.
+     day it was opened on).
    - Fetched when a game starts (like par, js/par.js), so the try being played isn't counted in
      its own record: signed in, for a position with a code only (today's, a favourite, one you
      set up). Signed out, or a position with no code: nothing is shown.

@@ -1,7 +1,7 @@
 /* playendgames+ – js/peek.js (from v6.19)
    The Watch pill on the status line, after Hint: from the position on the board, the best line is
-   played out for both sides (Stockfish at full strength, the Lichess tablebase from 7 pieces, as
-   Watch solution) at Watch solution's pace, until mate, a draw or the end of the line, then the
+   played out for both sides (Stockfish at full strength, the Lichess tablebase from 7 pieces) at an easy
+   pace, until mate, a draw or the end of the line, then the
    board goes back to where it was, with you to move.
    - The game itself is never touched: the line is played on a copy (G.peek.c) and only the board
      is drawn from it, so the moves, the record, the analysis and the PGN don't see it.

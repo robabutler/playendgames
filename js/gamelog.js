@@ -9,7 +9,7 @@
      before, after – FEN before and after the move (the analysis, G.an, is found by these)
      ms            – your clock time used when the move was made (milliseconds)
      taken         – 0, or the takeback (1, 2, 3) that took this move back
-   Moves made while "Watch a solution" plays are not logged.
+   Moves the Watch pill plays (js/peek.js) are not logged.
 
    The PGN:
      headers  – Event, Site, Date, White, Black, Result, Termination, SetUp, FEN, TimeControl,
@@ -46,7 +46,7 @@ export function logUndo(n){
 }
 
 /* How the game ended, from White's side: {result: "1-0" | "0-1" | "1/2-1/2" | "*", termination}
-   resigned: the game was left part-way (Restart, Home …), which counts as a loss; "draw" from v5.3
+   resigned: the game was left part-way (Home …), which counts as a loss; "draw" from v5.3
    when it was left while the evaluation was level or better for White */
 export function gameEnd(resigned){
   const c = G.chess;
