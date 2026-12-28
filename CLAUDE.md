@@ -103,7 +103,9 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
-- reports.js + rpnav.js: My progress: Endgames, My games, My level, one set of filters ("pe-ended-f"), a game's review, Copy PGN. rpnav.js opens
+- reports.js + rpnav.js: My progress: Endgames, My games, My level, a game's review, Copy PGN. Opened from the start
+  screen it's on Endgames with no filters (startFresh()); in use, the report, period and filters are kept ("pe-rp", sessionStorage). Endgames and My games:
+  Daily, Training, Shared, Mine (groupOf()) and the heart; Endgames as a list or tiles ("pe-ended-v"). rpnav.js opens
   and closes it and loads reports.js the first time. "pe-play" asks controls.js to play. history.js: Daily endgames, its fourth report (#daily-r),
   shown on "pe-daily"; canPlay() says who can play what.
 - Category names: Pawn, Rook, Minor, Mixed, Queen; saved as pawn, rook, minor_piece, rook_minor, queen.

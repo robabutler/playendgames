@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=10.2" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.3" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=10.2">
-<link rel="stylesheet" href="reports.css?v=10.2">
+<link rel="stylesheet" href="style.css?v=10.3">
+<link rel="stylesheet" href="reports.css?v=10.3">
 </head>
 
 <body>
@@ -913,6 +913,11 @@ Full licence text: https://openfontlicense.org</pre>
     <section class="crs-box crs-tab" id="dh-tab" aria-label="Daily endgames"></section>
     </div>
     <div id="rp-in" hidden>
+      <!-- v10.3: whose endgames show, on Endgames and My games: one group or none, and favourites only -->
+      <div class="rp-g" id="rp-g">
+        <div class="rp-seg" id="rp-grp" role="group" aria-label="Show only"><button type="button" data-g="daily" aria-pressed="false">Daily</button><button type="button" data-g="training" aria-pressed="false">Training</button><button type="button" data-g="shared" aria-pressed="false">Shared</button><button type="button" data-g="mine" aria-pressed="false">Mine</button></div>
+        <button type="button" class="rp-hb" id="rp-hb" aria-label="Favourites only" title="Favourites only" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.8-4.6-7.8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 7.8 2.6c0 5.7-7.8 10.3-7.8 10.3z"/></svg></button>
+      </div>
       <div class="seg" role="group" aria-label="Period">
         <button type="button" data-span="day" aria-pressed="true">Today</button>
         <button type="button" data-span="week" aria-pressed="false">Week</button>
@@ -924,7 +929,7 @@ Full licence text: https://openfontlicense.org</pre>
         <span id="d-label" aria-live="polite"></span>
         <button type="button" id="d-next" aria-label="Later">›</button>
       </div>
-      <p class="rp-sub" id="rp-sub"></p>
+      <div class="rp-cnt"><p class="rp-sub" id="rp-sub" aria-live="polite"></p><button type="button" class="rp-vw" id="rp-vw" hidden></button></div>   <!-- v10.3: Endgames as a list or tiles -->
       <p class="rp-fl" id="rp-fl" hidden><span id="rp-fl-t"></span> · <button type="button" id="rp-fl-x" aria-label="Clear filters">Clear</button></p>   <!-- v8.7: the filters in words -->
       <div class="sum" id="rp-sum">
         <div class="chip"><span class="ic win"><svg aria-hidden="true"><use href="#i-win"/></svg></span><div class="n" id="n-win">0</div><div class="l">Won</div></div>
@@ -948,6 +953,8 @@ Full licence text: https://openfontlicense.org</pre>
       </div>
     </div>
   </section>
+
+  <div class="pick-undo" id="rp-undo" role="status" aria-live="polite"><span id="rp-undo-t"></span><button type="button" id="rp-undo-b" hidden>Undo</button></div>   <!-- v10.3: a tile shared, or its heart taken off while only favourites show -->
 
   <!-- My level, one level or one endgame (v5.14): the + on a level opens the endgames played at that
        level (#lv=beginner), with Played, Won and % won; the + on an endgame opens its games (#lv=beginner&e=…)
@@ -995,7 +1002,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=10.2"></script>
+<script src="chess.js?v=10.3"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1004,7 +1011,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "10.2" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.3" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -1019,58 +1026,58 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=10.2",
-    "./js/app.js": "./js/app.js?v=10.2",
-    "./js/dom.js": "./js/dom.js?v=10.2",
-    "./js/pieces.js": "./js/pieces.js?v=10.2",
-    "./js/positions.js": "./js/positions.js?v=10.2",
-    "./js/state.js": "./js/state.js?v=10.2",
-    "./js/screen.js": "./js/screen.js?v=10.2",
-    "./js/clock.js": "./js/clock.js?v=10.2",
-    "./js/moves.js": "./js/moves.js?v=10.2",
-    "./js/engine.js": "./js/engine.js?v=10.2",
-    "./js/analysis.js": "./js/analysis.js?v=10.2",
-    "./js/results.js": "./js/results.js?v=10.2",
-    "./js/storage.js": "./js/storage.js?v=10.2",
-    "./js/controls.js": "./js/controls.js?v=10.2",
-    "./js/startup.js": "./js/startup.js?v=10.2",
-    "./js/account.js": "./js/account.js?v=10.2",
-    "./js/cloud.js": "./js/cloud.js?v=10.2",
-    "./js/favourites.js": "./js/favourites.js?v=10.2",
-    "./js/haptics.js": "./js/haptics.js?v=10.2",
-    "./js/shared.js": "./js/shared.js?v=10.2",
-    "./js/level.js": "./js/level.js?v=10.2",
-    "./js/gamelog.js": "./js/gamelog.js?v=10.2",
-    "./js/keymoments.js": "./js/keymoments.js?v=10.2",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.2",
-    "./js/par.js": "./js/par.js?v=10.2",
-    "./js/records.js": "./js/records.js?v=10.2",
-    "./js/training.js": "./js/training.js?v=10.2",
-    "./js/courses.js": "./js/courses.js?v=10.2",
-    "./js/pcourses.js": "./js/pcourses.js?v=10.2",
-    "./js/gametitle.js": "./js/gametitle.js?v=10.2",
-    "./js/kinds.js": "./js/kinds.js?v=10.2",
-    "./js/train-core.js": "./js/train-core.js?v=10.2",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.2",
-    "./js/edtip.js": "./js/edtip.js?v=10.2",
-    "./js/origin.js": "./js/origin.js?v=10.2",
-    "./js/rpnav.js": "./js/rpnav.js?v=10.2",
-    "./js/version.js": "./js/version.js?v=10.2",
-    "./js/focus.js": "./js/focus.js?v=10.2",
-    "./js/peek.js": "./js/peek.js?v=10.2",
-    "./js/slide.js": "./js/slide.js?v=10.2",
-    "./js/history.js": "./js/history.js?v=10.2",
-    "./js/endgame.js": "./js/endgame.js?v=10.2",
-    "./js/keywords.js": "./js/keywords.js?v=10.2",
-    "./js/menu.js": "./js/menu.js?v=10.2",
-    "./js/boards.js": "./js/boards.js?v=10.2",
-    "./js/session.js": "./js/session.js?v=10.2",
-    "./js/needacct.js": "./js/needacct.js?v=10.2",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.2",
-    "./js/reports.js": "./js/reports.js?v=10.2"
+    "./js/today.js": "./js/today.js?v=10.3",
+    "./js/app.js": "./js/app.js?v=10.3",
+    "./js/dom.js": "./js/dom.js?v=10.3",
+    "./js/pieces.js": "./js/pieces.js?v=10.3",
+    "./js/positions.js": "./js/positions.js?v=10.3",
+    "./js/state.js": "./js/state.js?v=10.3",
+    "./js/screen.js": "./js/screen.js?v=10.3",
+    "./js/clock.js": "./js/clock.js?v=10.3",
+    "./js/moves.js": "./js/moves.js?v=10.3",
+    "./js/engine.js": "./js/engine.js?v=10.3",
+    "./js/analysis.js": "./js/analysis.js?v=10.3",
+    "./js/results.js": "./js/results.js?v=10.3",
+    "./js/storage.js": "./js/storage.js?v=10.3",
+    "./js/controls.js": "./js/controls.js?v=10.3",
+    "./js/startup.js": "./js/startup.js?v=10.3",
+    "./js/account.js": "./js/account.js?v=10.3",
+    "./js/cloud.js": "./js/cloud.js?v=10.3",
+    "./js/favourites.js": "./js/favourites.js?v=10.3",
+    "./js/haptics.js": "./js/haptics.js?v=10.3",
+    "./js/shared.js": "./js/shared.js?v=10.3",
+    "./js/level.js": "./js/level.js?v=10.3",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.3",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.3",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.3",
+    "./js/par.js": "./js/par.js?v=10.3",
+    "./js/records.js": "./js/records.js?v=10.3",
+    "./js/training.js": "./js/training.js?v=10.3",
+    "./js/courses.js": "./js/courses.js?v=10.3",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.3",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.3",
+    "./js/kinds.js": "./js/kinds.js?v=10.3",
+    "./js/train-core.js": "./js/train-core.js?v=10.3",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.3",
+    "./js/edtip.js": "./js/edtip.js?v=10.3",
+    "./js/origin.js": "./js/origin.js?v=10.3",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.3",
+    "./js/version.js": "./js/version.js?v=10.3",
+    "./js/focus.js": "./js/focus.js?v=10.3",
+    "./js/peek.js": "./js/peek.js?v=10.3",
+    "./js/slide.js": "./js/slide.js?v=10.3",
+    "./js/history.js": "./js/history.js?v=10.3",
+    "./js/endgame.js": "./js/endgame.js?v=10.3",
+    "./js/keywords.js": "./js/keywords.js?v=10.3",
+    "./js/menu.js": "./js/menu.js?v=10.3",
+    "./js/boards.js": "./js/boards.js?v=10.3",
+    "./js/session.js": "./js/session.js?v=10.3",
+    "./js/needacct.js": "./js/needacct.js?v=10.3",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.3",
+    "./js/reports.js": "./js/reports.js?v=10.3"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=10.2"></script>
+<script type="module" src="./js/main.js?v=10.3"></script>
 </body>
 </html>
