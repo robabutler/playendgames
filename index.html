@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=10.1" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.2" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=10.1">
-<link rel="stylesheet" href="reports.css?v=10.1">
+<link rel="stylesheet" href="style.css?v=10.2">
+<link rel="stylesheet" href="reports.css?v=10.2">
 </head>
 
 <body>
@@ -108,8 +108,8 @@
 <!-- v10.0: signed out, My endgames and My progress ask for a free account (js/needacct.js) -->
 <div class="ed-dnote" id="na" role="dialog" aria-modal="true" aria-labelledby="na-p" hidden>
   <div class="ed-dnote-in" tabindex="-1">
-    <p id="na-p">Sign in or create an account, it’s free and no passwords are required. <button type="button" class="pc-lnk" id="na-go" aria-label="Click here to sign in or create an account">Click here</button></p>
-    <button class="st-btn st-alt" id="na-no" type="button">Not now</button>
+    <p id="na-p">Sign in or create an account, it’s free and no passwords are required.</p>
+    <div class="pc-two"><button class="st-btn st-play" id="na-go" type="button">Sign in</button><button class="st-btn st-alt" id="na-no" type="button">Not now</button></div>
   </div>
 </div>
 
@@ -244,7 +244,7 @@
     <div id="pick-grid"></div>   <!-- filled in by js/controls.js: Set up a position, then your favourites -->
     <div class="pk-none" id="pf-none" hidden><p id="pf-n" aria-live="polite"></p><button type="button" class="crs-chg" id="pf-clear2">Clear filters</button></div>
     <!-- v6.5: Pro and admin only, the favourites they've removed (js/controls.js fillArchive) -->
-    <button type="button" class="pk-arch-b" id="pick-arch-b" aria-expanded="false" aria-controls="pick-arch" hidden>Show saved positions</button>
+    <button type="button" class="st-btn st-alt pk-arch-b" id="pick-arch-b" aria-expanded="false" aria-controls="pick-arch" hidden>Show saved positions</button>
     <section class="pk-arch" id="pick-arch" aria-labelledby="pick-arch-t" hidden><h3 id="pick-arch-t">Saved positions</h3><p class="pk-sub">Positions you’ve saved that aren’t in My endgames. Tap the heart to add one.</p><div id="pick-arch-grid"></div></section>
   </div>
   <!-- v5.15: after a tile's heart is tapped, "Removed from My endgames" with Undo, for 5 seconds -->
@@ -484,17 +484,7 @@
   <div class="card">
     <h2 id="set-t" class="hd"><span class="ht">Settings</span></h2>
     <div class="ac-g ac-list ac-set">
-        <label for="board-col">Board colours
-          <select id="board-col">
-            <option value="slate">Slate blue</option>
-            <option value="brown">Wood brown</option>
-            <option value="news">Newspaper</option>
-            <option value="teal-a">Soft teal</option>
-            <option value="teal-b">Deeper teal</option>
-            <option value="green">Green-grey</option>
-            <option value="grey">Grey</option>
-          </select>
-        </label>
+        <button type="button" class="ac-bd" id="board-row">Board colours<span><i id="board-sw" aria-hidden="true"></i><span id="board-now">Slate blue</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button>   <!-- v10.2: its own page -->
         <!-- Appearance (from v3.16): light or dark, or the same as the device (the default).
              Saved in this browser as "pe-theme" ("light" or "dark"); applied before the page draws. -->
         <label for="theme">Appearance
@@ -508,6 +498,21 @@
         </label>
     </div>
     <p class="ac-note">Settings are kept on this device.</p>
+  </div>
+</div>
+<!-- v10.2: Board colours (js/boards.js), from Settings -->
+<div id="boards" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="bd-t">
+  <button class="gear ab-x" id="bd-x" type="button" aria-label="Back to Settings" title="Back">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="card">
+    <h2 id="bd-t" class="hd"><span class="ht">Board colours</span></h2>
+    <div class="bd-top"><div id="bd-pv" role="img" aria-label="Preview board"></div><p id="bd-now" aria-live="polite"></p></div>
+    <h3 class="bd-h" id="bd-h1">Standard</h3>
+    <div class="bd-g" id="bd-std" role="group" aria-labelledby="bd-h1"></div>
+    <h3 class="bd-h" id="bd-h2">More colours</h3>
+    <div class="bd-g" id="bd-more" role="group" aria-labelledby="bd-h2"></div>
+    <p class="ac-note">The colour you tap is for the dark squares. The light squares are matched to it.</p>
   </div>
 </div>
 <div id="words" class="ac-scr" role="dialog" aria-modal="true" aria-labelledby="kw-t">
@@ -671,14 +676,15 @@ Full licence text: https://openfontlicense.org</pre>
   <div class="card">
     <h2 class="hd" id="pcs-t"><span class="ht">Courses</span></h2>
     <p class="crs-intro">Tap a board to play it. Make your own course, and share it by link once it has 4 positions.</p>
+    <div class="pcs-f" id="pcs-f" role="group" aria-label="Show only"><button type="button" data-g="own" aria-pressed="false">Mine</button><button type="button" data-g="shared" aria-pressed="false">Shared</button><button type="button" data-g="official" aria-pressed="false">playendgames+</button></div>   <!-- v10.2: a second tap shows them all again -->
     <p class="crs-note" id="pcs-msg" aria-live="polite"></p>
     <div id="pcs-list" class="pc-list">
-      <div id="pcs-mine" class="pc-list"></div>
       <div class="pc-new" id="pcs-newbox">
         <label for="pcs-name">New course</label>
         <div class="pc-two"><input id="pcs-name" maxlength="30" placeholder="Course name (up to 30)" autocomplete="off"><button type="button" class="st-btn st-alt" id="pcs-create">Create</button></div>
         <p class="crs-note" id="pcs-nmsg" role="status" aria-live="polite"></p>
       </div>
+      <div id="pcs-mine" class="pc-list"></div>
       <div id="pcs-rest" class="pc-list"></div>
     </div>
   </div>
@@ -735,7 +741,7 @@ Full licence text: https://openfontlicense.org</pre>
     <div id="pce-list" class="crs-box pc-rows"></div>
     <button type="button" class="pc-addp" id="pce-add"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add positions</button>   <!-- v9.1: opens #pcn -->
     <section class="crs-box pc-share" id="pce-share" aria-label="Sharing"></section>
-    <button type="button" class="pc-lnk pc-del" id="pce-del">Delete this course</button>
+    <button type="button" class="st-btn st-alt bad fit" id="pce-del">Delete this course</button>
   </div>
   <div class="ed-dnote" id="pce-ask" role="dialog" aria-modal="true" aria-labelledby="pce-ask-h" hidden>
     <div class="ed-dnote-in">
@@ -898,7 +904,7 @@ Full licence text: https://openfontlicense.org</pre>
       </span>
       <a class="gear" id="rp-home" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
-    <p class="rp-note" id="rp-out" hidden>Sign in or create an account, it’s free and no passwords are required. <a class="rp-link" href="./" aria-label="Click here to sign in or create an account">Click here</a></p>   <!-- v10.0: a sign-in that has run out; signed out, the start screen shows #na instead -->
+    <div class="rp-note" id="rp-out" hidden><p>Sign in or create an account, it’s free and no passwords are required.</p><a class="st-btn st-play rp-link" href="./">Sign in</a></div>   <!-- v10.0: a sign-in that has run out; signed out, the start screen shows #na instead -->
     <p class="rp-note" id="rp-new" hidden>Nothing here yet. Finish an endgame and it will show up here, with your results and your levels.</p>   <!-- v9.0: no games at all yet -->
     <div id="daily-r" hidden>   <!-- v9.0: Daily endgames (js/history.js) -->
     <div class="dh-days" id="dh-days" role="group" aria-label="Day of the week"><button type="button" data-d="1" aria-pressed="false" aria-label="Mondays">Mon</button><button type="button" data-d="2" aria-pressed="false" aria-label="Tuesdays">Tue</button><button type="button" data-d="3" aria-pressed="false" aria-label="Wednesdays">Wed</button><button type="button" data-d="4" aria-pressed="false" aria-label="Thursdays">Thu</button><button type="button" data-d="5" aria-pressed="false" aria-label="Fridays">Fri</button><button type="button" data-d="6" aria-pressed="false" aria-label="Saturdays">Sat</button><button type="button" data-d="0" aria-pressed="false" aria-label="Sundays">Sun</button></div>
@@ -989,7 +995,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=10.1"></script>
+<script src="chess.js?v=10.2"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -998,7 +1004,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "10.1" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.2" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -1013,57 +1019,58 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=10.1",
-    "./js/app.js": "./js/app.js?v=10.1",
-    "./js/dom.js": "./js/dom.js?v=10.1",
-    "./js/pieces.js": "./js/pieces.js?v=10.1",
-    "./js/positions.js": "./js/positions.js?v=10.1",
-    "./js/state.js": "./js/state.js?v=10.1",
-    "./js/screen.js": "./js/screen.js?v=10.1",
-    "./js/clock.js": "./js/clock.js?v=10.1",
-    "./js/moves.js": "./js/moves.js?v=10.1",
-    "./js/engine.js": "./js/engine.js?v=10.1",
-    "./js/analysis.js": "./js/analysis.js?v=10.1",
-    "./js/results.js": "./js/results.js?v=10.1",
-    "./js/storage.js": "./js/storage.js?v=10.1",
-    "./js/controls.js": "./js/controls.js?v=10.1",
-    "./js/startup.js": "./js/startup.js?v=10.1",
-    "./js/account.js": "./js/account.js?v=10.1",
-    "./js/cloud.js": "./js/cloud.js?v=10.1",
-    "./js/favourites.js": "./js/favourites.js?v=10.1",
-    "./js/haptics.js": "./js/haptics.js?v=10.1",
-    "./js/shared.js": "./js/shared.js?v=10.1",
-    "./js/level.js": "./js/level.js?v=10.1",
-    "./js/gamelog.js": "./js/gamelog.js?v=10.1",
-    "./js/keymoments.js": "./js/keymoments.js?v=10.1",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.1",
-    "./js/par.js": "./js/par.js?v=10.1",
-    "./js/records.js": "./js/records.js?v=10.1",
-    "./js/training.js": "./js/training.js?v=10.1",
-    "./js/courses.js": "./js/courses.js?v=10.1",
-    "./js/pcourses.js": "./js/pcourses.js?v=10.1",
-    "./js/gametitle.js": "./js/gametitle.js?v=10.1",
-    "./js/kinds.js": "./js/kinds.js?v=10.1",
-    "./js/train-core.js": "./js/train-core.js?v=10.1",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.1",
-    "./js/edtip.js": "./js/edtip.js?v=10.1",
-    "./js/origin.js": "./js/origin.js?v=10.1",
-    "./js/rpnav.js": "./js/rpnav.js?v=10.1",
-    "./js/version.js": "./js/version.js?v=10.1",
-    "./js/focus.js": "./js/focus.js?v=10.1",
-    "./js/peek.js": "./js/peek.js?v=10.1",
-    "./js/slide.js": "./js/slide.js?v=10.1",
-    "./js/history.js": "./js/history.js?v=10.1",
-    "./js/endgame.js": "./js/endgame.js?v=10.1",
-    "./js/keywords.js": "./js/keywords.js?v=10.1",
-    "./js/menu.js": "./js/menu.js?v=10.1",
-    "./js/session.js": "./js/session.js?v=10.1",
-    "./js/needacct.js": "./js/needacct.js?v=10.1",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.1",
-    "./js/reports.js": "./js/reports.js?v=10.1"
+    "./js/today.js": "./js/today.js?v=10.2",
+    "./js/app.js": "./js/app.js?v=10.2",
+    "./js/dom.js": "./js/dom.js?v=10.2",
+    "./js/pieces.js": "./js/pieces.js?v=10.2",
+    "./js/positions.js": "./js/positions.js?v=10.2",
+    "./js/state.js": "./js/state.js?v=10.2",
+    "./js/screen.js": "./js/screen.js?v=10.2",
+    "./js/clock.js": "./js/clock.js?v=10.2",
+    "./js/moves.js": "./js/moves.js?v=10.2",
+    "./js/engine.js": "./js/engine.js?v=10.2",
+    "./js/analysis.js": "./js/analysis.js?v=10.2",
+    "./js/results.js": "./js/results.js?v=10.2",
+    "./js/storage.js": "./js/storage.js?v=10.2",
+    "./js/controls.js": "./js/controls.js?v=10.2",
+    "./js/startup.js": "./js/startup.js?v=10.2",
+    "./js/account.js": "./js/account.js?v=10.2",
+    "./js/cloud.js": "./js/cloud.js?v=10.2",
+    "./js/favourites.js": "./js/favourites.js?v=10.2",
+    "./js/haptics.js": "./js/haptics.js?v=10.2",
+    "./js/shared.js": "./js/shared.js?v=10.2",
+    "./js/level.js": "./js/level.js?v=10.2",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.2",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.2",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.2",
+    "./js/par.js": "./js/par.js?v=10.2",
+    "./js/records.js": "./js/records.js?v=10.2",
+    "./js/training.js": "./js/training.js?v=10.2",
+    "./js/courses.js": "./js/courses.js?v=10.2",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.2",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.2",
+    "./js/kinds.js": "./js/kinds.js?v=10.2",
+    "./js/train-core.js": "./js/train-core.js?v=10.2",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.2",
+    "./js/edtip.js": "./js/edtip.js?v=10.2",
+    "./js/origin.js": "./js/origin.js?v=10.2",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.2",
+    "./js/version.js": "./js/version.js?v=10.2",
+    "./js/focus.js": "./js/focus.js?v=10.2",
+    "./js/peek.js": "./js/peek.js?v=10.2",
+    "./js/slide.js": "./js/slide.js?v=10.2",
+    "./js/history.js": "./js/history.js?v=10.2",
+    "./js/endgame.js": "./js/endgame.js?v=10.2",
+    "./js/keywords.js": "./js/keywords.js?v=10.2",
+    "./js/menu.js": "./js/menu.js?v=10.2",
+    "./js/boards.js": "./js/boards.js?v=10.2",
+    "./js/session.js": "./js/session.js?v=10.2",
+    "./js/needacct.js": "./js/needacct.js?v=10.2",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.2",
+    "./js/reports.js": "./js/reports.js?v=10.2"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=10.1"></script>
+<script type="module" src="./js/main.js?v=10.2"></script>
 </body>
 </html>

@@ -2985,9 +2985,8 @@ def v86_checks(browser, base_url):
         first = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), !!document.querySelector('#acct .av'), getComputedStyle(document.querySelector('#st-tick')).display !== 'none', getComputedStyle(document.querySelector('#st-cal')).display]")
         page.evaluate("localStorage.setItem('pe-won-day', '2020-01-01'); localStorage.removeItem('pe-auth')"); page.reload(); page.wait_for_timeout(500)
         none = page.evaluate("[document.querySelector('#acct').classList.contains('has-av'), getComputedStyle(document.querySelector('#st-tick')).display]")
-        opts = page.eval_on_selector_all("#board-col option", "o => o.map(x => x.textContent)")
-        record(first == [True, True, True, "none"] and none == [False, "none"] and opts[:3] == ["Slate blue", "Wood brown", "Newspaper"] and "Brown" not in opts,
-               name + ": the avatar and today's tick show before the app has loaded (not signed out, not another day); board colours Slate blue, Wood brown, Newspaper first", f"{first} {none} {opts}")
+        record(first == [True, True, True, "none"] and none == [False, "none"],
+               name + ": the avatar and today's tick show before the app has loaded (not signed out, not another day)", f"{first} {none}")
     except Exception as e:
         record(False, name + ": the first moment stopped with an error", " ".join(str(e).split())[:300])
     page.close()
@@ -3709,12 +3708,12 @@ def v90_checks(browser, base_url):
             kb = page.evaluate("document.activeElement.dataset.ac") == "settings"
             page.click("#account [data-ac=settings]"); page.wait_for_timeout(200)
             opts = page.eval_on_selector_all("#settings select", "e => e.map(x => x.id)"); kept = page.evaluate("[localStorage.getItem('pe-clock'), localStorage.getItem('pe-showbest')]")
-            page.select_option("#board-col", "news"); page.select_option("#theme", "dark"); page.select_option("#sharetxt", "full")
+            page.click("#board-row"); page.wait_for_timeout(200); page.click("#bd-std [data-board=news]"); page.click("#bd-x"); page.wait_for_timeout(300); page.select_option("#theme", "dark"); page.select_option("#sharetxt", "full")
             saved = page.evaluate("['pe-board', 'pe-theme', 'pe-share'].map(k => localStorage.getItem(k))")
             page.reload(); page.wait_for_timeout(1200); again = page.is_visible("#settings"); page.go_back(); page.wait_for_timeout(300); page.click("#ac-x"); page.wait_for_timeout(400)
             home = page.is_visible("#st-play") and not page.is_visible("#account") and "#" not in page.url
             want = {"out": [True, False, False, False], "free": [False, True, False, True], "admin": [False, True, True, True]}[who]
-            record(seen == want and fit[0] and (fit[1] or who != "admin") and not bad and kb and opts == ["board-col", "theme", "sharetxt"] and kept == [None, None] and saved == ["news", "dark", "full"] and again and home,
+            record(seen == want and fit[0] and (fit[1] or who != "admin") and not bad and kb and opts == ["theme", "sharetxt"] and kept == [None, None] and saved == ["news", "dark", "full"] and again and home,
                    name + f": the Account menu ({who}, {w}px): its rows, every page and back (arrow, the phone's Back, Escape, by keyboard), three settings that save, a reload, Home", f"{seen} fit {fit} {bad} kb {kb} {opts} {kept} {saved} reload {again} home {home}")
         except Exception as e: record(False, name + f": the menu ({who}) stopped with an error", " ".join(str(e).split())[:300])
         done(page, "menu " + who)
@@ -4091,12 +4090,12 @@ def v91_checks(browser, base_url):
         page.click("#st-alt"); page.wait_for_timeout(700); label = page.inner_text("#pick-mc").strip(); page.click("#pick-mc"); page.wait_for_selector("#pcs-rest .pc-card", timeout=8000); page.wait_for_timeout(500)
         order = page.eval_on_selector_all("#pcs-list .pc-card", "e => e.map(x => x.dataset.card)"); heads = page.eval_on_selector_all("#pcs-list .crs-sec", "e => e.map(x => x.textContent)")
         record(order == ["C1000001", "C1000002", "C1000003", "C1000004", "C6000001", "C5000001", "kp", "C5000002"] and heads == ["MY COURSES", "SHARED WITH ME", "playendgames+ COURSES"] and label == "Courses ›" and page.inner_text("#pcs-t") == "Courses"
-               and page.evaluate("!!(document.querySelector('#pcs-mine').compareDocumentPosition(document.querySelector('#pcs-newbox')) & 4)"), f"{n}: Courses: yours, shared with you, then playendgames+ by games played, none twice", f"{order} {heads} {label}")
+               and page.evaluate("!!(document.querySelector('#pcs-newbox').compareDocumentPosition(document.querySelector('#pcs-mine')) & 4)"), f"{n}: Courses: yours, shared with you, then playendgames+ by games played, none twice", f"{order} {heads} {label}")
         meta = {i: page.eval_on_selector(card(i) + ".pc-cmeta", "e => e.textContent.replace(/\\s+/g, ' ').trim()") for i in order}
         record(meta == {"C1000001": "Grandmaster 7 positions Shared 12 players ›", "C1000002": "Master 3 positions Private", "C1000003": "Beginner 4 positions Shared 2 players ›", "C1000004": "1 position Hidden by playendgames+",
                "C6000001": "Intermediate 1 position by Sam 0 mastered", "C5000001": "Beginner 1 position 1 mastered", "kp": "Beginner 30 positions 1 mastered", "C5000002": "Beginner 1 position 0 mastered"}, f"{n}: each course's details on one line, no players on playendgames+ ones (v9.2, v9.3)", str(meta))
         pens = {i: [page.locator(card(i) + "[data-open]").count(), page.locator(card(i) + "[data-pen]").count(), page.locator(card(i) + "[data-new]").count(), page.locator(card(i) + "[data-share]:not(.off)").count(), page.locator(card(i) + "[data-share].off").count(), page.locator(card(i) + '[data-heart][aria-pressed="false"]').count(), page.locator(card(i) + '[data-heart][aria-pressed="true"]').count()] for i in order}
-        record(pens == {"C1000001": [1, 7, 1, 1, 0, 1, 0], "C1000002": [1, 2, 1, 0, 1, 1, 0], "C1000003": [1, 4, 1, 1, 0, 1, 0], "C1000004": [1, 1, 1, 0, 0, 0, 0], "C6000001": [0, 0, 0, 1, 0, 1, 0], "C5000001": [0, 1, 0, 1, 0, 1, 0], "kp": [0, 30, 0, 0, 0, 0, 1], "C5000002": [0, 1, 0, 1, 0, 1, 0]},
+        record(pens == {"C1000001": [1, 7, 1, 1, 0, 1, 0], "C1000002": [1, 2, 1, 0, 1, 1, 0], "C1000003": [1, 4, 1, 1, 0, 1, 0], "C1000004": [1, 1, 1, 0, 0, 0, 0], "C6000001": [0, 0, 0, 1, 0, 1, 0], "C5000001": [0, 1, 0, 1, 0, 1, 0], "kp": [0, 30, 0, 1, 0, 0, 1], "C5000002": [0, 1, 0, 1, 0, 1, 0]},
                f"{n}: pencils, + board, Share (greyed out under 4 positions) and hearts where they should be (admin)", str(pens))
         lines = page.locator(card("C1000001") + ".pc-sb .tm.st").all_inner_texts(); rings = page.eval_on_selector_all(card("C1000001") + ".pc-sb .prog", "e => e.map(x => x.getAttribute('class'))")
         record(lines[:5] == ["Played 5 · won 80%", "Played 3 · won 33%", "Played 2 · won 0%", "Played 1 · won 0%", "Not played yet"] and len(lines) == 7 and rings[:5] == ["prog st4", "prog st3", "prog st2", "prog st1", "prog st0"], f"{n}: your progress under each board, nothing under the +", f"{lines} {rings}")
@@ -4851,7 +4850,7 @@ def v100_checks(browser, base_url):
     """v10.0: signed out, My endgames and My progress ask for a free account; shared links stay open"""
     OPEN_TO_ALL["on"] = False
     name = "v10.0"
-    SAY = "Sign in or create an account, it’s free and no passwords are required. Click here"
+    SAY = "Sign in or create an account, it’s free and no passwords are required."
     FEN = "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"
     COURSE = {"id": "C7000001", "status": "ok", "name": "King and pawn", "by": "Rob", "level": "beginner", "description": "", "mine": False, "doing": False,
               "positions": [{"id": f"T700000{i}", "fen": f"8/8/8/{i}k{7 - i}/8/8/4P3/4K3 w - - 0 1", "title": f"Position {i}", "tries": 0, "wins": 0} for i in range(1, 5)]}
@@ -4900,12 +4899,12 @@ def v100_checks(browser, base_url):
         p = go(); p.focus("#st-alt"); p.keyboard.press("Enter"); p.wait_for_timeout(250); order = []
         for k in ("Tab", "Tab", "Tab", "Shift+Tab"): p.keyboard.press(k); order.append(look(p)["focus"])
         p.keyboard.press("Escape"); p.wait_for_timeout(300); back = look(p)["focus"]
-        label = p.get_attribute("#na-go", "aria-label")
-        record(order == ["na-go", "na-no", "na-go", "na-no"] and back == "st-alt" and label == "Click here to sign in or create an account", f"{name}: Tab stays in the pop-up, the focus goes back to the button, and the link's name is read in full", f"{order} {back} {label}")
+        label = p.inner_text("#na-go")
+        record(order == ["na-go", "na-no", "na-go", "na-no"] and back == "st-alt" and label == "Sign in", f"{name}: Tab stays in the pop-up, the focus goes back to the button, and the button says Sign in", f"{order} {back} {label}")
         p.click("#st-rep"); p.wait_for_timeout(250); p.click("#na-go"); p.wait_for_timeout(500); a = look(p); box = p.is_visible("#acct-h")
         p.go_back(); p.wait_for_timeout(400); b = look(p)
-        record(only(a, "acct") and box and only(b) and b["start"], f"{name}: Click here opens the sign-in box; Back from it is the start page", f"{a} {box} {b}"); p.context.close()
-    part("keys and Click here", keys)
+        record(only(a, "acct") and box and only(b) and b["start"], f"{name}: Sign in opens the sign-in box; Back from it is the start page", f"{a} {box} {b}"); p.context.close()
+    part("keys and Sign in", keys)
     def addresses():
         bad = []
         for at in ("#courses", "#my-games", "#g=abc", "#lv=beginner"):
@@ -4930,7 +4929,7 @@ def v100_checks(browser, base_url):
         record(not bad, f"{name}: no pop-up signed in, or while a sign-in is being renewed", str(bad)[:400])
         p = go(auth=3600); p.click("#st-rep"); p.wait_for_timeout(1500); p.evaluate("localStorage.removeItem('pe-auth')")
         p.evaluate("import('./js/reports.js').then(m => m.refresh())"); p.wait_for_timeout(500)
-        t = " ".join((p.text_content("#rp-out") or "").split())
+        t = " ".join((p.text_content("#rp-out p") or "").split())
         record(t == SAY, f"{name}: My progress has the same words for a sign-in that has run out", t); p.context.close()
     part("signed in", signed_in)
     def shared():
@@ -5010,6 +5009,126 @@ def v101_checks(browser, base_url):
     record(not left and urls == ["session.js"], f"{name}: the old test mode has gone, and the database's address is written once", f"{left} {urls}")
 
 
+def v102_checks(browser, base_url):
+    """v10.2: Board colours' own page, Courses' labels and three buttons, playendgames+ courses' links, links that became buttons"""
+    import json
+    name = "v10.2"; base = base_url.rsplit("/", 1)[0] + "/"
+    fen = lambda i: f"8/8/8/{i}k{7 - i}/8/8/4P3/4K3 w - - 0 1"
+    def crs(id, nm, kind, by=None, own=False, status="live"):
+        return {"id": id, "name": nm, "kind": kind, "level": "beginner", "description": "", "status": status, "positions": 4, "won": 0, "mastered": 0, "own": own, "mine": own, "by": by, "hearted": False, "doing": 0, "sharing": 0, "seen": 1, "featured": kind == "featured"}
+    ROWS = lambda c: [{"course": c, "id": f"T70000{i:02d}", "fen": fen(i), "title": f"Position {i}", "tries": 0, "wins": 0, "pos": i, "position": i} for i in range(1, 5)]
+    def go(w=390, h=844, scheme="light", at="", signed=True, store=""):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2)
+        calls = []
+        def supabase(route):
+            u = route.request.url; fn = u.split("/rpc/")[1].split("?")[0] if "/rpc/" in u else ""; body = json.loads(route.request.post_data or "{}") if route.request.post_data else {}
+            if fn: calls.append((fn, body))
+            if fn == "my_courses": route.fulfill(json={"courses": [crs("rook-endgames-beginner", "Rook endgames", "training"), crs("pawn-endgames-beginner", "Pawn endgames", "training")], "current": None})
+            elif fn == "my_course_positions": route.fulfill(json=ROWS(body.get("p_course")))
+            elif fn == "player_course": route.fulfill(json={"status": "hidden"})
+            elif "/auth/v1/token" in u: route.abort()
+            else: route.fulfill(json=[])
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", supabase)
+        ctx.add_init_script("if (!sessionStorage.getItem('v102')) { sessionStorage.setItem('v102', '1'); localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');" + store
+            + ("localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: Math.floor(Date.now() / 1000) + 3600, email: 't@example.com', id: 'u1'}));" if signed else "")
+            + "} Object.defineProperty(navigator, 'share', {configurable: true, value: async o => { window.shared = (window.shared || []).concat(o.text); }});")
+        p = ctx.new_page(); p.calls = calls; p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e)))
+        p.goto(base + at); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(900); return p
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    sq = "e => { const c = getComputedStyle(e); return [c.getPropertyValue('--light').trim().toUpperCase(), c.getPropertyValue('--dark').trim().toUpperCase()]; }"
+    def boards():
+        for w, h, scheme in ((390, 844, "light"), (360, 640, "dark"), (1366, 900, "light")):
+            p = go(w, h, scheme, "#account/settings"); v = f"{name} ({w}px, {scheme})"
+            p.click("#board-row"); p.wait_for_timeout(300)
+            start = [p.is_visible("#boards"), p.url.endswith("#account/boards"), p.inner_text("#bd-now")]
+            std = p.eval_on_selector_all("#bd-std button", "e => e.map(b => b.getAttribute('aria-label'))")
+            n = [p.locator("#bd-std button").count(), p.locator("#bd-more button").count()]
+            looks = p.eval_on_selector_all("#boards button[data-board]", "e => new Set(e.map(b => getComputedStyle(b).getPropertyValue('--light') + getComputedStyle(b).getPropertyValue('--dark'))).size")
+            square = p.evaluate("(() => { const h = [...document.querySelectorAll('#bd-pv .sq')].map(s => s.getBoundingClientRect().height); return Math.max(...h) - Math.min(...h) < 1; })()"); small = p.eval_on_selector_all("#boards button[data-board]", "e => e.filter(b => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 34).length")
+            wide = p.evaluate("document.querySelector('#boards').scrollWidth <= innerWidth")
+            p.screenshot(path=str(OUT / f"v10.2-boards-{w}.png"))
+            p.click("#bd-more [data-board=blue-4]"); p.wait_for_timeout(150)
+            got = [p.inner_text("#bd-now"), p.evaluate("localStorage.getItem('pe-board')"), p.get_attribute("#bd-more [data-board=blue-4]", "aria-pressed"), p.locator("#boards [aria-pressed=true]").count()]
+            same = p.eval_on_selector("#bd-pv", sq) == p.eval_on_selector("#board", sq) == p.eval_on_selector("#bd-more [data-board=blue-4]", sq)
+            p.click("#bd-more [data-board=stone-6]"); p.wait_for_timeout(150); top = p.evaluate("(() => { const r = document.querySelector('#bd-pv').getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; })()")
+            p.focus("#bd-std [data-board=turquoise]"); p.keyboard.press("Enter"); key = p.inner_text("#bd-now")
+            p.focus("#bd-x"); p.keyboard.press("Enter"); p.wait_for_timeout(300); back = [p.is_visible("#settings"), p.is_visible("#boards"), p.inner_text("#board-now"), p.evaluate("document.activeElement.id")]
+            record(start == [True, True, "Slate blue"] and n == [7, 48] and std == ["Slate blue", "Wood brown", "Newspaper", "Turquoise", "Tournament green", "Purple", "Grey"] and looks == 55 and square and not small and wide, f"{v}: Board colours has its own page: 55 different boards, easy to tap, nothing sideways", f"{start} {n} {looks} small {small} {wide}")
+            record(got == ["Blue 4", "blue-4", "true", 1] and same and top and key == "Turquoise", f"{v}: a tap changes and saves every board, the preview stays in view, and the keyboard works", f"{got} {same} {top} {key}")
+            record(back == [True, False, "Turquoise", "board-row"] and not p.errs, f"{v}: Back goes to Settings, which names the board", f"{back} {p.errs[:2]}")
+            p.context.close()
+        p = go(at="#account/boards"); p.click("#bd-x"); p.wait_for_timeout(300); a = p.is_visible("#settings"); p.click("#set-x"); p.wait_for_timeout(300); b = p.is_visible("#account"); p.click("#ac-x"); p.wait_for_timeout(300)
+        record(a and b and p.is_visible("#st-play") and "#" not in p.url, f"{name}: Board colours opened at its address: Back is Settings, then Account, then Home", f"{a} {b} {p.url}"); p.context.close()
+        p = go(at="#account/boards", store="localStorage.setItem('pe-board', 'teal-a');"); a = [p.inner_text("#bd-now"), p.locator("#boards [aria-pressed=true]").count(), p.eval_on_selector("#board", sq)]
+        record(a == ["Soft teal", 0, ["#DCEAEC", "#5E9CA2"]], f"{name}: a board no longer offered is kept until another is picked", str(a)); p.context.close()
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}); ctx.route("**/*.supabase.co/**", lambda r: r.abort()); ctx.route("**/js/**", lambda r: r.abort()); ctx.add_init_script("localStorage.setItem('pe-board', 'green-5')")
+        p = ctx.new_page(); seen = []
+        for u in ("", "admin.html"): p.goto(base + u); seen.append(p.eval_on_selector("html", sq))
+        record(seen[0] == seen[1] and seen[0][1] != "#6F8CA8", f"{name}: the chosen board is there before the app loads, on the admin page too", str(seen)); ctx.close()
+    part("Board colours", boards)
+    def outline():
+        p = go(); p.evaluate("import('./js/state.js').then(m => m.loadFen('%s'))" % fen(3)); p.evaluate("document.querySelector('#start').classList.add('gone')"); p.wait_for_timeout(700)
+        p.evaluate("document.querySelector('#board .sq').classList.add('last')"); got = p.evaluate("getComputedStyle(document.querySelector('#board .sq.last'), '::before').boxShadow")
+        record("inset" in got, f"{name}: highlighted squares have a thin outline", got); p.context.close()
+    part("the outline", outline)
+    def filters():
+        for w, h, scheme in ((390, 844, "light"), (320, 640, "light"), (360, 740, "dark"), (393, 852, "light")):
+            p = go(w, h, scheme, "#courses"); p.wait_for_timeout(700); v = f"{name} ({w}px, {scheme})"
+            out = p.evaluate("""() => [...document.querySelectorAll('#pcs-f button')].filter(b => { const r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b); const q = t.getBoundingClientRect();
+                return r.right > innerWidth || q.left < r.left + 4 || q.right > r.right - 4 || r.height < 44; }).length""")
+            on = lambda: p.eval_on_selector_all("#pcs-f [aria-pressed=true]", "e => e.map(b => b.textContent)"); cards = lambda: p.eval_on_selector_all("#pcs-list .pc-card", "e => e.map(c => c.dataset.card)")
+            first = [on(), len(cards()), p.is_visible("#pcs-newbox"), p.evaluate("document.querySelector('#pcs-f').getBoundingClientRect().bottom <= document.querySelector('#pcs-newbox').getBoundingClientRect().top + 1 && document.querySelector('#pcs-newbox').getBoundingClientRect().bottom < document.querySelector('.pc-card').getBoundingClientRect().top")]
+            if w != 393: p.screenshot(path=str(OUT / f"v10.2-courses-{w}.png"))
+            p.click("#pcs-f [data-g=own]"); a = [on(), cards(), p.is_visible("#pcs-newbox"), "You haven’t made a course yet." in p.inner_text("#pcs-list")]
+            p.click("#pcs-f [data-g=shared]"); b = [on(), cards(), p.is_visible("#pcs-newbox"), "No courses shared with you yet." in p.inner_text("#pcs-list")]
+            p.click("#pcs-f [data-g=official]"); c = [on(), len(cards()), p.is_visible("#pcs-newbox")]; p.click("#pcs-f [data-g=official]"); d = [on(), len(cards()), p.is_visible("#pcs-newbox")]
+            tag = p.inner_text("[data-card=rook-endgames-beginner] .pc-tag")
+            record(not out and first == [[], 2, True, True] and a == [["Mine"], [], True, True] and b == [["Shared"], [], False, True] and c == [["playendgames+"], 2, False] and d == [[], 2, True] and tag == "playendgames+" and not p.errs,
+                   f"{v}: Courses: New course first; Mine, Shared and playendgames+ show one group, a second tap all of them; the words fit", f"{out} {first} {a} {b} {c} {d} {tag} {p.errs[:2]}")
+            p.context.close()
+    part("the Courses buttons", filters)
+    def keeps():
+        p = go(at="#courses"); p.wait_for_timeout(700); p.click("#pcs-f [data-g=official]"); p.wait_for_timeout(200)
+        state = lambda: [p.eval_on_selector_all("#pcs-f [aria-pressed=true]", "e => e.map(b => b.textContent)"), p.is_visible("#pcs"), p.is_visible("#pcs-newbox")]
+        p.click("[data-card=rook-endgames-beginner] [data-name]"); p.wait_for_timeout(900); open_ = p.is_visible("#course"); p.click("#crs-x"); p.wait_for_timeout(700); a = state()
+        p.click("[data-card=rook-endgames-beginner] [data-play='1']"); p.wait_for_timeout(1200); game = not p.is_visible("#pcs"); p.click("#home"); p.wait_for_timeout(900); b = state()
+        record(open_ and game and a == b == [["playendgames+"], True, False] and not p.errs, f"{name}: back from a course and from a game, Courses still shows the same group", f"{open_} {game} {a} {b} {p.errs[:2]}"); p.context.close()
+    part("coming back to Courses", keeps)
+    def share():
+        p = go(at="#courses"); p.wait_for_timeout(700); p.click("[data-card=pawn-endgames-beginner] [data-share]"); p.wait_for_timeout(500); t = p.inner_text("#pcshare")
+        p.click("#pcshare .st-play" if p.locator("#pcshare .st-play").count() else "#pcshare .st-btn"); p.wait_for_timeout(400); sent = p.evaluate("window.shared || []")
+        record("by playendgames+" in t and "c=pawn-endgames-beginner" in t and sent and sent[0].endswith("?c=pawn-endgames-beginner") and "Players" not in t, f"{name}: a playendgames+ course can be shared, by its own link", f"{t!r} {sent}"); p.context.close()
+        OPEN_TO_ALL["on"] = False
+        try:
+            for signed in (False, True):
+                p = go(at="?c=Rook-endgames-beginner", signed=signed); p.wait_for_timeout(700); t = p.inner_text("#pcp"); n = [x[0] for x in p.calls]
+                p.screenshot(path=str(OUT / f"v10.2-shared-ours-{'in' if signed else 'out'}.png"))
+                ok = "Rook endgames" in t and "by playendgames+" in t and "Position 4" in t and "Report this course" not in t and "player_course" not in n
+                p.click("#pcp .pc-prow"); p.wait_for_timeout(900)
+                game = [p.is_visible("#pcp"), p.evaluate("PE.G.fen0").split(" ")[0]]
+                record(ok and not p.is_visible("#pcp") and game[1].endswith("4P3/4K3") and not p.errs, f"{name}: its link opens the course and its games ({'signed in' if signed else 'signed out'})", f"{t[:200]!r} {n} {game} {p.errs[:2]}"); p.context.close()
+            for c in ("no-such-course", "C9999999"):
+                p = go(at="?c=" + c, signed=False); p.wait_for_timeout(600); t = p.inner_text("#pcp") if p.is_visible("#pcp") else ""; record("This course isn’t available." in t, f"{name}: a link to {c} says the course isn't available", repr(t)); p.context.close()
+        finally: OPEN_TO_ALL["on"] = True
+    part("playendgames+ links", share)
+    def buttons():
+        p = go(at="#my-games", signed=False); p.wait_for_timeout(500); a = [p.inner_text("#rp-out p"), p.inner_text("#rp-out a"), round(p.locator("#rp-out a").bounding_box()["height"])]
+        p.click("#rp-out a"); p.wait_for_timeout(1300); box = p.is_visible("#acct-h"); left = [f.name for f in [*(ROOT / "js").glob("*.js"), ROOT / "index.html"] if "Click here" in f.read_text(encoding="utf-8")]
+        record(a == ["Sign in or create an account, it’s free and no passwords are required.", "Sign in", 44] and box and not left, f"{name}: My progress signed out has a Sign in button; no Click here left", f"{a} {box} {left}"); p.context.close()
+        p = go(); p.click("#st-alt"); p.wait_for_timeout(700)
+        look = lambda s: p.eval_on_selector(s, "e => { const c = getComputedStyle(e); return [Math.round(e.getBoundingClientRect().height), c.textDecorationLine, parseFloat(c.borderRadius) > 20]; }")
+        got = [look("#pick-mc"), look("#pick-arch-b")]; p.screenshot(path=str(OUT / "v10.2-my-endgames.png"))
+        record(got == [[44, "none", True]] * 2, f"{name}: Courses and Show saved positions are buttons", str(got)); p.context.close()
+    part("the new buttons", buttons)
+    def adminbox():
+        p = browser.new_page(viewport={"width": 390, "height": 844}); p.route("**/*.supabase.co/**", lambda r: r.abort()); p.goto(base + "admin.html"); p.wait_for_timeout(500)
+        got = p.evaluate("""() => { const o = document.createElement('div'); o.className = 'sh-o'; o.innerHTML = '<div class="sh"><h2>Courses</h2><ul class="cr-list"></ul><button>New course</button></div>'; document.body.append(o); const l = o.querySelector('.cr-list'), s = l.closest('.sh'); l.innerHTML = '<li style="height:64px">x</li>'.repeat(12); s.scrollTop = 1e5; const a = l.lastElementChild.getBoundingClientRect(), b = s.getBoundingClientRect(); return [l.scrollHeight <= l.clientHeight + 1, a.bottom <= b.bottom + 1, b.height <= innerHeight]; }""")
+        record(got == [True, True, True], f"{name}: admin: twelve courses in the Courses box, the last can be reached", str(got)); p.close()
+    part("the admin Courses box", adminbox)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -5069,6 +5188,7 @@ def main():
         v99_checks(browser, new_url)
         v100_checks(browser, new_url)
         v101_checks(browser, new_url)
+        v102_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

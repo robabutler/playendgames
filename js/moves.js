@@ -2,10 +2,8 @@
    Playing moves, premoves and White's best move.
    One of the app's script files (modules): what it uses from the others is listed below. */
 
-import { $ } from "./dom.js";
 import { G, legal, over } from "./state.js";
 import { render } from "./screen.js";
-import { Engine } from "./engine.js";
 import { analyse, rateAt, OOPS, resultWorse } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
 import { enginePlay } from "./tablebase.js";

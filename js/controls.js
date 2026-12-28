@@ -6,14 +6,14 @@ import { returnFocus } from "./focus.js";
 import { progressRing, tileBadge } from "./level.js";
 import { $ } from "./dom.js";
 import { PIMG } from "./pieces.js";
-import { POSITION_ID, TODAY } from "./positions.js";
+import { TODAY } from "./positions.js";
 import { flip, G, loadFen, over } from "./state.js";
-import { render, useHint } from "./screen.js";
+import { useHint } from "./screen.js";
 import { stopPeek, usePeek } from "./peek.js";   // v6.19
 import { click, undo, playHeld } from "./moves.js";
 import { myLastPly, updateSlip } from "./analysis.js";
 import { NL, shareText, showEnd, showStreak } from "./results.js";
-import { positionLink, setShared } from "./shared.js";   // v6.6: Share on a favourite's tile
+import { setShared } from "./shared.js";   // v6.6: Share on a favourite's tile
 import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./storage.js";
 import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
@@ -39,7 +39,7 @@ $("#board").addEventListener("click", e => { if (G.peek) { stopPeek(); return; }
 // endgames or My games. A game left with at least one move played (and no result yet) counts
 // as a try, and the board goes back to the position's starting point. Leaving "Watch
 // solution" stops it and resets the board (not a try).
-// v6.13: part-way through a game (a move played, no result yet) Home asks first, as Restart used to:
+// v6.13: part-way through a game (a move played, no result yet) Home asks first:
 // "Leave this game?" (it counts as a try). Before the first move, while watching a solution, or once
 // the game is over it goes straight back
 $("#home").addEventListener("click", () => {
@@ -184,20 +184,8 @@ $("#slip-on").addEventListener("click", () => {
 });
 
 export function closeRestart(){ G.confirming = false; $("#rsc").hidden = true; clearInterval(G.leaveT); G.leaveShown = null; }
-// v6.12: the Restart button is gone (Home starts a position again); its confirm box (#rsc) is no longer opened
-$("#rsc-y").addEventListener("click", leaveGame);   // v6.13: the box asks before Home ("Leave"); Restart's from v1.54 to v6.11
+$("#rsc-y").addEventListener("click", leaveGame);   // the box asks before Home
 $("#rsc-n").addEventListener("click", () => { closeRestart(); updateSlip(); });
-
-// Board colours: switch straight away and remember the choice in this browser
-(function(){
-  const sel = $("#board-col"), cur = document.documentElement.dataset.board || "slate";
-  sel.value = [...sel.options].some(o => o.value === cur) ? cur : "slate";
-  sel.addEventListener("change", () => {
-    const v = sel.value;
-    if (v === "slate") delete document.documentElement.dataset.board; else document.documentElement.dataset.board = v;
-    try { if (v === "slate") localStorage.removeItem("pe-board"); else localStorage.setItem("pe-board", v); } catch (e) {}
-  });
-})();
 
 // Appearance (from v3.16): Same as device (default), Light or Dark. Switches straight away and
 // is remembered in this browser ("pe-theme"); style.css has the colours for data-theme.
@@ -242,15 +230,13 @@ document.addEventListener("keydown", e => {
 
 export function toBoard(){ flip(() => { hideCourses(); $("#pick").classList.remove("show"); $("#edit").classList.remove("show"); $("#start").classList.add("gone"); }); }
 
-/* Position picker (My endgames; "Choose endgame" before v3.8): the Set up a position card,
+/* Position picker (My endgames): the Set up a position card,
    which opens the board editor, then your favourites (from v3.6, js/favourites.js). The
    built-in example boards were removed in v3.8.
    Each favourite shows its title (never more than two lines), and "Set up by you" with a
    pencil after the title for positions you set up: the pencil opens a box on the tile to
    change the title (up to TITLE_MAX characters, so it fits in two lines).
-   From v3.19 to v5.9 tapping a favourite opened its position card (stats, board and Share); from
-   v5.10 every tile starts the game straight away (the card and js/poscard.js were removed: My games
-   on reports.html has the stats). */
+   A tap on a tile starts the game straight away. */
 /* A small board drawn from a FEN, White at the bottom: My endgames tiles, the position card and
    (from v4.18) the Key moments on the result screen. marks (optional, v4.18) adds a class to
    some squares, e.g. {g1: "mv", h7: "chk"}: "mv" the move played, "bad" a slip or taken-back

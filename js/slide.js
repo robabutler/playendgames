@@ -1,6 +1,6 @@
 /* playendgames+ – js/slide.js (from v8.4)
    A piece glides to its new square instead of jumping: the game review (js/reports.js, forward and
-   back), Watch a solution (js/results.js), the Watch pill (js/peek.js) and the admin page's Solution
+   back), the Watch pill (js/peek.js) and the admin page's Solution
    (js/adminpage.js); from v9.4 your moves and Black's in a game (js/moves.js, js/screen.js) and in the
    admin page's Play.
    Call it straight after drawing the board with the move made (or, with back, taken back): the board is

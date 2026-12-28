@@ -1,6 +1,6 @@
 /* playendgames+ – js/needacct.js (from v10.0)
    Signed out, My endgames, Courses and My progress need a free account: the pop-up #na over the page
-   says so, with "Click here" (the Account menu, with the sign-in box) and Not now.
+   says so, with Sign in (the Account menu, with the sign-in box) and Not now.
    - needsAccount(): true when signed out. Every rule about it goes through here: the two buttons on the
      start screen, the addresses #my-games and #courses, and where the corner button goes after a game.
    - Today's endgame and shared links (?p=, ?c=) stay open to everyone.

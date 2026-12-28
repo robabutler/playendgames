@@ -168,14 +168,17 @@ async function createFromSheet(){
 function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnFocus(addFrom); if (isOpen("#pcs")) drawMine(); refreshCourses(courseChanged); }
 
 /* ---------- Courses (v9.1; My courses until v9.0) ----------
-   Every course you can do, in one list: MY COURSES (the ones you've made, and New course), SHARED WITH ME,
+   Every course you can do, in one list: New course, MY COURSES (the ones you've made), SHARED WITH ME,
    FEATURED COURSES (v9.6: a maker allows it, an admin features it; one you already have stays under SHARED WITH ME)
    and playendgames+ COURSES (most games played first). A card (agreed look: "Player courses" canvas, 9b): the name
    (its progress page, js/courses.js openCourse) with a pencil on your own and Share; positions, level and pill;
    a row of boards that scrolls sideways (tap to play) with each one's name, your progress and level; the + board on
-   your own. v9.2: Share top left, the heart top right, and the details on one line (metaOf()). S remembers the order, the scrolling and where you were,
+   your own. v10.2: a label says whose it is (TAG; My course and Shared are tinted too) in place of headings, which
+   only screen readers hear now; Share and the heart are top right. #pcs-f (Mine, Shared, playendgames+) shows one
+   group, a second tap all of them: S.g. v9.2: the details on one line (metaOf()). S remembers the order, the scrolling and where you were,
    so going back from a game or another page changes nothing under your thumb. */
-const S = {order: null, feat: new Set(), y: 0, left: {}, at: null, rows: new Map(), loading: false, failed: false};
+const S = {order: null, feat: new Set(), y: 0, left: {}, at: null, rows: new Map(), loading: false, failed: false, g: null};
+const TAG = {own: "My course", shared: "Shared", featured: "Featured", official: "playendgames+"};
 let pcsFrom = null;
 const LV = c => { const i = LEVELS.indexOf(c.level); return i < 0 ? 9 : i; };
 const mastered = l => l.filter(r => stageOf(r) === 4).length;
@@ -230,15 +233,17 @@ function metaOf(c){
   }
   return out.map(t => `<span class="pc-mt">${t}</span>`).join(" ");   // v9.3: the "·" between them is in style.css, so a new line never has one
 }
-// A link to share: yours once it could be shared, and other players' (not the admin page's courses)
-const canShare = c => /^C\d{7}$/.test(c.id) && c.status !== "hidden";   // has, or could have, a link
+// A link to share: yours once it could be shared, and everyone else's
+// v10.2: a playendgames+ course from the admin page has one too, from its id (?c=rook-endgames-beginner)
+const isOurs = c => !!c && c.kind !== "player" && /^[a-z0-9-]{1,40}$/.test(c.id);
+const canShare = c => (/^C\d{7}$/.test(c.id) || isOurs(c)) && c.status !== "hidden";   // has, or could have, a link
 const sharable = c => canShare(c) && (!(c.own || c.mine) || c.status === "shared" || (c.positions || 0) >= SHARE_MIN);
 const needMore = c => { const k = SHARE_MIN - (c.positions || 0); return "Add " + k + " more position" + (k === 1 ? "" : "s") + " to share this course."; };
 function cardHtml(c){
   const n = c.positions || 0, on = signedIn() && isHearted(c.id), nm = esc(c.name);
-  return `<section class="pc-card" data-card="${esc(c.id)}" aria-label="${nm}">`
-    // v9.2: Share top left (greyed out until there are 4 positions), the heart top right
-    + `<div class="pc-ctop">` + (canShare(c) ? `<button type="button" class="pc-shi${sharable(c) ? "" : " off"}" data-share="${esc(c.id)}" aria-label="${sharable(c) ? "Share " + nm : "Share " + nm + ", once it has 4 positions"}" title="Share"${sharable(c) ? "" : ` aria-disabled="true"`}>${SHARE_ICON}</button>` : "")
+  return `<section class="pc-card g-${c.group}" data-card="${esc(c.id)}" aria-label="${nm}">`
+    // the label, then Share (greyed out until there are 4 positions) and the heart
+    + `<div class="pc-ctop"><span class="pc-tag">${TAG[c.group]}</span>` + (canShare(c) ? `<button type="button" class="pc-shi${sharable(c) ? "" : " off"}" data-share="${esc(c.id)}" aria-label="${sharable(c) ? "Share " + nm : "Share " + nm + ", once it has 4 positions"}" title="Share"${sharable(c) ? "" : ` aria-disabled="true"`}>${SHARE_ICON}</button>` : "")
     + (on || (n && c.status !== "hidden") ? `<button type="button" class="pc-ht" data-heart="${esc(c.id)}" aria-pressed="${on}" aria-label="${on ? `Remove ${nm} from` : `Add ${nm} to`} My endgames" title="${on ? "Remove from" : "Add to"} My endgames">${on ? HEART : HEART_O}</button>` : "") + `</div>`
     + `<div class="pc-cnr"><button type="button" class="pc-cn" data-name="${esc(c.id)}" aria-label="${nm}: your progress">${nm}</button>`
     + (c.own ? pen(`data-open="${esc(c.id)}"`, nm) : "") + `</div>`
@@ -256,13 +261,16 @@ function drawMine(){
   const box = $("#pcs-list"); if (!box) return;
   // the button, box or board with the focus keeps it through a redraw (by keyboard)
   const a = document.activeElement, had = a && box.contains(a) && a.matches("button") ? [a.closest("[data-card]"), [...a.attributes].find(x => x.name.startsWith("data-"))] : null;
-  const cards = ordered(), of = g => cards.filter(c => c.group === g), head = t => `<h3 class="crs-sec">${t}</h3>`;
-  const own = of("own"), shared = of("shared"), feat = of("featured"), off = of("official");
-  $("#pcs-mine").innerHTML = signedIn() && !mine ? head("MY COURSES") + `<p class="crs-note">${S.loading ? "Loading your courses…" : "Couldn’t load your courses. Check you’re online and try again."}</p>` : own.length ? head("MY COURSES") + own.map(cardHtml).join("") : "";
+  const cards = ordered(), of = g => cards.filter(c => c.group === g), head = t => `<h3 class="crs-sec sr-only">${t}</h3>`;
+  const on = g => !S.g || S.g === g || S.g === "official" && g === "featured", see = g => on(g) ? of(g) : [], none = t => `<p class="crs-note">${t}</p>`;
+  const own = see("own"), shared = see("shared"), feat = see("featured"), off = see("official");
+  $("#pcs-f").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.g === S.g)));
+  $("#pcs-newbox").hidden = !on("own");
+  $("#pcs-mine").innerHTML = !on("own") ? "" : signedIn() && !mine ? head("MY COURSES") + `<p class="crs-note">${S.loading ? "Loading your courses…" : "Couldn’t load your courses. Check you’re online and try again."}</p>` : own.length ? head("MY COURSES") + own.map(cardHtml).join("") : S.g ? none("You haven’t made a course yet.") : "";
   $("#pcs-rest").innerHTML = (shared.length ? head("SHARED WITH ME") + shared.map(cardHtml).join("")
-      + (proOrAdmin() ? "" : `<p class="crs-note">Free: one shared course at a time. Pro keeps every shared course you do here, to switch between.</p>`) : "")
+      + (proOrAdmin() ? "" : `<p class="crs-note">Free: one shared course at a time. Pro keeps every shared course you do here, to switch between.</p>`) : S.g === "shared" && !S.loading ? none("No courses shared with you yet. Open a course’s link and tap its heart to keep it here.") : "")
     + (feat.length ? head("FEATURED COURSES") + feat.map(cardHtml).join("") : "")
-    + (off.length ? head("playendgames+ COURSES") + off.map(cardHtml).join("") : !courseList() ? `<p class="crs-note">${S.loading ? "Loading the courses…" : "Couldn’t load the courses. Check you’re online and try again."}</p>` : "");
+    + (off.length ? head("playendgames+ COURSES") + off.map(cardHtml).join("") : !courseList() && on("official") ? `<p class="crs-note">${S.loading ? "Loading the courses…" : "Couldn’t load the courses. Check you’re online and try again."}</p>` : "");
   strips();
   if (had && had[0] && had[1]) { const b = box.querySelector(`[data-card="${had[0].dataset.card}"] [${had[1].name}="${CSS.escape(had[1].value)}"]`); if (b) b.focus({preventScroll: true}); }
 }
@@ -281,7 +289,7 @@ async function loadPage(fresh){   // fresh: the page has just been opened, so it
 }
 export async function openMyCourses(){
   pcsFrom = document.activeElement;
-  Object.assign(S, {order: null, y: 0, left: {}, at: null});
+  Object.assign(S, {order: null, y: 0, left: {}, at: null, g: null});
   say(""); $("#pcs-msg").textContent = "";
   S.loading = true; drawMine();
   show("#pcs"); $("#pcs-x").focus({preventScroll: true});
@@ -323,7 +331,7 @@ function editAt(id, i){
   const c = cardOf(id), r = c && c.rows && c.rows[i]; if (!r) return;
   S.at = {id, i};
   if (editable(r) === "admin") {
-    try { sessionStorage.setItem("pe-courses-at", JSON.stringify({at: S.at, y: S.y, left: S.left})); } catch (e) {}
+    try { sessionStorage.setItem("pe-courses-at", JSON.stringify({at: S.at, y: S.y, left: S.left, g: S.g})); } catch (e) {}
     try { history.replaceState(null, "", "#courses"); } catch (e) {}   // the browser's own Back comes here too
     location.href = "admin.html?from=courses#p=" + r.id;
     return;
@@ -334,7 +342,7 @@ function editAt(id, i){
 function coursesFromAddress(){
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   let o = null; try { o = JSON.parse(sessionStorage.getItem("pe-courses-at") || "null"); sessionStorage.removeItem("pe-courses-at"); } catch (e) {}
-  Object.assign(S, {order: null, y: 0, left: {}, at: null}, o || {}); S.loading = true;
+  Object.assign(S, {order: null, y: 0, left: {}, at: null, g: null}, o || {}); S.loading = true;
   show("#pcs"); drawMine();
   loadPage(true).then(() => { if (isOpen("#pcs")) toPlace(); });
 }
@@ -388,7 +396,7 @@ const STOP_ASK = "Stop sharing? The link stops working and the course goes from 
 function shareHtml(c, pre){
   const n = c.positions && c.positions.length !== undefined ? c.positions.length : c.positions || 0, link = `<button type="button" class="st-btn st-play" id="${pre}-sl">Share link</button>`;
   if (c.status === "hidden") return `<p class="crs-note">This course has been hidden by playendgames+, so its link doesn’t work. Email hello@playendgames.com if you think that’s a mistake.</p>`;
-  if (c.own === false) return `<div class="pc-shh"><b>${c.by ? "by " + esc(c.by) : "Shared by link"}</b></div><p class="pc-link">${esc(courseLink(c.id))}</p>` + link;
+  if (c.own === false) return `<div class="pc-shh"><b>${isOurs(c) ? "by playendgames+" : c.by ? "by " + esc(c.by) : "Shared by link"}</b></div><p class="pc-link">${esc(courseLink(c.id))}</p>` + link;
   if (c.status === "shared") return `<div class="pc-shh"><b>Shared by link</b><span class="pc-st shared">Shared</span></div>`
     + `<p class="pc-link">${esc(courseLink(c.id))} · ${c.featured ? "featured, so everyone can see it in Courses" : "only people with the link can see it"}</p>`
     + `<div class="pc-two">${link}<button type="button" class="st-btn st-alt" id="${pre}-stop">Stop sharing</button></div>`
@@ -631,13 +639,19 @@ function closeEditor(){ hide("#pce"); if (ed && ed.id) S.at = {id: ed.id}; if (i
 
 /* ---------- The shared course page (?c=) ---------- */
 let page = null, pageFrom = null;
+// v10.2: a playendgames+ course's link, by its id: the same page from the course list (Live ones only) and its positions
+async function ourCourse(id){
+  const d = await anyone("my_courses", {}), c = d && (d.courses || []).find(x => x.id === id);
+  if (!c) return {id, status: "hidden"};
+  return {id, name: c.name, description: c.description, by: "playendgames+", level: c.level, status: c.status, official: true, doing: !!c.hearted, positions: await anyone("my_course_positions", {p_course: id})};
+}
 export async function openSharedCourse(code){
   pageFrom = document.activeElement;
   page = {id: code, loading: true};
   $("#pcp-msg").textContent = "";
   drawPage();
   show("#pcp"); $("#pcp-x").focus({preventScroll: true});
-  try { page = await anyone("player_course", {p_code: code}); if (page) page.id = page.id || code; }
+  try { page = /^C\d{7}$/.test(code) ? await anyone("player_course", {p_code: code}) : await ourCourse(code); if (page) page.id = page.id || code; }
   catch (e) { page = {id: code, status: "error"}; }
   for (const p of (page.positions || [])) knowId(p.fen, p.id);   // games here are saved against the position's code
   drawPage();
@@ -653,9 +667,9 @@ function drawPage(){
   const lead = p.mine ? `<button type="button" class="st-btn st-alt" id="pcp-edit">Edit your course</button>`
     // v9.2: a heart, with its words as this is often someone's first sight of a course
     : p.doing ? `<button type="button" class="st-btn st-alt pc-hb" id="pcp-do" aria-pressed="true">${HEART}<span>In My endgames</span></button>`
-      + `<p class="crs-note pc-c"><button type="button" class="pc-lnk" id="pcp-mc">See your progress ›</button></p>`
+      + `<div class="pc-c pc-mc"><button type="button" class="st-btn st-alt fit" id="pcp-mc">See your progress ›</button></div>`
     : `<button type="button" class="st-btn st-play pc-hb" id="pcp-do" aria-pressed="false">${HEART_O}<span>Add to My endgames</span></button>`
-      + `<p class="crs-note pc-c">Your Recommended games will come from it too.${proOrAdmin() || !signedIn() || p.featured ? "" : " Free: one shared course at a time."}</p>`;
+      + `<p class="crs-note pc-c">Your Recommended games will come from it too.${proOrAdmin() || !signedIn() || p.featured || p.official ? "" : " Free: one shared course at a time."}</p>`;
   body.innerHTML = `<p class="pc-k">COURSE</p><h2 class="hd"><span class="ht">${esc(p.name)}</span></h2>`
     + `<p class="pc-meta">${[p.by ? "by " + esc(p.by) : "", list.length + (list.length === 1 ? " position" : " positions"), p.level ? esc(levelName(p.level)) : ""].filter(Boolean).join(" · ")}</p>`
     + (p.description ? `<p class="pc-desc">${esc(p.description)}</p>` : "")
@@ -665,8 +679,8 @@ function drawPage(){
     + list.map(x => `<button type="button" class="pc-prow" data-pfen="${esc(x.fen)}" data-pid="${esc(x.id)}" aria-label="Play ${esc(x.title || x.id)}">${progressRing(4 - stageOfRow(x))}`
       + `<span class="crs-tt">${esc(x.title || x.id)}</span><span>${x.tries || "–"}</span><span>${x.tries ? Math.round(100 * (x.wins || 0) / x.tries) + "%" : "–"}</span></button>`).join("")
     + `</section><p class="crs-note">Tap a position to play it, signed in or not. Tips show only when you tap Tip.</p>`
-    + `<div class="pc-foot"><button type="button" class="pc-lnk" id="pcp-share">Share this course</button>`
-    + `<a class="pc-lnk pc-rep" href="mailto:hello@playendgames.com?subject=${encodeURIComponent("Report course " + p.id)}">Report this course</a></div>`;
+    + `<div class="pc-foot"><button type="button" class="st-btn st-alt fit" id="pcp-share">Share this course</button>`
+    + (p.official ? "" : `<a class="pc-lnk pc-rep" href="mailto:hello@playendgames.com?subject=${encodeURIComponent("Report course " + p.id)}">Report this course</a>`) + `</div>`;
 }
 async function heartPage(){
   const p = page;
@@ -734,6 +748,11 @@ export function initPc(){
   $("#pcswap-yes").addEventListener("click", () => answerSwap(true)); $("#pcswap-no").addEventListener("click", () => answerSwap(false));
   $("#pcs-create").addEventListener("click", newCourse);
   $("#pcs-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); newCourse(); } });
+  $("#pcs-f").addEventListener("click", e => {   // v10.2
+    const b = e.target.closest("button"); if (!b) return;
+    S.g = S.g === b.dataset.g ? null : b.dataset.g; S.at = null;
+    drawMine(); $("#pcs").scrollTop = S.y = 0;
+  });
   $("#pcs-list").addEventListener("click", e => {
     const card = e.target.closest("[data-card]"); if (!card) return;
     const id = card.dataset.card, on = s => e.target.closest(s); let b;
@@ -811,13 +830,14 @@ export function initPc(){
     try { history.replaceState(null, "", location.pathname + location.search); sessionStorage.removeItem("pe-courses-at"); } catch (x) {}
     if (isOpen("#pcs")) loadPage();
   });
-  // A course link (?c=C1234567) opens its page over the start screen
+  // A course link (?c=C1234567, or a playendgames+ course's id from v10.2) opens its page over the start screen
   try {
-    const params = new URLSearchParams(location.search), c = (params.get("c") || "").trim().toUpperCase();
+    const params = new URLSearchParams(location.search), c = (params.get("c") || "").trim();
     if (params.has("c")) {
       params.delete("c");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
-      if (/^C\d{7}$/.test(c)) openSharedCourse(c);
+      if (/^C\d{7}$/i.test(c)) openSharedCourse(c.toUpperCase());
+      else if (/^[a-z0-9-]{1,40}$/i.test(c)) openSharedCourse(c.toLowerCase());
     }
   } catch (e) {}
 }
