@@ -9,7 +9,6 @@ import { tick } from "./clock.js";
 import { preTargets } from "./moves.js";
 import { anAt, bestBefore, oops, rateAt, recompute, requestAnalysis, updateSlip } from "./analysis.js";
 import { moveRow, showEnd } from "./results.js";
-import { TODAY } from "./positions.js";
 import { readAttempts, readDayBest, readWins, writeDayBest } from "./storage.js";
 import { moveScore } from "./par.js";
 import { shownEval } from "./tablebase.js";
@@ -17,7 +16,7 @@ import { newFewest, showRecords } from "./records.js";
 import { draw as peekDraw, peekFree, PEEK_COST } from "./peek.js";   // v6.19
 import { slide, SLIDE_MS } from "./slide.js";   // v9.4
 import { showTitle } from "./gametitle.js";   // v5.12
-import { strength, updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
+import { updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
 /* =====================================================================
    3. DRAWING THE SCREEN

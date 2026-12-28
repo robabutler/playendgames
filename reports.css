@@ -15,7 +15,8 @@
 #reports #list-v .rp-top,#reports #game-v .rp-top,#reports #drill-v .rp-top{justify-content:space-between}
 #reports .rp-top .tr{flex:none}
 #reports .rp-note{color:var(--muted);margin:16px 0}
-#reports .rp-link{display:inline-block;margin-top:4px;color:var(--accent);font-weight:600}
+#reports .rp-note p{margin:0}
+#reports .rp-link{display:flex;align-items:center;justify-content:center;height:var(--btnh);margin-top:14px;text-decoration:none}   /* v10.2: a button */
 /* Today / Week / Month / All */
 #reports .seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;margin:14px 0 10px}
 #reports .seg button{border:0;background:none;font:600 .9rem Inter,system-ui,sans-serif;color:var(--muted);padding:9px 0;border-radius:9px;cursor:pointer}
@@ -68,7 +69,7 @@
 #reports .bd{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;margin:14px 0 10px;user-select:none}
 #reports .bd i{position:relative;display:block;background:var(--light)}
 #reports .bd i.d{background:var(--dark)}
-#reports .bd i.hl::after{content:"";position:absolute;inset:0;background:rgba(240,200,60,.42)}
+#reports .bd i.hl::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px var(--hlo);background:rgba(240,200,60,.42)}
 /* v5.11: your move's squares in its rating's colour (the game screen's rating pills); Black's replies keep the yellow */
 #reports .bd i.hl.r-best::after{background:rgba(23,138,106,.55)}#reports .bd i.hl.r-exc::after{background:rgba(58,154,58,.55)}#reports .bd i.hl.r-good::after{background:rgba(91,124,153,.6)}
 #reports .bd i.hl.r-inacc::after{background:rgba(166,124,0,.5)}#reports .bd i.hl.r-mist::after{background:rgba(200,98,26,.55)}#reports .bd i.hl.r-blun::after{background:rgba(192,58,54,.55)}

@@ -12,12 +12,11 @@ import { buzz } from "./haptics.js";
    4. GAME CLOCK
    Starts on the first move, stops at game end, restarts after an undo.
    Counts down from CLOCK_LIMIT seconds (5:00). It runs while the engine
-   thinks too, and pauses while the Oops box or the Restart question shows.
+   thinks too, and pauses while the Oops box or "Leave this game?" shows.
    At 0:00 Today's endgame ends as a loss on time. v8.9: every other game goes on, counting up as
    +0:01, +0:02 …, for 10 off the +score once (js/screen.js plusRating); Today's endgame, clockEnds(): the last minute shows in red (the last 30 seconds
    before v4.4). From v4.4 the phone also buzzes as time runs down: twice at 1:00, then once
    at 0:50, 0:40, 0:30, 0:20 and 0:10, then every 2 seconds (0:08, 0:06, 0:04, 0:02), see BUZZ_AT.
-   No clock while "Watch solution" plays.
    v9.0: every game has the 5 minute clock ("No clock" was a choice in Settings until v8.9.1).
    To switch the countdown off for everyone, set CLOCK_LIMIT to 0; to change the length, change it
    (and "5 minutes" in How to play and the daily tip's ending, js/tipfmt.js).
@@ -28,7 +27,7 @@ export const CLOCK_LOW = 60;      // seconds left when the clock turns red (30 b
 export const BUZZ_AT = [60, 50, 40, 30, 20, 10, 8, 6, 4, 2];
 /* The clock stops while Black (the engine) is thinking, so it only counts your own
    thinking time. While stopped for any reason (Black's move,
-   the Oops box, the Restart question) the label above the figure reads "Paused" and the
+   the Oops box, "Leave this game?") the label above the figure reads "Paused" and the
    figure is dimmed. Set to false to let the clock run during Black's moves again. */
 export const CLOCK_PAUSE_FOR_BLACK = true;
 // Time limit for a new game, in seconds (0 = no limit)
@@ -39,7 +38,7 @@ export const clockEnds = () => !!G.fen0 && isTodays() && !isTraining();
 const studyOpen = () => { const c = $("#tipcard"), b = $("#tip-b"); return !!c && !c.hidden && !!b && b.dataset.is === "Study"; };
 export function tick(){
   const c = G.chess; if (!c) return;
-  // Is the clock stopped right now (game still going)? Black thinking, Oops box or Restart question
+  // Is the clock stopped right now (game still going)? Black thinking, Oops box or "Leave this game?"
   const blackMove = CLOCK_PAUSE_FOR_BLACK && G.busy;
   const held = G.paused || G.confirming || blackMove || !!G.peek || studyOpen();   // v6.19: paused while Watch plays the line
   // Time's up. Stop the clock at exactly the limit, cancel any engine reply or premove, end the game.
@@ -50,7 +49,7 @@ export function tick(){
     render();
   }
   if (G.t0 !== null) {
-    if (c.game_over() || held) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end; paused while Black thinks, the Oops box or the Restart question shows
+    if (c.game_over() || held) { if (G.tEnd === null) G.tEnd = Date.now(); }   // stopped at the end; paused while Black thinks, the Oops box or "Leave this game?" shows
     else if (G.tEnd !== null) { G.t0 += Date.now() - G.tEnd; G.tEnd = null; }   // resume, skipping the paused time
   } else if (c.history().length) G.t0 = Date.now();
   const ms = G.t0 === null ? 0 : (G.tEnd === null ? Date.now() : G.tEnd) - G.t0;

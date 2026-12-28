@@ -22,7 +22,7 @@ import { readAttempts } from "./storage.js";
              ({from, to, san, same}), shown when "Show White's best move" is on
    st, sn  – side to move and move number at the start (for the move list)
    t0, tEnd – game clock start and stop times
-   fen0    – starting FEN (for Restart)  undos, hints, peeks – how many are left (peek: Watch playing, v6.19)
+   fen0    – starting FEN (for playing it again)  undos, hints, peeks – how many are left (peek: Watch playing, v6.19)
    ver     – bumped on every reload/undo so late background work is ignored
    rating  – rating of your last move    rated  – all your ratings this game
    evs     – evaluation after each ply   scored – best vs played score per move (for accuracy)

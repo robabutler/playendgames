@@ -2,7 +2,7 @@
    Saving tries to the player's account (from v3.4).
    One of the app's script files (modules): what it uses from the others is listed below.
 
-   When a signed-in player finishes a game, or leaves one part-way (Restart, Home, Today's
+   When a signed-in player finishes a game, or leaves one part-way (Home, Today's
    endgame, or starting again from the "Oh no…" box), the try is sent to the database with
    one call: record_try (supabase/migrations). The database does the counting (tries, wins,
    best score, streak), so nothing here can change those figures.
@@ -88,7 +88,7 @@ export function saveTry(resigned){
     p_tip_opened: tipOpenedToday(id)   // v6.2
   };
   if (resigned) {
-    // v5.3: left part-way (Restart, Home …) while the evaluation is level or better for White
+    // v5.3: left part-way (Home …) while the evaluation is level or better for White
     // (0.00 or above, the latest one known): a draw, with no +score. Behind, or not known yet: a loss.
     if (levelOrAhead()) { track(send({...base, p_result: "draw", p_score: 0, p_accuracy: null, p_resigned: false, p_game: gameRecord("draw")})); return; }
     track(send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)})); return;
@@ -204,7 +204,7 @@ function writeUnsent(a){
 }
 
 /* ---------- tries today from the database (from v3.14) ---------- */
-// When a game starts: fetch the tries today at this position (all opponent strengths) and,
+// When a game starts: fetch the tries today at this position and,
 // if there are more than this browser knows about, use that number: for the restart badge,
 // which try this game is (and so its +score), and the start screen.
 export async function syncTries(){

@@ -5,7 +5,7 @@
    One of the app's script files (modules): what it uses from the others is listed below.
 
    What uses it
-   - The opponent, and Watch a solution: the
+   - The opponent, and Watch: the
      tablebase's best move, so Black always puts up the best defence (v8.9.1: when it only knows the
      result, Stockfish picks the toughest of the moves that keep it, see tbKeep).
    - The analysis behind the evaluation, the move ratings, accuracy, White's best move and the key
