@@ -97,13 +97,15 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - today.js, positions.js: TODAY. shared.js: ?p= and ?fen= links. gametitle.js, level.js (badges), kinds.js (icons).
 
 ## js: My endgames, courses, reports
-- favourites.js: hearts, saved positions (a favourites row with removed_at = created_at), stageOf() (Mastered: 4 games and 3 wins in a row, then stays).
+- favourites.js: hearts (only on a position you've played: hasPlayed(), "pe-played"; dailyNote() the first time it's your own), saved positions (a favourites row with removed_at = created_at), stageOf() (Mastered: 4 games and 3 wins in a row, then stays; a star, progressRing(4)).
 - courses.js: a course's page #course, hearted courses, Recommended's course; the result screen's last box endCourseCard() (3 recommended a day).
 - pcourses.js: Courses (allCards(), cardHtml()), player courses: Add to course, Edit course, Share (4 positions or more), Players, featured courses,
   labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
-- reports.js + rpnav.js: My progress: Endgames, My games, My level, one set of filters ("pe-ended-f"), a game's review, Copy PGN. rpnav.js opens
+- reports.js + rpnav.js: My progress: Endgames, My games, My level, a game's review, Copy PGN. Opened from the start
+  screen it's on Endgames with no filters (startFresh()); in use, the report, period and filters are kept ("pe-rp", sessionStorage). Endgames and My games:
+  Daily, Training, Shared, Mine (groupOf()) and the heart; Endgames as a list or tiles ("pe-ended-v"). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
   and closes it and loads reports.js the first time. "pe-play" asks controls.js to play. history.js: Daily endgames, its fourth report (#daily-r),
   shown on "pe-daily"; canPlay() says who can play what.
 - Category names: Pawn, Rook, Minor, Mixed, Queen; saved as pawn, rook, minor_piece, rook_minor, queen.

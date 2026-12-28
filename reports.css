@@ -108,7 +108,7 @@
 #reports .rs-t:has(select:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
 #reports .rsel .chev{position:absolute;right:4px;top:50%;width:22px;height:22px;margin-top:-10px;color:var(--accent);pointer-events:none}
 /* v8.7: the filters in words, under the count */
-#reports .rp-sub:has(+.rp-fl:not([hidden])){margin-bottom:2px}
+#reports .rp-cnt:has(+.rp-fl:not([hidden])) .rp-sub{margin-bottom:2px}
 #reports .rp-fl{text-align:center;color:var(--muted);font-size:.95rem;margin:0 0 14px}
 #reports .rp-fl span{color:var(--ink);font-weight:600}
 #reports .rp-fl button{padding:8px 6px;margin:-8px -6px;border:0;background:none;color:var(--accent);font:600 .95rem Inter,system-ui,sans-serif;cursor:pointer}
@@ -167,7 +167,6 @@
 #reports .pgnb.ok{border-color:var(--green);color:var(--green)}
 #reports .pgnbox{width:100%;box-sizing:border-box;min-height:120px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:16px/1.4 ui-monospace,Menlo,monospace}
 /* v9.7: Endgames has no dates above its count; My level's chevron and ▶ columns, and titles on up to two lines */
-#reports #list-v[data-rep="ended"] .rp-sub{margin-top:14px}
 #reports #level-r .lt :is(th,td).go-c{width:24px;padding:0}
 #reports #level-r .lt :is(th,td).go-p{width:44px;padding:0 10px 0 0}
 #reports #level-r .lt .go-p .crs-go{margin-left:auto}
@@ -177,3 +176,57 @@
 #reports .lt tr.lt-end td.en .crs-tt{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;line-height:1.2;overflow-wrap:anywhere}
 #reports .lt tr.lt-go:active:not(:has(.crs-go:active)) td{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 #reports .lt .crs-info .lvl{margin:0 0 8px}
+/* v10.3: Daily, Training, Shared and Mine (as the period's tabs) and the heart, in view while scrolling; the count with
+   the list or tiles button; the tiles */
+#reports .rp-g{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0;padding:8px 0;background:var(--bg)}
+#reports .rp-seg{flex:1 0 auto;min-width:max-content;display:flex;padding:3px;box-sizing:border-box;min-height:46px;border:1px solid var(--accent);border-radius:12px;background:var(--panel)}
+#reports .rp-seg button{flex:1 0 auto;padding:0 2px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 .9rem Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+#reports .rp-hb{flex:none;width:46px;height:46px;padding:0;display:grid;place-items:center;border:1px solid var(--accent);border-radius:12px;background:var(--panel);color:var(--accent);cursor:pointer}
+#reports .rp-hb svg{fill:none}
+#reports :is(.rp-seg button,.rp-hb)[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
+#reports .rp-hb[aria-pressed="true"] svg{fill:currentColor}
+#reports :is(.rp-seg button,.rp-hb,.rp-vw):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#reports #list-v[data-rep="ended"] .rp-cnt{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;margin:0 0 6px;padding:0 44px}
+#reports #list-v[data-rep="ended"] .rp-sub{margin:0}
+#reports .rp-vw{position:absolute;right:1px;top:0;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--accent);display:grid;place-items:center;cursor:pointer}
+#reports .crs-box.rt-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;gap:14px;border:0;border-radius:0;background:none;overflow:visible}
+@media (min-width:557px){#reports .crs-box.rt-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#reports .rt{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 8px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+#reports .rt.open{border-color:var(--accent)}
+#reports .rt-t{position:relative;display:flex;justify-content:space-between;min-height:40px;margin:0 -8px}
+#reports .rt-t button{position:static;width:44px;height:40px;padding:0;border:0;border-radius:12px;background:none;color:var(--accent);display:grid;place-items:center;cursor:pointer}
+#reports .rt-t button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+#reports .rt-t .favmsg{top:38px;right:8px;left:auto;width:max-content;max-width:calc(100% - 16px);z-index:1}
+#reports .rt-b{display:block;border-radius:4px}
+#reports .rt-b .crs-bd{width:100%;border-radius:4px}
+#reports .rt-b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#reports .rt-n{margin:3px 0 0;min-height:38px;color:var(--ink);font:700 15px/19px Inter,system-ui,sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#reports .rt-o{display:flex;align-items:center;gap:7px;width:100%;min-height:44px;margin:-6px 0;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);font:500 .84rem Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+#reports .rt-o:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#reports .rt-o .ic{flex:none;width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center}
+#reports .rt-o .ic svg{width:17px;height:17px}
+#reports .rt-o .half{font:800 13px/1 Inter,system-ui,sans-serif}
+#reports .rt .lvl{align-self:flex-start;margin:0;font-size:10px;padding:5px 8px 4px}
+#reports .rt-g>.rt-d{grid-column:1/-1;min-width:0}
+#reports .rt-d .crs-drawer{border:1.5px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:14px}
+#reports .rt-g>:is(.crs-all,.crs-note){grid-column:1/-1}
+@media (max-width:350px){#reports .rt-d{--thumb:140px}}
+/* v10.4: the filter button at the end of the first row, with the bars outlined like the buttons. A bar's words never leave it:
+   with larger text the heart and filter go together to a line below, and the bar takes the full width */
+#reports .rp-two{display:flex;gap:inherit;margin-left:auto}
+#reports .rp-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
+#reports .rp-g:not([hidden])+.rp-row{margin-top:2px}
+#reports .rp-row:has(>.seg[hidden]){display:none}
+#reports #daily-r .rp-row{margin:0}
+#reports .rp-row>span{margin-left:auto}
+#reports .rp-row>span:empty,#reports .rp-f[hidden]{display:none}
+#reports .rp-row :is(.seg,.dh-days){flex:1 0 auto;min-width:max-content;box-sizing:border-box;min-height:46px;margin:0;display:flex;border-color:var(--accent)}
+#reports .rp-row :is(.seg,.dh-days) button{flex:1 0 auto;min-height:38px;padding:0 2px;white-space:nowrap}
+#reports .rp-row .seg button{flex-basis:0;min-width:max-content}
+#reports .rp-f{display:block;position:relative;flex:none;z-index:3}
+#reports .rp-f>.gear{position:relative;width:46px;height:46px;border-radius:12px;margin:0}
+#reports .rp-f>.pk-filt{position:absolute;top:54px;right:0}
+@media (max-width:374px){#reports :is(.rp-g,.rp-row){gap:5px}#reports :is(.rp-seg,.dh-days) button{padding:0 1px;font-size:.84rem}#reports .rp-seg,#reports .rp-row .dh-days{padding:3px 2px}}
+/* Mastered: the star, the size of the result icon it's in place of */
+#reports :is(.crs-row,.enm) .prog{flex:none;width:28px;height:28px;display:block}
+#reports .rt-o .prog{flex:none;width:24px;height:24px;display:block}
