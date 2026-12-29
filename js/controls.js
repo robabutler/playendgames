@@ -18,12 +18,11 @@ import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./stora
 import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
 import { hideReports, showGames } from "./rpnav.js";   // v6.9: My games on this page
-import { favourites, archive, isFavourite, refreshFavourites, renameFavourite, setFavourite, stageOf, savePosition, savedOf, hasPlayed } from "./favourites.js";
-import { kindOf, kindSvg } from "./kinds.js";   // v5.15
+import { favourites, archive, refreshFavourites, renameFavourite, stageOf, savePosition, savedOf } from "./favourites.js";
 import { LADDER, recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onNextGame, onCourseChange, escCourses, heartedCourses, recCourse, stageBar, setHeart } from "./courses.js";   // v6.16
-import { escPc, openMyCourses, openAddToCourse, courseable, COURSE_ICON, hideCourses, backToCourses, backToShared, underSetUp, shareCourse, courseShare } from "./pcourses.js";   // v8.0: player courses
-import { rest, signedIn, proOrAdmin } from "./account.js";
+import { escPc, openMyCourses, openAddToCourse, courseable, hideCourses, backToCourses, backToShared, underSetUp, shareCourse, courseShare } from "./pcourses.js";   // v8.0: player courses
+import { rest, signedIn } from "./account.js";
 import { needsAccount } from "./needacct.js";   // v10.0
 import { escAccount, howtoFrom, onAccountHome, openAccount } from "./menu.js";   // v9.0
 import { liveEval } from "./liveeval.js";   // v9.0
@@ -248,7 +247,6 @@ document.addEventListener("keydown", e => {
   if (escAccount()) return;   // v9.0: the Account menu and its pages
   if ($("#howto").classList.contains("show")) closeHowto();   // a first visit's
   else if ($("#edit").classList.contains("show")) backEditor();   // v8.6: may ask "Save changes?"
-  else if ($("#pick").classList.contains("show") && filtersOpen()) { showFilters(false); returnFocus($("#pick-fb")); }   // v8.3
   else if ($("#pick").classList.contains("show")) closePick();
   else $("#end").classList.remove("show");
 });
@@ -281,10 +279,8 @@ export function miniBoard(fen, marks){
 }
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
 const TITLE_MAX = 30;   // longest title a player can type: two lines on the narrowest tile
-const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
-/* The tiles. From v10.5 favourite positions aren't on this page (they're in My progress › Endgames, with the heart on);
-   Saved positions' tiles (archTile) keep their look. The heart and the pencil are spans with role="button" (a button
-   can't hold another button); the rest of the tile plays it. */
+/* The tiles. Favourite positions are in My progress › Endgames from v10.5, with the heart on, and saved ones from v10.5.1,
+   under Mine. A heart on a tile is a span with role="button", as a button can't hold another button. */
 export const HEART = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6h2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>`;
 export function playedLine(o){   // also under the boards on Courses (v9.1)
   if (o.tries === undefined && !(o.stage >= 0)) return "";
@@ -293,40 +289,9 @@ export function playedLine(o){   // also under the boards on Courses (v9.1)
 }
 // v6.7: the result screen's Share icon (three connected dots), the one share icon everywhere
 export const SHARE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg>`;
-/* v6.6: Share top left and the heart top right; the level badge at the bottom of the tile, after the
-   progress line (before v6.6 the badge was top left) */
 const ownU = o => !!o.mine && /^U/.test(o.id);   // only U positions can be renamed (daily ones are fixed)
-// Top left of a tile: Share and Add to course (v8.0: your own, daily and training positions). The archive's tiles too from v8.5
-const tileTools = o => `<span class="pk-tl"><span class="fx sh" role="button" tabindex="0" data-share="${esc(o.id)}" aria-label="Share ${esc(o.title)}" title="Share">${SHARE}</span>`
-  + (courseable(o) ? `<span class="fx sh" role="button" tabindex="0" data-addc="${esc(o.id)}" aria-label="Add ${esc(o.title)} to a course" title="Add to course">${COURSE_ICON}</span>` : "") + `</span>`;
-const tilePencil = o => ownU(o) ? `<span class="pe" role="button" tabindex="0" data-edit="${esc(o.id)}" aria-label="Edit ${esc(o.title)} in Set up a position" title="Edit in Set up a position">${PENCIL}</span>` : "";
-/* Share a favourite (v6.6, the tile's top left): the phone's share sheet, or the link copied, with a
-   line in the bar at the bottom */
-const keptPos = id => favourites().find(x => x.id === id) || archive().find(x => x.id === id);   // v8.5: a tile's position, archive included
-async function shareTile(id){
-  const o = keptPos(id); if (!o) return;
-  // v7.0: three lines, the title on its own (no title: two lines)
-  const text = ["Can you win this position?", o.title || "", "https://" + positionLink(o.id, o.fen)].filter(Boolean).join(NL);
-  const bar = $("#pick-undo"), say = t => {
-    clearTimeout(undoT); $("#pick-undo-t").textContent = t; $("#pick-undo-b").hidden = true; bar.classList.add("show");
-    undoT = setTimeout(() => bar.classList.remove("show"), 2600);
-  };
-  try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(text); say("Link copied to the clipboard"); } catch (e) { say("Couldn’t share. Try again."); }
-}
-/* The filled heart on a saved position's tile (v5.15; v10.5: only there): off, with Undo for UNDO_MS. The tile stays */
 const UNDO_MS = 5000;
 let undoT = 0;
-async function unFavourite(id){
-  const o = favourites().find(x => x.id === id); if (!o) return;
-  try { await setFavourite(o, false); }
-  catch (e) { fillPick(); pickSay("Couldn’t remove it. Check you’re online and try again."); return; }
-  fillPick();
-  pickSay("Removed from favourites", async () => {
-    try { await setFavourite(o, true); } catch (e) { pickSay("Couldn’t put it back. Check you’re online and try again."); }
-    fillPick();
-  });
-}
 /* Recommended (v4.21; from v5.5 spaced repetition, js/training.js): the tile after Set up a position
    (top right on a phone), outlined in green. The training position the database says is due today,
    most overdue first, then new ones easiest first; none due, no tile. Signed out: the Ladder mate. */
@@ -393,83 +358,16 @@ function ownTile(){
     + `<span class="own-b">${ghostBoard()}</span>`
     + `<span class="nm">Set up a position</span><span class="tm">Set up an endgame to play. Add a title and tip, and share it with friends.</span></button>`;
 }
-/* Filters (v6.6): level and category (the endgame type, positions.endgame_category), remembered on
-   this device ("pe-pick-f"). v10.5: they're for Saved positions, so the button shows while those are open. */
-const PF = "pe-pick-f";
-// v6.8: five categories, every position in one: Pawn, Rook, Minor, Mixed (v9.8: "Minor piece" and "Rook & minor" before; rooks with bishops or
-// knights), Queen (any queen). Mixed is gone; a filter saved as Mixed falls back to All categories.
-export const CATS = [["pawn", "Pawn"], ["rook", "Rook"], ["minor_piece", "Minor"], ["rook_minor", "Mixed"], ["queen", "Queen"]];
-function pickFilters(){ try { const f = JSON.parse(localStorage.getItem(PF) || "{}"); return {level: f.level || "", cat: CATS.some(([k]) => k === f.cat) ? f.cat : ""}; } catch (e) { return {level: "", cat: ""}; } }
-function setPickFilters(f){ try { if (f.level || f.cat) localStorage.setItem(PF, JSON.stringify(f)); else localStorage.removeItem(PF); } catch (e) {} }
-const levelKey = o => LEVEL_ORDER.includes(o.level) ? o.level : "none";
-const addcTile = id => { const o = keptPos(id); if (o) openAddToCourse(o); };   // v8.0
-function showFilters(on){ $("#pick-filt").hidden = !on; $("#pick-fb").setAttribute("aria-expanded", on ? "true" : "false"); }   // v8.3
-const filtersOpen = () => !$("#pick-filt").hidden;
 export function fillPick(){
   const rec = recommendedTile(stageOf);
   $("#pick-grid").innerHTML = ownTile() + (rec ? recTile(rec) : recDone() ? doneTile() : "") + heartedCourses().map(courseTile).join("");
-  fillArchive();
 }
-/* Saved positions (v6.5, the archive until v8.6): at the end of the page, every position you've set up, favourites too
-   (v10.5), and for Pro and admin the favourites they've taken off; newest first, with the date saved, or added and
-   removed. The tile plays it; Share, Add to course, the pencil on your own, and the heart: filled on a favourite, or an
-   outline that makes it one (for Free accounts it counts towards the 10). */
-let archOpen = false;
-const shortDate = t => t ? new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "–";
 export const HEART_O = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 4.4 2.6h2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>`;
-function archTile(o){
-  const fav = isFavourite(o.id);   // v10.5
-  return `<button class="pk arch" type="button" data-fen="${esc(o.fen)}" data-id="${esc(o.id)}">`
-    + `<span class="pk-top">${tileTools(o)}${fav ? `<span class="fx" role="button" tabindex="0" data-unfav="${esc(o.id)}" aria-label="Remove ${esc(o.title)} from favourites" title="Remove from favourites">${HEART}</span>` : hasPlayed(o.id, o.fen) ? `<span class="fx" role="button" tabindex="0" data-refav="${esc(o.id)}" aria-label="Add ${esc(o.title)} to favourites" title="Add to favourites">${HEART_O}</span>` : ""}</span>`   // v10.4: once you've played it
-    + miniBoard(o.fen)
-    + `<span class="nm"><span class="ki">${kindSvg(kindOf(o.id))}</span>${esc(o.title)}${tilePencil(o)}</span>`
-    + `<span class="tm">${o.saved || fav ? "Saved " + esc(shortDate(o.added)) : `Added ${esc(shortDate(o.added))}<br>Removed ${esc(shortDate(o.removed))}`}</span><span class="pk-bot">${tileBadge(o.level, o.made || o.added)}</span></button>`;
-}
-function fillArchive(){
-  const b = $("#pick-arch-b"), box = $("#pick-arch"), mine = favourites().filter(ownU).concat(archive().filter(o => proOrAdmin() || ownU(o)))   // v8.5; v10.5: your own favourites too
-    .sort((x, y) => String(y.added || "").localeCompare(String(x.added || "")));
-  const f = pickFilters(), list = mine.filter(o => (!f.level || levelKey(o) === f.level) && (!f.cat || o.cat === f.cat));   // v8.6: the filters too
-  if (!b || !box) return;
-  b.hidden = !signedIn();
-  if (b.hidden) archOpen = false;
-  // v8.3: the filters are in a pop-up under an icon, with how many are applied on the icon; v10.5: only with Saved positions
-  const n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#pick-fb");
-  fb.hidden = !archOpen || !mine.length; $("#pick").classList.toggle("has-fb", !fb.hidden);
-  if (fb.hidden) showFilters(false);
-  fb.setAttribute("aria-label", n ? "Filters, " + n + " applied" : "Filters");
-  $("#pf-num").hidden = !n; $("#pf-num").textContent = n || "";
-  $("#pf-clear").hidden = !n;
-  $("#pf-level").value = f.level; $("#pf-cat").value = f.cat;
-  $("#pf-none").hidden = !(n && mine.length);   // v8.4: how many match, with Clear filters
-  $("#pf-n").textContent = (list.length || "No") + (list.length === 1 ? " saved position matches " : " saved positions match ") + (n === 1 ? "this filter." : "these filters.");
-  b.textContent = archOpen ? "Hide saved positions" : "Show saved positions";   // v8.6: was the archive
-  b.setAttribute("aria-expanded", archOpen ? "true" : "false");
-  box.hidden = !archOpen;
-  if (archOpen) $("#pick-arch-grid").innerHTML = list.length ? list.map(archTile).join("") : mine.length ? "" : `<p class="pk-none">Nothing saved yet.</p>`;
-}
-const archTool = fx => { if (fx.dataset.addc) addcTile(fx.dataset.addc); else if (fx.dataset.share) shareTile(fx.dataset.share); else if (fx.dataset.unfav) unFavourite(fx.dataset.unfav); else reFavourite(fx.dataset.refav); };   // v8.5
-async function reFavourite(id){
-  const o = archive().find(x => x.id === id); if (!o) return;
-  try { await setFavourite({id: o.id, fen: o.fen, title: o.title, mine: o.mine, level: o.level, added: o.added, made: o.made, cat: o.cat}, true); fillPick(); pickSay("Added to favourites"); }
-  catch (e) {
-    fillPick();
-    const bar = $("#pick-undo");
-    $("#pick-undo-t").textContent = /favourites_limit/.test(e.message) ? (e.details || "You’ve reached the most favourites for a Free account.") : "Couldn’t bring it back. Check you’re online and try again.";
-    $("#pick-undo-b").hidden = true; bar.classList.add("show");
-    clearTimeout(undoT); undoT = setTimeout(() => bar.classList.remove("show"), UNDO_MS);
-  }
-}
 // Order of the tiles: positions not rated yet first (v8.5; last in v4.14–v8.4), then by difficulty,
 // Beginner, Intermediate, Master, Grandmaster; newest favourite first within each. (v4.6–v4.13: by progress.)
 const LEVEL_ORDER = ["beginner", "intermediate", "master", "grandmaster"];
 const levelRank = o => LEVEL_ORDER.indexOf(o.level);   // -1: not rated yet
 export const byLevel = favs => favs.map((o, i) => [o, i]).sort((a, b) => (levelRank(a[0]) - levelRank(b[0])) || a[1] - b[1]).map(x => x[0]);
-// The pencil (v6.6): opens Set up a position with the position, its title and its tip (before v6.6 a
-// box on the tile)
-function editTitle(id){
-  const o = keptPos(id);
-  if (o) openEditor(o);   // v8.5: from the archive too; it stays open underneath
-}
 let pickReady = false;
 export function openPick(){
   const g = $("#pick-grid");
@@ -479,28 +377,6 @@ export function openPick(){
   refreshCourses(() => { if ($("#pick").classList.contains("show") && !$("#pick-grid .editing")) fillPick(); });   // v6.16: the course line
   if (!pickReady) {
     pickReady = true;
-    const onFilt = () => { setPickFilters({level: $("#pf-level").value, cat: $("#pf-cat").value}); fillPick(); };
-    $("#pf-level").addEventListener("change", onFilt); $("#pf-cat").addEventListener("change", onFilt);
-    // v8.3: the icon opens and closes the pop-up; a tap outside only closes it (it doesn't start a game), except Home
-    $("#pick-fb").addEventListener("click", () => showFilters(!filtersOpen()));
-    const clear = () => { setPickFilters({level: "", cat: ""}); fillPick(); showFilters(false); returnFocus($("#pick-fb")); };
-    $("#pf-clear").addEventListener("click", clear); $("#pf-clear2").addEventListener("click", clear);
-    $("#pick").addEventListener("click", e => {
-      if (!filtersOpen() || e.target.closest("#pick-filt,#pick-fb")) return;
-      showFilters(false);
-      if (!e.target.closest("#pick-x")) { e.preventDefault(); e.stopPropagation(); }
-    }, true);
-    $("#pick-arch-b").addEventListener("click", () => { archOpen = !archOpen; fillArchive(); if (archOpen) refreshFavourites().then(fillArchive); });
-    $("#pick-arch-grid").addEventListener("click", e => {
-      const pe = e.target.closest(".pe"), fx = e.target.closest(".fx");   // v8.5: the pencil, Share and Add to course
-      if (pe) { e.preventDefault(); editTitle(pe.dataset.edit); return; }
-      if (fx) { e.preventDefault(); archTool(fx); return; }
-      const b = e.target.closest(".pk"); if (b) playTile(b);
-    });
-    $("#pick-arch-grid").addEventListener("keydown", e => {
-      const pe = e.target.closest(".pe"), fx = e.target.closest(".fx");
-      if ((pe || fx) && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (pe) editTitle(pe.dataset.edit); else archTool(fx); }
-    });
     g.addEventListener("click", e => {
       if (e.target.closest("[data-course]") || e.target.closest("[data-done]")) { e.preventDefault(); openRecCourse(); return; }   // v6.16
       const fx = e.target.closest(".fx");   // a course's heart and Share
@@ -517,10 +393,7 @@ export function openPick(){
     });
     $("#pick-mc").addEventListener("click", () => openMyCourses());   // v8.0; Courses from v9.1, signed out too
   }
-  // Fetch the latest favourites (e.g. added on another device) and redraw if they changed
-  const before = JSON.stringify([favourites(), archive()]);
-  refreshFavourites().then(() => { if ($("#pick").classList.contains("show") && !g.querySelector(".editing") && JSON.stringify([favourites(), archive()]) !== before) fillPick(); });
-  showFilters(false);   // v8.3
+  refreshFavourites();   // the latest, e.g. added on another device
   G.pickFrom = document.activeElement;
   $("#pick").classList.add("show"); $("#pick").scrollTop = 0;
   $("#pick-x").focus({preventScroll: true});
@@ -947,7 +820,7 @@ async function edSave(){
     if (!f && !p.mine) { askExisting(p); return null; }
     try { await saveTitleTip(fen, !!f, tt); }
     catch (e) { edFavMsg((f ? "" : "Saved, but the title and tip weren’t. ") + (/title_long/.test(e.message) ? "Keep the title to 30 characters." : "Couldn’t save them. Check you’re online and try again.")); return null; }
-    edFavMsg(f ? "Saved" : "Saved: it’s in Saved positions, at the end of Courses");
+    edFavMsg(f ? "Saved" : "Saved: it’s in My progress, Endgames, under Mine");
     return edSaved(fen) || p;
   } catch (e) {
     edFavMsg(e.status === 404 ? "Saving isn’t ready yet. Try again later." : /invalid_fen/.test(e.message) ? e.details || "That position can’t be saved." : "Couldn’t save. Check you’re online and try again.");

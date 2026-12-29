@@ -34,7 +34,7 @@ import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 import { SHOW_GAMES, GO, chevron, rowHtml as endRow, rowSays, infoHtml } from "./endgame.js";   // v9.7 (a new file, so there is no older version of it)
 
 import { progressRing } from "./level.js";   // v10.4 (older than v8.7)
-import { favourites, isFavourite, refreshFavourites, setFavourite, stageOf } from "./favourites.js";   // v9.8 (all three are older than v8.7)
+import { favourites, archive, isFavourite, refreshFavourites, setFavourite, stageOf } from "./favourites.js";   // v9.8 (all three are older than v8.7)
 
 /* v8.7: this file is fetched when a report first opens, so it can be newer than the page (a version went live
    while the page was open). A part the page doesn't have is stood in for by an empty element that isn't on
@@ -227,7 +227,7 @@ function rowHtml(g, withDay, current){
 /* v9.0: which part shows. Daily endgames (js/history.js draws it, in #daily-r) has its own day tabs and filter,
    and is there signed out too; the others need you signed in, and at least one game */
 function paintRep(){
-  const daily = view.rep === "daily", inn = !!load() && !signedOff, fresh = inn && loaded && !games.length && !favourites().length;
+  const daily = view.rep === "daily", inn = !!load() && !signedOff, fresh = inn && loaded && !games.length && !favourites().length && !notPlayed({grp: "mine"}).length;
   $("#rp-rep").value = view.rep;
   $("#list-v").dataset.rep = view.rep;
   $("#rp-out").hidden = daily || inn;
@@ -253,7 +253,7 @@ function drawList(){
   $("#d-prev").disabled = !p.f || p.f <= dayStart(oldest);
   document.querySelectorAll("#reports .seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === view.span ? "true" : "false"));
   const ends = new Set(shown.map(posKey));   // v8.7: as the reports group them
-  const extra = ended && f.fav ? notPlayed(f) : [];   // v10.5
+  const extra = ended && (f.fav || f.grp === "mine") ? notPlayed(f) : [];   // v10.5; v10.5.1: Mine too
   extra.forEach(x => ends.add(x.k));
   $("#rp-sub").textContent = shown.length === 1 && ends.size === 1 ? "1 game · 1 endgame" : shown.length + (shown.length === 1 ? " game · " : " games · ") + ends.size + (ends.size === 1 ? " endgame" : " endgames");
   $("#rp-g").hidden = !groups;
@@ -337,6 +337,7 @@ function noneSays(f, groups, ever){
   const on = groups ? (f.grp ? 1 : 0) + (f.fav ? 1 : 0) : 0;
   if (on !== 1 || f.level || f.cat) return view.rep === "ended" ? "No endgames match these filters." : "No games match these filters.";
   const what = f.fav ? "favourites" : f.grp === "mine" ? "endgames you set up yourself" : f.grp + " endgames";
+  if (view.rep === "ended" && (f.fav || f.grp === "mine")) return "No " + what + " yet.";   // v10.5.1: they needn't have been played
   return "No " + what + " played " + (ever ? "yet." : "in this period.");
 }
 
@@ -355,7 +356,7 @@ const asTiles = () => tiles && !!document.querySelector("#rp-vw");   // an older
 function tileHtml(x, open){
   const t = esc(x.title), on = isFavourite(x.id), lv = levelAt(x), n = x.games.length;
   return `<article class="rt${open ? " open" : ""}"><div class="rt-t"><button type="button" data-shr="${esc(x.k)}" aria-label="Share ${t}" title="Share">${SHARE_I}</button>`
-    + (/^[DUT]\d{7}$/.test(x.id) ? `<button type="button" class="ci-fav${on ? " on" : ""}" data-fav="${x.id}" data-fen="${esc(x.fen)}" data-title="${t}" data-level="${lv}" aria-label="${on ? "Remove" : "Add"} ${t} ${on ? "from" : "to"} favourites">${HEART_I}</button><span class="favmsg" role="status" hidden></span>` : "") + `</div>`
+    + ((n || on) && /^[DUT]\d{7}$/.test(x.id) ? `<button type="button" class="ci-fav${on ? " on" : ""}" data-fav="${x.id}" data-fen="${esc(x.fen)}" data-title="${t}" data-level="${lv}" aria-label="${on ? "Remove" : "Add"} ${t} ${on ? "from" : "to"} favourites">${HEART_I}</button><span class="favmsg" role="status" hidden></span>` : "") + `</div>`
     + `<a class="rt-b" ${playAttrs(x)} aria-label="Play ${t}">${erBoard(x.fen)}</a><h3 class="rt-n">${t}</h3>`
     + `<button type="button" class="rt-o" data-er="${esc(x.k)}" aria-expanded="${open}" aria-label="${esc(rowSays(x.title, n, open))}">${bestIcon(x.games, true)}<span>${!n ? "Not played yet" : n === 1 ? "1 game" : n + " games"}</span>${chevron(open)}</button>`
     + (lvlPill(lv) || '<span class="lvl lvl-pending">Not rated</span>') + `</article>` + (open ? `<div class="rt-d">${drawer(x, ER.all)}</div>` : "");
@@ -369,21 +370,21 @@ function sayUndo(text, undo){
   $("#rp-undo").classList.add("show"); undoT = setTimeout(hideUndo, undo ? 5000 : 2600);
 }
 async function shareEnd(k){
-  const x = byEndgame(games).concat(notPlayed({})).find(e => e.k === k); if (!x) return;
+  const x = byEndgame(games).concat(notPlayed({fav: true}), notPlayed({})).find(e => e.k === k); if (!x) return;
   const code = /^[DUT]\d{7}$/.test(x.id) ? x.id : null, text = ["Can you win this position?", x.title, "https://" + positionLink(code, x.fen)].join("\n");
   try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   try { await navigator.clipboard.writeText(text); sayUndo("Link copied to the clipboard"); } catch (e) { sayUndo("Couldn’t share. Try again."); }
 }
 /* While only favourites show, a heart tapped off takes its endgame off the list, with Undo. "pe-favs" comes as soon as
    it's tapped, and again if the database says no: then it's back */
-const favSig = () => { const s = new Set(); if (view.fav) favourites().forEach(o => s.add(o.id)); return [...s].sort().join(); };
+const favSig = () => { const s = new Set(); if (view.fav) favourites().forEach(o => s.add(o.id)); else if (view.grp === "mine") own().forEach(o => s.add(o.id)); return [...s].sort().join(); };
 let favSeen = "", gone = null;
 document.addEventListener("click", e => { const b = e.target.closest("#ended-r button.ci-fav");
   if (b) gone = view.fav && isFavourite(b.dataset.fav) ? {id: b.dataset.fav, title: b.dataset.title, fen: b.dataset.fen, level: b.dataset.level || null} : null; }, true);
 document.addEventListener("pe-favs", () => {
-  if (!view.fav || !loaded || favSig() === favSeen) return;
+  if (!loaded || favSig() === favSeen) return;
   drawList();
-  if (!gone) return;
+  if (!gone || !view.fav) return;
   const o = gone;
   if (isFavourite(o.id)) { gone = null; sayUndo("Couldn’t remove it. Check you’re online and try again."); return; }
   sayUndo("Removed from favourites", async () => {
@@ -398,10 +399,12 @@ $("#rp-vw").addEventListener("click", () => {
   tiles = !tiles; try { if (tiles) localStorage.setItem(ERV, "tiles"); else localStorage.removeItem(ERV); } catch (e) {}
   drawList();
 });
-// v10.5: with the heart on, the favourites you've never played (from before v10.4) come after the rest, as not played
+/* Endgames you've never played come after the rest, as not played: with the heart on, your favourites (v10.5); with Mine
+   on, every position you've set up and saved (v10.5.1: they were in Saved positions, on Courses), newest first */
+const own = () => favourites().concat(archive()).filter(o => o.mine && /^U/.test(o.id)).sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")));
 function notPlayed(f){
   const done = new Set(games.map(posKey));
-  return favourites().map(o => ({k: posKey(o), id: o.id, fen: o.fen, title: o.title || "Endgame", games: [], level: LEVELS[o.level] ? o.level : "", cat: o.cat || "", mine: o.mine}))
+  return (f.fav ? favourites() : own()).map(o => ({k: posKey(o), id: o.id, fen: o.fen, title: o.title || "Endgame", games: [], level: LEVELS[o.level] ? o.level : "", cat: o.cat || "", mine: o.mine}))
     .filter(x => !done.has(x.k) && (!f.level || (x.level || "none") === f.level) && (!f.cat || x.cat === f.cat) && (!f.grp || groupOf(x) === f.grp));
 }
 const levelAt = x => x.games.length ? x.games[0].level : x.level || "";
