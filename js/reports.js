@@ -32,6 +32,7 @@ import { slide } from "./slide.js";   // v8.4
 import { positionLink } from "./shared.js";   // v10.3 (older than v8.7)
 import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 import { SHOW_GAMES, GO, chevron, rowHtml as endRow, rowSays, infoHtml } from "./endgame.js";   // v9.7 (a new file, so there is no older version of it)
+import { insightSums, insightsHtml, barNote, tapBar, WEEKS } from "./insights.js";   // v10.6 (a new file)
 
 import { progressRing } from "./level.js";   // v10.4 (older than v8.7)
 import { favourites, archive, isFavourite, refreshFavourites, setFavourite, stageOf } from "./favourites.js";   // v9.8 (all three are older than v8.7)
@@ -130,13 +131,13 @@ function period(span, back){
 // v9.7: your record at each position, all time, by its code: {best: best +score, fast: quickest win in seconds, wins}
 let recs = new Map();
 let games = [];   // newest first: {key, at, id, fen, title, level, plus, kind, how, pgn}
-const KEEP = "pe-rp", REPS = ["ended", "games", "level", "daily"];
+const KEEP = "pe-rp", REPS = ["ended", "games", "level", "daily", "insights"];
 const hasRep = r => REPS.includes(r) && !!document.querySelector(`#rp-rep option[value="${r}"]`);   // v8.7: only one this page has
-const START = () => ({span: "day", back: 0, rep: hasRep("ended") ? "ended" : "games", level: "", cat: "", grp: "", fav: false});
+const START = () => ({span: "day", back: 0, rep: hasRep("ended") ? "ended" : "games", level: "", cat: "", grp: "", fav: false, weeks: 8});
 const view = START();
 try { const k = JSON.parse(sessionStorage.getItem(KEEP) || "null");   // a reload while My progress was in use
   if (k) { Object.assign(view, {span: ["day", "week", "month", "all"].includes(k.span) ? k.span : "day", back: Math.max(0, k.back | 0), level: String(k.level || ""), cat: String(k.cat || ""),
-    grp: ["daily", "training", "shared", "mine"].includes(k.grp) ? k.grp : "", fav: k.fav === true}); if (hasRep(k.rep)) view.rep = k.rep; } } catch (e) {}
+    grp: ["daily", "training", "shared", "mine"].includes(k.grp) ? k.grp : "", fav: k.fav === true, weeks: WEEKS.includes(k.weeks) ? k.weeks : 8}); if (hasRep(k.rep)) view.rep = k.rep; } } catch (e) {}
 try { ["pe-report", "pe-ended-f"].forEach(k => localStorage.removeItem(k)); } catch (e) {}   // kept on the device until v10.2
 const keepView = () => { try { sessionStorage.setItem(KEEP, JSON.stringify(view)); } catch (e) {} };
 // v10.3: opened from the start screen (js/rpnav.js)
@@ -227,20 +228,22 @@ function rowHtml(g, withDay, current){
 /* v9.0: which part shows. Daily endgames (js/history.js draws it, in #daily-r) has its own day tabs and filter,
    and is there signed out too; the others need you signed in, and at least one game */
 function paintRep(){
-  const daily = view.rep === "daily", inn = !!load() && !signedOff, fresh = inn && loaded && !games.length && !favourites().length && !notPlayed({grp: "mine"}).length;
+  const daily = view.rep === "daily", ins = view.rep === "insights", inn = !!load() && !signedOff, fresh = inn && loaded && !games.length && (ins || !favourites().length) && (ins || !notPlayed({grp: "mine"}).length);
   $("#rp-rep").value = view.rep;
   $("#list-v").dataset.rep = view.rep;
   $("#rp-out").hidden = daily || inn;
   $("#rp-new").hidden = daily || !fresh;
-  $("#rp-in").hidden = daily || !inn || fresh;
+  $("#rp-in").hidden = daily || ins || !inn || fresh;
+  $("#insights-r").hidden = !ins || !inn || fresh;
   $("#daily-r").hidden = !daily;
-  if (daily || !inn || fresh) { $("#rp-fb").hidden = true; showRpFilt(false); }
+  if (daily || ins || !inn || fresh) { $("#rp-fb").hidden = true; showRpFilt(false); }
   paintName();
   document.dispatchEvent(new CustomEvent("pe-daily", {detail: daily}));
 }
 let loaded = false, signedOff = false;   // the games have been fetched; the sign-in turned out to have ended
 function drawList(){
   if (view.rep === "daily") { paintRep(); return; }
+  if (view.rep === "insights") { paintRep(); drawInsights(); return; }   // v10.6
   const ended = view.rep === "ended";   // v9.7: Endgames has no dates: every endgame you've played, and no Won, Drawn and Lost
   const {p, list} = inPeriod(), all = ended ? games : list, f = view, groups = view.rep !== "level";   // My level has no groups
   const shown = all.filter(g => (!f.level || (g.level || "none") === f.level) && (!f.cat || g.cat === f.cat)
@@ -288,6 +291,29 @@ function paintName(){
   const sel = $("#rp-rep"), o = sel.options && sel.options[sel.selectedIndex];
   if (o) $("#reports .rs-n").textContent = o.text;
 }
+
+/* ---------- My insights (v10.6): js/insights.js adds up and draws; the rated games are fetched the first time it shows, and
+   again after your games are ---------- */
+let rated, ratedP = null;   // rated: undefined until they're fetched, null if they couldn't be
+async function fetchRated(){
+  const out = [], N = 1000;
+  for (let i = 0; i < 20; i++) {   // the database sends at most 1,000 at a time
+    const l = await rest(`rating_games?select=played_at,rating_before,rating_after,change&order=played_at.asc,id.asc&limit=${N}&offset=${i * N}`);
+    (l || []).forEach(x => out.push({at: new Date(x.played_at), before: x.rating_before, after: x.rating_after, change: x.change}));
+    if (!l || l.length < N) break;
+  }
+  return out;
+}
+function drawInsights(){
+  document.querySelectorAll("#in-wk button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.w === view.weeks)));
+  $("#in-note").textContent = barNote(view.weeks / 8);
+  if (!loaded || !games.length) { if (!loaded) $("#in-all").innerHTML = `<p class="empty">Loading your games…</p>`; return; }
+  if (!ratedP) { const p = ratedP = fetchRated().catch(() => null).then(l => { if (ratedP !== p) return; rated = l; if (view.rep === "insights") drawInsights(); }); }
+  const list = games.map(g => ({at: g.at, kind: g.kind, restart: g.how === "Restarted", cat: g.cat, level: g.level, group: groupOf(g)}));
+  $("#in-all").innerHTML = insightsHtml(insightSums(list, rated || null, view.weeks), rated === undefined ? "loading" : "");
+}
+$("#in-wk").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (!b) return; view.weeks = +b.dataset.w; keepView(); drawInsights(); });
+$("#in-all").addEventListener("click", tapBar);
 
 /* ---------- Endgames (v8.6; "Endgames played" until v8.7) ----------
    Every endgame you've played (v9.7: all time, no dates), laid out like My course: your best result there (v10.4; bestIcon()), title, games (#), and v9.7: a chevron (the row opens the board, its details
@@ -856,14 +882,14 @@ let loading = null;
 export function refresh(){ return loading || (loading = fetchAll().finally(() => { loading = null; })); }
 async function fetchAll(){
   signedOff = false;
-  if (!load()) { games = []; loaded = false; paintRep(); return; }
+  if (!load()) { games = []; loaded = false; rated = undefined; ratedP = null; paintRep(); return; }
   paintRep();
   if (!games.length) $("#rp-list").innerHTML = `<p class="empty">Loading your games…</p>`;
   try {
-    games = await fetchGames(); loaded = true;
+    games = await fetchGames(); loaded = true; ratedP = null;
   } catch (e) {
     if (e.status === 401) { signedOff = true; paintRep(); return; }
-    if (!games.length) $("#rp-list").innerHTML = `<p class="empty">Couldn’t load your games. Check you’re online and try again.</p>`;
+    if (!games.length) $("#rp-list").innerHTML = $("#in-all").innerHTML = `<p class="empty">Couldn’t load your games. Check you’re online and try again.</p>`;
     return;
   }
   drawList();
