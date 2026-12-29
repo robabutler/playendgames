@@ -1,5 +1,5 @@
 /* playendgames+ – js/keywords.js (from v8.9)
-   The + Method (its name from v9.9): the five key words (Rob's): Evaluate, Simplify, Weaken, Attack, Defend. Five ways of looking at a
+   The +Method (its name from v9.9): the five key words (Rob's), in this order: Evaluate, Attack, Defend, Weaken, Simplify. Five ways of looking at a
    position, not steps, so nothing here is numbered. The wording and picture were agreed in the project
    doc "playendgames – Study key words (draft)".
      kwHead(word)    a study's heading: its icon in a white square, then the word (js/tipfmt.js)
@@ -13,18 +13,18 @@ const WORDS = {
   Evaluate: {at: 4, d: "M7 20l10 0M6 6l6 -1l6 1M12 3l0 17M9 12l-3 -6l-3 6a3 3 0 0 0 6 0M21 12l-3 -6l-3 6a3 3 0 0 0 6 0",
     short: "Who’s better, and why?", full: "Who’s better, and why?",
     text: "Count the pieces, compare the kings and find the passed pawns. Then say in a few words what matters most."},
-  Simplify: {at: 0, d: "M7 10h14l-4 -4M17 14h-14l4 4",
-    short: "Would trades help?", full: "Would fewer pieces help me?",
-    text: "Picture the position after a trade. Simplify when what’s left is easier to win. If it isn’t, keep the pieces on."},
-  Weaken: {at: 6, d: "M3 7l6 6l4 -4l8 8M21 10l0 7l-7 0",
-    short: "What’s hard to hold?", full: "What’s hard for them to protect?",
-    text: "Find a weak pawn, square or piece, or make one. If you can, make a second one somewhere else."},
-  Attack: {at: 8, d: "M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9l5 0M6.5 11.5l6 6",
+  Attack: {at: 0, d: "M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9l5 0M6.5 11.5l6 6",
     short: "What can I go after?", full: "What can I go after now?",
     text: "Look for checks, captures and threats (CCT). Bring your king and pieces closer to the target."},
   Defend: {at: 2, d: "M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3",
     short: "What do they want?", full: "What does my opponent want?",
-    text: "Find their best check, pawn run or stalemate trick. Stop it before you carry on."}
+    text: "Find their best check, pawn run or stalemate trick. Stop it before you carry on."},
+  Weaken: {at: 6, d: "M3 7l6 6l4 -4l8 8M21 10l0 7l-7 0",
+    short: "What’s hard to hold?", full: "What’s hard for them to protect?",
+    text: "Find a weak pawn, square or piece, or make one. If you can, make a second one somewhere else."},
+  Simplify: {at: 8, d: "M7 10h14l-4 -4M17 14h-14l4 4",
+    short: "Would trades help?", full: "Would fewer pieces help me?",
+    text: "Picture the position after a trade. Simplify when what’s left is easier to win. If it isn’t, keep the pieces on."}
 };
 export const isKeyWord = w => Object.prototype.hasOwnProperty.call(WORDS, w);
 const icon = (w, n) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${WORDS[w].d}"/></svg>`;

@@ -415,7 +415,7 @@ def play_throughs(browser, url):
         # v5.8: the game was set up from My endgames, so the corner button goes back there
         label = page.get_attribute("#home", "aria-label")
         go_home(page); page.wait_for_timeout(400)
-        check("v5.8: a game started from My endgames goes back to My endgames", label == "Back to My endgames"
+        check("v5.8: a game started from My endgames goes back to My endgames", label == "Back to Courses"
               and page.is_visible("#pick") and not page.is_visible("#pd"), f"label {label}, My endgames shown {page.is_visible('#pick')}")
 
         # Oops box and takeback (v6.13: only when the result gets worse): Ra5?? loses the rook
@@ -471,6 +471,18 @@ def play_throughs(browser, url):
 # Position card (from v3.19): a favourite in My endgames opens a card with your stats, the
 # board and Play; Close shrinks it back, Play starts the position. Signed in, with Supabase
 # stood in for (one favourite, two rows of results), so no real account is needed.
+def mine_list(page, group="mine"):
+    """My progress > Endgames with Mine on (or the heart): where the positions you've set up are (v10.5.1)"""
+    if page.is_visible("#pick"): page.click("#pick-x"); page.wait_for_timeout(1000)
+    page.click("#st-rep"); page.wait_for_timeout(1700)
+    page.click("#rp-hb" if group == "fav" else '#rp-grp [data-g="mine"]'); page.wait_for_timeout(250)
+def mine_ids(page): return page.eval_on_selector_all("#er-tab [data-er]", "e => e.map(x => x.dataset.er)")
+def mine_edit(page, i):
+    if not page.locator(f'[data-er-edit="{i}"]').count(): page.click(f'#er-tab [data-er="{i}"]'); page.wait_for_timeout(200)
+    page.click(f'[data-er-edit="{i}"]'); page.wait_for_timeout(700)
+def to_courses(page): page.click("#rp-home"); page.wait_for_timeout(1200); page.click("#st-alt"); page.wait_for_timeout(900)
+
+
 def position_card(browser, url):
     page = open_page(browser, url, 390, 844)
     sent = []
@@ -528,20 +540,15 @@ def position_card(browser, url):
         page.click("#st-alt"); page.wait_for_timeout(500)
         # From v4.32 the Recommended tile has no level badge: the favourites keep theirs. From v5.5 the
         # tile is the training position the database says is due (here new, "New: Basic mates")
-        page.wait_for_timeout(300)
-        badges = page.eval_on_selector_all("#pick-grid .pk[data-id]", "els => els.map(e => [e.dataset.id, e.classList.contains('rec'), e.querySelector('.lvl') ? e.querySelector('.lvl').innerText.trim().toLowerCase() : ''])")
-        want = {"U1234567": "master", "U1234568": "rating tonight", "U1234569": "not rated", "T1234567": ""}
+        page.wait_for_timeout(300);
+        badges = page.eval_on_selector_all("#pick .pk[data-id]", "els => els.map(e => [e.dataset.id, e.classList.contains('rec'), e.querySelector('.lvl') ? e.querySelector('.lvl').innerText.trim().toLowerCase() : ''])")
         line = page.locator("#pick-grid .pk.rec .tm").count() if page.locator("#pick-grid .pk.rec").count() else -1   # v7.0: no line under the title
-        record(len(badges) == 4 and all(b[2] == want[b[0]] for b in badges) and [b[0] for b in badges if b[1]] == ["T1234567"]
+        record(badges == [["T1234567", True, ""]]
                and line == 0,
-               "my endgames: level badges on the favourites; the Recommended tile is the training position due, no badge (v4.5, v4.32, v5.5)", f"{badges}, line {line!r}")
-        rings = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => [e.dataset.id, (e.querySelector('.prog') || {}).getAttribute ? e.querySelector('.prog').getAttribute('class') : ''])")
+               "my endgames: no favourite positions (v10.5); the Recommended tile is the training position due, no badge (v4.5, v4.32, v5.5)", f"{badges}, line {line!r}")
         own = page.inner_text("#pick-grid .pk.own .tm").strip()
-        record(own == "Set up an endgame to add to favourites. Add a Title and tip and share with friends",
-               "my endgames: the Create tile's wording (v9.2)", own)
-        record([r[0] for r in rings] == ["U1234568", "U1234569", "U1234567"]
-               and [r[1] for r in rings] == ["prog st1", "prog st0", "prog st4"],
-               "my endgames: progress rings; not rated yet first (v8.5), then by difficulty (v4.14)", str(rings))
+        record(own == "Set up an endgame to play. Add a title and tip, and share it with friends.",
+               "my endgames: the Create tile's wording (v9.2, v10.5)", own)
         stages = page.evaluate("""async () => { const m = await import('./js/favourites.js');
             return [null, {tries: 1, wins: 0, wins_in_row: 0}, {tries: 3, wins: 0, wins_in_row: 0},
                     {tries: 5, wins: 2, wins_in_row: 0}, {tries: 5, wins: 3, wins_in_row: 2}, {tries: 4, wins: 4, wins_in_row: 4}, {tries: 3, wins: 3, wins_in_row: 3},
@@ -550,29 +557,6 @@ def position_card(browser, url):
         # v7.0: Mastered needs at least 4 games (3 wins in 3 games is Winning)
         record(stages == [0, 1, 2, 3, 3, 4, 3, 1, 2, 3], "my endgames: progress stages New, Started, Learning, Winning, Mastered (v4.6; rules from v6.17; 4 games from v7.0)", str(stages))
         page.screenshot(path=str(OUT / "my-endgames-badges-phone.png"))
-        # v5.15 (board 14): the heart top right of each favourite's tile, the kind before the title (a
-        # person for positions set up by a player), and the progress ring with "Played 6 · won 67%"
-        tiles = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", """els => els.map(e => {
-            const fx = e.querySelector('.pk-top .fx[data-unfav]'), r = e.getBoundingClientRect(), h = fx && fx.getBoundingClientRect();
-            return [e.dataset.id, !!fx && r.right - h.right < 16 && h.top - r.top < 16, !!e.querySelector('.nm .ki svg[aria-label="Set up by a player"]'),
-                    !e.querySelector('.nm .fh') && !e.querySelector('.tm.by'), e.querySelector('.tm.st') ? e.querySelector('.tm.st').innerText.trim() : '',
-                    !!e.querySelector('.tm.st .prog'), getComputedStyle(fx, '::before').inset]; })""")
-        sub = page.inner_text("#pick-sub").strip()
-        record(sub == "Tap the board to play… tap the heart to remove"
-               and [t[0] for t in tiles] == ["U1234568", "U1234569", "U1234567"] and all(t[1] and t[2] and t[3] and t[5] for t in tiles)
-               and [t[4] for t in tiles] == ["Played 1 · won 0%", "Not played yet", "Played 6 · won 67%"],
-               "my endgames: heart top right, a person before your own positions' titles, progress and played/won under (v5.15)", f"{sub!r} {tiles}")
-        n0 = len(sent)
-        page.click('#pick-grid .pk[data-id="U1234568"] .fx[data-unfav]'); page.wait_for_timeout(700)
-        gone = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 0 and page.is_visible("#pick")
-        bar = page.evaluate("document.querySelector('#pick-undo').classList.contains('show')") and page.inner_text("#pick-undo-t") == "Removed from My endgames" and page.is_visible("#pick-undo-b")
-        page.screenshot(path=str(OUT / "my-endgames-removed-phone.png"))
-        page.click("#pick-undo-b"); page.wait_for_timeout(900)
-        back = page.locator('#pick-grid .pk[data-id="U1234568"]').count() == 1 and not page.evaluate("document.querySelector('#pick-undo').classList.contains('show')")
-        calls = [x for x in sent[n0:] if x[0].startswith("favourites") or x[0] == "set_favourite"]
-        # v6.5: through set_favourite, which keeps a removed favourite in the archive
-        record(gone and bar and back and [(c[0], json.loads(c[1])) for c in calls[:2]] == [("set_favourite", {"p_id": "U1234568", "p_on": False}), ("set_favourite", {"p_id": "U1234568", "p_on": True})],
-               "my endgames: the heart removes a tile, with Undo to put it back (v5.15; set_favourite from v6.5)", f"gone {gone}, bar {bar}, back {back}, calls {calls}")
         # v5.11: the heading top-left, level with Home, one line, the same size as My games; the start
         # screen's My endgames button has the 2×2 icon before its words
         head = page.evaluate("""(() => { const h = document.querySelector('#pick-t'), x = document.querySelector('#pick-x').getBoundingClientRect(),
@@ -582,7 +566,12 @@ def position_card(browser, url):
         record(head[0] < 40 and head[1] and head[2] == "28px" and head[3] == "nowrap" and head[4] == "left" and icon == "svg",
                "my endgames: heading top-left, level with Home, 28px, one line; 2×2 icon on the start screen's button (v5.11)", f"{head}, icon {icon}")
         # v5.10: the position card was removed: tapping a favourite starts the game straight away
-        page.click('#pick-grid .pk[data-id="U1234567"]'); page.wait_for_timeout(900)
+        mine_list(page, "fav"); n0 = len(sent); page.click('#er-tab [data-er="U1234568"]'); page.wait_for_timeout(200)
+        page.click("#er-tab .ci-fav"); page.wait_for_timeout(600); gone = "U1234568" not in mine_ids(page); page.click("#rp-undo-b"); page.wait_for_timeout(900)
+        calls = [(c[0], json.loads(c[1])) for c in sent[n0:] if c[0] == "set_favourite"]
+        record(gone and "U1234568" in mine_ids(page) and calls[:2] == [("set_favourite", {"p_id": "U1234568", "p_on": False}), ("set_favourite", {"p_id": "U1234568", "p_on": True})],
+               "Endgames: the heart takes a favourite off the list, with Undo to put it back (v5.15; v10.5: here)", f"{gone} {calls}")
+        page.click('#er-tab .crs-go[data-pid="U1234567"]'); page.wait_for_timeout(1200)
         started = (app(page, "G.chess.fen()") == MATE_IN_ONE and page.locator("#pd").count() == 0
                    and not page.is_visible("#pick") and page.is_visible("#board"))
         record(started, "play: tapping a favourite starts the game straight away, no position card (v5.10)")
@@ -637,8 +626,8 @@ def position_card(browser, url):
         if page.is_visible("#streak"): page.mouse.click(60, 780); page.wait_for_timeout(1200)
         label = page.get_attribute("#end-home", "aria-label")
         page.click("#end-home"); page.wait_for_timeout(1200)
-        record(label == "Back to My endgames" and page.is_visible("#pick"),
-               "play: " + name + " the result screen goes back to My endgames (v5.8)", f"label {label}, My endgames shown {page.is_visible('#pick')}")
+        record(label == "Back to My games" and page.is_visible("#reports"),
+               "play: " + name + " the result screen goes back to where it was opened (v5.8)", f"label {label}, My progress shown {page.is_visible('#reports')}")
     except Exception as e:
         record(False, "play: " + name + " stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -1302,14 +1291,14 @@ def profile_form(browser, url):
             localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name", "Rob"); }""")
         page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(300)
         page.click("#acct"); page.wait_for_timeout(800)
-        hi_av = page.locator("#acct-card .av").count() == 1 and page.inner_text("#acct-card-n") == "Rob_F" and page.inner_text("#acct-card-s") == "Free account · Edit profile"
+        hi_av = page.locator("#acct-card .av").count() == 1 and page.inner_text("#acct-card-n") == "Rob_F (Rob)" and page.inner_text("#acct-card-s") == "Free account · Edit profile"
         page.click("#acct-card"); page.wait_for_timeout(300)
         filled = (page.input_value("#prof-first"), page.input_value("#prof-public"),
                   page.locator('#av-pieces button[aria-checked="true"]').get_attribute("data-piece"),
                   page.locator('#av-cols button[aria-checked="true"]').get_attribute("data-colour"))
         page.locator("#acct-prof").scroll_into_view_if_needed()
         page.screenshot(path=str(OUT / "profile-phone.png"))
-        page.click('#av-pieces button[data-piece="rook"]'); page.click('#av-cols button[data-colour="green"]')
+        page.click('#av-pieces button[data-piece="rook"]'); page.click("#av-sel"); page.click('#av-cols button[data-colour="green"]')
         page.fill("#prof-public", "bad name")
         page.click("#prof-save"); page.wait_for_timeout(300)
         bad = "3–20" in page.inner_text("#prof-msg") and not sent
@@ -1895,18 +1884,7 @@ def v65_checks(browser, url):
         page.evaluate("PE.G && 0")
         if not page.is_visible("#pick"):
             page.goto(url); page.wait_for_timeout(900); page.click("#st-alt"); page.wait_for_timeout(600)
-        b = page.is_visible("#pick-arch-b")
-        page.click("#pick-arch-b"); page.wait_for_timeout(600)
-        tiles = page.eval_on_selector_all("#pick-arch-grid .pk", "els => els.map(e => [e.dataset.id, e.querySelector('.tm').innerText])")
-        cur = page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => e.dataset.id)")
-        n0 = len(sent)
-        page.click('#pick-arch-grid .pk[data-id="U7654321"] .fx[data-refav]'); page.wait_for_timeout(600)
-        back = [(c[0], json.loads(c[1])) for c in sent[n0:] if c[0] == "set_favourite"]
-        record(b and tiles and tiles[0][0] == "U7654321" and "Added 2 Dec 2026" in tiles[0][1] and "Removed 14 Dec 2026" in tiles[0][1]
-               and "U7654321" not in cur and back == [("set_favourite", {"p_id": "U7654321", "p_on": True})],
-               name + ": Show archive (Pro) lists removed favourites with added and removed dates, not among the current ones; the heart brings one back",
-               f"link {b}, archive {tiles}, current {cur}, calls {back}")
-        page.screenshot(path=str(OUT / "my-endgames-archive-phone.png"), full_page=True)
+        record(page.is_visible("#pick") and page.locator("#pick-arch-b, #pick-fb").count() == 0, name + ": no saved positions or filters at the end of Courses (v10.5.1)")
     except Exception as e:
         record(False, name + ": the archive stopped with an error", str(e).splitlines()[0][:200])
     errs = real_errors(page)
@@ -1939,7 +1917,7 @@ def v66_checks(browser, url):
              "positions": {"id": "U1234567", "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1", "title": "Rook mate", "is_mine": True, "difficulty": "beginner",
                            "created_at": "2026-12-01T10:00:00Z", "endgame_category": "rook"}},
             {"position_id": "U2345678", "created_at": "2026-12-02T10:00:00Z", "removed_at": None,
-             "positions": {"id": "U2345678", "fen": "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", "title": "Pawn ending", "is_mine": False, "difficulty": "master",
+             "positions": {"id": "U2345678", "fen": "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", "title": "Pawn ending", "is_mine": True, "difficulty": "master",
                            "created_at": "2026-12-02T10:00:00Z", "endgame_category": "pawn"}}]
     def supabase(route):
         u, m = route.request.url, route.request.method
@@ -1976,47 +1954,8 @@ def v66_checks(browser, url):
         if page.is_visible("#howto"):
             page.click("#howto-close"); page.wait_for_timeout(200)
         page.click("#st-alt"); page.wait_for_timeout(700)
-        ids = lambda: page.eval_on_selector_all("#pick-grid .pk[data-id]:not(.rec)", "els => els.map(e => e.dataset.id)")
-        # v8.3: in a pop-up under an icon left of Home, with the number applied; a tap outside only closes it
-        shut = page.is_hidden("#pick-filt") and page.is_hidden("#pf-num")
-        page.click("#pick-fb"); page.wait_for_timeout(100)
-        shown = page.is_visible("#pick-filt"); both = ids()
-        box = page.evaluate("""() => { const q = s => document.querySelector(s).getBoundingClientRect(), h = q('#pick-x'), b = q('#pick-fb'), p = q('#pick-filt'), t = q('#pick-t .ht');
-            return [Math.round(h.left - b.right), Math.round(b.top - h.top), p.left >= 0 && p.right <= innerWidth, p.top >= b.bottom, t.right <= b.left]; }""")
-        page.select_option("#pf-level", "beginner"); page.wait_for_timeout(150); lv = ids(); num = [page.inner_text("#pf-num")]
-        line = lambda: page.inner_text("#pf-n") if page.is_visible("#pf-none") and page.is_visible("#pf-clear2") else None   # v8.4
-        said = [line()]
-        page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(100); said.append(line()); num.append(page.inner_text("#pf-num")); num.append(page.get_attribute("#pick-fb", "aria-label"))
-        page.screenshot(path=str(OUT / "v8.3-filters.png"))
-        page.select_option("#pf-level", ""); page.select_option("#pf-cat", "pawn"); page.wait_for_timeout(150); ct = ids()
-        page.select_option("#pf-cat", "queen"); page.wait_for_timeout(150); none = (ids(), page.is_visible("#pf-none")); said.append(line())
-        kept = page.evaluate("localStorage.getItem('pe-pick-f')")
-        page.locator('#pick-grid .pk').first.click(); page.wait_for_timeout(150)
-        out = page.is_hidden("#pick-filt") and page.is_visible("#pick") and page.is_hidden("#edit") and page.inner_text("#pf-num") == "1"
-        page.click("#pick-fb"); page.keyboard.press("Escape"); esc = page.is_hidden("#pick-filt") and page.is_visible("#pick")
-        page.click("#pick-fb"); page.click("#pf-clear"); page.wait_for_timeout(150)
-        said.append(line())
-        page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: '', cat: 'pawn'}))"); favs[0]["positions"]["endgame_category"] = "pawn"
-        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(900); said.append(line())
-        under = page.evaluate("document.querySelector('#pf-none').getBoundingClientRect().top >= Math.max(...[...document.querySelectorAll('#pick-grid .pk')].map(e => e.getBoundingClientRect().bottom))")
-        page.screenshot(path=str(OUT / "v8.4-matches.png"), full_page=True)
-        favs[0]["positions"]["endgame_category"] = "rook"; page.click("#pf-clear2"); page.wait_for_timeout(150)
-        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(900)
-        record(said == ["1 favourite matches this filter.", "No favourites match these filters.", "No favourites match this filter.", None, "2 favourites match this filter."] and under,
-               "v8.4: My endgames: while a filter is on, how many favourites match and Clear filters, under the tiles", f"{said} under {under}")
-        cleared = sorted(ids()) == ["U1234567", "U2345678"] and page.is_hidden("#pf-num") and page.is_hidden("#pick-filt")
-        record(shut and box == [8, 0, True, True, True] and num == ["1", "2", "Filters, 2 applied"] and out and esc and cleared,
-               "v8.3: My endgames: the filters open from an icon left of Home showing how many are applied; a tap outside or Escape closes them; Clear filters", f"{shut} {box} {num} {out} {esc} {cleared}")
-        record(shown and sorted(both) == ["U1234567", "U2345678"] and lv == ["U1234567"] and ct == ["U2345678"] and none == ([], True) and "queen" in (kept or ""),
-               name + ": My endgames filters by level and category, remembered; a message when none match", f"{shown} {both} {lv} {ct} {none} {kept}")
-        lay = page.evaluate("""() => { const t = document.querySelector('#pick-grid .pk[data-id="U1234567"]'), r = t.getBoundingClientRect(),
-            sh = t.querySelector('.pk-top .fx[data-share]').getBoundingClientRect(), hv = t.querySelector('.pk-top .fx[data-unfav]').getBoundingClientRect(),
-            mb = t.querySelector('.mb').getBoundingClientRect(), lv = t.querySelector('.pk-bot .lvl');
-            return [sh.left - r.left < 16, r.right - hv.right < 16, !!lv && lv.getBoundingClientRect().top > mb.bottom, !t.querySelector('.pk-top .lvl')]; }""")
-        record(all(lay), name + ": a tile has Share top left, the heart top right and the level badge at the bottom", str(lay))
-        page.screenshot(path=str(OUT / "my-endgames-v66-phone.png"), full_page=True)
         # the pencil opens Set up a position with the position, its title and tip; Save keeps a change
-        page.click('#pick-grid .pk[data-id="U1234567"] .pe'); page.wait_for_timeout(700)
+        mine_list(page); mine_edit(page, "U1234567")
         opened = (page.is_visible("#edit"), app(page, "0") == 0, page.input_value("#ed-fen").startswith("8/8/8/4k3/8/8/8/R3K3"),
                   page.input_value("#ed-title"), page.input_value("#ed-tip"), page.is_visible("#ed-save"), page.is_disabled("#ed-save"))
         page.fill("#ed-title", "Rook ladder"); page.wait_for_timeout(100)
@@ -2045,7 +1984,7 @@ def v66_checks(browser, url):
         page.click("#ed-x"); page.wait_for_timeout(400)
         if page.is_visible("#ed-ask"): page.click("#ed-ask-n"); page.wait_for_timeout(300)   # v8.6: the tip changed, not saved
         # Save finds the position already kept by another player: Amend keeps the typing and nothing else (v10.4: Save, not the heart)
-        page.click("#pick-edit"); page.wait_for_timeout(300)
+        to_courses(page); page.click("#pick-edit"); page.wait_for_timeout(300)
         page.fill("#ed-fen", "7k/8/8/8/8/8/8/1R2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
         page.fill("#ed-title", "My rook"); page.wait_for_timeout(50)
         page.click("#ed-save"); page.wait_for_timeout(1200)
@@ -2114,11 +2053,9 @@ def v68_checks(browser, base):
     name = "v6.8"
     page = open_page(browser, base, 390, 844)
     try:
-        opts = page.locator("#pf-cat option").evaluate_all("els => els.map(e => e.value)")
-        page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: '', cat: 'mixed_piece'}))")
-        fell = page.evaluate("""async () => { const m = await import('./js/controls.js'); m.fillPick(); return document.querySelector('#pf-cat').value; }""")
-        record(opts == ["", "pawn", "rook", "minor_piece", "rook_minor", "queen"] and fell == "",
-               name + ": My endgames categories are Pawn, Rook, Minor, Mixed, Queen; a saved Mixed filter falls back to All", f"{opts}, after Mixed {fell!r}")
+        opts = page.locator("#rpf-cat option").evaluate_all("els => els.map(e => e.value)")
+        record(opts == ["", "pawn", "rook", "minor_piece", "rook_minor", "queen"],
+               name + ": My endgames categories are Pawn, Rook, Minor, Mixed, Queen", str(opts))
     except Exception as e:
         record(False, name + ": categories stopped with an error", str(e).splitlines()[0][:200])
     page.close()
@@ -2481,12 +2418,10 @@ def v80_checks(browser, base):
             expires_at: Math.floor(Date.now() / 1000) + 3600, email: "t@example.com", id: "u1"}));
             localStorage.setItem("pe-howto", "1"); localStorage.setItem("pe-name-asked", "1"); localStorage.setItem("pe-pname", "Rob_B"); }""")
         page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(500)
-        page.click("#st-alt"); page.wait_for_selector('#pick-grid [data-addc="D1000002"]', timeout=8000)
+        page.click("#st-alt"); page.wait_for_timeout(900);
         none_yet = page.inner_text("#pick-mc").strip()
-        icons = {f[0]: page.locator('#pick-grid [data-addc="%s"]' % f[0]).count() for f in favs}
-        record(page.is_visible("#pick-mc") and icons == {"U1000001": 1, "D1000002": 1, "T1000003": 1, "D1000004": 1, "U1000005": 0},
-               name + ": My endgames: My courses, and Add to course on your own, daily and training positions (not another player's)", str(icons))
-        page.click('#pick-grid [data-addc="D1000002"]'); page.wait_for_selector("#pcadd:not([hidden])", timeout=5000)
+        record(page.is_visible("#pick-mc") and page.locator("#pick-arch-b").count() == 0, name + ": Courses: All courses; no saved positions (v10.5.1)")
+        page.evaluate("import('./js/pcourses.js').then(m => m.openAddToCourse({id: 'D1000002', title: 'Daily', mine: false}))"); page.wait_for_selector("#pcadd:not([hidden])", timeout=5000)
         page.fill("#pcadd-name", "Club drills"); page.click("#pcadd-create"); page.wait_for_selector("#pcadd-list .pc-tick.on", timeout=5000)
         made = page.inner_text("#pcadd-list")
         page.screenshot(path=str(OUT / "v8.0-add-to-course.png"))
@@ -2550,7 +2485,7 @@ def v80_checks(browser, base):
         page.click("#pcpl-x"); page.keyboard.press("Escape"); page.wait_for_timeout(200)
         gap = page.evaluate("(() => { const p = document.querySelector('#pick-mc').getBoundingClientRect(), l = document.querySelector('#pick-grid').getBoundingClientRect(); return Math.round(l.top - p.bottom); })()")
         page.wait_for_timeout(300); some = page.inner_text("#pick-mc").strip()
-        record(none_yet == "Courses ›" and some == "Courses ›", "v9.1: My endgames: Courses ›, with none made and after", f"{none_yet!r} {some!r}")
+        record(none_yet == "All courses ›" and some == "All courses ›", "v9.1: My endgames: Courses ›, with none made and after", f"{none_yet!r} {some!r}")
         # v8.3: no text box under 16px on any screen (an iPhone zooms the page in on a tap)
         small = page.evaluate("""() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,select')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.name)""")
         record(small == [], "v8.3: every box you type in or pick from has text of 16px or more", str(small))
@@ -2565,7 +2500,7 @@ def v80_checks(browser, base):
         page.screenshot(path=str(OUT / "v8.0-share-ask.png"))
         no.click(); page.wait_for_timeout(300)
         sh = [c for c in db["calls"] if c[0] == "set_course_sharing"]
-        record("by Rob" in top and db["current"] == "C7000001" and "Share your progress with Rob?" in ask and "is now in My endgames" in ask
+        record("by Rob" in top and db["current"] == "C7000001" and "Share your progress with Rob?" in ask and "is now in Courses" in ask
                and same[0] == same[1] and sh and sh[-1][1].get("p_share") is False and page.is_hidden("#pcask"),
                name + ": ?c= page: Add to My endgames (v9.2: the heart) adds it, then Share / Not now (alike, neither picked); Not now saves no sharing", f"{ask!r} {same} {sh}")
         page.click("#pcp-x"); page.wait_for_timeout(200)
@@ -2876,7 +2811,7 @@ def v85_checks(browser, base_url):
     try:
         page, db = run("free")
         order = ids(page)
-        record(order == ["U1000001", "U1000003", "U1000004", "U1000002"], name + ": My endgames: not rated yet first, newest first, then by difficulty", str(order))
+        record(order == [], name + ": Courses: no favourite positions on the page (v10.5)", str(order))
         page.click("#pick-edit"); page.wait_for_timeout(300)
         lay = {}
         for w in (375, 390):
@@ -2894,26 +2829,22 @@ def v85_checks(browser, base_url):
         page.screenshot(path=str(OUT / "v8.5-editor-saved.png"))
         page.fill("#ed-title", "My queen 2"); again = page.inner_text("#ed-save"); page.click("#ed-save"); page.wait_for_timeout(500)
         ttl = [c[1].get("title") for c in db["sent"] if c[0] == "PATCH U5555555"]
-        record(c0 == "Not saved yet: tap Save to keep it" and st[:4] == ["Saved ✓", True, False, "Position U5555555"] and "Saved positions" in st[4] and again == "Save"
+        record(c0 == "Not saved yet: tap Save to keep it" and st[:4] == ["Saved ✓", True, False, "Position U5555555"] and "under Mine" in st[4] and again == "Save"
                and ttl == ["My queen", "My queen 2"] and "favourite_position" not in names(db),
                name + ": Save keeps a position with its title without the heart, then only changes to the title and tip", f"{c0!r} {st} {again} {ttl}")
         page.click("#ed-x"); page.wait_for_timeout(200)
-        cur = ids(page); page.click("#pick-arch-b"); page.wait_for_timeout(500)
-        arch = ids(page, "#pick-arch-grid"); said = page.inner_text('#pick-arch-grid [data-id="U5555555"]')
-        page.evaluate("document.querySelector('#pick-arch').scrollIntoView()"); page.screenshot(path=str(OUT / "v8.5-archive.png"))
-        record(cur == order and arch == ["U5555555", "U1000007"] and "Saved 21 Dec 2026" in said and "Removed" not in said and "My queen 2" in said,
-               name + ": the archive for a Free account: saved positions with their date, and only positions you set up", f"{arch} {said!r}")
-        page.click('#pick-arch-grid [data-id="U5555555"] .pe'); page.wait_for_timeout(600)
-        lock = on(page, "#edit", "ed-locked"); page.fill("#ed-title", "Renamed"); page.click("#ed-save"); page.wait_for_timeout(500); page.click("#ed-x"); page.wait_for_timeout(200)
-        said = page.inner_text('#pick-arch-grid [data-id="U5555555"]') if page.is_visible("#pick-arch") else ""
-        page.click('#pick-arch-grid [data-id="U5555555"] [data-addc]'); page.wait_for_timeout(500)
+        cur = ids(page); mine_list(page); arch = mine_ids(page); page.screenshot(path=str(OUT / "v8.5-archive.png"))
+        record(cur == [] and arch[0] == "U5555555" and sorted(arch[1:]) == ["U1000001", "U1000002", "U1000003", "U1000004", "U1000007"] and "My queen 2" in page.inner_text("#er-tab"),
+               name + ": every position you set up is in Endgames under Mine (v10.5.1), the newest first", f"{arch}")
+        mine_edit(page, "U5555555"); lock = on(page, "#edit", "ed-locked"); page.fill("#ed-title", "Renamed"); page.click("#ed-save"); page.wait_for_timeout(500); page.click("#ed-x"); page.wait_for_timeout(700)
+        said = page.inner_text("#er-tab"); heart = page.locator("#er-tab .ci-fav").count()   # v10.4: not played, so no heart
+        page.click('[data-er-add="U5555555"]'); page.wait_for_timeout(500)
         sheet = page.is_visible("#pcadd"); page.click("#pcadd-list input"); page.wait_for_timeout(400); page.click("#pcadd-done"); page.wait_for_timeout(200)
-        stay = "U5555555" in ids(page, "#pick-arch-grid") and page.is_visible("#pick")
-        heart = page.locator('#pick-arch-grid [data-id="U5555555"] [data-refav]').count()   # v10.4: not played, so no heart
+        stay = "U5555555" in mine_ids(page) and page.is_visible("#reports")
         record(lock and "Renamed" in said and sheet and ("add_to_course", {"p_id": "C1000001", "p_position": "U5555555", "p_add": True}) in db["sent"] and stay and heart == 0,
-               name + ": the archive's pencil, Add to course (it stays there); no heart until it's played", f"{lock} {said!r} {sheet} {stay}")
+               name + ": a saved position's Edit and Add to course (it stays there); no heart until it's played", f"{lock} {said!r} {sheet} {stay} {heart}")
         # Add to course on a new position saves it first, without the heart; another player's asks
-        db["favs"] = [f for f in db["favs"] if f["position_id"] != "U5555555"]; page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(900)
+        db["favs"] = [f for f in db["favs"] if f["position_id"] != "U5555555"]; to_courses(page)
         page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); page.fill("#ed-title", "Queen vs King"); db["sent"].clear(); page.click("#ed-course"); page.wait_for_timeout(1000)
         add = [page.is_visible("#pcadd"), False, "save_position" in names(db), "favourite_position" in names(db)]
         page.click("#pcadd-done"); page.wait_for_timeout(200); db["sent"].clear(); page.click("#ed-course"); page.wait_for_timeout(500); add += [page.is_visible("#pcadd"), "save_position" in names(db)]
@@ -2923,12 +2854,9 @@ def v85_checks(browser, base_url):
                name + ": Add to course saves a new position first, without the heart; Save on another player's position asks", f"{add} ask {ask}")
         errs = real_errors(page); record(not errs, name + ": no errors in the page", "; ".join(errs[:3])); page.close()
         page, db = run("pro", has_fn=False)
-        page.click("#pick-arch-b"); page.wait_for_timeout(500)
-        tools = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#pick-arch-grid .pk')].map(t => { const n = q => t.querySelector(q) ? 1 : 0, r = t.getBoundingClientRect(), s = t.querySelector('[data-share]').getBoundingClientRect();
-            return [t.dataset.id, [n('[data-share]'), n('[data-addc]'), n('.pe'), s.left - r.left < 16 ? 1 : 0]]; }))""")
         page.click("#pick-edit"); page.wait_for_timeout(200); load(page, NEW); page.fill("#ed-title", "Queen"); page.click("#ed-save"); page.wait_for_timeout(500); m404 = page.inner_text("#ed-favmsg")
-        record(tools == {"U1000005": [1, 0, 0, 1], "D1000006": [1, 1, 0, 1], "U1000007": [1, 1, 1, 1]} and "isn’t ready" in m404,
-               name + ": the whole archive for Pro: Share on all, Add to course on your own and dailies, the pencil on your own; Save says so before the database is ready", f"{tools} {m404!r}")
+        record("isn’t ready" in m404,
+               name + ": Save says so before the database is ready", m404)
         page.click("#ed-x"); page.wait_for_timeout(200)
         if page.is_visible("#ed-ask"): page.click("#ed-ask-n"); page.wait_for_timeout(200)
     except Exception as e:
@@ -3001,20 +2929,6 @@ def v86_checks(browser, base_url):
         page.evaluate(signin, {"pe-howto": "1", "pe-name-asked": "1", "pe-ed-daily-note": "1", "pe-acct-type": "free"})
         page.reload(); page.wait_for_function("typeof PE !== 'undefined'", timeout=10000); page.wait_for_timeout(800)
         page.click("#st-alt"); page.wait_for_timeout(800)
-        page.click("#pick-arch-b"); page.wait_for_timeout(400)
-        words = [page.inner_text("#pick-arch-b"), page.inner_text("#pick-arch-t"), page.inner_text("#pick-arch .pk-sub")]
-        arch = lambda: page.eval_on_selector_all("#pick-arch-grid .pk", "e => e.map(x => x.dataset.id)")
-        all_ = arch(); page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: 'master', cat: ''}))")
-        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(700)
-        if not page.is_visible("#pick-arch"): page.click("#pick-arch-b"); page.wait_for_timeout(300)
-        lv = arch(); page.evaluate("localStorage.setItem('pe-pick-f', JSON.stringify({level: '', cat: 'rook'}))")
-        page.click("#pick-x"); page.wait_for_timeout(500); page.click("#st-alt"); page.wait_for_timeout(700)
-        if not page.is_visible("#pick-arch"): page.click("#pick-arch-b"); page.wait_for_timeout(300)
-        nonemsg = page.inner_text("#pick-arch-grid")
-        record(words == ["Hide saved positions", "Saved positions", "Positions you’ve saved that aren’t in My endgames. Once you’ve played one, tap its heart to add it."]
-               and sorted(all_) == ["U1000002", "U1000003"] and lv == ["U1000002"] and "No saved positions match these filters." in nonemsg,
-               name + ": Saved positions (was the archive) follows the level and category filters", f"{words} {all_} {lv} {nonemsg!r}")
-        page.evaluate("localStorage.removeItem('pe-pick-f')")
         page.click("#pick-edit"); page.wait_for_timeout(300)
         page.fill("#ed-fen", "7k/8/8/8/8/8/8/1Q2K3 w - - 0 1"); page.click("#ed-load"); page.wait_for_timeout(200)
         head0 = page.inner_text("#ed-tip-h"); shown = page.locator("#edit", has_text="Shown before the first move").count()
@@ -3027,10 +2941,10 @@ def v86_checks(browser, base_url):
         page.screenshot(path=str(OUT / "v8.6-saved-positions.png"))
         record(head0.upper() == "TIP" and shown == 0 and grey == [True] and need == "Add a title to save this position." and ask and stay and saved and "save_position" not in sent[:n0],
                name + ": Set up a position: Save needs a title; back asks Save changes?, Yes without a title stays, with one saves and leaves", f"{head0!r} {shown} {grey} {need!r} {ask} {stay} {saved}")
-        page.click('#pick-grid [data-id="U1000001"] .pe'); page.wait_for_timeout(700)
+        mine_list(page); mine_edit(page, "U1000001")
         head = page.inner_html("#ed-tip-h")
         page.click("#ed-x"); page.wait_for_timeout(300); quiet = not page.is_visible("#ed-edit") and not page.is_visible("#ed-ask") and not page.is_visible("#edit")
-        page.click('#pick-grid [data-id="U1000001"] .pe'); page.wait_for_timeout(700)
+        mine_edit(page, "U1000001")
         page.fill("#ed-tip", "New tip"); page.dispatch_event("#ed-tip", "input"); page.click("#ed-x"); page.wait_for_timeout(200)
         ask2 = page.is_visible("#ed-ask"); page.keyboard.press("Escape"); page.wait_for_timeout(150); esc = not page.is_visible("#ed-ask") and page.is_visible("#edit")
         n1 = len(sent); page.click("#ed-x"); page.click("#ed-ask-n"); page.wait_for_timeout(300)
@@ -3556,7 +3470,7 @@ def v89_checks(browser, base_url):
             st["tip"] = "[study]\n**Evaluate**\nWords"; load(page, "7k/8/8/8/8/8/8/2R1K3 w - - 0 1", "D1234568"); p2 = page.evaluate("[document.querySelector('#tip-t').innerText, document.querySelector('#tip-b').textContent.trim(), document.querySelector('#tip-h').textContent, document.querySelectorAll('#tip-t .kw,#tip-t .tf-h').length]")
             load(page, page.evaluate("PE.TODAY.fen"), None); p3 = page.evaluate("document.querySelector('#tip-t').innerText")
             load(page, "7k/8/8/8/8/8/8/3RK3 w - - 0 1", "D1234569"); p4 = page.evaluate("document.querySelector('#tip-t').innerText")
-            record(p1 == ['<p class="tf-p">Plain<br><b>Attack</b><br>now</p>', "Tip"] and p2[1:] == ["Tip", "Tip", 0] and "Good luck!</b> Use the + Method as well as this tip. Take your time. This tip" in p2[0].replace("Good luck! Use", "Good luck!</b> Use") and "Use the + Method as well as this tip. You have 5 minutes. The clock starts after your first move. This tip" in p3 and "Take your time." in p4 and "5 minutes" not in p4,
+            record(p1 == ['<p class="tf-p">Plain<br><b>Attack</b><br>now</p>', "Tip"] and p2[1:] == ["Tip", "Tip", 0] and "Good luck!</b> Use the +Method as well as this tip. Take your time. This tip" in p2[0].replace("Good luck! Use", "Good luck!</b> Use") and "Use the +Method as well as this tip. You have 5 minutes. The clock starts after your first move. This tip" in p3 and "Take your time." in p4 and "5 minutes" not in p4,
                    name + f": ordinary tips as before; a daily is a Tip with its own ending: 5 minutes for today's, Take your time for earlier days and No clock ({theme})", f"{p1} {p2} {p3!r} {p4!r}")
         except Exception as e:
             record(False, name + f": the study ({theme}) stopped with an error", " ".join(str(e).split())[:400])
@@ -3881,7 +3795,7 @@ def v891_checks(browser, base_url):
             tick = page.evaluate("import('./js/storage.js').then(s => [s.readWins(PE.TODAY.fen, PE.TODAY.id), localStorage.getItem('pe-won-day')])")
             page.click("#st-play"); page.wait_for_timeout(1300); t = page.evaluate(look)
             record(tick == [0, None] and t["head"] == "Today’s endgame" and t["kind"] == "daily" and t["id"] == ("D8000002" if today == TF else "D8000001") and t["tip"] == "Tip", name + f": Today's endgame afterwards is still the daily, not ticked by the course game ({what})", f"{tick} {t}")
-            page.click("#home"); page.wait_for_timeout(900); page.click("#st-alt"); page.wait_for_timeout(1300); page.click('#pick-grid .pk[data-fen="%s"]:not(.rec)' % F); page.wait_for_timeout(900); f = page.evaluate(look)
+            page.click("#home"); page.wait_for_timeout(900); page.click("#st-rep"); page.wait_for_timeout(1500); page.click("#rp-hb"); page.wait_for_timeout(200); page.click('#er-tab .crs-go[data-pid="D8000001"]'); page.wait_for_timeout(900); f = page.evaluate(look)
             record(f["id"] == "D8000001" and f["kind"] == "daily" and f["heart"] == "true", name + f": the favourite still opens the daily ({what})", str(f))
         except Exception as e: record(False, name + f": a course's own copy ({what}) stopped with an error", " ".join(str(e).split())[:300])
         record(not real_errors(page), name + f": no errors in the page ({what})", "; ".join(page.errors[:3])); page.close()
@@ -4077,8 +3991,8 @@ def v91_checks(browser, base_url):
         w = world("admin"); page = start(w); label = None
         page.click("#st-alt"); page.wait_for_timeout(700); label = page.inner_text("#pick-mc").strip(); page.click("#pick-mc"); page.wait_for_selector("#pcs-rest .pc-card", timeout=8000); page.wait_for_timeout(500)
         order = page.eval_on_selector_all("#pcs-list .pc-card", "e => e.map(x => x.dataset.card)"); heads = page.eval_on_selector_all("#pcs-list .crs-sec", "e => e.map(x => x.textContent)")
-        record(order == ["C1000001", "C1000002", "C1000003", "C1000004", "C6000001", "C5000001", "kp", "C5000002"] and heads == ["MY COURSES", "SHARED WITH ME", "playendgames+ COURSES"] and label == "Courses ›" and page.inner_text("#pcs-t") == "Courses"
-               and page.evaluate("!!(document.querySelector('#pcs-newbox').compareDocumentPosition(document.querySelector('#pcs-mine')) & 4)"), f"{n}: Courses: yours, shared with you, then playendgames+ by games played, none twice", f"{order} {heads} {label}")
+        record(order == ["C1000003", "C1000004", "C1000002", "C1000001", "C6000001", "C5000002", "C5000001", "kp"] and heads == ["MY COURSES", "SHARED WITH ME", "playendgames+ COURSES"] and label == "All courses ›" and page.inner_text("#pcs-t") == "All courses"
+               and page.evaluate("!!(document.querySelector('#pcs-newbox').compareDocumentPosition(document.querySelector('#pcs-mine')) & 4)"), f"{n}: Courses: yours, shared with you, then playendgames+, each A to Z (v10.5), none twice", f"{order} {heads} {label}")
         meta = {i: page.eval_on_selector(card(i) + ".pc-cmeta", "e => e.textContent.replace(/\\s+/g, ' ').trim()") for i in order}
         record(meta == {"C1000001": "Grandmaster 7 positions Shared 12 players ›", "C1000002": "Master 3 positions Private", "C1000003": "Beginner 4 positions Shared 2 players ›", "C1000004": "1 position Hidden by playendgames+",
                "C6000001": "Intermediate 1 position by Sam 0 mastered", "C5000001": "Beginner 1 position 1 mastered", "kp": "Beginner 30 positions 1 mastered", "C5000002": "Beginner 1 position 0 mastered"}, f"{n}: each course's details on one line, no players on playendgames+ ones (v9.2, v9.3)", str(meta))
@@ -4102,7 +4016,7 @@ def v91_checks(browser, base_url):
         page.click(card("C1000001") + '[data-play="6"]'); page.wait_for_timeout(1300)
         g = [app(page, "G.idOf(G.fen0)"), page.is_visible("#pcs"), page.is_visible("#pick"), page.get_attribute("#home", "aria-label"), "Ted’s tough" in page.inner_text("body")]
         page.click("#home"); page.wait_for_timeout(1500); aft = at(page)
-        record(g == ["T1000006", False, False, "Back to Courses", True] and aft["on"] and abs(aft["C1000001"] - b4["C1000001"]) < 3 and w["sent"] == [], f"{n}: the 7th board plays the 7th position; going back returns to the same course and board", f"{g} {b4} {aft} {len(w['sent'])}")
+        record(g == ["T1000006", False, False, "Back to All courses", True] and aft["on"] and abs(aft["C1000001"] - b4["C1000001"]) < 3 and w["sent"] == [], f"{n}: the 7th board plays the 7th position; going back returns to the same course and board", f"{g} {b4} {aft} {len(w['sent'])}")
         page.click(card("C1000002") + '[data-at="1"] .pc-nt'); page.wait_for_timeout(1300); d = app(page, "G.idOf(G.fen0)"); page.click("#home"); page.wait_for_timeout(1500)
         page.click(card("C1000002") + '[data-play="0"]'); page.wait_for_timeout(1300); own = app(page, "G.idOf(G.fen0)")
         page.evaluate("document.querySelector('[data-sq=h1]').click()"); page.wait_for_timeout(100); page.evaluate("document.querySelector('[data-sq=h7]').click()"); page.wait_for_timeout(700)
@@ -4173,7 +4087,7 @@ def v91_checks(browser, base_url):
         on = lambda: page.eval_on_selector_all('#pcs [data-heart][aria-pressed="true"]', "e => e.map(x => x.dataset.heart)")
         page.click(card("C1000003") + "[data-heart]"); page.wait_for_timeout(500); now = on(); say = page.inner_text("#pcs-say")
         w["fail"] = {"heart_course"}; page.click(card("kp") + "[data-heart]"); page.wait_for_timeout(500); f = [on(), page.inner_text("#pcs-say")]; w["fail"] = set()
-        record(now == ["C1000003", "kp"] and w["hearts"] == ["kp", "C1000003"] and say == "Added to My endgames." and f[0] == now and f[1].startswith("Couldn’t"), f"{n}: hearts (v9.2): any number of courses; a failure goes back", f"{now} {say} {f}")
+        record(now == ["C1000003", "kp"] and w["hearts"] == ["kp", "C1000003"] and say == "Added to Courses." and f[0] == now and f[1].startswith("Couldn’t"), f"{n}: hearts (v9.2): any number of courses; a failure goes back", f"{now} {say} {f}")
         page.click(card("kp") + "[data-heart]"); page.wait_for_timeout(500); page.click(card("C1000002") + "[data-share]", force=True); page.wait_for_timeout(200); few = [page.inner_text("#pcs-say"), page.is_visible("#pcshare"), w["hearts"]]
         record(few == ["Add 1 more position to share this course.", False, ["C1000003"]], f"{n}: Share under 4 positions says how many more (v9.2)", str(few))
         page.click(card("C1000001") + "[data-share]"); page.wait_for_timeout(200); off = page.inner_text("#pcshare"); stop0 = page.locator("#pcsh-stop").count(); page.keyboard.press("Escape"); page.wait_for_timeout(150)
@@ -4193,7 +4107,7 @@ def v91_checks(browser, base_url):
         page.click("#crs-heart"); page.wait_for_timeout(500); c += [page.get_attribute("#crs-heart", "aria-pressed"), w["hearts"], page.inner_text("#crs-pcm")]
         page.click("#crs-tab .crs-go"); page.wait_for_timeout(1300); c += [app(page, "G.idOf(G.fen0)"), page.get_attribute("#home", "aria-label")]; page.click("#home"); page.wait_for_timeout(1500); c += [at(page)["on"], page.is_visible("#course"), page.inner_text("#crs-name")]
         page.click("#crs-x"); page.wait_for_timeout(300); c += [at(page)["on"], page.is_visible("#course")]
-        record(c == ["King and pawn", "Every player needs these", "false", "true", ["C1000003", "kp"], "Added to My endgames.", "T4000000", "Back to the course", True, True, "King and pawn", True, False], f"{n}: a course's page: description, heart, ▶ straight to the game and back to it, then Courses (v9.2)", str(c))
+        record(c == ["King and pawn", "Every player needs these", "false", "true", ["C1000003", "kp"], "Added to Courses.", "T4000000", "Back to the course", True, True, "King and pawn", True, False], f"{n}: a course's page: description, heart, ▶ straight to the game and back to it, then Courses (v9.2)", str(c))
         page.click(card("C6000001") + "[data-name]"); page.wait_for_timeout(500); by = page.inner_text("#crs-pc"); page.keyboard.press("Escape"); page.wait_for_timeout(200); still = at(page)["on"] and not page.is_visible("#course")
         page.keyboard.press("Escape"); page.wait_for_timeout(300); page.click("#pick-grid .crs-l"); page.wait_for_timeout(600); mc = [page.inner_text("#crs-name"), page.is_visible("#crs-heart")]
         record(by == "by Sam" and still and mc == ["King and pawn", True] and not page.errors, f"{n}: a shared course's page; from the tile it's the one you're doing", f"{by} {still} {mc} {page.errors[:2]}"); page.close()
@@ -4218,7 +4132,7 @@ def v91_checks(browser, base_url):
                     if (R(nm).height < 37.5) bad.push('title ' + nm.textContent); for (const k of e.querySelectorAll('.nm,.mb,.sbar,.lvl,.ct-l,.fx svg')) if (R(k).right > R(e).right || R(k).left < R(e).left) bad.push('wide ' + nm.textContent);
                     if (b) (rows[Math.round(R(e).top)] = rows[Math.round(R(e).top)] || []).push(Math.round(R(e).bottom - R(b).bottom)); }
                 return [bad, Object.values(rows).every(l => Math.max(...l) - Math.min(...l) <= 2)]; }""")
-            record(order[:6] == ["own", "rec", "C1000002", "C5000001", "C1000001", "kp"] and set(order[6:]) == {"fav"} and "Course" in t[0] and "1 of 7 mastered" in t[0] and "GRANDMASTER" in t[0].upper() and t[1:] == [1, True, 0] and done == [True, 0]
+            record(order[:6] == ["own", "rec", "C1000002", "C5000001", "C1000001", "kp"] and not order[6:] and "Course" in t[0] and "1 of 7 mastered" in t[0] and "GRANDMASTER" in t[0].upper() and t[1:] == [1, True, 0] and done == [True, 0]
                    and strip == "Ted’s tough simplification" and row == [[], True] and not page.errors, f"{v}: My endgames at {wide}px, {theme}: a tile for each hearted course after Recommended, which names the position's course; titles have two lines, levels line up", f"{order} {t} {done} {strip} {row} {page.errors[:2]}")
             bars = []
             for scr in ("#pick", "#pcs"):
@@ -4226,10 +4140,10 @@ def v91_checks(browser, base_url):
                 page.evaluate(f"document.querySelector('{scr}').scrollTo(0, 400)"); page.wait_for_timeout(150)
                 bars.append(page.evaluate("""s => { const p = document.querySelector(s), h = p.querySelector('h2.hd .ht').getBoundingClientRect(), x = p.querySelector('.ab-x').getBoundingClientRect(), out = [];
                     for (let i = 4; i < innerWidth; i += 12) { const e = document.elementFromPoint(i, 40); if (e && e.closest('.pk,.pc-card,.pk-sub,.pk-mc')) out.push(i); }
-                    return [p.scrollTop > 100, Math.abs((h.top + h.bottom) - (x.top + x.bottom)) < 6, x.bottom < 0, p.scrollWidth <= innerWidth]; }""", scr))
+                    return [p.scrollTop > 100 || p.scrollHeight - p.clientHeight < 100, Math.abs((h.top + h.bottom) - (x.top + x.bottom)) < 6, x.bottom < 0 || p.scrollHeight - p.clientHeight < 100, p.scrollWidth <= innerWidth]; }""", scr))
                 page.screenshot(path=str(OUT / f"v9.2-bar-{scr[1:]}-{wide}-{theme}.png"))
             home = page.get_attribute("#pcs-x", "aria-label"); page.click("#pcs-x"); page.wait_for_timeout(500)
-            record(bars == [[True, True, True, True]] * 2 and home == "Back to My endgames" and page.is_visible("#pick") and not page.is_visible("#pcs"), f"{v}: the top row scrolls with the page (v9.4) on both pages at {wide}px; Courses goes back to My endgames (v9.3)", f"{bars} {home}")
+            record(bars == [[True, True, True, True]] * 2 and home == "Back to Courses" and page.is_visible("#pick") and not page.is_visible("#pcs"), f"{v}: the top row scrolls with the page (v9.4) on both pages at {wide}px; Courses goes back to My endgames (v9.3)", f"{bars} {home}")
             page.close()
         w = world("free"); w["hearts"] = ["C1000001"]; page = start(w); page.click("#st-alt"); page.wait_for_selector("#pick-grid .ct", timeout=8000); page.wait_for_timeout(500)
         page.click('[data-ctile="C1000001"] .ct-b'); page.wait_for_timeout(700); o = [page.inner_text("#crs-name"), page.is_visible("#board") and not page.is_visible("#pick")]
@@ -4239,7 +4153,7 @@ def v91_checks(browser, base_url):
         record(o == ["Ted’s tough simplification", False, 1, "T1000004", "Ted’s tough simplification", True, 1, True, False], f"{v}: a tap on a course's tile opens the course; ▶ plays, and back goes to the course as it was, then My endgames", str(o))
         page.click('[data-cshare="C1000001"]'); page.wait_for_timeout(400); sh = page.is_visible("#pcshare") and "?c=C1000001" in page.inner_text("#pcshare"); page.click("#pcsh-x"); page.wait_for_timeout(200)
         page.click('[data-cheart="C1000001"]'); page.wait_for_timeout(900); off = [w["hearts"], page.locator("#pick-grid .ct").count(), page.inner_text("#pick-undo-t")]; page.click("#pick-undo-b"); page.wait_for_timeout(700)
-        record(sh and off == [[], 0, "Removed from My endgames. Your progress is kept."] and w["hearts"] == ["C1000001"] and page.locator("#pick-grid .ct").count() == 1, f"{v}: the tile's Share and heart, with Undo", f"{sh} {off} {w['hearts']}")
+        record(sh and off == [[], 0, "Removed from Courses. Your progress is kept."] and w["hearts"] == ["C1000001"] and page.locator("#pick-grid .ct").count() == 1, f"{v}: the tile's Share and heart, with Undo", f"{sh} {off} {w['hearts']}")
         css = page.evaluate("[...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).some(r => r.selectorText === '.pk:hover')")
         record(not css, f"{v}: a tile's blue border on hover isn't used on phones", str(css))
         # Free: a second shared course offers a swap; another player's course asks about sharing, once it's in
@@ -4251,7 +4165,7 @@ def v91_checks(browser, base_url):
         page.close()
         one = start(world("free"), path="?c=C6000001"); one.wait_for_selector("#pcp-do", timeout=8000); b0 = one.inner_text("#pcp-do"); one.click("#pcp-do"); one.wait_for_timeout(900); ask = one.is_visible("#pcask"); one.click("#pcask-no"); one.wait_for_timeout(300); b1 = one.inner_text("#pcp-do"); one.screenshot(path=str(OUT / "v9.2-shared-page.png"))
         one.click("#pcp-mc"); one.wait_for_timeout(900); cp = [one.inner_text("#crs-name"), one.is_visible("#pcp")]; one.click("#crs-x"); one.wait_for_timeout(300)
-        record(b0.strip() == "Add to My endgames" and ask and b1.strip() == "In My endgames" and cp == ["Sam’s rook lessons", False] and one.is_visible("#pick") and not one.errors, f"{v}: a shared link's page has the heart too", f"{b0} {ask} {b1} {cp} {one.errors[:2]}"); one.close()
+        record(b0.strip() == "Add to Courses" and ask and b1.strip() == "In Courses" and cp == ["Sam’s rook lessons", False] and one.is_visible("#pick") and not one.errors, f"{v}: a shared link's page has the heart too", f"{b0} {ask} {b1} {cp} {one.errors[:2]}"); one.close()
         # v9.5.1: as in the real database, a shared course isn't in my_courses until it has been hearted (the heart did nothing)
         got = []
         for swap in (None, {"id": "C6000009", "name": "Old lessons"}):
@@ -4262,7 +4176,7 @@ def v91_checks(browser, base_url):
             ask = [f.is_visible("#pcask"), f.inner_text("#pcask-t")]; f.click("#pcask-no"); f.wait_for_timeout(400); on = f.inner_text("#pcp-do").strip(); h = list(w["hearts"])
             f.click("#pcp-do"); f.wait_for_timeout(700)
             got.append([bad[:8], ask, on, "C6000001" in h, f.inner_text("#pcp-do").strip(), "C6000001" in w["hearts"], f.errors[:1]]); f.close()
-        record(got == [["Couldn’t", [True, "Share your progress with Sam?"], "In My endgames", True, "Add to My endgames", False, []]] * 2, "v9.5.1: a shared link's heart works for someone who has never had the course: it's added, asks about sharing, and comes off again", str(got))
+        record(got == [["Couldn’t", [True, "Share your progress with Sam?"], "In Courses", True, "Add to Courses", False, []]] * 2, "v9.5.1: a shared link's heart works for someone who has never had the course: it's added, asks about sharing, and comes off again", str(got))
     part("course tiles and hearts", tiles)
 
     def nextgame():   # v9.3: the next recommended game on the result screen, after every game
@@ -4290,7 +4204,7 @@ def v91_checks(browser, base_url):
             level = page.evaluate("(() => { document.querySelector('#wcp').hidden = false; document.querySelector('#wcp').textContent = '14 · par 11'; return ['#wcp', '#acc-r', '#clk-r'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top)); })()")
             fr = [(x["p_position_id"], x["p_from_rec"]) for x in w["sent"]]
             record(fr[:3] == [("D7000001", False), ("T1000001", True), ("T4000005", True)] and len(set(level)) == 1, f"{v}.1: games from the box are saved as recommended ones, Today's endgame isn't; the lines under the figures are level ({wide}px)", f"{fr} {level}")
-            record(g == ["T1000001", False, "Back to My endgames", "Ted’s tough simplification"], f"{v}: a tap anywhere on it plays the game ({wide}px)", str(g))
+            record(g == ["T1000001", False, "Back to Courses", "Ted’s tough simplification"], f"{v}: a tap anywhere on it plays the game ({wide}px)", str(g))
             record(b["t"] == "King and pawn KP 5 1 of 30 mastered 1 of 2 recommended games played today" and b["jm"] and b["wide"], f"{v}: then the next one, never the one just played; Just mastered beside the reason ({wide}px)", str(b))
             record(c["on"] and not c["play"] and c["t"] == d["t"] == "Great work, you’ve played all today’s recommended games" and not c["jm"] and c["wide"] and not page.errors, f"{v}: all played: the thank you, after another game too ({wide}px)", f"{c} {d} {page.errors[:2]}")
             page.close()
@@ -4539,6 +4453,7 @@ def v96_checks(browser, base_url):
         # My endgames: three across at the full width, two on a phone
         for w, h, n, scheme in ((1158, 756, 3, "light"), (756, 1158, 3, "dark"), (820, 1106, 3, "light"), (1366, 900, 3, "light"), (390, 844, 2, "light"), (360, 740, 2, "dark")):
             p = go(w, h, scheme=scheme); p.click("#st-alt"); p.wait_for_timeout(1000)
+            p.evaluate("(() => { const g = document.querySelector('#pick-grid'), l = g.lastElementChild; for (let i = 0; i < 3; i++) g.append(l.cloneNode(true)); })()")   # v10.5: fewer tiles now
             g = p.evaluate("""() => { const R = e => e.getBoundingClientRect(), t = [...document.querySelectorAll('#pick-grid > *')].map(e => [e, R(e)]), top = t[0][1].top, row = t.filter(x => Math.abs(x[1].top - top) < 2), x = R(document.querySelector('#pick-x')), bad = [];
                 for (const [e, r] of t) { const b = [...e.querySelectorAll('.fx,.pe')].filter(k => k.offsetParent).map(R); b.forEach((p, i) => { if (p.left < r.left - 1 || p.right > r.right + 1 || b.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1)) bad.push(e.dataset.id || e.className); });
                     for (const k of e.querySelectorAll('.mb,.nm,.tm,.lvl,.crs-l')) { const q = R(k); if (q.width && q.right > r.right + 1) bad.push('wide ' + (e.dataset.id || e.className)); } }
@@ -4698,7 +4613,7 @@ def v98_checks(browser, base_url):
     geo = """box => { const R = e => e.getBoundingClientRect(), i = document.querySelector(box + ' .crs-info'), h = i.querySelector('.ci-fav'), p = R(h.querySelector('path')), l = R(i.querySelector('.lvl')), b = R(h), n = i.querySelector('.ci-l b');
         return [Math.abs((p.top + p.bottom) / 2 - (l.top + l.bottom) / 2) <= 1.5, Math.abs(p.right - R(n || i).right) <= 2, l.right < p.left, i.querySelector('.lvl').scrollWidth <= i.querySelector('.lvl').clientWidth + 1, b.width, b.height, document.scrollingElement.scrollWidth <= innerWidth]; }"""
     state = lambda page, box: [page.get_attribute(box + " .ci-fav", "aria-label"), page.evaluate("b => document.querySelector(b + ' .ci-fav').classList.contains('on')", box)]
-    ADD, REM, GOOD = "Add King on the sixth to My endgames", "Remove King on the sixth from My endgames", [True, True, True, True, 44, 44, True]
+    ADD, REM, GOOD = "Add King on the sixth to favourites", "Remove King on the sixth from favourites", [True, True, True, True, 44, 44, True]
     for w, scheme in ((360, "dark"), (393, "light")):
         st.update(favs=set(), err=None, calls=[]); v = f"{name} ({w}px, {scheme})"; page = go(w, scheme=scheme); shot = lambda n: page.screenshot(path=str(OUT / f"v9.8-{n}-{w}.png"))
         try:
@@ -4707,7 +4622,7 @@ def v98_checks(browser, base_url):
             page.click("#er-tab .ci-fav"); page.wait_for_timeout(400); a += [state(page, "#er-tab"), page.inner_text("#er-tab .favmsg"), page.locator("#er-tab .crs-drawer").count()]; shot("heart-on")
             page.evaluate("document.querySelector('#er-tab .row.gl').click()"); page.wait_for_timeout(1300); a += [page.get_attribute("#g-fav", "aria-pressed"), page.inner_text("#g-info").count("+45"), page.locator("#g-hist .pr").all_inner_texts()]
             page.click("#g-fav"); page.wait_for_timeout(300); page.click("#g-back"); page.wait_for_timeout(1300); a += [state(page, "#er-tab")]
-            record(a == [GOOD, [ADD, False], ["+45", "+31", "+0"], [REM, True], "Added to My endgames", 1, "true", 1, ["+45", "+31", "+0"], [ADD, False]],
+            record(a == [GOOD, [ADD, False], ["+45", "+31", "+0"], [REM, True], "Added to favourites", 1, "true", 1, ["+45", "+31", "+0"], [ADD, False]],
                    f"{v}: Endgames: the heart level with the level badge, a tap fills it, a game's review agrees; a loss shows its real +score, a resignation +0", str(a))
             page.focus("#er-tab .ci-fav"); page.keyboard.press("Enter"); page.wait_for_timeout(300); b = [state(page, "#er-tab")[1]]
             st["err"] = {"message": "favourites_limit", "details": "Free accounts can have 10 favourites."}; page.click("#er-tab .ci-fav"); page.wait_for_timeout(300); b += [state(page, "#er-tab")[1], page.inner_text("#er-tab .favmsg")]
@@ -4719,7 +4634,7 @@ def v98_checks(browser, base_url):
             c = [page.evaluate(geo, "#dh-tab"), page.locator("#dh-tab .row.gl .pr").all_inner_texts()]; page.click("#dh-tab .ci-fav"); page.wait_for_timeout(300); c += [state(page, "#dh-tab")]; shot("daily")
             page.click('#dh-tab [data-row="D9000002"]'); page.wait_for_timeout(200); c += [page.locator("#dh-tab .crs-info").count(), page.locator("#dh-tab .ci-fav").count()]
             lock, tri = area(page, "#dh-tab .crs-go.locked .crs-pl"), area(page, "#dh-tab .crs-go:not(.locked) .crs-pl")
-            record(c == [GOOD, ["+0", "–", "–"], ["Remove Yesterday from My endgames", True], 1, 0], f"{v}: Daily endgames: the heart, none on a locked endgame; a loss with no +score saved shows –", str(c))
+            record(c == [GOOD, ["+0", "–", "–"], ["Remove Yesterday from favourites", True], 1, 0], f"{v}: Daily endgames: the heart, none on a locked endgame; a loss with no +score saved shows –", str(c))
             page.click("#rp-home"); page.wait_for_timeout(1200)
             page.evaluate("import('./js/courses.js').then(m => m.openCourse({id: 'c1'}))"); page.wait_for_selector("#crs-tab .crs-go", timeout=6000); page.click("#crs-tab [data-row]"); page.wait_for_selector("#crs-tab .row.gl", timeout=6000); page.wait_for_timeout(200)
             d = [page.evaluate(geo, "#crs-tab"), state(page, "#crs-tab")]; page.click("#crs-tab .ci-fav"); page.wait_for_timeout(300); shot("course"); d += [state(page, "#crs-tab"), st["calls"][-1]]
@@ -4735,12 +4650,12 @@ def v98_checks(browser, base_url):
     page = go(393, scheme="light"); NAMES = ["All categories", "Pawn", "Rook", "Minor", "Mixed", "Queen"]
     try:
         page.reload(); page.wait_for_function("typeof PE !== 'undefined'"); page.wait_for_timeout(700)
-        a = [page.evaluate("s => [...document.querySelector(s).options].map(o => o.textContent)", x) == NAMES for x in ("#pf-cat", "#dh-cat", "#rpf-cat")]
+        a = [page.evaluate("s => [...document.querySelector(s).options].map(o => o.textContent)", x) == NAMES for x in ("#dh-cat", "#rpf-cat")]
         page.click("#st-rep"); page.wait_for_timeout(1500); page.click("#rp-fb"); page.select_option("#rpf-cat", "rook_minor"); page.keyboard.press("Escape"); page.wait_for_timeout(150); a += [page.inner_text("#rp-fl-t"), page.locator("#er-tab .crs-r").count()]
         page.click("#er-tab [data-er]"); page.wait_for_timeout(150); a += [page.inner_text("#er-tab .ci-c")]; page.screenshot(path=str(OUT / "v9.8-mixed.png"))
         a += [page.evaluate("import('./js/endgame.js').then(m => ['7k/8/8/8/8/8/P7/4K3', '7k/8/8/8/8/8/8/R3K3', '7k/8/8/8/8/8/8/2B1K3', '6nk/8/8/8/8/8/8/R3K3', 'r6k/8/8/8/8/8/8/Q1B1K3'].map(m.category))"), page.evaluate("fetch('./js/adminpage.js').then(r => r.text()).then(t => /minor_piece: \"Minor\", rook_minor: \"Mixed\"/.test(t))"),
               page.evaluate("Promise.all([fetch('./').then(r => r.text()), fetch('./js/controls.js').then(r => r.text())]).then(t => t.some(x => />Minor piece<|Rook &amp; minor/.test(x)))")]
-        record(a == [True] * 3 + ["Mixed", 1, "Mixed", NAMES[1:], True, False], name + ": categories are Pawn, Rook, Minor, Mixed and Queen in every filter, beside the board and on the admin page; the filter works", str(a))
+        record(a == [True] * 2 + ["Mixed", 1, "Mixed", NAMES[1:], True, False], name + ": categories are Pawn, Rook, Minor, Mixed and Queen in every filter, beside the board and on the admin page; the filter works", str(a))
     except Exception as x: record(False, f"{name}: the category names stopped with an error", " ".join(str(x).split())[:400])
     page.context.close()
     # First visit and How to play
@@ -4777,7 +4692,7 @@ def v98_checks(browser, base_url):
 
 
 def v99_checks(browser, base_url):
-    """v9.9: the Account pages in one style, The + Method, the light buttons, the report's name never cut short"""
+    """v9.9: the Account pages in one style, The +Method, the light buttons, the report's name never cut short"""
     name = "v9.9"
     LV = """s => [...document.querySelectorAll(s + ' .ht-l li')].map(l => { const m = q => { const r = l.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(m('.ht-i') - m('h3')) < 1; })"""
     STY = "s => { const c = getComputedStyle(document.querySelector(s)); return [c.fontFamily.split(',')[0], c.fontSize, c.fontWeight, c.lineHeight, c.color].join(); }"
@@ -4802,9 +4717,9 @@ def v99_checks(browser, base_url):
                 page.go_back(); page.wait_for_timeout(250)
             record(got["howto"][0] == [True] * 4 and got["about"][0] == [True] * 4 and got["privacy"][0] == [True] * 5, f"{v}: every heading is level with its icon on How to play, About and Privacy", str(got))
             fit = [got[k][1] for k in ("howto", "words", "about", "privacy")]
-            record(all(f[1] for f in fit) and (w < 393 or all(f[0] for f in fit)) and fit[0][0] and fit[1][0], f"{v}: nothing too wide; the four pages fit at 393 x 693, How to play and The + Method at 360 x 640", str(fit))
+            record(all(f[1] for f in fit) and (w < 393 or all(f[0] for f in fit)) and fit[0][0] and fit[1][0], f"{v}: nothing too wide; the four pages fit at 393 x 693, How to play and The +Method at 360 x 640", str(fit))
             record(got["about"][2] and got["privacy"][2] and got["words"][2] and got["about"][3:] == [True, "mailto:hello@playendgames.com", "ab-ft"], f"{v}: the same text style on all four; About ends with the version, engine and email", str(got))
-            record(got["words"][3] == ["The playendgames+ approach to reviewing any endgame position.", "Always start with Evaluate. Consider the other four words to identify the best way forward.", "Tap a word to see what it means."] and row == "The Plus Method" and "Five key words" not in page.evaluate("document.body.innerText"), f"{v}: The + Method, its text, and read out as The Plus Method", f"{row!r} {got['words'][3]}")
+            record(got["words"][3] == ["The playendgames+ approach to reviewing any endgame position.", "Always start with Evaluate. Consider the other four words to identify the best way forward.", "Tap a word to see what it means."] and row == "The Plus Method" and "Five key words" not in page.evaluate("document.body.innerText"), f"{v}: The +Method, its text, and read out as The Plus Method", f"{row!r} {got['words'][3]}")
             record(got["credits"] == ["Source code at github.com · GNU GPL v3", True], f"{v}: the shorter This app line; the full address is still in the licence text", str(got["credits"]))
             same = page.evaluate("""fetch('./privacy.html').then(r => r.text()).then(t => { const d = new DOMParser().parseFromString(t, 'text/html'), u = [...d.querySelectorAll('p')].find(p => p.textContent.trim() === 'The short version').nextElementSibling;
                 return JSON.stringify([...u.children].map(x => x.textContent)) === JSON.stringify([...document.querySelectorAll('#privacy .ht-l p')].map(x => x.textContent)); })""")
@@ -4829,7 +4744,7 @@ def v99_checks(browser, base_url):
             page.evaluate("document.querySelector('.rs-n').remove(); document.querySelector('.rsel').classList.remove('rs-t')"); page.select_option("#rp-rep", "level"); page.wait_for_timeout(100)
             record(page.evaluate("getComputedStyle(document.querySelector('#rp-rep')).opacity") == "1" and page.evaluate("document.querySelector('#list-v').dataset.rep") == "level", f"{v}: the reports still work in an older page")
             end = page.evaluate("import('./js/tipfmt.js').then(m => { const d = document.createElement('div'); d.innerHTML = m.tipHtml('[study]\\nx', '8/8/8/4k3/8/4K3/4P3/8 w - - 0 1'); return [d.querySelector('.tf-end .tf-p').textContent, d.querySelector('.kw').getAttribute('aria-label')]; })")
-            record(end == ["Good luck! Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the + Method as you play, and come back to Evaluate whenever something changes.", "The Plus Method"], f"{v}: a study's ending names the + Method", str(end))
+            record(end == ["Good luck! Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the +Method as you play, and come back to Evaluate whenever something changes.", "The Plus Method"], f"{v}: a study's ending names the +Method", str(end))
         except Exception as x: record(False, f"{v} stopped with an error", " ".join(str(x).split())[:500])
         ctx.close()
 
@@ -5065,7 +4980,7 @@ def v102_checks(browser, base_url):
         for w, h, scheme in ((390, 844, "light"), (320, 640, "light"), (360, 740, "dark"), (393, 852, "light")):
             p = go(w, h, scheme, "#courses"); p.wait_for_timeout(700); v = f"{name} ({w}px, {scheme})"
             out = p.evaluate("""() => [...document.querySelectorAll('#pcs-f button')].filter(b => { const r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b); const q = t.getBoundingClientRect();
-                return r.right > innerWidth || q.left < r.left + 4 || q.right > r.right - 4 || r.height < 44; }).length""")
+                return r.right > innerWidth || q.left < r.left + 4 || q.right > r.right - 4 || r.height < 38; }).length""")
             on = lambda: p.eval_on_selector_all("#pcs-f [aria-pressed=true]", "e => e.map(b => b.textContent)"); cards = lambda: p.eval_on_selector_all("#pcs-list .pc-card", "e => e.map(c => c.dataset.card)")
             first = [on(), len(cards()), p.is_visible("#pcs-newbox"), p.evaluate("document.querySelector('#pcs-f').getBoundingClientRect().bottom <= document.querySelector('#pcs-newbox').getBoundingClientRect().top + 1 && document.querySelector('#pcs-newbox').getBoundingClientRect().bottom < document.querySelector('.pc-card').getBoundingClientRect().top")]
             if w != 393: p.screenshot(path=str(OUT / f"v10.2-courses-{w}.png"))
@@ -5107,8 +5022,8 @@ def v102_checks(browser, base_url):
         record(a == ["Sign in or create an account, it’s free and no passwords are required.", "Sign in", 44] and box and not left, f"{name}: My progress signed out has a Sign in button; no Click here left", f"{a} {box} {left}"); p.context.close()
         p = go(); p.click("#st-alt"); p.wait_for_timeout(700)
         look = lambda s: p.eval_on_selector(s, "e => { const c = getComputedStyle(e); return [Math.round(e.getBoundingClientRect().height), c.textDecorationLine, parseFloat(c.borderRadius) > 20]; }")
-        got = [look("#pick-mc"), look("#pick-arch-b")]; p.screenshot(path=str(OUT / "v10.2-my-endgames.png"))
-        record(got == [[44, "none", True]] * 2, f"{name}: Courses and Show saved positions are buttons", str(got)); p.context.close()
+        got = [look("#pick-mc")]; p.screenshot(path=str(OUT / "v10.2-my-endgames.png"))
+        record(got == [[44, "none", True]], f"{name}: All courses is a button", str(got)); p.context.close()
     part("the new buttons", buttons)
     def adminbox():
         p = browser.new_page(viewport={"width": 390, "height": 844}); p.route("**/*.supabase.co/**", lambda r: r.abort()); p.goto(base + "admin.html"); p.wait_for_timeout(500)
@@ -5312,10 +5227,9 @@ def v104_checks(browser, base_url):
         p.click("#st-rep"); p.wait_for_timeout(1500); p.select_option("#rp-rep", "daily"); p.wait_for_selector("#dh-tab .crs-r"); d = {}
         for i in ("D9000001", "D9000003"): p.click(f'#dh-tab [data-row="{i}"]'); p.wait_for_timeout(500); d[i] = p.locator("#dh-tab .ci-fav").count()
         record(got == {"U9000001": 1, "T9000001": 1, "T9000008": 0} and d == {"D9000001": 1, "D9000003": 0} and ring[0] == "Mastered" and not p.errs, f"{name}: on a course and Daily endgames only a position you've played has a heart", f"{got} {d} {ring} {p.errs[:2]}"); p.context.close()
-        p = go(arch=["U9000001", "U9000009"], favs=[]); p.click("#st-alt"); p.wait_for_timeout(800); p.click("#pick-arch-b"); p.wait_for_timeout(200); a = [p.locator('#pick-arch [data-refav="U9000001"]').count(), p.locator('#pick-arch [data-refav="U9000009"]').count(), p.locator("#pick-arch .pk").count()]; p.context.close()
-        p = go(favs=["U9000009"]); p.click("#st-alt"); p.wait_for_timeout(800); p.click('[data-unfav="U9000009"]'); p.wait_for_timeout(700); p.click("#pick-undo-b"); p.wait_for_timeout(700); sent = [c[1]["p_on"] for c in p.calls if c[0] == "set_favourite"]
-        if p.is_visible("#ed-note"): p.click("#ed-note-ok"); p.wait_for_timeout(700); sent = [c[1]["p_on"] for c in p.calls if c[0] == "set_favourite"]
-        record(a == [1, 0, 2] and sent == [False, True] and p.locator('[data-unfav="U9000009"]').count() == 1, f"{name}: Saved positions: a heart only on one you've played; an old favourite not played can be taken off and put back", f"{a} {sent}"); p.context.close()
+        p = go(arch=["U9000001", "U9000009"], favs=[]); mine_list(p); a = [sorted(mine_ids(p))]
+        for i in ("U9000001", "U9000009"): p.click(f'#er-tab [data-er="{i}"]'); p.wait_for_timeout(200); a.append(p.locator("#er-tab .ci-fav").count())
+        record(a == [["U9000001", "U9000009"], 1, 0] and not p.errs, f"{name}: a position you've set up has a heart only once you've played it (v10.5.1: Endgames, Mine)", f"{a} {p.errs[:2]}"); p.context.close()
     part("the hearts", hearts)
     def setup():
         for w in (360, 390):
@@ -5324,6 +5238,184 @@ def v104_checks(browser, base_url):
             p.click("#ed-play"); p.wait_for_timeout(1000); id = p.evaluate("import('./js/shared.js').then(m => m.sharedId(PE.G.fen0))")
             record(ask and got == ["A daily one", "Its own tip", "Position D9000001", "Loaded", 0] and not fv and id == "D9000001" and not p.errs, f"{name} ({w}px): Set up a position has no heart; Load existing position doesn't make it a favourite, and its games are saved there", f"{ask} {got} {fv} {id} {p.errs[:2]}"); p.context.close()
     part("Set up a position", setup)
+
+
+def v105_checks(browser, base_url):
+    """v10.5: Courses and All courses, favourites in My progress, shields, avatar colours, numbers on tip boards, +Method"""
+    import json
+    name = "v10.5"; base = base_url.rsplit("/", 1)[0] + "/"
+    fen = lambda i: f"7k/8/8/8/8/8/P7/{i % 6 + 1}K{6 - i % 6} w - - 0 1" if i < 6 else f"6k1/8/8/8/8/8/P7/{i % 6 + 1}K{6 - i % 6} w - - 0 1"
+    P = {"D9000001": (0, "A daily", False), "T9000001": (1, "A training one", False), "U9000001": (2, "Mine, played", True), "U9000002": (3, "Someone else’s", False), "D9000009": (4, "Daily, not played", False), "U9000009": (5, "Mine, not played", True), "U9000008": (6, "Mine, saved", True)}
+    PLAYED = ["D9000001", "T9000001", "U9000001", "U9000002"]
+    pos = lambda i, titles: {"id": i, "title": titles.get(i, P[i][1]), "difficulty": "beginner", "fen": fen(P[i][0]), "endgame_category": "pawn", "is_mine": P[i][2], "created_at": "2026-12-01T10:00:00Z"}
+    def crs(id, nm, kind="official", mine=False, **k):
+        return dict({"id": id, "name": nm, "kind": kind, "level": "beginner", "description": "", "status": "live", "positions": 4, "stages": [0, 0, 0, 1, 3], "mine": mine, "by": None, "hearted": False, "games": 0, "featured": False}, **k)
+    LIST = [crs("rook10", "Rook 10", games=90), crs("pawn-b", "Pawn endgames: Beginner", games=50), crs("rook2", "rook 2", games=1), crs("pawn", "Pawn endgames ♟️", games=2, hearted=True), crs("C8000001", "Été", "player", by="Sam", status="shared"), crs("C8000002", "Zoo", "player", by="Al", status="shared"), crs("C8000003", "eagle", "player", by="Al", status="shared")]
+    MINE = [{"id": f"C100000{i}", "name": n, "status": "draft", "positions": 1, "level": "beginner", "ids": ["U9000001"], "fens": [fen(2)], "doing": 0} for i, n in enumerate(["Zebra", "apple", "Mango 12", "mango 3"])]
+    def go(w=390, h=844, scheme="light", at="", favs=("U9000001", "D9000009", "U9000009"), arch=("U9000008",), wins=16, store="", signed=True, prof=None, hold=False):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2)
+        fv = set(favs); calls = []; titles = {}
+        me = dict({"account_type": "pro", "first_name": "Rob", "player_name": "Knight_Rider", "avatar": "rook-blue", "streak": 5, "streak_last_day": "2099-01-01", "daily_wins": wins, "daily_wins_last_day": "2026-12-01"}, **(prof or {}))
+        def sb(r):
+            q = r.request; u = q.url; ok = lambda b: r.fulfill(json=b); body = json.loads(q.post_data or "{}") if q.post_data else {}; fn = u.split("/rpc/")[1].split("?")[0] if "/rpc/" in u else ""
+            if fn or q.method == "PATCH": calls.append((fn or "PATCH " + u.split("/rest/v1/")[1].split("?")[0], body))
+            if hold and "/rest/v1/profiles" in u: return r.abort()
+            if "/rest/v1/results" in u: return ok([{"day": "2026-12-28", "position_id": i, "strength": "2200", "wins": 1, "best_score": 80, "fastest_win_secs": 60, "games": [{"try": 1, "played_at": f"2026-12-28T10:0{k}:00Z", "result": "1-0", "termination": "Checkmate", "pgn": f'[Result "1-0"]\n[FEN "{fen(P[i][0])}"]\n[PlusRating "80"]\n\n1. a3 1-0'}], "positions": pos(i, titles)} for k, i in enumerate(PLAYED)] if "games" in u else [])
+            if fn == "my_progress": return ok([{"position_id": i, "tries": 1, "wins": 1, "wins_in_row": 1} for i in PLAYED])
+            if fn == "set_favourite": (fv.add if body.get("p_on") else fv.discard)(body["p_id"]); return ok(None)
+            if "/rest/v1/positions" in u and q.method == "PATCH": i = u.split("id=eq.")[1].split("&")[0]; titles[i] = body["title"]; return ok([{"id": i, "title": body["title"]}])
+            if fn == "position_tip": return ok("")
+            if "/rest/v1/favourites" in u: return ok([{"position_id": i, "created_at": f"2026-12-0{P[i][0] + 1}T10:00:00Z", "removed_at": None if i in fv else f"2026-12-0{P[i][0] + 1}T10:00:00Z", "positions": pos(i, titles)} for i in sorted(fv | set(arch))])
+            if "/rest/v1/profiles" in u:
+                if q.method == "PATCH": me.update(body)
+                return ok([me])
+            if fn == "my_courses": return ok({"current": None, "courses": LIST})
+            if fn == "my_player_courses": return ok(MINE)
+            if fn == "my_course_positions": return ok([{"id": f"T70000{i:02d}", "fen": fen(i), "title": f"Position {i}", "difficulty": "beginner", "tries": 0, "wins": 0, "wins_in_row": 0} for i in range(4)])
+            return ok([])
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", sb)
+        auth = "localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'}));" if signed else ""
+        ctx.add_init_script("if (!sessionStorage.getItem('v105')) { sessionStorage.setItem('v105', '1'); localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');" + auth + store + "}")
+        p = ctx.new_page(); p.errs = []; p.calls = calls; p.on("pageerror", lambda e: p.errs.append(str(e)))
+        p.goto(base + at); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(1000); return p
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    shot = lambda p, n: p.screenshot(path=str(OUT / f"v10.5-{n}.png"))
+    def names():
+        p = go(); a = p.inner_text("#st-alt").strip(); p.click("#st-alt"); p.wait_for_timeout(900)
+        b = [p.inner_text("#pick-t"), p.inner_text("#pick-mc"), p.locator("#pick-sub").count(), p.eval_on_selector_all("#pick-grid .pk", "e => e.map(x => x.id || x.dataset.ctile || x.dataset.id || 'done')"), p.is_visible("#pick-fb")]; shot(p, "courses")
+        words = p.inner_text("#pick-edit .tm")
+        p.click("#pick-mc"); p.wait_for_timeout(900); c = p.inner_text("#pcs-t"); left = p.evaluate("document.body.innerText.includes('My endgames') || [...document.querySelectorAll('[aria-label],[title]')].some(e => /My endgames/.test(e.getAttribute('aria-label') + e.title))")
+        cards = p.eval_on_selector_all("#pcs-list .pc-card", "e => e.map(x => x.querySelector('.pc-cn').textContent)")
+        record(a == "Courses" and b[:3] == ["Courses", "All courses ›", 0] and b[3][0] == "pick-edit" and b[3][-1] == "pawn" and not any(x[1:].isdigit() and x in P for x in b[3]) and not b[4] and c == "All courses" and not left and words == "Set up an endgame to play. Add a title and tip, and share it with friends." and not p.errs, f"{name}: My endgames is Courses, with no favourite positions; the page with every course is All courses", f"{a} {b} {c} {left} {words} {p.errs[:2]}")
+        record(cards == ["apple", "mango 3", "Mango 12", "Zebra", "eagle", "Été", "Zoo", "Pawn endgames ♟️", "Pawn endgames: Beginner", "rook 2", "Rook 10"], f"{name}: All courses: A to Z in each group; capitals, accents and emoji make no difference, 2 before 10", str(cards)); p.context.close()
+    part("the names and the order", names)
+    def bar():
+        for w, h, scheme in ((320, 640, "light"), (390, 844, "light"), (390, 844, "dark"), (1366, 900, "light")):
+            p = go(w, h, scheme, "#courses"); p.wait_for_timeout(900)
+            look = "s => { const b = document.querySelector(s), c = getComputedStyle(b), r = b.getBoundingClientRect(); return [Math.round(r.height), c.borderRadius, c.borderTopWidth, c.borderTopColor]; }"
+            a = p.evaluate(look, ".pcs-b"); wide = p.evaluate("(() => { const b = document.querySelector('.pcs-b').getBoundingClientRect(), c = document.querySelector('.pc-card').getBoundingClientRect(); return Math.abs(b.left - c.left) < 1.5 && Math.abs(b.right - c.right) < 1.5; })()")
+            p.evaluate("document.querySelector('#pcs').scrollTop = 500"); p.wait_for_timeout(200); shot(p, f"all-courses-{w}-{scheme}")
+            top = p.evaluate("(() => { const f = document.querySelector('.pcs-f').getBoundingClientRect(), x = document.elementFromPoint(innerWidth / 2, 2); return [Math.round(f.top), !!x.closest('.pcs-f')]; })()")
+            fits = []
+            for k in (1, 1.25, 1.2):
+                p.evaluate("k => document.querySelectorAll('.pcs-b button').forEach(b => { b.style.fontSize = parseFloat(getComputedStyle(b).fontSize) * k + 'px'; })", k)
+                fits.append(p.evaluate("[...document.querySelectorAll('.pcs-b button')].every(b => { const t = document.createRange(); t.selectNodeContents(b); const q = t.getBoundingClientRect(), s = b.parentNode.getBoundingClientRect(); return q.left >= s.left + 1 && q.right <= s.right - 1; })"))
+            errs = p.errs; p.context.close()
+            p = go(w, h, scheme); p.click("#st-rep"); p.wait_for_timeout(1500); b = p.evaluate(look, "#rp-grp"); p.context.close()
+            p = go(w, h, scheme, "#account/boards"); p.evaluate("document.querySelector('#boards').scrollTop = 200"); p.wait_for_timeout(150); bt = p.evaluate("[Math.round(document.querySelector('.bd-top').getBoundingClientRect().top), document.querySelector('#boards').scrollTop > 60]"); p.context.close()
+            record(a == b and wide and top == [0, True] and all(fits) and (bt[0] == 0 or not bt[1]) and not errs, f"{name} ({w}px, {scheme}): Mine, Shared and playendgames+ are one bar, as on Endgames; nothing shows above it while scrolling (nor above Board colours' preview); larger text fits", f"{a} {b} {wide} {top} {fits} {bt} {errs[:2]}")
+    part("the bar", bar)
+    def favs():
+        for view in ("list", "tiles"):
+            p = go(store="localStorage.setItem('pe-ended-v', 'tiles');" if view == "tiles" else ""); p.click("#st-rep"); p.wait_for_timeout(1500)
+            row = (lambda i: f'#er-tab [data-er="{i}"]'); ids = lambda: p.eval_on_selector_all("#er-tab [data-er]", "e => e.map(x => x.dataset.er)")
+            every = ids(); p.click("#rp-hb"); p.wait_for_timeout(200); on = ids(); sub = p.inner_text("#rp-sub")
+            p.click(row("D9000009")); p.wait_for_timeout(200); d = [p.locator("[data-er-add]").count(), p.locator("[data-er-edit]").count(), "Not played yet" in p.inner_text("#er-tab"), p.locator("#er-tab .ci-fav.on").count() > 0]; shot(p, f"favourites-{view}")
+            p.click(row("U9000001")); p.wait_for_timeout(200); u = [p.locator("[data-er-add]").count(), p.locator("[data-er-edit]").count()]; shot(p, f"favourites-mine-{view}")
+            p.click("[data-er-add]"); p.wait_for_timeout(500); add = [p.is_visible("#pcadd"), p.inner_text("#pcadd-sub")]; p.click("#pcadd-x"); p.wait_for_timeout(200)
+            p.click("[data-er-edit]"); p.wait_for_timeout(500); ed = [p.is_visible("#edit"), p.input_value("#ed-title")]; p.fill("#ed-title", "New name"); p.click("#ed-save"); p.wait_for_timeout(600); p.click("#ed-x"); p.wait_for_timeout(900)
+            back = [p.is_visible("#edit"), p.is_visible("#reports"), "New name" in p.inner_text("#er-tab"), p.locator("[data-er-edit]").count()]
+            p.click("[data-er-edit]"); p.wait_for_timeout(500); p.click("#ed-play"); p.wait_for_timeout(1100); g = [p.is_visible("#reports"), p.is_visible("#edit"), p.is_visible("#board"), p.get_attribute("#home", "aria-label")]; p.click("#home"); p.wait_for_timeout(1600); g.append(p.is_visible("#reports"))
+            record(sorted(every) == sorted(PLAYED) and on[0] == "U9000001" and sorted(on[1:]) == ["D9000009", "U9000009"] and sub == "1 game · 3 endgames" and d == [1, 0, True, True] and u == [1, 1], f"{name} ({view}): Endgames with the heart on has every favourite, those not played too; Add to course, and Edit on your own", f"{every} {on} {sub} {d} {u}")
+            record(add == [True, "Mine, played · Beginner"] and ed == [True, "Mine, played"] and back == [False, True, True, 1] and g == [False, False, True, "Back to My games", True] and not p.errs, f"{name} ({view}): Add to course and Edit open from there and come back to the same place; so does a game from Edit", f"{add} {ed} {back} {g} {p.errs[:2]}")
+            if view == "list":
+                p.click(row("U9000002")) if p.locator(row("U9000002")).count() else None
+            p.context.close()
+        p = go(); p.click("#st-rep"); p.wait_for_timeout(1500); p.click('#er-tab [data-er="U9000002"]'); p.wait_for_timeout(200); a = p.locator("[data-er-add],[data-er-edit]").count()
+        p.click("#rp-hb"); p.wait_for_timeout(150); p.click('#er-tab [data-er="U9000009"]'); p.wait_for_timeout(150); p.click("#er-tab .ci-fav"); p.wait_for_timeout(500); gone = p.locator('#er-tab [data-er="U9000009"]').count(); p.click("#rp-undo-b"); p.wait_for_timeout(700); again = p.locator('#er-tab [data-er="U9000009"]').count()
+        record(a == 0 and gone == 0 and again == 1 and not p.errs, f"{name}: another player's position has neither button; the heart off a favourite never played takes it away, with Undo", f"{a} {gone} {again} {p.errs[:2]}"); p.context.close()
+    part("favourites in My progress", favs)
+    def saved():   # v10.5.1: Saved positions went from Courses; Endgames has them under Mine
+        p = go(); p.click("#st-alt"); p.wait_for_timeout(900); shot(p, "courses-end"); a = p.locator("#pick-arch-b, #pick-arch, #pick-fb, #pick-filt").count(); p.click("#pick-x"); p.wait_for_timeout(900)
+        for view in ("list", "tiles"):
+            if view == "list": p.click("#st-rep"); p.wait_for_timeout(1500)
+            else: p.click("#rp-vw"); p.wait_for_timeout(200)
+            every = mine_ids(p); p.click('#rp-grp [data-g="mine"]'); p.wait_for_timeout(200); on = mine_ids(p); sub = p.inner_text("#rp-sub"); shot(p, f"mine-{view}")
+            hearts = p.locator("#er-tab .ci-fav").count(); p.click('#er-tab [data-er="U9000008"]'); p.wait_for_timeout(200)
+            d = [p.locator("[data-er-add]").count(), p.locator("[data-er-edit]").count(), "Not played yet" in p.inner_text("#er-tab"), p.locator("#er-tab .ci-fav").count() - hearts]; shot(p, f"mine-open-{view}")
+            p.click("#rp-fb"); p.select_option("#rpf-cat", "rook"); p.wait_for_timeout(150); n = [len(mine_ids(p))]; p.select_option("#rpf-cat", ""); p.wait_for_timeout(150); p.keyboard.press("Escape"); p.click('#rp-grp [data-g="mine"]'); p.wait_for_timeout(200); n.append(mine_ids(p) == every)
+            record(a == 0 and "U9000008" not in every and on[0] == "U9000001" and sorted(on) == ["U9000001", "U9000008", "U9000009"] and "3 endgames" in sub and d == [1, 1, True, 0] and n == [0, True] and not p.errs, f"{name}.1 ({view}): Mine has every position you've set up, those never played too, with Add to course and Edit, no heart; Courses has no saved positions", f"{a} {every} {on} {sub} {d} {n} {p.errs[:2]}")
+        p.click("#rp-vw"); p.wait_for_timeout(150); p.click('#rp-grp [data-g="mine"]'); p.wait_for_timeout(200); mine_edit(p, "U9000008") if p.locator('#er-tab [data-er="U9000008"]').count() else None
+        t = p.input_value("#ed-title"); p.click("#ed-x"); p.wait_for_timeout(700); back = [p.is_visible("#reports"), "U9000008" in mine_ids(p)]; p.click('#er-tab .crs-go[data-pid="U9000008"]'); p.wait_for_timeout(1300); g = [p.is_visible("#board"), p.is_visible("#reports"), p.evaluate("import('./js/favourites.js').then(m => m.idOf(PE.G.fen0))")]
+        record(bool(t) and back == [True, True] and g == [True, False, "U9000008"] and not p.errs, f"{name}.1: a saved position never played is edited and played from there", f"{t!r} {back} {g} {p.errs[:2]}"); p.context.close()
+    part("Saved positions", saved)
+    def shields():
+        lum = "h => { const v = h.match(/[\\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }"
+        want = {"light": "6495CB 5588C4 4079B8 2F6399 24507A 163655 9A78CC 8058BD 633F9C 432570 3F9A5C 2F7F49 236338 164A28 DE6E1A C25A12 9E440B 743006 BC8A00 A07400 805C04 604404 1B2733 1B2733 1B2733", "dark": "6495CB 5C8FCA 4F84C0 4377B2 396AA2 315D91 9A78CC 8B68C4 7C58B8 6C4AA6 3F9A5C 37894F 2F7843 286839 DE6E1A CA6014 B25210 9A450C BC8A00 A67900 906900 7B5900 0B1116 0B1116 0B1116"}
+        for scheme in ("light", "dark"):
+            p = go(scheme=scheme); got = p.evaluate("""async lum => { const m = await import('./js/results.js'), L = eval(lum), out = [], box = document.createElement('div'); box.id = 'all'; box.style.cssText = 'position:fixed;inset:0;z-index:999;background:var(--bg);display:grid;grid-template-columns:repeat(5,1fr);gap:4px;overflow:auto'; document.body.append(box);
+                for (const g of [0, 5, 10, 25, 50, 75, ...Array.from({length: 17}, (_, i) => 100 + i * 25), 525, 1000]) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.innerHTML = m.badgeSvg(g, 25, 10, -1); box.append(s);
+                  const e = s.querySelector('.shd'), c = getComputedStyle(e).fill, t = s.querySelector('text'), b = t.getBBox(); out.push([c.match(/\\d+/g).map(x => (+x).toString(16).padStart(2, '0')).join('').toUpperCase(), 1.05 / (L(c) + .05) >= 3, b.width < 70, t.textContent === String(g || 5), getComputedStyle(e).stroke]); }
+                return out; }""", lum); shot(p, f"shields-{scheme}")
+            record([g[0] for g in got] == want[scheme].split() and all(g[1] and g[2] and g[3] for g in got) and [g[4] for g in got[22:]] == ["rgb(201, 162, 39)"] * 3 and not p.errs, f"{name} ({scheme}): every shield has its colour, white readable on it, and the number fits; gold edge from 500", f"{[g for g in got if not all(g[1:4])]} {[g[0] for g in got]} {p.errs[:2]}"); p.context.close()
+    part("the shields", shields)
+    def start():
+        geo = "(() => { const R = s => document.querySelector(s).getBoundingClientRect(), s = document.querySelector('#st-sh svg').getBoundingClientRect(), w = R('#st-week').height ? R('#st-week') : R('#st-date'), b = document.querySelector('#start'); return {h: Math.round(s.height), up: Math.round(innerHeight - s.bottom), mid: Math.abs((s.left + s.right) / 2 - innerWidth / 2) < 1.5, clear: s.top >= w.bottom + 8, scroll: b.scrollHeight > b.clientHeight + 1, side: b.scrollWidth <= b.clientWidth, top: Math.round(R('#st-play').top)}; })()"
+        for w, h, scheme in ((390, 844, "light"), (390, 844, "dark"), (393, 852, "light"), (375, 667, "light"), (360, 740, "dark"), (320, 568, "light"), (1366, 900, "light"), (844, 390, "light")):
+            p = go(w, h, scheme); g = p.evaluate(geo); shot(p, f"start-{w}x{h}-{scheme}"); lab = p.get_attribute("#st-sh", "aria-label"); txt = p.text_content("#st-sh text"); p.context.close()
+            q = go(w, h, scheme, signed=False); none = q.is_visible("#st-sh"); q.context.close()
+            ok = g["h"] == (90 if h > 700 else 76) and g["mid"] and g["clear"] and g["side"] and (g["scroll"] or g["up"] == (32 if h > 700 else 24))
+            record(ok and not none and lab == "10 plus badge, 16 daily endgames won. Open My scoreboard" and txt == "10", f"{name} ({w}x{h}, {scheme}): the shield is at the bottom centre of the start screen, clear of everything; none signed out", f"{g} {none} {lab}")
+        p = go(); p.click("#st-sh"); p.wait_for_timeout(900); a = [p.is_visible("#streak"), p.locator("#stk-svg .shd").count(), "16 won" in p.inner_text("#streak")]; shot(p, "scoreboard"); p.mouse.click(195, 600); p.wait_for_timeout(1000); a += [p.is_visible("#streak"), p.is_visible("#st-sh")]
+        p.evaluate("PE.G.dw = {n: 25, last: ''}"); p.evaluate("import('./js/controls.js').then(m => m.startMeta())"); p.wait_for_timeout(100); a.append(p.text_content("#st-sh text")); kept = p.evaluate("[localStorage.getItem('pe-dw'), !!localStorage.getItem('pe-sh-html')]")
+        p.evaluate("document.querySelector('#acct').click()"); p.wait_for_timeout(300); p.click("#acct-signout"); p.wait_for_timeout(700); out = p.evaluate("[localStorage.getItem('pe-dw'), localStorage.getItem('pe-sh-html'), document.querySelector('#st-sh').hidden]")
+        record(a == [True, 1, True, False, True, "25"] and kept == ["25", True] and out == [None, None, True] and not p.errs, f"{name}: a tap on the shield opens My scoreboard and Close comes back; it follows the count, and signing out clears it", f"{a} {kept} {out} {p.errs[:2]}"); p.context.close()
+        p = go(wins=3); a = [p.text_content("#st-sh text"), p.get_attribute("#st-sh .shd", "stroke-dasharray"), p.get_attribute("#st-sh", "aria-label")]; shot(p, "start-3-wins"); p.context.close()
+        p = go(hold=True, store="localStorage.setItem('pe-dw', '110');"); a.append(p.text_content("#st-sh text")); p.context.close(); p = go(hold=True); a.append(p.is_visible("#st-sh")); p.context.close()
+        record(a == ["5", "8 6", "3 daily endgames won, the first badge is at 5. Open My scoreboard", "100", False], f"{name}: before 5 wins a dashed shield with 5; offline, the last count; none when it isn't known", str(a))
+    part("the start screen's shield", start)
+    def profile():
+        for w, scheme in ((320, "light"), (390, "light"), (390, "dark"), (1366, "light")):
+            p = go(w, 844, scheme, "#account"); n0 = p.inner_text("#acct-card-n"); shot(p, f"account-{w}"); p.click("#acct-card"); p.wait_for_timeout(400)
+            a = [p.inner_text("#av-sel").strip(), p.get_attribute("#av-sel", "aria-expanded"), p.is_visible("#av-cols")]; p.click("#av-sel"); p.wait_for_timeout(150)
+            b = [p.locator("#av-cols button").count(), p.eval_on_selector_all("#av-cols button", "e => new Set(e.map(x => getComputedStyle(x).backgroundColor)).size"), p.evaluate("document.querySelector('#profile').scrollWidth <= innerWidth")]
+            p.click('#av-cols [data-colour="turquoise-4"]'); p.wait_for_timeout(150); shot(p, f"profile-{w}-{scheme}"); bg = lambda s: p.eval_on_selector(s, "e => getComputedStyle(e).backgroundColor")
+            c = [p.inner_text("#av-sel").strip(), bg("#av-now .av"), bg("#av-pieces .av"), p.is_visible("#av-cols"), p.locator('#av-cols [aria-checked="true"]').count()]
+            p.click('#av-pieces [data-piece="knight"]'); p.click("#prof-save"); p.wait_for_timeout(500); sent = [x[1].get("avatar") for x in p.calls if x[0] == "PATCH profiles"]
+            p.click("#pr-x"); p.wait_for_timeout(300); d = [bg("#acct-card-av .av")]; p.click("#acct-card"); p.wait_for_timeout(300); d += [p.is_visible("#av-cols"), p.inner_text("#av-sel").strip()]; p.evaluate("document.querySelector('#pr-x').click()"); p.wait_for_timeout(200); p.click("#ac-x"); p.wait_for_timeout(400); d.append(bg("#acct .av"))
+            T = "rgb(59, 152, 143)"
+            record(n0 == "Knight_Rider (Rob)" and a == ["Blue", "false", False] and b == [53, 53, True] and c == ["Turquoise 4", T, T, True, 1] and sent == ["knight-turquoise-4"] and d == [T, False, "Turquoise 4", T] and not p.errs, f"{name} ({w}px, {scheme}): Profile's colour chart opens from the colour, stays open, and is saved and shown everywhere", f"{n0} {a} {b} {c} {sent} {d} {p.errs[:2]}"); p.context.close()
+        got = []
+        for f, pub in (("Rob", "rob"), ("Rob", None), (None, "Knight_Rider"), (None, None), ("Bartholomew Montgomery-Smythe", "ABCDEFGHIJKLMNOPQRST")):
+            p = go(320, 640, at="#account", prof={"first_name": f, "player_name": pub, "avatar": None}); got.append(p.inner_text("#acct-card-n")); wide = p.evaluate("document.querySelector('#acct-card-n').scrollWidth <= document.querySelector('#acct-card-n').clientWidth + 1")
+            if f is None and pub is None: p.click("#acct-card"); p.wait_for_timeout(300); got.append(p.inner_text("#av-sel").strip())
+            p.context.close()
+        record(got == ["rob", "Rob", "Knight_Rider", "Your profile", "Choose a colour", "ABCDEFGHIJKLMNOPQRST (Bartholomew Montgomery-Smythe)"] and wide, f"{name}: Account: the public name with the first name in brackets, once when they're the same, wrapping when long", f"{got} {wide}")
+    part("Profile and Account", profile)
+    def tips():
+        TIP = "Go\n[board: 4k3/8/3K4/8/8/8/8/R6R]\n[number: d6 1 green] King first\n[number: a1 2]\n[number: e5 3 green]\n[number: h1 12 orange] Rook\n[number: a8 4 red] End\n[arrow: a1-a8 blue]\n[square: d6 red]"
+        for scheme in ("light", "dark"):
+            p = go(scheme=scheme); r = p.evaluate("""async t => { const m = await import('./js/tipfmt.js'), d = document.createElement('div'); d.id = 'tt'; d.style.cssText = 'position:fixed;inset:0;z-index:999;background:var(--panel);padding:20px'; d.innerHTML = m.tipHtml(t, ''); document.body.append(d);
+                const s = d.querySelector('svg'), last = [...s.children].slice(-5).every(x => x.matches('.tf-num')), fit = [...s.querySelectorAll('.tf-num')].every(g => g.querySelector('text').getBBox().width < .36);
+                const bad = ['[number: d6 0]', '[number: d6 100]', '[number: d6-e5 1]', '[number: d6 1 pink]', '[number: d6 1]\\n[number: d6 2]'].map(x => m.tipCheck('[board: current]\\n' + x, '8/8/8/8/8/8/8/K6k w - - 0 1').ok);
+                return {nums: [...s.querySelectorAll('.tf-num text')].map(x => [x.textContent, x.getAttribute('fill')]), keys: [...d.querySelectorAll('.tf-k li')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()), last, fit, bad, says: s.getAttribute('aria-label'), ok: m.tipCheck(t, '').text, old: m.tipCheck('[board: current]\\n[arrow: a1-a2]', '8/8/8/8/8/8/8/K6k w - - 0 1').text, next: m.nextNumber(t.split('\\n'), 0)}; }""", TIP); shot(p, f"tip-numbers-{scheme}")
+            record(r["nums"] == [["1", "#fff"], ["2", "#fff"], ["3", "#fff"], ["12", "#1B2733"], ["4", "#fff"]] and r["keys"] == ["1–3 King first", "12 Rook", "4 End"] and r["last"] and r["fit"] and not any(r["bad"]) and r["says"] == "A board for this tip. 1 on d6, 2 on a1, 3 on e5, 12 on h1, 4 on a8" and "5 numbers" in r["ok"] and r["old"] == "Codes read fine · 1 board, 1 arrow, 0 areas" and r["next"] == 13, f"{name} ({scheme}): a number on a square, over the pieces, sharing its key line; mistakes are flagged", str(r)); p.context.close()
+        p = go(); p.click("#st-alt"); p.wait_for_timeout(700); p.click("#pick-edit"); p.wait_for_timeout(300); p.fill("#ed-fen", fen(0)); p.click("#ed-load"); p.fill("#ed-tip", "[board: current]\n"); p.wait_for_timeout(200)
+        for s in ("a2", "h8"): p.click(f'#ed-tip-p rect[data-sq="{s}"]', force=True); p.click('#edit .tbar [data-ins="number"]'); p.wait_for_timeout(150)
+        t = p.input_value("#ed-tip"); p.locator("#ed-tip-p").scroll_into_view_if_needed(); shot(p, "tip-box"); record("[number: a2 1 green]" in t and "[number: h8 2 green]" in t and not p.errs, f"{name}: Set up a position's Number button adds the next number on the square tapped", f"{t!r} {p.errs[:2]}"); p.context.close()
+    part("numbers on a tip's board", tips)
+    def method():
+        for w, scheme in ((320, "light"), (390, "light"), (390, "dark")):
+            p = go(w, scheme=scheme, at="#account/words"); a = [p.inner_text("#kw-t .ht > [aria-hidden]"), p.inner_text('#account [data-ac="words"] span[aria-hidden]') if p.is_visible('#account [data-ac="words"]') else "+Method"]
+            q = p.eval_on_selector_all("#words .kw-q", "e => e.map(x => { const r = x.getBoundingClientRect(), g = x.closest('.kw-g').getBoundingClientRect(); return [x.dataset.kw, Math.round((r.left - g.left) / g.width * 3), Math.round((r.top - g.top) / g.height * 3)]; })"); shot(p, f"method-{w}-{scheme}")
+            p.click('#words [data-kw="Attack"]'); p.wait_for_timeout(700); o = "checks, captures and threats" in p.inner_text("#words .kw-f"); p.click("#words .kw-back"); p.wait_for_timeout(700)
+            ends = p.evaluate("import('./js/tipfmt.js').then(m => [m.tipHtml('[study]\\n**Simplify**\\nx', ''), m.tipHtml('x', '', 0, 'free')])")
+            record(a == ["+Method", "+Method"] and q == [["Attack", 0, 0], ["Defend", 2, 0], ["Evaluate", 1, 1], ["Weaken", 0, 2], ["Simplify", 2, 2]] and o and all("the +Method" in e for e in ends) and "tf-h" in ends[0] and not p.errs, f"{name} ({w}px, {scheme}): The +Method, no space; Attack top left, Simplify bottom right", f"{a} {q} {o} {p.errs[:2]}"); p.context.close()
+        import re as _re
+        root = Path(__file__).resolve().parent.parent; bad = []
+        for f in [root / "index.html", root / "admin.html", root / "privacy.html", *sorted((root / "js").glob("*.js"))]:
+            if _re.search(r"\+ Method|\+method|\+Score|\+ score", f.read_text(encoding="utf8")): bad.append(f.name)
+        record(not bad, f"{name}: always +Method and +score", str(bad))
+    part("The +Method", method)
+    def pgn():
+        for w, scheme in ((320, "light"), (360, "light"), (390, "dark")):
+            p = go(w, scheme=scheme); p.click("#st-rep"); p.wait_for_timeout(1500); p.click('#er-tab [data-er="D9000001"]'); p.wait_for_timeout(200); p.click("#er-tab .gl"); p.wait_for_timeout(700); shot(p, f"review-{w}")
+            m = "(() => { const R = s => document.querySelector(s).getBoundingClientRect(), h = R('#g-fav'), b = R('#g-back'), g = R('#g-pgn'), i = R('#g-info'), d = R('#g-board'); return [Math.abs(g.left - h.left) < 1, Math.abs(g.right - b.right) < 1, Math.round(g.height) === Math.round(b.height), Math.abs((g.top - b.bottom) - (b.left - h.right)) < 1.5, i.right <= g.left, d.top >= g.bottom, getComputedStyle(document.querySelector('#g-pgn')).borderRadius === getComputedStyle(document.querySelector('#g-back')).borderRadius]; })()"
+            a = p.evaluate(m); p.evaluate("Object.defineProperty(navigator, 'clipboard', {value: {writeText: async () => {}}, configurable: true})"); p.click("#g-pgn"); p.wait_for_timeout(150); b = [p.inner_text("#g-pgn-t"), all(p.evaluate(m)), p.evaluate("(() => { const b = document.querySelector('#g-pgn'); return b.scrollWidth <= b.clientWidth; })()")]
+            record(all(a) and b == ["Copied ✓", True, True] and not p.errs, f"{name} ({w}px, {scheme}): PGN is as wide as the heart and back buttons together, and as tall", f"{a} {b} {p.errs[:2]}"); p.context.close()
+    part("the PGN button", pgn)
 
 
 def main():
@@ -5388,6 +5480,7 @@ def main():
         v102_checks(browser, new_url)
         v103_checks(browser, new_url)
         v104_checks(browser, new_url)
+        v105_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

@@ -591,8 +591,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 :is(.pk,.nx) .mb i.l{background:var(--light)} :is(.pk,.nx) .mb i.d{background:var(--dark)}
 :is(.pk,.nx) .mb img{position:absolute;inset:0;width:100%;height:100%}
 .pk .nm{font-weight:700;font-size:.9rem;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}   /* never more than two lines (v3.8) */
-.pk .nm .pe{display:inline-grid;place-items:center;width:22px;height:22px;margin:-3px 0 -6px 2px;border-radius:6px;color:var(--accent);vertical-align:middle;cursor:pointer}   /* edit pencil after the name: positions you set up */
-.pk .nm .pe:hover,.pk .nm .pe:focus-visible{background:var(--line);outline:none}
 .pk .tm.by{color:var(--accent);font-weight:600}   /* "Set up by you" */
 .pk.editing{cursor:default}
 .pk.editing input{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--accent);border-radius:8px;background:var(--bg);color:var(--ink);font:600 .9rem/1.25 Inter,system-ui,sans-serif}
@@ -776,27 +774,13 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* The result screen (v5.12): no logo, so it no longer slides under the heart and Home on a tall result */
 #end,#streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 80px),10vh)}
 #streak{padding-top:max(calc(env(safe-area-inset-top,0px) + 24px),calc(50vh - 370px))}   /* v6.10: the three cards in the middle of the screen */
-/* v6.5: Show archive at the end of My endgames: the favourites you've removed and (v8.5) positions you've saved */
-.pk-arch-b{align-self:center;width:auto;height:var(--btnh);margin:20px 0 0;padding:0 20px;font-size:.95rem}   /* v10.2: a light button (.st-alt) */
-.pk-arch{width:100%;margin-top:8px;text-align:left}
-.pk-arch[hidden]{display:none}
-.pk-arch h3{margin:0 0 4px;font:800 1.2rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.02em}
-#pick .pk-arch .pk-sub{margin:0 0 14px}
-#pick-arch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
-.pk.arch .mb{opacity:.8}
-.pk-none{margin:0;color:var(--muted);font-size:.9rem}
-/* v6.6: My endgames filters (level, category), Share top left of a tile and the level badge at the bottom */
+/* v6.6: Share top left of a tile and the level badge at the bottom */
 /* v8.3: a pop-up under the filters icon, which sits left of Home (Home's 44px and an 8px gap, as the result screen's heart) */
-#pick .pk-fb{right:calc(50% - var(--sq) * 4 + 52px);z-index:3}
-#pick.has-fb h2.hd{padding-right:108px}
 .pk-fn{position:absolute;top:-7px;right:-7px;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--accent);color:var(--onaccent);font:700 12px/20px Inter,system-ui,sans-serif;text-align:center}
 .pk-filt{position:absolute;z-index:3;top:calc(env(safe-area-inset-top,0px) + 72px);right:calc(50% - var(--sq) * 4);box-sizing:border-box;width:min(280px,calc(100vw - 36px));display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.pk-filt .crs-chg,#pf-none .crs-chg{align-self:flex-start}
-#pf-none p{margin:0 0 10px}
+.pk-filt .crs-chg{align-self:flex-start}
 .pk-filt label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;text-align:left;font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .pk-filt select{box-sizing:border-box;width:100%;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:500 16px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
-#pf-none{align-self:stretch;margin:14px 0 0;text-align:left}
-#pf-none[hidden]{display:none}
 .pk .fx.sh{margin:-2px 0 -2px -2px}
 .pk .pk-bot{display:flex;margin-top:auto}
 .pk .pk-bot:empty{display:none}
@@ -1050,9 +1034,9 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* Small boards: one size everywhere, 156px (shrinks only where there isn't room) */
 :root{--thumb:156px;--btnh:44px}   /* v8.4: --btnh, the usual button height */
 .pk .mb{width:min(var(--thumb),100%);align-self:flex-start}
-#pick-grid,#pick-arch-grid{grid-template-columns:repeat(auto-fill,minmax(min(140px,calc(50% - 7px)),min(calc(var(--thumb) + 18px),calc(50% - 7px))))}   /* always two across on a phone; on a laptop as many 174px tiles as fit */
+#pick-grid{grid-template-columns:repeat(auto-fill,minmax(min(140px,calc(50% - 7px)),min(calc(var(--thumb) + 18px),calc(50% - 7px))))}   /* always two across on a phone; on a laptop as many 174px tiles as fit */
 /* v9.6: three across where the page is its full 512px (iPad mini upwards, computers), filling it, the boards a little smaller */
-@media (min-width:557px){#pick-grid,#pick-arch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:557px){#pick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* My courses: the number above each board */
 .pc-sb{width:var(--thumb);height:auto;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .pc-sbb{display:block;width:var(--thumb);height:var(--thumb);border-radius:6px;overflow:hidden}
@@ -1179,7 +1163,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #acct-card-av{display:flex;flex:none}
 #acct-card-av .av{width:52px;height:52px}
 .ac-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.ac-who b{font:700 1.25rem/1.2 Inter,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-who b{font:700 1.25rem/1.2 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
 .ac-who span{font-size:.9rem;line-height:1.3;color:var(--muted)}
 .ac-ver{margin:0;text-align:center;font-size:.8rem;line-height:1.5;color:var(--muted)}
 .ac-list{padding:0 14px}
@@ -1259,8 +1243,6 @@ button.pc-sbb:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 /* v9.4: the solid bar on My endgames and Courses went; their top row scrolls with the page, as everywhere */
 #pick .card>h2.hd{margin-bottom:24px}
 #pcs .card>h2.hd{margin-bottom:12px}
-#pick .pk-filt{z-index:7}
-#pick .pk-fb{z-index:7}
 /* Every position's tile: board, title (always room for two lines), progress, level at the foot */
 .pk:is([data-id],[data-ctile],.pcn-t):not(.rec) .nm{box-sizing:border-box;min-height:38px;margin-top:3px;font-size:15px;line-height:19px}
 /* A hearted course's tile */
@@ -1384,7 +1366,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #howto .row{gap:12px;margin-top:20px}
 #howto .st-btn{margin:0}
 #howto .st-btn[hidden]{display:none}
-/* v9.9: the text on The + Method, as How to play's; About's version, engine and email */
+/* v9.9: the text on The +Method, as How to play's; About's version, engine and email */
 .kw-in{display:grid;gap:10px}
 .kw-in .ab-lead{font-size:.9375rem;line-height:1.4;color:var(--muted)}
 .ab-ft{margin:0;display:grid;justify-items:center;text-align:center;font-size:.85rem;line-height:1.4;color:var(--muted)}
@@ -1403,10 +1385,13 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #pcs{--slate:#4A7095;--onslate:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #pcs{--slate:#9DBBD8;--onslate:#0B1419}}
 :root[data-theme="dark"] #pcs{--slate:#9DBBD8;--onslate:#0B1419}
-.pcs-f{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;display:flex;gap:8px;margin:-8px 0;padding:8px 0;background:var(--bg)}
-.pcs-f button{flex:1 0 auto;min-height:var(--btnh);padding:0 14px;border:1.5px solid var(--accent);border-radius:99px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
-.pcs-f [aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
-@media (max-width:374px){.pcs-f{gap:6px} .pcs-f button{padding:0 10px}}
+/* v10.5: one bar, as My progress's (.rp-seg). The page has 20px of space at the top, which a sticky box stops below: -20px
+   takes the bar to the very top, so nothing shows above it (Board colours' preview too) */
+.pcs-f{position:sticky;top:-20px;z-index:2;margin:-8px 0;padding:8px 0;background:var(--bg)}
+.pcs-b{display:flex;flex-wrap:wrap;box-sizing:border-box;min-height:46px;padding:3px;border:1px solid var(--accent);border-radius:12px;background:var(--panel)}
+.pcs-b button{flex:1 0 auto;min-height:38px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 .9rem Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.pcs-b [aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
+.pcs-b button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #pcs-list,#pcs-list .pc-list{gap:12px}
 #pcs-list .pc-list:empty{display:none}
 .pc-tag{margin:0 auto 0 12px;padding:6px 11px;border-radius:99px;background:var(--accent);color:var(--onaccent);font:600 .8rem/1.1 Inter,system-ui,sans-serif}
@@ -1422,7 +1407,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bd-s,.ac-bd i{background:conic-gradient(var(--dark) 25%,var(--light) 0 50%,var(--dark) 0 75%,var(--light) 0)}
 .ac-bd i{flex:none;width:26px;height:26px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
 :is(.bd-s,.ac-bd i)[data-board="news"]{background:conic-gradient(var(--light) 25%,transparent 0 50%,var(--light) 0 75%,transparent 0),repeating-linear-gradient(135deg,var(--hatch) 0 1px,var(--light) 1px 4px)}
-.bd-top{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;padding:8px 0;background:var(--bg)}
+.bd-top{position:sticky;top:-20px;z-index:2;padding:8px 0;background:var(--bg)}
 #bd-pv{--p:min(calc(var(--sq) * 8),44vh);width:var(--p);height:var(--p);margin:0 auto;display:grid;grid-template:repeat(8,1fr) / repeat(8,1fr);border-radius:3px;overflow:hidden}
 #bd-pv .sq{width:auto;height:auto;cursor:default}
 :root[data-board="news"] #bd-pv{outline:2px solid var(--hatch)}
@@ -1441,3 +1426,36 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .gear.fav.off{opacity:.45}   /* a first game here: finish it, then it can be a favourite */
 .ed-dnote.top{z-index:90}
 .prog.st4 .full{fill:#1B5A35!important}   /* mastered: dark green everywhere, with a star */
+
+/* =====================================================================
+   v10.5
+   ===================================================================== */
+/* The daily wins shield (js/results.js shieldSvg): its colour for each mode, --l and --d; .e: an edge of the same colour */
+.shd{fill:var(--l)} .shd.e{stroke:var(--l);stroke-width:4.5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .shd{fill:var(--d)}:root:not([data-theme="light"]) .shd.e{stroke:var(--d)}}
+:root[data-theme="dark"] .shd{fill:var(--d)} :root[data-theme="dark"] .shd.e{stroke:var(--d)}
+/* … at the bottom of the start screen, or under the week strip when there's no room (the page then scrolls) */
+#start .st-in{min-height:100%;box-sizing:border-box}
+.st-sh{margin:auto 0 8px;padding:20px 0 0;border:0;background:none;line-height:0;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent}
+.st-sh[hidden]{display:none}
+.st-sh svg{display:block;height:90px;width:auto}
+.st-sh:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+@media (max-height:700px){.st-sh{margin-bottom:0} .st-sh svg{height:76px}}
+/* A number in a tip board's key */
+.tf-no{flex:none;box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:inline-grid;place-items:center;font:700 .78rem/1 Inter,system-ui,sans-serif}
+#ed-tip-p .tf-num{pointer-events:none}
+/* Profile: the colour selector and its chart */
+.av-sel{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 12px 0 10px;border:1px solid var(--accent);border-radius:12px;background:var(--panel);color:var(--accent);font:600 1rem Inter,system-ui,sans-serif;cursor:pointer}
+.av-sel i{flex:none;width:26px;height:26px;border-radius:50%}
+.av-sel svg{flex:none}
+.av-sel:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.av-chart{width:100%;display:grid;gap:10px}
+.av-chart[hidden]{display:none}
+.av-chart .bd-g{grid-template-columns:repeat(5,minmax(0,1fr))}
+.av-chart .av-more{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.av-chart .bd-g button{min-height:40px}
+.av-chart [aria-checked="true"]::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--panel)}
+/* An endgame's open block in My progress: Add to course and Edit */
+.er-tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}
+.er-tools button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border:1px solid var(--accent);border-radius:12px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
+.er-tools button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

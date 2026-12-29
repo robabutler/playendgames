@@ -12,16 +12,19 @@
                                  red; add "dotted" for a dotted arrow, e.g. [arrow: g5-f6 orange dotted]
      [square: b5-e8 blue]        a shaded area from one corner square to the other (or one square,
                                  [square: e4]); same colours, blue by default
-   Text after an arrow or square code on the same line is its line in the key under the board:
+     [number: d6 1 green]        (v10.5) a number, 1 to 99, in a circle top left of a square, over the pieces; green by
+                                 default; one to a square
+   Text after an arrow, square or number code on the same line is its line in the key under the board:
      [arrow: b5-b8 green] Your pawn runs for b8
-   Arrows and squares belong to the board before them; with no board yet they are ignored.
+   Numbers of one colour with words only on the first share its line ("1–4").
+   Arrows, squares and numbers belong to the board before them; with no board yet they are ignored.
    tipHtml(text, fen) gives the HTML; tipCheck(text, fen) gives {ok, text} for the admin page's line under
    the box. fen is the position the tip belongs to, for [board: current].
    From v8.8, each on a line of its own:
      [show more]                 what follows is hidden until Show more is tapped (more than one is fine: each tap
                                  opens as far as the next). An arrow or square after it needs a board of its own
      [study]                     on the first line: the button and the card say Study, with a book, not Tip
-   From v8.9, in a study: a line with only **Evaluate**, **Simplify**, **Weaken**, **Attack** or **Defend** is a
+   From v8.9, in a study: a line with only **Evaluate**, **Attack**, **Defend**, **Weaken** or **Simplify** is a
    heading with its icon, and the app adds a "Good luck!" ending with the key words board (js/keywords.js).
    A daily position's tip gets a "Good luck!" ending of its own, and is never a study ([study] is ignored).
    A tip with none of this comes out exactly as before (its words, escaped).
@@ -54,7 +57,7 @@ function code(line, fen){
   if (w) return {kind: wordOf(w)};
   const inside = INSIDE.exec(line);
   if (inside) return {kind: wordOf(inside), bad: "put " + (wordOf(inside) === "study" ? "[study]" : "[show more]") + " on a line of its own"};
-  const m = /^\[(board|arrow|square)\s*:\s*([^\]]*)\]\s*(.*)$/i.exec(line.trim());
+  const m = /^\[(board|arrow|square|number)\s*:\s*([^\]]*)\]\s*(.*)$/i.exec(line.trim());
   if (!m) return null;
   const kind = m[1].toLowerCase(), arg = m[2].trim(), key = m[3].trim();
   if (kind === "board") {
@@ -66,6 +69,12 @@ function code(line, fen){
   }
   const words = arg.toLowerCase().split(/[\s,]+/).filter(Boolean);
   const sqs = (words.shift() || "").split("-");
+  if (kind === "number") {   // v10.5
+    const n = words.shift() || "", other = words.find(w => !COLOURS[w]);
+    if (sqs.length !== 1 || !SQ.test(sqs[0]) || !/^[1-9]\d?$/.test(n)) return {kind, bad: "a number needs a square and a number from 1 to 99, e.g. [number: d6 1 green]"};
+    if (other) return {kind, bad: "“" + other + "” isn’t a colour (green, orange, blue, red)"};
+    return {kind, from: sqs[0], to: sqs[0], n: +n, colour: words[0] || "green", key};
+  }
   const colour = words.find(w => COLOURS[w]) || (kind === "arrow" ? "green" : "blue");
   const dotted = words.includes("dotted");
   const unknown = words.filter(w => !COLOURS[w] && w !== "dotted");
@@ -100,11 +109,22 @@ function parse(text, fen){
     if (c.kind === "more") { blocks.push({more: true}); board = null; return; }   // marks after it never land on a board already showing
     if (c.kind === "board") { board = {board: c.board, marks: []}; blocks.push(board); return; }
     if (!board) { bad.push("Line " + (i + 1) + ": put a [board: …] line before this " + c.kind + "."); badLines.push(i + 1); return; }
+    if (c.kind === "number" && board.marks.some(m => m.kind === "number" && m.from === c.from)) { bad.push("Line " + (i + 1) + ": " + c.from + " already has a number."); badLines.push(i + 1); return; }
     board.marks.push(c);
   });
   return {blocks, bad, badLines, study};
 }
 
+// v10.5: the numbers' key: one with words, then those of its colour after it without any, on one line
+function numberKeys(marks){
+  const last = {}, out = new Map();
+  for (const m of marks) if (m.kind === "number") {
+    if (m.key) { last[m.colour] = [m.n]; out.set(m, last[m.colour]); } else if (last[m.colour]) last[m.colour].push(m.n);
+  }
+  return out;
+}
+const run = ns => ns.length > 2 && ns.every((n, i) => !i || n === ns[i - 1] + 1) ? ns[0] + "–" + ns[ns.length - 1] : ns.join(", ");
+const inkOn = c => c === "orange" ? "#1B2733" : "#fff";   // white is hard to read on orange
 let uid = 0;   // marker ids must be unique on the page (the admin preview and the tip card can both be there)
 function boardSvg(b){
   const n = ++uid;
@@ -122,9 +142,14 @@ function boardSvg(b){
     r++;
   }
   const used = new Set();
-  let areas = "", arrows = "";
+  let areas = "", arrows = "", nums = "";
   for (const m of b.marks) {
     const col = COLOURS[m.colour];
+    if (m.kind === "number") {   // over the pieces and arrows
+      const [x, y] = xy(m.from);
+      nums += `<g class="tf-num"><circle cx="${x + .23}" cy="${y + .23}" r=".2" fill="${col}" stroke="#fff" stroke-width=".035"/><text x="${x + .23}" y="${y + (m.n > 9 ? .3 : .32)}" text-anchor="middle" fill="${inkOn(m.colour)}" style="font:700 ${m.n > 9 ? ".21" : ".26"}px Inter,system-ui,sans-serif">${m.n}</text></g>`;
+      continue;
+    }
     const [x1, y1] = xy(m.from), [x2, y2] = xy(m.to);
     if (m.kind === "square") {
       const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1) + 1, h = Math.abs(y2 - y1) + 1;
@@ -138,8 +163,10 @@ function boardSvg(b){
   }
   const hatch = news ? `<pattern id="tfh${n}" width=".11" height=".11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".11" height=".11" style="fill:var(--dark)"/><rect width=".028" height=".11" style="fill:var(--hatch)"/></pattern>` : "";
   const defs = hatch + [...used].map(c => `<marker id="tfm${n}${c}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="${COLOURS[c]}"/></marker>`).join("");
+  const nk = numberKeys(b.marks);
   const key = b.marks.filter(m => m.key).map(m => {
     const col = COLOURS[m.colour];
+    if (m.kind === "number") return `<li><span class="tf-no" style="background:${col};color:${inkOn(m.colour)}">${run(nk.get(m))}</span><span>${bold(m.key)}</span></li>`;
     const sw = m.kind === "square"
       ? `<span class="tf-sw tf-sq${m.dotted ? " dot" : ""}" style="border-color:${col};background:${col}33"></span>`
       : `<span class="tf-sw" style="background:${m.dotted ? `repeating-linear-gradient(90deg,${col} 0 3px,transparent 3px 7px)` : col}"></span>`;
@@ -151,7 +178,8 @@ function boardSvg(b){
     co += `<text x="7.95" y="${i + .25}" text-anchor="end" class="tf-co" style="fill:var(--${news ? "hatch" : (7 + i) % 2 ? "light" : "dark"})">${8 - i}</text>`;
     co += `<text x="${i + .05}" y="7.95" class="tf-co" style="fill:var(--${news ? "hatch" : (i + 7) % 2 ? "light" : "dark"})">${"abcdefgh"[i]}</text>`;
   }
-  return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip">${defs ? `<defs>${defs}</defs>` : ""}${sq}${co}${areas}${pc}${arrows}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
+  const numSays = b.marks.filter(m => m.kind === "number").map(m => m.n + " on " + m.from).join(", ");
+  return `<figure class="tf-b"><svg viewBox="0 0 8 8" role="img" aria-label="A board for this tip${numSays ? ". " + numSays : ""}">${defs ? `<defs>${defs}</defs>` : ""}${sq}${co}${areas}${pc}${arrows}${nums}</svg>${key ? `<ul class="tf-k">${key}</ul>` : ""}</figure>`;
 }
 
 // The blocks between the [show more] lines; a section with nothing in it is left out, so no empty buttons
@@ -172,8 +200,8 @@ function textHtml(lines, study){
   return h;
 }
 // v8.9: the endings the app adds, the same on every study and daily tip (not counted in the characters)
-const STUDY_END = `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the + Method as you play, and come back to Evaluate whenever something changes.</p>${kwBoard("m")}</div>`;
-const dailyEnd = clock => `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Use the + Method as well as this tip. ${clock ? "You have 5 minutes. The clock starts after your first move." : "Take your time."} This tip is for the starting position, so look again as the game moves on.</p></div>`;
+const STUDY_END = `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Take your time. This advice is for the starting position, so it may change as the game moves on. Practise using the +Method as you play, and come back to Evaluate whenever something changes.</p>${kwBoard("m")}</div>`;
+const dailyEnd = clock => `<div class="tf-end"><p class="tf-p"><b>Good luck!</b> Use the +Method as well as this tip. ${clock ? "You have 5 minutes. The clock starts after your first move." : "Take your time."} This tip is for the starting position, so look again as the game moves on.</p></div>`;
 // opened (v8.8): how many Show mores have been tapped already (the live previews, while typing)
 // daily (v8.9): a daily position's tip: "clock" when the game ends at 5 minutes, "free" when it doesn't
 export function tipHtml(text, fen, opened = 0, daily = ""){
@@ -215,12 +243,12 @@ export function tipCheck(text, fen){
   const {blocks, bad, badLines, study} = parse(text, fen);
   if (bad.length) return {ok: false, text: bad.join(" "), lines: badLines};
   const boards = blocks.filter(b => b.board), marks = boards.flatMap(b => b.marks);
-  const arrows = marks.filter(m => m.kind === "arrow").length, areas = marks.length - arrows;
+  const arrows = marks.filter(m => m.kind === "arrow").length, nums = marks.filter(m => m.kind === "number").length, areas = marks.length - arrows - nums;
   const n = (k, w) => k + " " + w + (k === 1 ? "" : "s");
   const mores = Math.max(0, sections(blocks).length - 1);
   const extra = [study ? "Study" : "", mores ? mores + " Show more" : ""].filter(Boolean);   // v8.8
   if (!boards.length) return {ok: true, text: extra.length ? "Codes read fine · " + extra.join(", ") : "", lines: []};
-  return {ok: true, lines: [], text: "Codes read fine · " + [n(boards.length, "board"), n(arrows, "arrow"), n(areas, "area"), ...extra].join(", ")};
+  return {ok: true, lines: [], text: "Codes read fine · " + [n(boards.length, "board"), n(arrows, "arrow"), n(areas, "area"), ...(nums ? [n(nums, "number")] : []), ...extra].join(", ")};
 }
 
 // After which lines a code for the preview's nth board goes (v6.3, v6.6): before the next board, or (v8.8) the next [show more]
@@ -230,4 +258,11 @@ export function endOfBoard(ls, n){
   let end = next < 0 ? ls.length : next;
   while (next >= 0 && end > 0 && !ls[end - 1].trim()) end--;   // before the blank lines ahead of it
   return end;
+}
+
+// v10.5: the next number for the preview's nth board (the Number button): one more than its highest
+export function nextNumber(ls, n){
+  const at = ls.map((l, i) => /^\s*\[board\s*:/i.test(l) ? i : -1).filter(i => i >= 0);
+  const on = ls.slice(at[n], endOfBoard(ls, n)).map(l => /^\s*\[number\s*:\s*[a-h][1-8][\s,]+(\d+)/i.exec(l)).filter(Boolean).map(m => +m[1]);
+  return Math.min(99, Math.max(0, ...on) + 1);
 }

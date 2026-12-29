@@ -10,6 +10,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - After each build, write the project doc "playendgames vX.Y changes.txt" (same style as earlier ones).
 - Database changes are applied only with Rob's go-ahead: UAT project playendgames-uat
   (abcuuwnytjmciszicwhh) first, live playendgames-live (xsxnqamuvterdsabmdyt) only when making it live.
+- Names: always "+Method" (capital M) and "+score" (small s), no space after the +, headings and labels too.
 - Design: Inter only, logo D, blue accent (var(--accent)). British English in the app's wording.
 - Save tokens: few, large steps. Read only the files below that the change needs; batch edits; run
   only the relevant checks for small changes (GitHub runs the full suite on the PR); don't poll the
@@ -54,7 +55,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 ## Pages
 - index.html: every screen's markup, the import map and the version. Screens: game, #end (result), #streak ("My scoreboard"),
   #start, #account (the Account menu; its pages .ac-scr: #profile #settings #boards #howto #words #about #privacy #credits),
-  #pick (My endgames), #edit (Set up a position), #reports (My progress), #pcs (Courses), #course (one course), #pce (Edit course),
+  #pick (Courses; "My endgames" until v10.4), #edit (Set up a position), #reports (My progress), #pcs (All courses), #course (one course), #pce (Edit course),
   #pcp (a shared course, ?c=), #pcn (Add a position), #pcpl (Players); sheets and boxes #pcadd #pcshare #pcask #rsc #ed-ask #pce-ask #na.
   Small scripts draw the avatar and Today's tick ("pe-av-html", "pe-won-day") before the app loads.
 - admin.html + js/adminpage.js: the admin page, a page of its own without the game's code. The list and its filters; a position
@@ -73,7 +74,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - session.js: the saved sign-in "pe-auth", session() (renews it, shared), rest(), authCall(). Used by the game, My progress and admin;
   imports nothing. "pe-session-over": no longer valid (account.js then forgets it).
 - account.js: signing in (6-digit code), profile, account type (proOrAdmin(), isAdmin()), deleting the account; passes on session.js's names.
-- needacct.js: signed out, My endgames, Courses and My progress show the pop-up #na (askAccount(); askAtAddress() for #my-games and
+- needacct.js: signed out, Courses, All courses and My progress show the pop-up #na (askAccount(); askAtAddress() for #my-games and
   #courses). Today's endgame and shared links stay open; a shared course's game goes back to that course (G.backShared).
 - boards.js: Board colours (#boards, opened from Settings, so Back is Settings): the swatches; the colours are in style.css ([data-board]).
 - menu.js: the Account menu and its addresses #account/<page> (history state {ac: n}). version.js: version.json, reload at a safe moment, loadFailed().
@@ -81,7 +82,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 
 ## js: the game
 - controls.js: buttons and screens: Home and "Leave this game?" (#rsc), goBack(), Settings (Appearance, Share text),
-  My endgames' tiles and filters (fillPick()), Set up a position (E; edSave(), edState(), newForCourse(), editOwnPosition()), sharing,
+  Courses' tiles (fillPick()), the start screen's shield (paintShield()), Set up a position (E; edSave(), edState(), newForCourse(), editOwnPosition()), sharing,
   playFromList() (▶ in a report). origin.js: what the corner button goes back to.
 - moves.js: your moves, premoves, takeback, Black's reply engineMove() (full strength, 1 second; held after a slip: G.held).
 - engine.js: Stockfish (one worker, a queue) and the built-in engine. tablebase.js: Lichess from 7 pieces; tbKeep(), analyseBoth().
@@ -91,21 +92,21 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - cloud.js: saving tries (record_try; every game with strength "2200"), what's not sent yet, streak, daily wins and rating from the account.
   A later win at a daily counts if it was tried on its day (syncLate()).
 - train-core.js: a position's code (idOf(), playingAs()), tips opened (5 off). training.js: Recommended and the tip card.
-- tipfmt.js: the richer tip format: [board: …], [arrow: …], [square: …], [show more], [study]; the endings. A daily's tip is never a study.
+- tipfmt.js: the richer tip format: [board: …], [arrow: …], [square: …], [number: …], [show more], [study]; the endings. A daily's tip is never a study.
   edtip.js: the Tip box. Tips to 2000 characters: TIP_MAX (edtip.js, adminpage.js), #ed-tip, favourites.js, positions_tip_check.
-- keywords.js: the five key words (The + Method, #words). liveeval.js: the evaluation while setting up.
+- keywords.js: the five key words (The +Method, #words; order Evaluate, Attack, Defend, Weaken, Simplify). liveeval.js: the evaluation while setting up.
 - today.js, positions.js: TODAY. shared.js: ?p= and ?fen= links. gametitle.js, level.js (badges), kinds.js (icons).
 
-## js: My endgames, courses, reports
+## js: Courses, All courses, reports
 - favourites.js: hearts (only on a position you've played: hasPlayed(), "pe-played"; dailyNote() the first time it's your own), saved positions (a favourites row with removed_at = created_at), stageOf() (Mastered: 4 games and 3 wins in a row, then stays; a star, progressRing(4)).
 - courses.js: a course's page #course, hearted courses, Recommended's course; the result screen's last box endCourseCard() (3 recommended a day).
-- pcourses.js: Courses (allCards(), cardHtml()), player courses: Add to course, Edit course, Share (4 positions or more), Players, featured courses,
+- pcourses.js: All courses, A to Z (allCards(), cardHtml()), player courses: Add to course, Edit course, Share (4 positions or more), Players, featured courses,
   labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
 - reports.js + rpnav.js: My progress: Endgames, My games, My level, a game's review, Copy PGN. Opened from the start
   screen it's on Endgames with no filters (startFresh()); in use, the report, period and filters are kept ("pe-rp", sessionStorage). Endgames and My games:
-  Daily, Training, Shared, Mine (groupOf()) and the heart; Endgames as a list or tiles ("pe-ended-v"). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
+  Daily, Training, Shared, Mine (groupOf()) and the heart; Endgames as a list or tiles ("pe-ended-v"); with the heart on, favourites never played too, and with Mine on every saved position of yours (notPlayed()); Add to course and Edit in an open one (toolsHtml(), done by controls.js). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
   and closes it and loads reports.js the first time. "pe-play" asks controls.js to play. history.js: Daily endgames, its fourth report (#daily-r),
   shown on "pe-daily"; canPlay() says who can play what.
 - Category names: Pawn, Rook, Minor, Mixed, Queen; saved as pawn, rook, minor_piece, rook_minor, queen.
