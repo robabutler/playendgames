@@ -54,6 +54,7 @@ export function gameEnd(resigned){
   if (resigned) return {result: "0-1", termination: "Resigned"};
   if (G.timeUp) return {result: "0-1", termination: "Time"};
   if (c.in_checkmate()) return {result: c.turn() === "w" ? "0-1" : "1-0", termination: "Checkmate"};
+  if (G.holdDone && !c.rulesOver()) return {result: "1/2-1/2", termination: "Draw held"};   // v10.8: js/hold.js
   if (c.in_stalemate()) return {result: "1/2-1/2", termination: "Stalemate"};
   if (c.insufficient_material()) return {result: "1/2-1/2", termination: "Insufficient material"};
   if (c.in_threefold_repetition()) return {result: "1/2-1/2", termination: "Threefold repetition"};
@@ -153,6 +154,7 @@ export function gamePgn(resigned, extra){
     ["Par", G.par ? String(G.par) : ""],   // v4.21
     ["MoveScore", x.moveScore == null ? "" : String(x.moveScore)],
     ["TimeUsed", String(sec)],
+    ["Goal", G.hold ? "Hold" : ""],   // v10.8: a draw to hold; record_try and My progress read it
     ["TipOpened", tipOpenedToday() ? "Yes" : ""]   // v6.2: the tip was opened at this position today
   ].filter(([, v]) => v !== "");   // a figure that isn't known (e.g. no position code) is left out
   return hd.map(([k, v]) => "[" + k + " \"" + q(v) + "\"]").join("\n") + "\n\n" + wrap(tokens.join(" "));

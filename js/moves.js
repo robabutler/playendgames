@@ -7,6 +7,7 @@ import { render } from "./screen.js";
 import { analyse, rateAt, OOPS, resultWorse } from "./analysis.js";
 import { logMove, logUndo } from "./gamelog.js";
 import { enginePlay } from "./tablebase.js";
+import { holdsNow } from "./hold.js";   // v10.8
 import { SLIDE_MS, still } from "./slide.js";   // v9.4
 
 /* =====================================================================
@@ -100,7 +101,7 @@ export function engineMove(wait, k){
   const v = G.ver, fen = G.chess.fen();
   const rated = k ? Promise.all([analyse(G.fens[k - 1]), analyse(G.fens[k])]).catch(() => null) : null;
   // With 7 or fewer pieces: the tablebase's best move (v4.20, js/tablebase.js)
-  Promise.all([enginePlay(fen, opponentElo()), new Promise(r => setTimeout(r, 350)), wait, rated]).then(([uci]) => {
+  Promise.all([enginePlay(fen, opponentElo(), G.hold ? G.fens : null), new Promise(r => setTimeout(r, 350)), wait, rated]).then(([uci]) => {
     if (G.ver !== v || G.chess.fen() !== fen) return;   // game was reset or undone meanwhile
     const m = uci ? uciMove(G.chess, uci) : null;
     const r = k && m ? rateAt(k) : null;
@@ -108,6 +109,12 @@ export function engineMove(wait, k){
     if (r && OOPS[r.cls] && !G.timeUp && resultWorse(k)) {
       G.held = {from: m.from, to: m.to, promotion: m.promotion, fen, k, v};
       G.busy = false; G.sel = null;
+      render();
+      return;
+    }
+    // v10.8: that was the last move needed to hold the draw, and it still is one: the game ends here
+    if (k && !G.timeUp && holdsNow(k)) {
+      G.holdDone = true; G.busy = false; G.sel = null; G.pre = null; G.preSel = null;
       render();
       return;
     }

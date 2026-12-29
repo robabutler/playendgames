@@ -79,10 +79,11 @@ export const tbBest = j => j && j.moves && j.moves.length ? j.moves[0].uci : nul
    pawn moves or a piece is taken, so in a lost or drawn position its first move can simply give a piece
    away (Rob, 23 December 2026: ...Re1, one of 16 moves that tied). These are all the moves that keep the
    best result: never a draw thrown away. Winning, or with 5 pieces or fewer (where it knows the distance to mate), its first move is right:
-   the win always makes progress. A move's category is the other side's result after it. */
+   the win always makes progress. v10.8: but not in a drawn position: there it has no distance to mate either, so
+   Stockfish picks there too, whatever the number of pieces. A move's category is the other side's result after it. */
 export function tbKeep(j){
   const r = tbResult(j);
-  if (!r || r === "win" || tbMate(j) || !(j.men > 5) || !j.moves || j.moves.length < 2) return null;
+  if (!r || r === "win" || (j.category !== "draw" && (tbMate(j) || !(j.men > 5))) || !j.moves || j.moves.length < 2) return null;
   const top = tbResult(j.moves[0]);
   if (!top) return null;
   const keep = j.moves.filter(m => tbResult(m) === top).map(m => m.uci);
@@ -134,11 +135,18 @@ export function shownEval(a){
 /* The opponent's move (a Promise of a UCI move, or null): with 7 or fewer pieces, the tablebase's best move, or (v8.9.1) full-strength Stockfish's
    pick of the moves that keep the best result (tbKeep); otherwise, or if the tablebase
    doesn't answer, Stockfish's (Engine.play). */
-export function enginePlay(fen, elo){
+/* v10.8: seen, when the draw is to be held (js/hold.js): the positions of the game so far. Black then doesn't go back to
+   one of them if another move also keeps the result. */
+function fresh(fen, moves, seen){
+  const had = new Set(seen.map(key));
+  const left = moves.filter(u => { const c = new Chess(fen); c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]}); return !had.has(key(c.fen())); });
+  return left.length ? left : moves;
+}
+export function enginePlay(fen, elo, seen){
   if (!(elo >= TB_FROM_ELO) || !tbSize(fen)) return Engine.play(fen, elo);
   return tbProbe(fen).then(j => {
-    const keep = tbKeep(j);
-    if (keep) return Engine.play(fen, Infinity, keep).then(m => keep.includes(m) ? m : tbBest(j), () => tbBest(j));
+    const all = tbKeep(j), keep = all && seen && tbResult(j) === "draw" ? fresh(fen, all, seen) : all;
+    if (keep) { const first = keep.includes(tbBest(j)) ? tbBest(j) : keep[0]; return Engine.play(fen, Infinity, keep).then(m => keep.includes(m) ? m : first, () => first); }
     return tbResult(j) && tbBest(j) || Engine.play(fen, elo);
   });
 }

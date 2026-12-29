@@ -102,6 +102,9 @@ function outcome(g){
     "Time forfeit": "Out of time",
     "Time": "Out of time"
   }[term] || term || (kind === "win" ? "Won" : kind === "loss" ? "Lost" : "Draw");
+  // v10.8: a draw that was the aim (js/hold.js), not one left part-way: "Held", under Won
+  if (kind === "draw" && tag(g.pgn, "Goal") === "Hold" && term !== "Restarted")
+    return {kind: "win", held: true, how: term === "Draw held" ? (tag(g.pgn, "Moves") || 15) + " moves" : how};
   return {kind, how};
 }
 
@@ -181,13 +184,13 @@ async function fetchGames(){
     if (!g || !g.pgn || !g.played_at) return;
     const at = new Date(g.played_at);
     if (isNaN(at)) return;
-    const {kind, how} = outcome(g);
+    const {kind, how, held} = outcome(g);
     const plus = kind === "loss" && how === "Resigned" ? 0 :   // v9.8: a loss has its real +score; only a resignation is 0
       Math.round(parseFloat(tag(g.pgn, "PlusRating")));
     const lv = (tag(g.pgn, "Difficulty") || (r.positions && r.positions.difficulty) || "").toLowerCase();
     out.push({key: [r.position_id, r.day, r.strength, g.try].join("."), at, id: r.position_id,
               fen: tag(g.pgn, "FEN") || (r.positions && r.positions.fen) || "", title: title(r, g),
-              level: LEVELS[lv] ? lv : "", plus: isNaN(plus) ? null : plus, kind, how, pgn: g.pgn, cat: (r.positions && r.positions.endgame_category) || "",
+              level: LEVELS[lv] ? lv : "", plus: isNaN(plus) ? null : plus, kind, how, held: !!held, hold: tag(g.pgn, "Goal") === "Hold", pgn: g.pgn, cat: (r.positions && r.positions.endgame_category) || "",
               mine: r.positions ? r.positions.is_mine !== false : !/^U\d/.test(r.position_id)});   // no code: a position you set up
   }));
   return out.sort((a, b) => b.at - a.at);
@@ -200,6 +203,9 @@ const ICON = {
   loss: '<svg aria-hidden="true"><use href="#i-loss"/></svg>'
 };
 const WORD = {win: "Won", draw: "Drawn", loss: "Lost"};
+// v10.8: a held draw has the trophy on the draw's yellow
+ICON.held = ICON.win; WORD.held = "Held";
+const look = g => g.held ? "held" : g.kind;
 const lvlPill = lv => lv ? `<span class="lvl lvl-${lv}">${LEVELS[lv]}</span>` : "";
 const plusText = p => p === null ? "–" : "+" + p;
 
@@ -213,15 +219,16 @@ function bestIcon(list, ever){
   if (!list.length) return progressRing(0);   // v10.5: a favourite you haven't played
   const id = list[0].id;
   if (mastered.has(id)) return progressRing(4);
-  const k = ever && recordAt(id).wins > 0 ? "win" : ["win", "draw", "loss"].find(x => list.some(g => g.kind === x));
+  const wins = recordAt(id).wins - games.filter(g => g.id === id && g.held).length;   // v10.8: held draws are saved as wins
+  const k = ever && wins > 0 ? "win" : ["win", "held", "draw", "loss"].find(x => list.some(g => look(g) === x));
   return `<span class="ic ${k}" role="img" aria-label="Best result: ${WORD[k].toLowerCase()}">${ICON[k]}</span>`;
 }
 // One game in a list: icon, title over level and how it ended, +score and the + mark; the whole row opens the game
 function rowHtml(g, withDay, current){
-  return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[g.kind] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
-    + `<span class="ic ${g.kind}">${ICON[g.kind]}</span>`
+  return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[look(g)] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
+    + `<span class="ic ${look(g)}">${ICON[look(g)]}</span>`
     + `<span class="mid"><span class="nm" style="display:block">${esc(g.title)}</span>`
-    + `<span class="meta">${lvlPill(g.level)}<span class="how">${esc(g.how)}</span></span></span>`
+    + `<span class="meta">${lvlPill(g.level)}<span class="how">${esc((g.held ? "Held · " : "") + g.how)}</span></span></span>`
     + `<span class="pr">${plusText(g.plus)}</span>${PLUS_C}</button>`;   // v8.7: the +score level with the + (on the second row from v6.19)
 }
 
@@ -397,7 +404,7 @@ function sayUndo(text, undo){
 }
 async function shareEnd(k){
   const x = byEndgame(games).concat(notPlayed({fav: true}), notPlayed({})).find(e => e.k === k); if (!x) return;
-  const code = /^[DUT]\d{7}$/.test(x.id) ? x.id : null, text = ["Can you win this position?", x.title, "https://" + positionLink(code, x.fen)].join("\n");
+  const code = /^[DUT]\d{7}$/.test(x.id) ? x.id : null, text = [x.games.some(g => g.hold) ? "Can you hold this position?" : "Can you win this position?", x.title, "https://" + positionLink(code, x.fen)].join("\n");
   try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   try { await navigator.clipboard.writeText(text); sayUndo("Link copied to the clipboard"); } catch (e) { sayUndo("Couldn’t share. Try again."); }
 }
@@ -513,8 +520,8 @@ const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="
 // One game under an endgame: result icon, how it ended, (day and) time, +score and ›
 function gameLine(g, withDay){
   const when = (withDay ? DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()] + " · " : "") + hhmm(g.at);
-  return `<button type="button" class="row gl" data-key="${esc(g.key)}" aria-label="${esc(WORD[g.kind] + ", " + g.how + ", " + when + ", +score " + (g.plus === null ? "none" : g.plus) + ". Open the game review")}">`
-    + `<span class="ic ${g.kind}">${ICON[g.kind]}</span><span class="mid"><span class="nm" style="display:block">${esc(WORD[g.kind] + " · " + g.how)}</span>`
+  return `<button type="button" class="row gl" data-key="${esc(g.key)}" aria-label="${esc(WORD[look(g)] + ", " + g.how + ", " + when + ", +score " + (g.plus === null ? "none" : g.plus) + ". Open the game review")}">`
+    + `<span class="ic ${look(g)}">${ICON[look(g)]}</span><span class="mid"><span class="nm" style="display:block">${esc(WORD[look(g)] + " · " + g.how)}</span>`
     + `<span class="meta">${esc(when)}</span></span><span class="pr">${plusText(g.plus)}</span>${CHEV}</button>`;
 }
 function drawLevels(shown, only){   // only (v8.7): the level filter: just that level's row
@@ -614,7 +621,7 @@ function openGame(key){
   }
   $("#g-t").textContent = g.title;
   $("#g-info").innerHTML = lvlPill(g.level)
-    + `<span class="res ${g.kind}"><span class="ic ${g.kind}" style="width:auto;height:auto;background:none">${g.kind === "draw" ? '<span class="half" aria-hidden="true">½</span>' : ICON[g.kind]}</span>${WORD[g.kind]} · ${esc(g.how.toLowerCase())}</span>`
+    + `<span class="res ${look(g)}"><span class="ic ${look(g)}" style="width:auto;height:auto;background:none">${g.kind === "draw" ? '<span class="half" aria-hidden="true">½</span>' : ICON[g.kind]}</span>${WORD[look(g)]} · ${esc(g.how.toLowerCase())}</span>`
     + `<span>${plusText(g.plus)} · ${esc(shortDay(g.at))} ${hhmm(g.at)}</span>`;
   let mv = "";
   cur.line.forEach((m, i) => {

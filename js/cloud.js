@@ -47,6 +47,7 @@ import { gameRecord } from "./gamelog.js";
 import { moveScore } from "./par.js";
 import { fromTile, isTrainingId, refreshRecommended, strength } from "./training.js";   // v5.5
 import { isTodays, markTipOpened, tipOpenedToday, updateTip } from "./train-core.js";   // v6.2
+import { held } from "./hold.js";   // v10.8
 import { SB_URL, SB_KEY } from "./today.js";   // v6.2: the anonymous count
 
 // The code of the position being played (null if none), and the day its tries count for
@@ -95,11 +96,13 @@ export function saveTry(resigned){
     track(send({...base, p_result: "loss", p_score: 0, p_accuracy: null, p_resigned: true, p_game: gameRecord(true)})); return;
   }
 
-  const result = gameResult() || "loss";
+  // v10.8: a held draw is saved as a win, without a time or a number of moves (never a fastest or a fewest)
+  const hd = held(), result = hd ? "win" : gameResult() || "loss";
+  if (hd) delete base.p_moves;
   // Time on the game clock (your own thinking time), for a win: the position card's
   // "Fastest win" (from v3.19)
   // (the clock starts on the first tick after your first move, so a win straight away is 0)
-  const secs = result !== "win" ? null : G.t0 === null ? 0
+  const secs = result !== "win" || hd ? null : G.t0 === null ? 0
              : Math.max(0, Math.floor(((G.tEnd === null ? Date.now() : G.tEnd) - G.t0) / 1000));   // whole seconds, as the Time figure shows them (v5.3; rounded before)
   const started = Date.now();
   const early = gameRecord(false);   // in case another game starts before the analysis is done
@@ -139,7 +142,7 @@ export function platformKind(){
 function anonPlay(resigned){
   const id = gameId();
   if (!id || typeof fetch === "undefined") return;
-  const result = resigned ? (levelOrAhead() ? "draw" : "loss") : (gameResult() || "loss");
+  const result = resigned ? (levelOrAhead() ? "draw" : "loss") : (held() ? "win" : gameResult() || "loss");
   const body = {p_position_id: id, p_day: dayFor(id), p_try: Math.max(1, Math.min(999, G.attempt || 1)),
                 p_result: result, p_device: deviceKind(), p_platform: platformKind()};
   track(fetch(SB_URL + "/rest/v1/rpc/record_anon_play", {method: "POST", keepalive: true,

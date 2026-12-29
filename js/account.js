@@ -55,13 +55,13 @@
 
 import { MORE } from "./boards.js";   // v10.5: the avatar's colours
 import { $ } from "./dom.js";
-import { accountPage, backAccount, openAccount, profileAllowed } from "./menu.js";   // v9.0
+import { accountPage, backAccount, leaveProfile, onLeaveProfile, openAccount, profileAllowed } from "./menu.js";   // v9.0
 import { PIMG } from "./pieces.js";
 import { load, save, signedIn, session, rest, authCall } from "./session.js";   // v10.1
 export { signedIn, session, rest };   // the other files get them from here
 
 /* ---------- saved sign-in (js/session.js, from v10.1) ---------- */
-function forget(){ document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem("pe-auth"); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); localStorage.removeItem("pe-av-html"); localStorage.removeItem("pe-acct-streak"); } catch (e) {} profDirty = false; profFetched = false; }
+function forget(){ profDirty = profFailed = goAfter = false; $("#pr-ask").hidden = true; document.dispatchEvent(new Event("pe-signed-out")); try { localStorage.removeItem("pe-auth"); localStorage.removeItem("pe-name"); localStorage.removeItem("pe-name-asked"); localStorage.removeItem("pe-unsent"); localStorage.removeItem("pe-favs"); localStorage.removeItem("pe-favs-arch"); localStorage.removeItem("pe-admin"); localStorage.removeItem("pe-acct-type"); localStorage.removeItem("pe-pname"); localStorage.removeItem("pe-avatar"); localStorage.removeItem("pe-av-html"); localStorage.removeItem("pe-acct-streak"); } catch (e) {} profDirty = false; profFetched = false; }
 
 document.addEventListener("pe-session-over", () => { forget(); show(); });   // no longer valid: signed out here too
 
@@ -123,6 +123,8 @@ async function saveName(){
     btn.disabled = false;
   }
 }
+let profFetched = false, profDirty = false;   // the profile: fetched this visit; the form has unsaved changes
+let profBusy = false, goAfter = false, goAt = 0, profFailed = false;   // v10.7: saving; go back once it's saved (asked for when); going back couldn't save
 let editing = false;   // (before v4.24: "Change name" was tapped; now the profile form below)
 
 /* ---------- your profile (v4.24) ----------
@@ -137,7 +139,8 @@ let editing = false;   // (before v4.24: "Change name" was tapped; now the profi
      chosen shows a pawn on grey. Shown beside "Hey Rob" too.
    The three are fetched with the first name after signing in, and again the first time
    Settings is opened on each visit (so a change on another device shows). Kept in this browser
-   as "pe-pname" and "pe-avatar"; signing out forgets them. */
+   as "pe-pname" and "pe-avatar"; signing out forgets them.
+   From v10.7 going back (the arrow, the phone's Back or Escape) saves as well: see leaving() below. */
 const PNAME = "pe-pname", AVATAR = "pe-avatar";
 export const AV_PIECES = [["king", "k", "King"], ["queen", "q", "Queen"], ["rook", "r", "Rook"], ["bishop", "b", "Bishop"], ["knight", "n", "Knight"], ["pawn", "p", "Pawn"]];
 export const AV_COLOURS = [["blue", "#24507A", "Blue"], ["green", "#2E7D4F", "Green"], ["red", "#B3403A", "Red"], ["purple", "#6B4E9B", "Purple"], ["gold", "#9A6B12", "Gold"]];
@@ -156,7 +159,6 @@ export function avatarHtml(v){
   return `<span class="av" ${colourAttr(col)}><img src="${PIMG["w" + (p ? p[1] : "p")]}" alt=""></span>`;
 }
 let ACCT_ICON = "";   // the account button's person icon, for when signed out (v4.25)
-let profFetched = false, profDirty = false;   // fetched this visit; the form has unsaved changes
 const draft = {piece: "", colour: ""};
 function drawAvatars(){
   const pc = draft.piece, col = draft.colour;
@@ -178,34 +180,81 @@ function fillProfile(){
   draft.colour = isColour(col) ? col : "";
   drawAvatars();
 }
-async function saveProfile(){
+// What's different from what is saved, as columns of profiles; or what's wrong with it
+function profChanges(){
   const first = $("#prof-first").value.trim().replace(/\s+/g, " ").slice(0, 30);
   const pub = $("#prof-public").value.trim();
-  if (pub && !PUBLIC_RE.test(pub)) { message("Public names are 3–20 letters, numbers or _ (no spaces).", true); $("#prof-public").focus(); return; }
-  if (!!draft.piece !== !!draft.colour) { message(draft.piece ? "Choose a colour for your avatar too." : "Choose a piece for your avatar too.", true); return; }
+  if (pub !== getLocal(PNAME) && pub && !PUBLIC_RE.test(pub)) return {bad: "Public names are 3–20 letters, numbers or _ (no spaces).", at: $("#prof-public")};
+  if (!!draft.piece !== !!draft.colour) return {bad: draft.piece ? "Choose a colour for your avatar too." : "Choose a piece for your avatar too."};
   const av = draft.piece ? draft.piece + "-" + draft.colour : "";
   const body = {};
   if (first !== firstName()) body.first_name = first || null;
   if (pub !== getLocal(PNAME)) body.player_name = pub || null;
   if (av !== getLocal(AVATAR)) body.avatar = av || null;
-  if (!Object.keys(body).length) { profDirty = false; message("Nothing to save: your profile is up to date."); return; }
-  const btn = $("#prof-save");
-  btn.disabled = true; message("Saving…");
+  return {body, any: Object.keys(body).length > 0};
+}
+async function saveProfile(){
+  if (profBusy) return;
+  const c = profChanges(), body = c.body;
+  if (c.bad) { notSaved(c.bad); if (c.at && !profFailed) c.at.focus(); return; }
+  if (!c.any) { profDirty = false; message("Nothing to save: your profile is up to date."); if (goAfter) { goAfter = false; message(""); leaveProfile(); } return; }
+  const btn = $("#prof-save"), id = load().id;
+  profBusy = btn.disabled = true; message("Saving…");
+  let ok = false;
   try {
-    await rest("profiles?id=eq." + encodeURIComponent(load().id), {method: "PATCH", body});
-    if ("first_name" in body) { setLocal(NAME, first); setLocal(ASKED, "1"); }
-    if ("player_name" in body) setLocal(PNAME, pub);
-    if ("avatar" in body) setLocal(AVATAR, av);
-    profDirty = false; show(); message("Profile saved.");
+    await rest("profiles?id=eq." + encodeURIComponent(id), {method: "PATCH", body});
+    if (!load() || load().id !== id) return;   // signed out meanwhile
+    if ("first_name" in body) { setLocal(NAME, body.first_name || ""); setLocal(ASKED, "1"); }
+    if ("player_name" in body) setLocal(PNAME, body.player_name || "");
+    if ("avatar" in body) setLocal(AVATAR, body.avatar || "");
+    ok = true; profDirty = profFailed = false; show(); message("Profile saved.");
   } catch (e) {
+    if (!load()) return;
     const t = String(e.message || "");
-    message(e instanceof TypeError ? "Couldn’t save your profile. Check you’re online and try again."
+    notSaved(e instanceof TypeError ? "Couldn’t save your profile. Check you’re online and try again."
       : /30 days/.test(t) ? "You can only change your public name once every 30 days."
       : e.status === 409 || /duplicate|unique/i.test(t) ? "That public name is taken. Please try another."
-      : "Couldn’t save your profile (" + t + "). Please try again.", true);
+      : "Couldn’t save your profile (" + t + "). Please try again.");
   } finally {
-    btn.disabled = false;
+    profBusy = btn.disabled = false;
+    if (ok && goAfter) { goAfter = false; leaveProfile(); }
   }
+}
+function notSaved(why){
+  if (goAfter) { goAfter = false; profFailed = true; why += " Or tap back again to leave without saving."; }
+  message(why, true);
+  if (profFailed) $("#prof-msg").scrollIntoView({block: "nearest"});
+}
+/* v10.7: going back from Profile (js/menu.js asks): true to go now. With changes it saves them, then goes by itself; a
+   different public name is asked about first, as it can only be changed once every 30 days (the first one, or
+   taking it off, isn't held). If it can't save, it stays here saying why, and going back again leaves without saving. */
+function leaving(){
+  if (!load()) return true;
+  if (!$("#pr-ask").hidden) { askName(false); return false; }
+  if (profBusy) {
+    if (goAfter && Date.now() - goAt > 5000) { goAfter = false; return true; }   // taking too long: it goes on saving
+    if (!goAfter) { goAfter = true; goAt = Date.now(); }
+    return false;
+  }
+  if (!profDirty) return true;
+  if (profFailed) { profDirty = profFailed = false; fillProfile(); message(""); return true; }
+  const c = profChanges();
+  if (!c.bad && !c.any) { profDirty = false; return true; }
+  if (!c.bad && c.body.player_name && getLocal(PNAME)) { askName(true); return false; }
+  goAfter = true; goAt = Date.now(); saveProfile();
+  return false;
+}
+function askName(on){
+  $("#pr-ask").hidden = !on;
+  if (!on) { $("#pr-x").focus({preventScroll: true}); return; }
+  $("#pr-ask-h").textContent = "Change your public name to " + $("#prof-public").value.trim() + "?";
+  $("#pr-ask-n").textContent = "Keep " + getLocal(PNAME);
+  $("#pr-ask .ed-dnote-in").focus({preventScroll: true});
+}
+function answerName(change){
+  askName(false);
+  if (!change) $("#prof-public").value = getLocal(PNAME);
+  goAfter = true; goAt = Date.now(); saveProfile();
 }
 
 // v10.5: "Knight_Rider (Rob)" on your own card; once when they're the same. Other players only ever see the public name
@@ -425,16 +474,26 @@ $("#acct-name-form").addEventListener("submit", e => { e.preventDefault(); saveN
 $("#acct-name-skip").addEventListener("click", () => { if (!editing) setLocal(ASKED, "1"); editing = false; $("#acct-name").value = ""; message(""); show(); });
 // Your profile (v4.24)
 $("#acct-prof").addEventListener("submit", e => { e.preventDefault(); saveProfile(); });
-$("#acct-prof").addEventListener("input", () => { profDirty = true; });
+$("#acct-prof").addEventListener("input", () => { profDirty = true; profFailed = false; });
+onLeaveProfile(leaving);
+$("#pr-ask-y").addEventListener("click", () => answerName(true));
+$("#pr-ask-n").addEventListener("click", () => answerName(false));
+$("#pr-ask").addEventListener("click", e => { if (e.target.id === "pr-ask") askName(false); });
+$("#pr-ask").addEventListener("keydown", e => {   // Tab stays inside the box; Escape closes it (leaving())
+  if (e.key !== "Tab") return;
+  const y = $("#pr-ask-y"), n = $("#pr-ask-n"), at = document.activeElement;
+  e.preventDefault();
+  (at === y || at !== n && e.shiftKey ? n : y).focus();
+});
 $("#av-pieces").addEventListener("click", e => {
   const b = e.target.closest("button[data-piece]"); if (!b) return;
   draft.piece = b.dataset.piece; if (!draft.colour) draft.colour = "blue";
-  profDirty = true; drawAvatars(); $(`#av-pieces button[data-piece="${draft.piece}"]`).focus();
+  profDirty = true; profFailed = false; drawAvatars(); $(`#av-pieces button[data-piece="${draft.piece}"]`).focus();
 });
 $("#av-cols").addEventListener("click", e => {
   const b = e.target.closest("button[data-colour]"); if (!b) return;   // the chart stays open, to try several
   draft.colour = b.dataset.colour; if (!draft.piece) draft.piece = "pawn";
-  profDirty = true; drawAvatars(); $(`#av-cols button[data-colour="${draft.colour}"]`).focus();
+  profDirty = true; profFailed = false; drawAvatars(); $(`#av-cols button[data-colour="${draft.colour}"]`).focus();
 });
 $("#av-sel").addEventListener("click", () => { const box = $("#av-cols"); box.hidden = !box.hidden; drawAvatars(); });
 document.addEventListener("pe-account-page", () => { if (!$("#av-cols").hidden) { $("#av-cols").hidden = true; drawAvatars(); } });   // closed each time Profile opens

@@ -42,9 +42,10 @@
 #reports .chip .ic svg{width:28px;height:28px}
 #reports .win{background:rgba(46,125,79,.12);color:#2E7D4F}
 #reports .draw{background:rgba(234,186,0,.22);color:#9A7400}
+#reports .held{background:rgba(234,186,0,.22);color:#2E7D4F}   /* v10.8: a held draw */
 #reports .loss{background:rgba(179,38,30,.11);color:#B3261E}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #reports .win{color:#7BD3A0}:root:not([data-theme="light"]) #reports .draw{color:#E8C547}:root:not([data-theme="light"]) #reports .loss{color:#FF8A80}}
-:root[data-theme="dark"] #reports .win{color:#7BD3A0}:root[data-theme="dark"] #reports .draw{color:#E8C547}:root[data-theme="dark"] #reports .loss{color:#FF8A80}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #reports :is(.win,.held){color:#7BD3A0}:root:not([data-theme="light"]) #reports .draw{color:#E8C547}:root:not([data-theme="light"]) #reports .loss{color:#FF8A80}}
+:root[data-theme="dark"] #reports :is(.win,.held){color:#7BD3A0}:root[data-theme="dark"] #reports .draw{color:#E8C547}:root[data-theme="dark"] #reports .loss{color:#FF8A80}
 /* the list */
 #reports .list{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
 #reports .list .row{box-sizing:border-box;min-height:71px;display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px 8px 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
@@ -65,7 +66,7 @@
 #reports .gi .lvl{font-size:10px;padding:4px 7px;border-radius:6px}
 #reports .gi .res{display:inline-flex;align-items:center;gap:6px;font-weight:700}
 #reports .gi .res svg{width:18px;height:18px}
-#reports .gi .res.win,#reports .gi .res.draw,#reports .gi .res.loss{background:none}
+#reports .gi .res.win,#reports .gi .res.held,#reports .gi .res.draw,#reports .gi .res.loss{background:none}
 #reports .bd{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;margin:14px 0 10px;user-select:none}
 #reports .bd i{position:relative;display:block;background:var(--light)}
 #reports .bd i.d{background:var(--dark)}
