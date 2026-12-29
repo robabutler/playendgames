@@ -1633,7 +1633,7 @@ def reports_page(browser, url):
         opts = page.locator("#rp-rep option").evaluate_all("els => els.map(e => e.value)")
         page.focus("#rp-home"); page.keyboard.press("Enter"); page.wait_for_timeout(1400)
         kb = page.evaluate("document.activeElement && document.activeElement.id")
-        record(ring == "" and kb == "st-rep" and opts == ["ended", "games", "level", "daily"],
+        record(ring == "" and kb == "st-rep" and opts == ["ended", "games", "level", "daily", "insights"],
                name + ": v6.19: no focus ring after a tap, focus back on My games by keyboard; Endgames, My games, My level, Daily endgames in the list (v9.0)", f"ring {ring!r}, keyboard focus {kb!r}, options {opts}")
         page.mouse.click(5, 5)
         # The phone's Back: from a game to the list, then to the start screen
@@ -3028,7 +3028,7 @@ def v86_checks(browser, base_url):
         page.select_option("#rpf-level", "grandmaster"); page.wait_for_timeout(200); none = page.is_visible("#rp-none") and page.inner_text("#rp-none-t") == "No endgames match these filters."
         page.click("#rp-none-x"); page.wait_for_timeout(200); back = len(titles())
         tabs = [page.is_visible(x) for x in ("#reports .seg", "#dstep", "#rp-sum")]
-        record(opts == ["Endgames", "My games", "My level", "Daily endgames"] and first[:3] == ["End 0", "End 1", "End 2"] and len(first) == 10 and more == "Show 3 more" and after == 13
+        record(opts == ["Endgames", "My games", "My level", "Daily endgames", "My insights"] and first[:3] == ["End 0", "End 1", "End 2"] and len(first) == 10 and more == "Show 3 more" and after == 13
                and counts == ["8", "0", "5"] and ring == [1, "Best result: won", "Best result: won"] and drawer[0] == 3 and drawer[1].startswith("./?p=U2000001") and drawer[2] == "YOUR GAMES · 1"
                and q == ["End %d" % i for i in range(7, 13)] and qc == ["4", "2"] and num == "1" and none and back == 10 and tabs == [False] * 3,
                name + ": Endgames: latest first, 10 then Show 3 more, the best result on each, a star once mastered (v10.4), the board and your games, level and category filters; no dates or won-lost boxes (v9.7)",
@@ -4732,7 +4732,7 @@ def v99_checks(browser, base_url):
             page.click("#st-rep"); page.wait_for_timeout(1500); bad = []
             for font in ("Arial", ""):
                 page.evaluate("f => { document.querySelector('#reports .rsel').style.fontFamily = f; }", font)
-                for o, n in (("ended", "Endgames"), ("games", "My games"), ("level", "My level"), ("daily", "Daily endgames")):
+                for o, n in (("ended", "Endgames"), ("games", "My games"), ("level", "My level"), ("daily", "Daily endgames"), ("insights", "My insights")):
                     page.select_option("#rp-rep", o); page.wait_for_timeout(80)
                     r = page.evaluate("(() => { const h = document.querySelector('#reports .rsel'), n = h.querySelector('.rs-n'), s = h.querySelector('select').getBoundingClientRect(), b = h.getBoundingClientRect(), c = h.querySelector('.chev').getBoundingClientRect(); return [n.textContent, h.scrollWidth <= h.clientWidth, n.getBoundingClientRect().right <= c.left + 1, Math.abs(s.width - b.width) < 1 && s.height >= 36 || [s.width, b.width, s.height], b.right <= innerWidth]; })()")
                     if r != [n, True, True, True, True]: bad.append([font, r])
@@ -5418,6 +5418,90 @@ def v105_checks(browser, base_url):
     part("the PGN button", pgn)
 
 
+def v106_checks(browser, base_url):
+    """v10.6: My insights: the adding up, the weeks, the six charts, a tap on a bar"""
+    import datetime
+    import json
+    name = "v10.6"; base = base_url.rsplit("/", 1)[0] + "/"
+    fen = "7k/8/8/8/8/8/P7/1K6 w - - 0 1"; now = datetime.datetime.now(); mon = (now - datetime.timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+    # (days back, result, how it ended, group letter, category, level, mine)
+    def games(weeks):
+        out = []
+        for w in range(weeks):
+            for k, (r, how, g, cat, lv, mine) in enumerate([("1-0", "Checkmate", "D", "pawn", "beginner", False), ("1-0", "Checkmate", "T", "rook", "beginner", False), ("1/2-1/2", "Restarted", "D", "rook", "master", False),
+                                                           ("0-1", "Resigned", "U", "rook_minor", "grandmaster", True), ("1/2-1/2", "Stalemate", "U", "queen", "master", False)]):
+                at = mon - datetime.timedelta(days=7 * w) + datetime.timedelta(minutes=k); out.append((at, r, how, f"{g}{w * 10 + k:07d}", cat, lv, mine))
+        return out
+    def go(w=390, h=844, scheme="light", weeks=4, rated=None, font=None, fail=False, at="", signed=True):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2, timezone_id="UTC"); G = games(weeks); asks = []
+        R = rated if rated is not None else [(mon - datetime.timedelta(days=7 * i), 600 + 10 * (weeks - 1 - i), 610 + 10 * (weeks - 1 - i)) for i in range(weeks - 1, -1, -1)]
+        def sb(r):
+            u = r.request.url
+            if "/rest/v1/results" in u: return r.fulfill(json=[{"day": a.strftime("%Y-%m-%d"), "position_id": i, "strength": "2200", "wins": int(res == "1-0"), "best_score": 50, "fastest_win_secs": None,
+                "games": [{"try": 1, "played_at": iso(a), "result": res, "termination": how, "pgn": f'[Result "{res}"]\n[FEN "{fen}"]\n\n1. a3 {res}'}], "positions": {"title": i, "difficulty": lv, "fen": fen, "endgame_category": cat, "is_mine": mine}} for a, res, how, i, cat, lv, mine in G] if "games" in u else [])
+            if "/rest/v1/rating_games" in u:
+                asks.append(u); off = int(u.split("offset=")[1])
+                return r.fulfill(status=500, json={"message": "x"}) if fail else r.fulfill(json=[{"played_at": iso(a), "rating_before": b, "rating_after": c, "change": c - b} for a, b, c in R[off:off + 1000]])
+            if "/rest/v1/profiles" in u: return r.fulfill(json=[{"account_type": "free", "first_name": "Rob"}])
+            return r.fulfill(json=[])
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", sb)
+        ctx.add_init_script("localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');" + ("localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'}));" if signed else ""))
+        p = ctx.new_page(); p.errs = []; p.asks = asks; p.on("pageerror", lambda e: p.errs.append(str(e))); p.goto(base + at); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(1000)
+        if font: p.add_style_tag(content=f"html{{font-size:{font}%!important}}")
+        p.click("#st-rep"); p.wait_for_timeout(1500); p.asked0 = len(asks); p.select_option("#rp-rep", "insights"); p.wait_for_timeout(500); return p
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    says = lambda p, c: p.eval_on_selector_all(f"#in-{c} [data-say]", "e => e.map(x => x.dataset.say)")
+    def sums():
+        p = go(); got = p.evaluate("""async () => { const m = await import('./js/insights.js'), D = (y, mo, d, h = 12) => new Date(y, mo - 1, d, h), day = d => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours()].join('-');
+            const g = (at, o = {}) => Object.assign({at, kind: 'win', restart: false, cat: 'pawn', level: 'beginner', group: 'daily'}, o), now = D(2027, 1, 6), n = (k, w) => m.insightSums([g(new Date(2027, 0, 6 - 7 * (k - 1)))], [], w, now).bars.length;
+            const y = m.insightSums([g(D(2025, 1, 1)), g(D(2027, 1, 3, 23)), g(D(2027, 1, 4, 0))], [], 8, now), l = m.insightSums([g(D(2025, 1, 1))], [], 64, now), dst = m.insightSums([g(D(2026, 1, 1)), g(D(2026, 3, 29, 23)), g(D(2026, 3, 30, 0))], [], 8, D(2026, 4, 1));
+            const f = m.insightSums([g(D(2027, 1, 5))], [{at: D(2027, 1, 4), before: 700, after: 690, change: -10}, {at: D(2027, 1, 5), before: 690, after: 680, change: -10}], 8, now);
+            return {pc: [[1, 1, 1], [8, 10, 21], [14, 7, 3], [0, 0, 5], [0, 0, 0], [199, 1, 0]].map(m.percents), n: [[1, 8], [4, 8], [8, 8], [9, 8], [70, 8], [1, 16], [3, 16], [70, 16], [70, 32], [9, 32], [70, 64], [9, 64]].map(a => n(...a)),
+              y: [y.bars.map(b => day(b.f)).slice(-2), y.bars.map(b => b.played).slice(-2)], l: [day(l.bars[0].f), day(l.bars[7].f), day(l.bars[7].to), l.step], dst: [dst.bars.map(b => b.played).slice(-2), day(dst.bars[7].f)], f: [f.rating.now, f.rating.best, f.rating.gained, f.rating.points.map(x => x.v)]}; }""")
+        want = {"pc": [[34, 33, 33], [20, 26, 54], [58, 29, 13], [0, 0, 100], [0, 0, 0], [100, 0, 0]], "n": [1, 4, 8, 8, 8, 1, 2, 8, 8, 3, 8, 2],
+                "y": [["2026-12-28-0", "2027-1-4-0"], [1, 1]], "l": ["2025-10-20-0", "2026-11-16-0", "2027-1-11-0", 8], "dst": [[1, 1], "2026-3-30-0"], "f": [680, 700, -20, [700, 690, 680]]}
+        got["pc"][5] = [100, 0, 0] if sum(got["pc"][5]) == 100 else got["pc"][5]
+        record(got == want, f"{name}: the adding up: percentages make 100, never more than 8 bars and fewer for a new player, weeks across the new year and a clock change, a rating that falls", str({k: got[k] for k in want if got[k] != want[k]})); p.context.close()
+    part("the adding up", sums)
+    def page():
+        p = go(weeks=4); a = [p.inner_text("#reports .rs-n"), p.asked0, p.inner_text("#in-note"), p.is_visible("#rp-in"), p.is_visible("#rp-fb"), p.eval_on_selector_all("#in-all h3", "e => e.map(x => x.textContent)")]
+        record(a == ["My insights", 0, "One bar a week", False, False, ["My rating", "Rating gained", "Won, drawn and lost", "By type of endgame", "By level", "Games played"]] and len(p.asks) == 1, f"{name}: My insights is in the reports' list, with its six charts; the rating is asked for only when it shows", f"{a} {p.asks}")
+        r, t, l, g, pl = (says(p, c) for c in ("results", "types", "levels", "gained", "played")); sub = [p.inner_text(f"#in-{c} .in-sb") for c in ("rating", "gained", "played")]
+        record(len(r) == 4 and all(x.endswith("4 games: 2 won (50%), 1 drawn (25%), 1 lost (25%)") for x in r) and t == ["Rook, 4 games: 4 won (100%), 0 drawn (0%), 0 lost (0%)", "Pawn, 4 games: 4 won (100%), 0 drawn (0%), 0 lost (0%)", "Queen, 4 games: 0 won (0%), 4 drawn (100%), 0 lost (0%)", "Mixed, 4 games: 0 won (0%), 0 drawn (0%), 4 lost (100%)"] or t[0].startswith("Pawn") and t[1].startswith("Rook") and len(t) == 4,
+               f"{name}: won, drawn and lost and the types leave out restarts, best first", f"{r} {t}")
+        record([x.split(",")[0] for x in l] == ["Beginner", "Master", "Grandmaster"] and all(x.endswith("rating +10 from 1 rated game") for x in g) and all(x.endswith("5 games: 2 Daily, 1 Training, 1 Shared, 1 Mine") for x in pl) and sub == ["640 now, your highest so far", "+40 in this time", "20 in this time"], f"{name}: the levels in order, the rating gained, and the games with restarts in", f"{l} {g} {pl} {sub}")
+        p.click("#in-results .in-b >> nth=1"); b = [p.inner_text("#in-results .in-say") == r[1], p.locator('#in-all [aria-pressed="true"]').count()]; p.click("#in-results .in-b >> nth=2"); b.append(p.inner_text("#in-results .in-say") == r[2]); p.click("#in-results .in-b >> nth=2"); b.append(p.is_visible("#in-results .in-say")); p.focus("#in-types .in-h"); p.keyboard.press("Enter"); b.append(p.inner_text("#in-types .in-say") == t[0])
+        record(b == [True, 1, True, False, True], f"{name}: a tap on a bar shows its figures, a second tap hides them; by keyboard too", str(b))
+        p.click('#in-wk [data-w="32"]'); p.wait_for_timeout(100); c = [p.inner_text("#in-note"), len(says(p, "played"))]; p.select_option("#rp-rep", "games"); p.click('#reports .seg [data-span="week"]'); p.wait_for_timeout(200); wk = p.inner_text("#rp-sub"); p.reload(); p.wait_for_timeout(2500); p.select_option("#rp-rep", "insights"); p.wait_for_timeout(500); c.append(p.get_attribute('#in-wk [data-w="32"]', "aria-pressed"))
+        p.click("#rp-home"); p.wait_for_timeout(1300); p.click("#st-rep"); p.wait_for_timeout(1500); c.append(p.input_value("#rp-rep")); p.select_option("#rp-rep", "insights"); p.wait_for_timeout(300); c.append(p.get_attribute('#in-wk [data-w="8"]', "aria-pressed"))
+        record(c == ["One bar every 4 weeks", 1, "true", "ended", "true"] and wk.startswith("5 games") and not p.errs, f"{name}: the weeks are kept while My progress is in use, 8 weeks from the start screen; a week's total is My games'", f"{c} {wk} {p.errs[:2]}"); p.context.close()
+    part("the page", page)
+    def states():
+        p = go(weeks=0); a = [p.is_visible("#rp-new"), p.is_visible("#insights-r")]; p.context.close()
+        p = go(weeks=2, rated=[]); a += [p.inner_text("#in-rating .in-sb"), p.inner_text("#in-gained .in-sb"), len(says(p, "played")), len(p.errs)]; p.context.close()
+        p = go(weeks=2, fail=True); a += [p.inner_text("#in-rating .in-sb"), len(says(p, "played")), len(p.errs)]; p.context.close()
+        many = [(mon - datetime.timedelta(minutes=2300 - i), 600 + i % 7, 600 + (i + 1) % 7) for i in range(2300)]
+        p = go(weeks=70, rated=many); a += [len(p.asks), p.inner_text("#in-gained .in-sb"), len(p.errs)]; p.context.close()
+        record(a == [True, False, "No rated games yet.", "No rated games yet.", 2, 0, "Couldn’t load your rating. Check you’re online and try again.", 2, 0, 3, "+4 in this time", 0], f"{name}: no games yet, no rated games, the rating not loading, and more than 1,000 rated games", str(a))
+    part("no games and errors", states)
+    def look():
+        geo = """() => { const R = e => e.getBoundingClientRect(), bad = [], sc = document.querySelector('#reports');
+            for (const c of document.querySelectorAll('#in-all .in-cd')) { const q = R(c); if (q.right > innerWidth || q.left < 0) bad.push('card ' + c.id); for (const e of c.querySelectorAll('h3,p,button,b,i,.in-x,.in-hn span,.in-gl span')) { const r = R(e); if (r.width && (r.right > q.right + 1 || r.left < q.left - 1)) bad.push(c.id + ' ' + (e.className || e.tagName) + ' ' + e.textContent.slice(0, 20)); } for (const e of c.querySelectorAll('.in-b i,.in-hr i')) if (e.textContent && e.scrollWidth > e.clientWidth + 1) bad.push(c.id + ' in the bar ' + e.textContent);
+              const w = [...c.querySelectorAll('.in-b b:not(.no)')].map(R); w.forEach((r, i) => { if (i && r.left < w[i - 1].right - .5 && Math.abs(r.top - w[i - 1].top) < 12) bad.push(c.id + ' numbers touch'); }); }
+            for (const b of document.querySelectorAll('#in-wk button')) if (b.scrollWidth > b.clientWidth + 1) bad.push(b.textContent); return [bad, sc.scrollWidth <= sc.clientWidth]; }"""
+        up = [(mon - datetime.timedelta(days=7 * i), 1500 if i % 3 else 1200, 1200 if i % 3 else 1500) for i in range(69, -1, -1)]
+        for w, h, scheme, font in ((390, 844, "light", None), (390, 844, "dark", None), (360, 740, "dark", None), (320, 568, "light", None), (360, 740, "light", 150), (1366, 900, "light", None)):
+            p = go(w, h, scheme, weeks=70, rated=up, font=font); res = []
+            for k in (8, 64): p.click(f'#in-wk [data-w="{k}"]'); p.wait_for_timeout(120); res.append(p.evaluate(geo)); p.click("#in-played .in-b >> nth=7"); res.append(p.evaluate(geo))
+            p.evaluate("document.querySelector('#reports').scrollTop = 900"); p.wait_for_timeout(100); top = p.evaluate("(() => { const r = document.querySelector('#in-wk').getBoundingClientRect(), e = document.elementFromPoint(r.left + 40, 3); return [Math.round(r.top), !e.closest('.in-cd')]; })()")
+            p.evaluate("document.querySelector('#reports').scrollTop = 0"); p.screenshot(path=str(OUT / f"v10.6-insights-{w}-{scheme}{font or ''}.png"))
+            record(all(x == [[], True] for x in res) and top == [8, True] and not p.errs, f"{name} ({w}px, {scheme}{', larger text' if font else ''}): everything fits, 8 bars a chart; the weeks stay at the top with nothing above them", f"{res} {top} {p.errs[:2]}"); p.context.close()
+    part("the look", look)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -5481,6 +5565,7 @@ def main():
         v103_checks(browser, new_url)
         v104_checks(browser, new_url)
         v105_checks(browser, new_url)
+        v106_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
