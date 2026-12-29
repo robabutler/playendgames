@@ -232,3 +232,59 @@
 #reports :is(.crs-row,.enm) .prog{flex:none;width:28px;height:28px;display:block}
 #reports .rt-o .prog{flex:none;width:24px;height:24px;display:block}
 #reports .rt-o .prog .trk{stroke:var(--line)}   /* v10.5: a favourite not played yet: the empty ring */
+/* v10.6: My insights (js/insights.js): the weeks, then a card for each chart. The numbers on and over the bars are in px, so
+   they stay inside them with larger text; a tap on a bar gives its figures in words at the text's own size */
+#reports #insights-r{--in-w:#2E7D4F;--in-wt:#fff;--in-d:#E3C766;--in-dt:#1B2733;--in-l:#B3403A;--in-lt:#fff;--in-a:#24507A;--in-at:#fff;--in-t:#4F77A0;--in-tt:#fff;--in-o:#B4CBE3;--in-ot:#1C4266}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #reports #insights-r{--in-w:#4FA374;--in-wt:#0B1419;--in-d:#D9BC55;--in-dt:#0B1419;--in-l:#D9716A;--in-lt:#0B1419;--in-a:#7FA8D6;--in-at:#0B1419;--in-t:#4D79A8;--in-tt:#fff;--in-o:#C9DCF0;--in-ot:#0B1419}}
+:root[data-theme="dark"] #reports #insights-r{--in-w:#4FA374;--in-wt:#0B1419;--in-d:#D9BC55;--in-dt:#0B1419;--in-l:#D9716A;--in-lt:#0B1419;--in-a:#7FA8D6;--in-at:#0B1419;--in-t:#4D79A8;--in-tt:#fff;--in-o:#C9DCF0;--in-ot:#0B1419}
+#reports .in-wk{min-width:0;width:100%}
+#reports .in-wk button{flex:1 1 0;min-width:0;min-height:38px;white-space:normal}
+#reports .in-note{margin:2px 0 12px;text-align:center;color:var(--muted);font-size:.9rem}
+#reports #in-all{display:grid;gap:12px}
+#reports .in-cd{min-width:0;padding:16px 14px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+#reports .in-cd h3{margin:0;font:700 1.05rem/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
+#reports .in-sb{margin:2px 0 12px;font-size:.88rem;color:var(--muted)}
+#reports .in-sb b{color:var(--ink)}
+#reports .in-no{margin:0 0 4px;color:var(--muted);font-size:.9rem}
+#reports .in-lg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;font-size:.8rem;color:var(--muted)}
+#reports .in-lg i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:3px;vertical-align:-1px}
+#reports .in-win{background:var(--in-w);color:var(--in-wt)}#reports .in-draw{background:var(--in-d);color:var(--in-dt)}#reports .in-loss{background:var(--in-l);color:var(--in-lt)}
+#reports .in-daily{background:var(--in-a);color:var(--in-at)}#reports .in-training{background:var(--in-t);color:var(--in-tt)}#reports .in-shared{background:var(--in-o);color:var(--in-ot)}#reports .in-mine{background:var(--in-w);color:var(--in-wt)}
+#reports .in-down{background:color-mix(in srgb,var(--muted) 55%,var(--panel))}
+/* upright bars */
+#reports .in-bs{display:flex;gap:10px}
+#reports .in-bs.n{gap:4px}
+#reports .in-b{flex:1;min-width:0;display:flex;flex-direction:column;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);font:500 .8rem/1.25 Inter,system-ui,sans-serif;cursor:pointer}
+#reports .in-u,#reports .in-d{display:flex;flex-direction:column;align-items:center}
+#reports .in-u{justify-content:flex-end;border-bottom:1.5px solid var(--line)}
+#reports .in-b b{font:700 15px/1 Inter,system-ui,sans-serif;color:var(--ink);margin-bottom:5px;white-space:nowrap}
+#reports .in-b b.no{color:var(--muted)}
+#reports .in-d b{margin:5px 0 0}
+#reports .in-b i{box-sizing:border-box;flex:none;width:min(46px,82%);display:flex;align-items:center;justify-content:center;overflow:hidden;font:600 12.5px/1 Inter,system-ui,sans-serif}
+#reports .in-b i:not(:last-child){border-bottom:1.5px solid var(--panel)}
+#reports .in-b i.cap{border-radius:4px 4px 0 0}
+#reports .in-b i.in-down{border:0;border-radius:0 0 4px 4px}
+#reports .in-x{margin-top:6px;text-align:center}
+#reports .in-bs.n .in-b{font-size:11px}
+#reports .in-bs.n .in-b b{font-size:12px}
+#reports .in-bs.n .in-x>span{display:block}
+/* bars across */
+#reports .in-hb{display:grid;gap:4px}
+#reports .in-h{display:block;width:100%;min-width:0;margin:0;padding:4px 0;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+#reports .in-hn{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;margin-bottom:5px;font-size:.92rem}
+#reports .in-hn b{font-weight:600}
+#reports .in-hn span{font-size:.8rem;color:var(--muted)}
+#reports .in-hr{display:flex;gap:1.5px;height:28px;border-radius:4px;overflow:hidden}
+#reports .in-hr i{flex:1 1 0;min-width:2px;display:flex;align-items:center;justify-content:center;overflow:hidden;font:600 12.5px/1 Inter,system-ui,sans-serif}
+/* a tapped bar */
+#reports .in-cd:has([aria-pressed="true"]) [data-say]:not([aria-pressed="true"]) i{opacity:.45}
+#reports [data-say]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#reports .in-say{margin:12px 0 2px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--ink);font-size:.88rem;line-height:1.4}
+/* the rating line */
+#reports .in-ln{position:relative;height:140px;margin:18px 5px 0 2.9rem}
+#reports .in-ln svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#reports .in-ln path{fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+#reports .in-gl{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+#reports .in-gl span{position:absolute;right:calc(100% + 8px);top:0;transform:translateY(-50%);font-size:.75rem;color:var(--muted);line-height:1}
+#reports .in-dot{position:absolute;right:-5px;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--accent)}
+#reports .in-lx{display:flex;justify-content:space-between;gap:6px;margin:14px 0 2px 2.9rem;font-size:.75rem;color:var(--muted)}
