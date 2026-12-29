@@ -82,7 +82,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 
 ## js: the game
 - controls.js: buttons and screens: Home and "Leave this game?" (#rsc), goBack(), Settings (Appearance, Share text),
-  Courses' tiles and Saved positions with its filters (fillPick()), the start screen's shield (paintShield()), Set up a position (E; edSave(), edState(), newForCourse(), editOwnPosition()), sharing,
+  Courses' tiles (fillPick()), the start screen's shield (paintShield()), Set up a position (E; edSave(), edState(), newForCourse(), editOwnPosition()), sharing,
   playFromList() (▶ in a report). origin.js: what the corner button goes back to.
 - moves.js: your moves, premoves, takeback, Black's reply engineMove() (full strength, 1 second; held after a slip: G.held).
 - engine.js: Stockfish (one worker, a queue) and the built-in engine. tablebase.js: Lichess from 7 pieces; tbKeep(), analyseBoth().
@@ -106,7 +106,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
 - reports.js + rpnav.js: My progress: Endgames, My games, My level, a game's review, Copy PGN. Opened from the start
   screen it's on Endgames with no filters (startFresh()); in use, the report, period and filters are kept ("pe-rp", sessionStorage). Endgames and My games:
-  Daily, Training, Shared, Mine (groupOf()) and the heart; Endgames as a list or tiles ("pe-ended-v"); with the heart on, favourites never played too (notPlayed()); Add to course and Edit in an open one (toolsHtml(), done by controls.js). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
+  Daily, Training, Shared, Mine (groupOf()) and the heart; Endgames as a list or tiles ("pe-ended-v"); with the heart on, favourites never played too, and with Mine on every saved position of yours (notPlayed()); Add to course and Edit in an open one (toolsHtml(), done by controls.js). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
   and closes it and loads reports.js the first time. "pe-play" asks controls.js to play. history.js: Daily endgames, its fourth report (#daily-r),
   shown on "pe-daily"; canPlay() says who can play what.
 - Category names: Pawn, Rook, Minor, Mixed, Queen; saved as pawn, rook, minor_piece, rook_minor, queen.
