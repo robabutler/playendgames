@@ -5588,6 +5588,140 @@ def v107_checks(browser, base_url):
     part("the shield", shield)
 
 
+def v108_checks(browser, base_url):
+    """v10.8: Hold the draw. The tablebase is stood in for in the page: every position is a draw, except that White is lost with the
+    king on the h-file, and the starts in WON are won"""
+    import datetime
+    import json
+    import urllib.parse
+    name = "v10.8"; base = base_url.rsplit("/", 1)[0] + "/"
+    RR, KP = "8/8/4k3/8/r7/8/6K1/3R4 w - - 0 1", "8/8/8/4k3/8/8/4P3/6K1 w - - 0 1"   # 4 pieces, 3 pieces
+    SEVEN, EIGHT = "8/5p2/4k1p1/8/r7/6P1/6K1/3R4 w - - 0 1", "8/5p2/4k1p1/8/r7/6P1/5PK1/3R4 w - - 0 1"
+    TB = """(() => { const real = window.fetch, side = f => f.split(' ')[1];
+      const cat = f => { const c = new Chess(f); let v = 'draw';
+        const kh = f.split(' ')[0].split('/').some(r => { let n = 0; for (const ch of r) { if (/\\d/.test(ch)) n += +ch; else { n++; if (ch === 'K' && n === 8) return true; } } return false; });
+        if (window.TBWON) v = side(f) === 'w' ? 'win' : 'loss'; else if (kh) v = side(f) === 'w' ? 'loss' : 'win';
+        return v; };
+      window.TBASKS = 0;
+      window.fetch = (u, o) => { const s = String(u && u.url || u); if (!s.includes('tablebase.lichess')) return real(u, o);
+        if (window.TBOFF) return Promise.reject(new TypeError('offline'));
+        window.TBASKS++; const f = decodeURIComponent(s.split('fen=')[1]).replace(/_/g, ' '), c = new Chess(f);
+        const rank = {loss: 0, draw: 1, win: 2};
+        const moves = c.moves({verbose: true}).map(m => { c.move(m); const k = cat(c.fen()); c.undo(); return {uci: m.from + m.to + (m.promotion || ''), san: m.san, category: k}; }).sort((a, b) => rank[a.category] - rank[b.category]);
+        return Promise.resolve(new Response(JSON.stringify({category: cat(f), dtm: null, moves}), {status: 200, headers: {'Content-Type': 'application/json'}})); }; })()"""
+    def go(fen=None, w=390, h=844, scheme="light", signed=False, pos=None, won=False, off=False, rows=None, font=None, prog=None):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2); sent = []
+        def sb(r):
+            u = r.request.url
+            if "/rpc/record_try" in u: sent.append(json.loads(r.request.post_data)); return r.fulfill(json={})
+            if "/rpc/shared_position" in u and pos: return r.fulfill(json=[pos])
+            if "/rpc/my_progress" in u: return r.fulfill(json=prog or [])
+            if "/rest/v1/results" in u: return r.fulfill(json=rows or [])
+            if "/rest/v1/profiles" in u: return r.fulfill(json=[{"account_type": "free", "first_name": "Rob", "rating": 900, "rated_games": 30}])
+            return r.fulfill(json=[])
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", sb)
+        ctx.add_init_script("localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');" + ("localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'}));" if signed else "")
+                            + f"window.TBWON = {json.dumps(won)}; window.TBOFF = {json.dumps(off)};" + TB)
+        p = ctx.new_page(); p.errs = []; p.sent = sent; p.on("pageerror", lambda e: p.errs.append(str(e)))
+        p.goto(base + (("?p=" + pos["id"]) if pos else "?fen=" + urllib.parse.quote(fen.replace(" ", "_")) if fen else "")); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(1300)
+        if font: p.add_style_tag(content=f"html{{font-size:{font}%!important}}")
+        return p
+    def end(p): e = p.errs[:2]; p.context.close(); return e
+    G = lambda p, x: p.evaluate("(() => { const G = PE.G; return " + x + "; })()")
+    st = lambda p: p.inner_text("#status").strip()
+    def mv(p, a, b, wait=True):
+        n = G(p, "G.fens.length"); p.click(f'#board [data-sq="{a}"]'); p.click(f'#board [data-sq="{b}"]')
+        if wait: p.wait_for_function(f"PE.G.held || PE.G.chess.game_over() || (PE.G.fens.length >= {n + 2} && !PE.G.busy)", timeout=20000)
+    # a move that keeps the draw: no capture, no king to the h-file, nothing left to be taken, not a position seen before
+    SAFE = """(() => { const G = PE.G, c = new Chess(G.chess.fen()), k = f => f.split(' ').slice(0, 4).join(' '), had = new Set(G.fens.map(k));
+      const ok = c.moves({verbose: true}).filter(m => { if (m.captured || m.promotion || (m.piece === 'k' && m.to[0] === 'h')) return false; c.move(m); const f = k(c.fen()), bad = c.game_over() || c.moves({verbose: true}).some(x => x.captured); c.undo(); return !bad && !had.has(f); });
+      const m = ok.find(x => x.piece === 'k' && !'gh'.includes(x.to[0])) || ok[0]; return m ? [m.from, m.to] : null; })()"""
+    def play(p, n):
+        for _ in range(n):
+            m = p.evaluate(SAFE)
+            if not m or G(p, "G.chess.game_over()"): return
+            mv(p, *m)
+    shot = lambda p, n: p.screenshot(path=str(OUT / f"v10.8-{n}.png"))
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    MSG = "Your aim is to last 15 moves or finish the game with a draw."
+    def starts():
+        for what, k, yes in (("3 pieces", dict(fen=KP), True), ("4 pieces", dict(fen=RR), True), ("7 pieces", dict(fen=SEVEN), True), ("8 pieces", dict(fen=EIGHT), False), ("a won start", dict(fen=RR, won=True), False), ("no tablebase", dict(fen=RR, off=True), False),
+                             ("a training position", dict(pos={"id": "T1234567", "fen": RR, "title": "Rooks"}), True), ("a daily", dict(pos={"id": "D1234567", "fen": RR, "title": "Rooks"}), False)):
+            p = go(**k); a = [G(p, "G.fen0.split(' ')[0]") == (k.get("fen") or RR).split(" ")[0], G(p, "!!G.hold"), p.is_visible("#holdmsg"), st(p)]
+            if yes: a.append(p.inner_text("#holdmsg"))
+            record(a == ([True, True, True, "Hold the draw", MSG] if yes else [True, False, False, "First try today: Your move"]) and not p.errs, f"{name}: {what}: " + ("a draw to hold" if yes else "a normal game"), f"{a} {end(p)}")
+        for w, h, scheme, font in ((320, 568, "light", None), (390, 844, "light", None), (390, 844, "dark", None), (390, 844, "light", 130), (1366, 900, "light", None)):
+            p = go(fen=RR, w=w, h=h, scheme=scheme, font=font); b = "(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.left, r.right, r.bottom].map(Math.round); })"
+            shot(p, f"start-{w}-{scheme}-{font or 100}"); B = lambda s: p.evaluate(b + f"('{s}')"); one, bd, row = B("#holdmsg"), B("#board"), B("#helprow"); mv(p, "g2", "f2")
+            two = B("#board"); shot(p, f"count-{w}-{scheme}-{font or 100}")
+            record(one[1] >= bd[1] and one[2] <= bd[2] + 1 and one[3] <= row[0] and bd == two and st(p).startswith("Hold the draw · 14 to go") and not p.is_visible("#holdmsg"), f"{name}: {w}px {scheme} {font or 100}%: the message fits, and the board doesn't move when it goes", f"{one} {bd} {two} {row} {st(p)} {end(p)}")
+    part("how it starts", starts)
+    def holds():
+        p = go(signed=True, pos={"id": "T1234567", "fen": RR, "title": "Rooks"}); seen = []
+        play(p, 14); seen = [st(p), G(p, "G.chess.game_over()"), G(p, "new Set(G.fens.map(f => f.split(' ').slice(0, 4).join(' '))).size === G.fens.length")]
+        play(p, 1); p.wait_for_timeout(3500); shot(p, "held")
+        a = seen + [G(p, "G.holdDone"), G(p, "G.fens.length"), p.is_visible("#end"), p.inner_text("#endt"), p.inner_text("#endd"), p.inner_text("#plusn"), p.evaluate("PE.shareText().split('\\r\\n')[0]")]
+        s = p.sent[-1] if p.sent else {}; pgn = (s.get("p_game") or {}).get("pgn", "")
+        a += [len(p.sent), s.get("p_result"), s.get("p_score"), "p_moves" in s, "p_seconds" in s, '[Goal "Hold"]' in pgn, '[Termination "Draw held"]' in pgn, '[Result "1/2-1/2"]' in pgn, '[Moves "15"]' in pgn]
+        record(a == ["Hold the draw · 1 to go", False, True, True, 30, True, "Draw held 1st try", "15 moves", "100", "Can you hold this position?", 1, "win", 100, False, False, True, True, True, True] and not p.errs, f"{name}: still a draw after the 15th move: held, 100, saved as a win with no time or moves, and Black never repeated a position", f"{a} {end(p)}")
+    part("holding for 15 moves", holds)
+    def slips():
+        p = go(signed=True, pos={"id": "T1234567", "fen": RR, "title": "Rooks"}); mv(p, "g2", "h2"); p.wait_for_timeout(300); a = [p.is_visible("#slip"), p.inner_text("#slip-h"), p.is_visible("#holdmsg")]
+        p.click("#slip-b"); p.wait_for_timeout(300); a += [st(p), G(p, "G.fens.length")]; mv(p, "g2", "h2"); p.click("#slip-on"); p.wait_for_function("!PE.G.busy && !PE.G.held && PE.G.chess.turn() === 'w'", timeout=20000); p.wait_for_timeout(300); a += [st(p)]
+        record(a == [True, "Oops loss… game paused", False, "Hold the draw", 1, "First try today: Your move"], f"{name}: losing the draw shows the Oops box; Takeback puts the count back; Play on in a lost position has no count", f"{a}")
+        # Still lost at the 15th move: the game goes on
+        p.evaluate("(() => { const c = PE.G.chess, o = c.history; c.history = x => { const h = o.call(c, x); return x && x.verbose ? h.concat(Array(30).fill({color: 'w', from: 'a1', to: 'a1'})) : h; }; })()")
+        m = p.evaluate("(() => { const m = PE.G.chess.moves({verbose: true}).find(m => m.piece === 'k' && m.to[0] === 'h' && !m.captured) || PE.G.chess.moves({verbose: true}).find(m => m.piece === 'r' && !m.captured); return [m.from, m.to]; })()")
+        p.click(f'#board [data-sq="{m[0]}"]'); p.click(f'#board [data-sq="{m[1]}"]'); p.wait_for_timeout(3000); record(not G(p, "!!G.holdDone"), f"{name}: lasting 15 moves in a lost position doesn't hold it", f"{m} {end(p)}")
+        # The 15th move itself loses the draw
+        p = go(fen=RR); play(p, 14); k = G(p, "(() => { for (const f of 'abcdefgh') for (let r = 1; r < 9; r++) { const x = G.chess.get(f + r); if (x && x.type === 'k' && x.color === 'w') return f + r; } })()")
+        a = [G(p, "G.hold"), G(p, "G.chess.game_over()"), st(p)]; record(a == [True, False, "Hold the draw · 1 to go"], f"{name}: 14 moves aren't enough", f"{a} {k} {end(p)}")
+        # Left part-way while level: a draw, not held
+        p = go(signed=True, pos={"id": "T1234567", "fen": RR, "title": "Rooks"}); mv(p, "g2", "f2"); p.click("#home"); p.wait_for_timeout(400); w = p.inner_text("#rsc .sl-s"); p.click("#rsc-y"); p.wait_for_timeout(1200); s = p.sent[-1] if p.sent else {}
+        a = [w, s.get("p_result"), s.get("p_score"), '[Termination "Restarted"]' in (s.get("p_game") or {}).get("pgn", "")]; record(a == ["It counts as a draw.", "draw", 0, True] and not p.errs, f"{name}: leaving part-way while level is a draw, not a hold", f"{a} {end(p)}")
+    part("losing the draw and leaving", slips)
+    def early():
+        # Not enough pieces: White takes the last pawn. Stalemate: Black's move. Repetition: White's
+        p = go(signed=True, pos={"id": "T1234567", "fen": "8/8/8/8/8/2k5/6p1/6K1 w - - 0 1", "title": "Pawn"}); p.click('#board [data-sq="g1"]'); p.click('#board [data-sq="g2"]'); p.wait_for_timeout(3000); s = p.sent[-1] if p.sent else {}
+        a = [p.inner_text("#endt"), p.inner_text("#endd"), s.get("p_result"), s.get("p_score"), '[Termination "Insufficient material"]' in (s.get("p_game") or {}).get("pgn", "")]
+        record(a == ["Draw held 1st try", "Insufficient material", "win", 100, True] and not p.errs, f"{name}: a draw before the 15 moves is held too", f"{a} {end(p)}")
+        # A normal game that ends in a draw is still a draw
+        p = go(signed=True, won=True, pos={"id": "T1234567", "fen": "8/8/8/8/8/2k5/6p1/6K1 w - - 0 1", "title": "Pawn"}); p.click('#board [data-sq="g1"]'); p.click('#board [data-sq="g2"]'); p.wait_for_timeout(3000); s = p.sent[-1] if p.sent else {}
+        a = [p.inner_text("#endt"), s.get("p_result"), "[Goal" in (s.get("p_game") or {}).get("pgn", "")]; record(a == ["Draw 1st try", "draw", False], f"{name}: a draw in a game that started as a win is a draw", f"{a} {end(p)}")
+    part("an early draw", early)
+    def black():
+        p = go(fen=RR)
+        a = p.evaluate("""(async () => { const T = await import('./js/tablebase.js'), M = (u, c) => ({uci: u, category: c}), E = PE.Engine, was = E.play, out = [];
+          const j = (men, category, moves, dtm) => ({men, category, dtm: dtm || null, moves});
+          out.push(T.tbKeep(j(4, 'draw', [M('a', 'draw'), M('b', 'draw'), M('c', 'win')])), T.tbKeep(j(4, 'loss', [M('a', 'win'), M('b', 'win')], -20)), T.tbKeep(j(5, 'cursed-win', [M('a', 'blessed-loss'), M('b', 'draw')], 90)), T.tbKeep(j(7, 'draw', [M('a', 'draw'), M('b', 'draw')])));
+          const f = '8/8/8/8/k7/8/r7/5K1R b - - 0 1'; let only = null; E.play = (x, e, o) => { only = o; return Promise.resolve(o[0]); };
+          const c = new Chess(f), all = c.moves({verbose: true}), after = m => { c.move(m); const z = c.fen(); c.undo(); return z; };
+          await T.enginePlay(f, Infinity); const n = only.length; await T.enginePlay(f, Infinity, [f, after(all[0])]); const m = only.length, gone = !only.includes(all[0].from + all[0].to);
+          await T.enginePlay(f, Infinity, all.map(after)); const back = only.length; E.play = was; out.push(n - m, gone, back === n); return out; })()""")
+        record(a == [["a", "b"], None, None, ["a", "b"], 1, True, True] and not p.errs, f"{name}: Black picks from every move that keeps a draw with 5 pieces or fewer too, and leaves out one that repeats unless they all do", f"{a} {end(p)}")
+    part("Black's moves", black)
+    def reports():
+        now = datetime.datetime.now(datetime.timezone.utc); n = [0]
+        def g(res, how, goal=False, moves=15):
+            n[0] += 1; return {"try": n[0], "played_at": (now - datetime.timedelta(seconds=n[0])).strftime("%Y-%m-%dT%H:%M:%SZ"), "result": res, "termination": how, "pgn": f'[Result "{res}"]\n[FEN "{RR}"]\n[PlusRating "90"]\n[Moves "{moves}"]\n' + ('[Goal "Hold"]\n' if goal else "") + f"\n1. Kf2 {res}"}
+        def row(i, title, wins, *gs): return {"day": now.strftime("%Y-%m-%d"), "position_id": i, "strength": "2200", "wins": wins, "best_score": 90, "fastest_win_secs": None, "games": list(gs), "positions": {"title": title, "difficulty": "beginner", "fen": RR, "endgame_category": "rook", "is_mine": False}}
+        rows = [row("T0000001", "Held", 1, g("1/2-1/2", "Draw held", True)), row("T0000002", "Stale", 1, g("1/2-1/2", "Stalemate", True)), row("T0000003", "Left", 0, g("1/2-1/2", "Restarted", True)), row("T0000004", "Won", 2, g("1-0", "Checkmate", True), g("1/2-1/2", "Draw held", True)),
+                row("T0000005", "Drawn", 0, g("1/2-1/2", "Stalemate")), row("T0000006", "Starred", 4, g("1/2-1/2", "Draw held", True))]
+        for scheme in ("light", "dark"):
+            p = go(signed=True, rows=rows, scheme=scheme, prog=[{"position_id": "T0000006", "tries": 4, "wins": 4, "wins_in_row": 4}]); p.click("#st-rep") if p.query_selector("#st-rep") else p.evaluate("location.hash = '#my-games'"); p.wait_for_timeout(1500)
+            icon = "[...document.querySelectorAll('#reports [data-er]')].filter(x => x.offsetParent).map(x => { const i = x.querySelector('.ic, .prog'); return [(x.querySelector('.crs-tt') || {}).textContent, i.classList.contains('prog') ? 'star' : i.className]; })"
+            ends = dict(map(tuple, p.evaluate(icon))); shot(p, f"endgames-{scheme}")
+            p.select_option("#rp-rep", "games"); p.wait_for_timeout(500); shot(p, f"games-{scheme}")
+            ls = p.evaluate("[...document.querySelectorAll('#reports .list .row')].filter(x => x.offsetParent).map(x => [x.querySelector('.nm').textContent, x.querySelector('.ic').className, x.querySelector('.how').textContent])")
+            c = p.evaluate("['win', 'draw', 'loss'].map(k => document.querySelector('#n-' + k).textContent)")
+            want = [["Held", "ic held", "Held · 15 moves"], ["Stale", "ic held", "Held · Stalemate"], ["Left", "ic draw", "Restarted"], ["Won", "ic win", "Checkmate"], ["Won", "ic held", "Held · 15 moves"], ["Drawn", "ic draw", "Stalemate"], ["Starred", "ic held", "Held · 15 moves"]]
+            col = p.evaluate("(() => { const s = getComputedStyle(document.querySelector('#reports .list .ic.held')), w = getComputedStyle(document.querySelector('#reports .list .ic.win')), d = getComputedStyle(document.querySelector('#reports .list .ic.draw')); return [s.color === w.color, s.backgroundColor === d.backgroundColor]; })()")
+            record(ends == {"Held": "ic held", "Stale": "ic held", "Left": "ic draw", "Won": "ic win", "Drawn": "ic draw", "Starred": "star"} and ls == want and c == ["5", "2", "0"] and col == [True, True] and not p.errs, f"{name} ({scheme}): My progress shows a held draw as the green cup on yellow, under Won; a win and the star come first", f"{ends} {ls} {c} {col} {end(p)}")
+    part("My progress", reports)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -5653,6 +5787,7 @@ def main():
         v105_checks(browser, new_url)
         v106_checks(browser, new_url)
         v107_checks(browser, new_url)
+        v108_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

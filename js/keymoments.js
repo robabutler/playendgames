@@ -186,6 +186,13 @@ function explainEnd(e){
       ? {title: "Checkmate", why: "Your " + pieceName(e.piece) + " gives check and Black’s king has nowhere to go."}
       : {title: "Checkmated", why: "Black’s last move was mate."};
   }
+  if (G.hold) {   // v10.8: the draw was the aim
+    if (c.in_stalemate()) return {title: "Draw held", why: "Stalemate: no legal move, and not in check. That’s the draw you were after."};
+    if (c.insufficient_material()) return {title: "Draw held", why: "Not enough pieces were left for either side to mate."};
+    if (G.holdDone) return {title: "Draw held", why: "Your last move of the count, and it’s still a draw."};
+    if (G.chess.in_threefold_repetition()) return {title: "Draw held", why: "The same position came up three times, so it’s a draw."};
+    if (G.chess.game_over() && !G.timeUp) return {title: "Draw held", why: "Fifty moves passed without a capture or a pawn move."};
+  }
   if (c.in_stalemate()) return {title: "Stalemate", why: "Black had no legal move but wasn’t in check, so it’s a draw. Watch for this when Black’s king is short of squares: leave it one."};
   if (c.insufficient_material()) return {title: "Draw", why: "Not enough pieces were left for either side to mate."};
   if (c.in_threefold_repetition()) return {title: "Draw by repetition", why: "The same position came up three times. Look for a different plan when it starts to repeat."};

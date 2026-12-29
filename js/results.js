@@ -16,6 +16,7 @@ import { endCourseCard } from "./courses.js";   // v6.16
 import { signedIn } from "./account.js";
 import { shareLink } from "./shared.js";
 import { levelName, setBadge, weekdayName } from "./level.js";
+import { held, HOLD_MOVES } from "./hold.js";   // v10.8
 import { updateMoments } from "./keymoments.js";
 
 // Today's position being played, with a known level (for the badge and the share text, from v4.3)
@@ -42,13 +43,14 @@ export function showEnd(c){
   const was = readStreak();
   recordPlay();
   G.attempt = recordAttempt();   // 1 for the first try at today's position
-  if (gameResult() === "win") recordWin();   // v6.14: "Try 3 (won 1)" on the status line
+  const good = gameResult() === "win" || held();   // v10.8: a held draw counts as a win
+  if (good) recordWin();   // v6.14: "Try 3 (won 1)" on the status line
   const rWas = signedIn() && G.rating ? {...G.rating} : null;   // v6.10: the rating before this game
   saveTry(false);                // to the account, if signed in (js/cloud.js)
-  endCourseCard(gameResult() === "win");   // v9.3: the next recommended game, and Just mastered (js/courses.js)
+  endCourseCard(good);   // v9.3: the next recommended game, and Just mastered (js/courses.js)
   // v6.10: a game that may move the rating (the first try at this position today, at Master strength;
   // the database decides the rest): its new rating, once the game is saved (ratingAfter, js/cloud.js)
-  const rateP = rWas && G.attempt === 1 ? ratingAfter(rWas).catch(() => null) : null;
+  const rateP = rWas && G.attempt === 1 && !G.hold ? ratingAfter(rWas).catch(() => null) : null;
   const sr = readStreak();
   // The streak went up today (v4.9): played yesterday too, so the streak screen spins in first.
   // From 2 days, as the start screen's greeting; once a day (recordPlay only counts the first game)
@@ -68,6 +70,7 @@ export function showEnd(c){
   else {
     t = "Draw";
     d = c.in_stalemate() ? "Stalemate" : c.insufficient_material() ? "Insufficient material" : c.in_threefold_repetition() ? "Threefold repetition" : "Fifty-move rule";
+    if (held()) { t = "Draw held"; if (G.holdDone) d = HOLD_MOVES + " moves"; }   // v10.8
   }
   $("#endt").innerHTML = t + " <span class=\"try\">" + ordinal(G.attempt) + " try</span>"; $("#endd").textContent = d;
   setBadge($("#end-lvl"), dailyLevel());   // "Grandmaster" at the top of the box, above +score, for today's position (v4.3; moved in v4.4)
@@ -276,6 +279,7 @@ export function shareText(){
   let res = "";
   if (G.timeUp) res = "loss on time 😱";
   else if (c.in_checkmate()) res = c.turn() === me ? "loss 😱" : "checkmate " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");
+  else if (held()) res = "draw held " + ((G.attempt || 1) === 1 ? "🥇" : "🎉");   // v10.8
   else if (c.game_over()) res = "draw 🤦‍♂️";
   const a = whiteAccuracy(), p = plusRating(a);
   const pr = p === null ? null : Math.round(p);
@@ -290,7 +294,7 @@ export function shareText(){
      Comprehensive is the full text below, as before. */
   if (shareStyle() !== "full") {
     const lost = G.timeUp || (c.in_checkmate() && c.turn() === me);
-    return ["Can you win this position?", lost || pr === null ? "" : "My +score " + pr + flag, shieldLine(), "https://" + shareLink()].filter(Boolean).join(NL);
+    return [G.hold ? "Can you hold this position?" : "Can you win this position?", lost || pr === null ? "" : "My +score " + pr + flag, shieldLine(), "https://" + shareLink()].filter(Boolean).join(NL);
   }
   return [
     shareLink(),   // from v3.17: links to the position played, e.g. playendgames.com/?p=D1234567 (js/shared.js)
