@@ -79,6 +79,12 @@ function resultOf(a){
   if (a.tb) return a.tb === "win" ? 2 : a.tb === "loss" ? 0 : 1;
   return a.s > WIN_CP ? 2 : a.s < LOST_CP ? 0 : 1;
 }
+// v10.8: the result at ply k for one side (2 win, 1 draw, 0 loss), or null if it isn't analysed yet
+export function resultFor(k, side){
+  const a = anAt(k);
+  if (!a) return null;
+  return G.fens[k].split(" ")[1] === side ? resultOf(a) : 2 - resultOf(a);
+}
 // True if the move that reached ply k made the mover's result worse (both positions analysed)
 export function resultWorse(k){
   const a = anAt(k - 1), b = anAt(k);

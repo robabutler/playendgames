@@ -87,6 +87,8 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - moves.js: your moves, premoves, takeback, Black's reply engineMove() (full strength, 1 second; held after a slip: G.held).
 - engine.js: Stockfish (one worker, a queue) and the built-in engine. tablebase.js: Lichess from 7 pieces; tbKeep(), analyseBoth().
 - analysis.js: move ratings and the Oops box (only when the result got worse). screen.js: render(), status line, Tip / Hint / Watch, plusRating() (+score).
+- hold.js: Hold the draw: a start the tablebase calls a draw, 7 pieces or fewer, never a daily (G.hold, G.holdDone after 15 moves, held()); saved as a win with
+  [Goal "Hold"] in the PGN, which record_try (no rating) and reports.js (Held) read.
 - peek.js: Watch (plays the line on a copy; 3 a game, 10 off). clock.js: only Today's endgame ends at 0:00, others count up for 10 off; an open study holds it.
 - results.js: result screen, My scoreboard (rating, streak, daily wins badge), share text. keymoments.js, records.js (Best, Fastest), par.js, gamelog.js (PGN).
 - cloud.js: saving tries (record_try; every game with strength "2200"), what's not sent yet, streak, daily wins and rating from the account.

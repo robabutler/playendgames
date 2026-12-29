@@ -92,7 +92,7 @@ export function loadFen(raw){
      so game_over() also checks G.timeUp; rulesOver() is the board-only answer. */
   const rules = c.game_over;
   c.rulesOver = rules;
-  c.game_over = () => !!G.timeUp || rules();
+  c.game_over = () => !!G.timeUp || !!G.holdDone || rules();   // v10.8: holdDone, a draw held for the 15 moves (js/hold.js)
   const v = c.validate_fen(f);
   if (!v.valid) { setErr("That FEN isn’t valid: " + v.error); return; }
   const placement = f.split(" ")[0];
@@ -114,6 +114,7 @@ export function loadFen(raw){
   G.endShown = false; G.rated = []; G.evs = []; G.scored = [];
   G.forceEnd = false; G.slipOff = null; G.paused = false; G.confirming = false; if ($("#rsc")) $("#rsc").hidden = true;   // Result screen not forced open; "Oh no" box not closed
   G.attempt = readAttempts() + 1;   // which try today at this position this game is (+score uses it)
+  G.hold = false; G.holdDone = false;   // v10.8: js/hold.js
   G.held = null;   // v6.11: Black's reply held back while the Oops box shows (js/moves.js)
   G.log = []; G.tbN = 0;   // the game record, taken-back moves included (js/gamelog.js, v4.16)
   G.fens = [f];   // analysis (G.an) is kept: positions seen before are not analysed again

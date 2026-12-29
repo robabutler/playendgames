@@ -262,6 +262,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #rsc{position:absolute;top:-1px;left:-1px;right:-1px;min-height:calc(100% + 2px);z-index:3}
 /* v7.0: the Oops box sits under the board, in place of the status line and the Tip · Hint · Watch row;
    .under.fix keeps the area one height (the box's) while playing, so nothing below jumps */
+#holdmsg{text-wrap:balance;margin:-4px 0 0;font-size:.9rem;line-height:18px;color:var(--muted)}   /* v10.8: js/hold.js; fits in .under.fix, so the row below doesn't move the page */
+.under.slipped > #holdmsg{display:none}
 .under{width:calc(var(--sq)*8);display:grid;gap:10px;align-content:start}
 .under.fix{min-height:122px}
 .under.slipped > #status,.under.slipped > .helprow{display:none}
@@ -891,6 +893,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-games .ic .half{font:800 15px/1 Inter,system-ui,sans-serif}
 .crs-games .win{background:rgba(46,125,79,.12);color:#2E7D4F}
 .crs-games .draw{background:rgba(234,186,0,.22);color:#9A7400}
+.crs-games .held{background:rgba(234,186,0,.22);color:#2E7D4F}   /* v10.8: a held draw */
 .crs-games .loss{background:rgba(179,38,30,.11);color:#B3261E}
 .crs-games .mid{flex:1;min-width:0}
 .crs-games .nm{font-weight:600;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -899,8 +902,8 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-games .chev{flex:none;width:20px;height:20px}
 .crs-games .gl-all{height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
 #reports.over{z-index:69}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .crs-games .win{color:#7BD3A0}:root:not([data-theme="light"]) .crs-games .draw{color:#E8C547}:root:not([data-theme="light"]) .crs-games .loss{color:#FF8A80}}
-:root[data-theme="dark"] .crs-games .win{color:#7BD3A0}:root[data-theme="dark"] .crs-games .draw{color:#E8C547}:root[data-theme="dark"] .crs-games .loss{color:#FF8A80}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .crs-games :is(.win,.held){color:#7BD3A0}:root:not([data-theme="light"]) .crs-games .draw{color:#E8C547}:root:not([data-theme="light"]) .crs-games .loss{color:#FF8A80}}
+:root[data-theme="dark"] .crs-games :is(.win,.held){color:#7BD3A0}:root[data-theme="dark"] .crs-games .draw{color:#E8C547}:root[data-theme="dark"] .crs-games .loss{color:#FF8A80}
 
 /* ---------- v8.0: player courses (js/pcourses.js): Courses #pcs, the editor #pce, a shared course #pcp,
    and the sheets Add to course #pcadd and Share your progress? #pcask ---------- */
