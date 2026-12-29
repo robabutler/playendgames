@@ -1436,6 +1436,11 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 :root[data-theme="dark"] .shd{fill:var(--d)} :root[data-theme="dark"] .shd.e{stroke:var(--d)}
 /* … at the bottom of the start screen, or under the week strip when there's no room (the page then scrolls) */
 #start .st-in{min-height:100%;box-sizing:border-box}
+/* v10.7: … measured with Safari's address bar showing (svh, less #start's space above and below), so the shield stays put when the bar shrinks */
+@supports (height:100svh){
+  #start .st-in{--stb:24px;min-height:calc(100svh - max(calc(env(safe-area-inset-top,0px) + 88px),18vh) - var(--stb))}
+  @media (display-mode:standalone){#start .st-in{--stb:max(24px,env(safe-area-inset-bottom,0px))}}
+}
 .st-sh{margin:auto 0 8px;padding:20px 0 0;border:0;background:none;line-height:0;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent}
 .st-sh[hidden]{display:none}
 .st-sh svg{display:block;height:90px;width:auto}
@@ -1459,3 +1464,13 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .er-tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}
 .er-tools button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border:1px solid var(--accent);border-radius:12px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
 .er-tools button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* =====================================================================
+   v10.7
+   ===================================================================== */
+/* Leaving Profile with a different public name */
+#pr-ask{z-index:90}
+#pr-ask .ed-dnote-in{outline:none}
+#pr-ask h3{overflow-wrap:anywhere}
+#pr-ask .pc-two{flex-wrap:wrap;gap:10px}
+#pr-ask .st-btn{flex:1 1 auto;min-width:0;max-width:100%;margin:0;height:auto;min-height:var(--btnh);padding:8px 14px;line-height:1.2;overflow-wrap:anywhere}

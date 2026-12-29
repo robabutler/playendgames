@@ -24,6 +24,15 @@ let home = false, homeHook = null, allowed = () => true;
 export function onAccountHome(f){ homeHook = f; }
 export function profileAllowed(f){ allowed = f; }   // js/account.js: signed in
 export const accountPage = () => at;
+/* v10.7: leaving Profile saves it first (js/account.js). The guard answers true when there's nothing to wait for;
+   otherwise it says no, and calls leaveProfile() once it's saved. */
+let guard = () => true, pass = false, swiped = false;   // swiped: left with the phone's own Back, not the arrow
+export function onLeaveProfile(f){ guard = f; }
+export function leaveProfile(){
+  if (at !== "profile") return;
+  pass = true;
+  if (swiped) { swiped = false; history.back(); } else backAccount();
+}
 
 const depth = () => (history.state && +history.state.ac) || 0;
 const address = p => location.pathname + location.search + (p === null ? "" : "#account" + (p ? "/" + p : ""));
@@ -42,6 +51,12 @@ export function howtoFrom(menu){
 function paint(){
   const to = wanted(), was = at;
   if (to === was) return;
+  if (was === "profile") {
+    if (!pass && !(swiped = true, guard())) {   // the phone's Back, with something to save: stay on Profile until it is
+      push("profile"); return;
+    }
+    pass = swiped = false;
+  }
   at = to;
   document.dispatchEvent(new CustomEvent("pe-account-page", {detail: to}));   // v10.5
   $("#account").classList.toggle("show", to !== null);
@@ -69,6 +84,7 @@ export function openAccount(page){
 // One step back: a page to the menu, the menu to where it was opened from
 export function backAccount(){
   if (at === null) return;
+  if (at === "profile" && !pass) { swiped = false; if (!guard()) return; pass = true; }
   const up = at === "boards" ? "settings" : at ? "" : null;
   if (depth() > (at === "boards" ? 2 : at ? 1 : 0)) { history.back(); return; }
   try { history.replaceState(null, "", address(up)); } catch (e) {}   // the page was opened at this address

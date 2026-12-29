@@ -73,7 +73,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - state.js: G, the shared game state (fields listed at its top), and loadFen() (a new game).
 - session.js: the saved sign-in "pe-auth", session() (renews it, shared), rest(), authCall(). Used by the game, My progress and admin;
   imports nothing. "pe-session-over": no longer valid (account.js then forgets it).
-- account.js: signing in (6-digit code), profile, account type (proOrAdmin(), isAdmin()), deleting the account; passes on session.js's names.
+- account.js: signing in (6-digit code), profile (going back saves it: leaving(), asked by menu.js; #pr-ask before a new public name), account type (proOrAdmin(), isAdmin()), deleting the account; passes on session.js's names.
 - needacct.js: signed out, Courses, All courses and My progress show the pop-up #na (askAccount(); askAtAddress() for #my-games and
   #courses). Today's endgame and shared links stay open; a shared course's game goes back to that course (G.backShared).
 - boards.js: Board colours (#boards, opened from Settings, so Back is Settings): the swatches; the colours are in style.css ([data-board]).
