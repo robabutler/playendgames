@@ -5502,6 +5502,92 @@ def v106_checks(browser, base_url):
     part("the look", look)
 
 
+def v107_checks(browser, base_url):
+    """v10.7: going back from Profile saves it; the start screen's shield stays put when the address bar shrinks"""
+    import json
+    name = "v10.7"; base = base_url.rsplit("/", 1)[0] + "/"
+    def go(w=390, h=844, scheme="light", prof=None, mode="ok", at="", font=None):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2); sent = []; S = {"mode": mode}
+        me = dict({"account_type": "pro", "first_name": "Rob", "player_name": "Rob_F", "avatar": "rook-blue", "streak": 5, "streak_last_day": "2099-01-01", "daily_wins": 16, "daily_wins_last_day": "2026-12-01"}, **(prof or {}))
+        def sb(r):
+            q = r.request
+            if "/rest/v1/profiles" in q.url:
+                if q.method == "PATCH":
+                    m = S["mode"]; b = json.loads(q.post_data or "{}")
+                    if m == "offline": return r.abort()
+                    if m == "taken": return r.fulfill(status=409, json={"code": "23505", "message": "duplicate key value violates unique constraint"})
+                    if m == "30": return r.fulfill(status=400, json={"code": "P0001", "message": "Your player name can only be changed once every 30 days."})
+                    if m == "slow": p.wait_for_timeout(700)
+                    sent.append(b); me.update(b)
+                    return r.fulfill(status=204, body="")
+                return r.fulfill(json=[me])
+            return r.fulfill(json=[])
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/tablebase.lichess.ovh/**", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", sb)
+        ctx.add_init_script("if (!sessionStorage.getItem('v107')) { sessionStorage.setItem('v107', '1'); localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'})); }")
+        p = ctx.new_page(); p.errs = []; p.sent = sent; p.S = S; p.on("pageerror", lambda e: p.errs.append(str(e)))
+        p.goto(base + at); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(900)
+        if font: p.add_style_tag(content=f"html{{font-size:{font}%!important}}")
+        return p
+    def prof(**k):
+        p = go(**k); p.click("#acct"); p.wait_for_timeout(500); p.click("#acct-card"); p.wait_for_timeout(300); return p
+    def back(p, how="arrow"):
+        if how == "arrow": p.click("#pr-x")
+        elif how == "swipe": p.evaluate("history.back()")
+        else: p.keyboard.press("Escape")
+        p.wait_for_timeout(500)
+    here = lambda p: "profile" if p.is_visible("#profile") else "account" if p.is_visible("#account") else "start"
+    where = lambda p: [here(p), p.evaluate("location.hash"), p.evaluate("(history.state || {}).ac || 0")]
+    ACC, PRO = ["account", "#account", 1], ["profile", "#account/profile", 2]
+    shot = lambda p, n: p.screenshot(path=str(OUT / f"v10.7-{n}.png"))
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    def end(p): e = p.errs[:2]; p.context.close(); return e
+    def saves():
+        for how in ("arrow", "swipe", "escape"):
+            p = prof(); back(p, how); a = [where(p) == ACC, p.sent == []]
+            p.click("#acct-card"); p.wait_for_timeout(300); p.fill("#prof-first", "Robert"); p.click('#av-pieces [data-piece="knight"]'); p.click("#av-sel"); p.click('#av-cols [data-colour="turquoise-4"]'); back(p, how)
+            a += [where(p) == ACC, p.sent == [{"first_name": "Robert", "avatar": "knight-turquoise-4"}], p.inner_text("#acct-card-n") == "Rob_F (Robert)", p.is_visible("#pr-ask")]
+            p.click("#ac-x"); p.wait_for_timeout(500); a += [where(p) == ["start", "", 0], "Robert" in p.inner_text("#st-hello"), p.evaluate("document.querySelector('#acct').dataset.shows")]
+            record(a == [True, True, True, True, True, False, True, True, "av:knight-turquoise-4"] and not p.errs, f"{name} ({how}): going back from Profile saves what changed, and only goes back when nothing did", f"{a} {p.sent} {end(p)}")
+        p = prof(); p.fill("#prof-first", "Al"); p.click("#prof-save"); p.wait_for_timeout(400); m = p.inner_text("#prof-msg"); back(p); record(m == "Profile saved." and where(p) == ACC and p.sent == [{"first_name": "Al"}], f"{name}: Save profile, then back: saved once", f"{m} {p.sent} {end(p)}")
+        p = prof(mode="slow"); p.fill("#prof-first", "Al"); p.evaluate("for (let i = 0; i < 2; i++) document.querySelector('#pr-x').click()"); p.wait_for_timeout(1500); record(where(p) == ACC and p.sent == [{"first_name": "Al"}], f"{name}: the arrow tapped twice quickly saves once and goes back one step", f"{where(p)} {p.sent} {end(p)}")
+    part("going back saves", saves)
+    def asks():
+        for how in ("arrow", "swipe"):
+            a = []
+            for ans in ("#pr-ask-y", "#pr-ask-n"):
+                p = prof(); p.fill("#prof-first", "Al"); p.fill("#prof-public", "Knight_Rider"); back(p, how); a += [p.is_visible("#pr-ask"), p.inner_text("#pr-ask-h"), p.inner_text("#pr-ask-n"), where(p) == PRO, len(p.sent)]
+                p.click(ans); p.wait_for_timeout(500); a += [where(p) == ACC, p.sent[0], p.inner_text("#acct-card-n")]; e = end(p)
+            q = [True, "Change your public name to Knight_Rider?", "Keep Rob_F", True, 0, True]
+            record(a == q + [{"first_name": "Al", "player_name": "Knight_Rider"}, "Knight_Rider (Al)"] + q + [{"first_name": "Al"}, "Rob_F (Al)"] and not e, f"{name} ({how}): a different public name is asked about first; the other changes save either way", f"{a} {e}")
+        p = prof(); p.fill("#prof-public", "Knight_Rider"); a = []
+        for how in ("escape", "swipe"): back(p); a.append(p.is_visible("#pr-ask")); back(p, how); a += [p.is_visible("#pr-ask"), where(p) == PRO, p.input_value("#prof-public")]
+        back(p); p.mouse.click(10, 830); p.wait_for_timeout(200); a += [p.is_visible("#pr-ask"), p.sent]; record(a == [True, False, True, "Knight_Rider"] * 2 + [False, []], f"{name}: Escape, Back or a tap outside closes the question and stays on Profile", f"{a} {end(p)}")
+        p = prof(prof={"player_name": None}); p.fill("#prof-public", "Knight_Rider"); back(p); a = [where(p) == ACC, p.sent]; e = end(p); p = prof(); p.fill("#prof-public", ""); back(p); a += [where(p) == ACC, p.sent]; record(a == [True, [{"player_name": "Knight_Rider"}]] + [True, [{"player_name": None}]], f"{name}: no question for a first public name, or taking it off", f"{a} {e} {end(p)}")
+        for w, h, scheme, font in ((320, 568, "light", None), (390, 844, "light", None), (390, 844, "dark", None), (390, 844, "light", 150), (1366, 900, "light", None)):
+            p = prof(w=w, h=h, scheme=scheme, font=font, prof={"player_name": "WWWWWWWWWWWWWWWWWWWW"}); p.fill("#prof-public", "MMMMMMMMMMMMMMMMMMMM"); back(p); shot(p, f"ask-{w}-{scheme}-{font or 100}")
+            ok = p.evaluate("(() => { const b = document.querySelector('#pr-ask .ed-dnote-in'), r = b.getBoundingClientRect(); return b.scrollWidth <= b.clientWidth && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && [...b.querySelectorAll('button')].every(x => x.scrollWidth <= x.clientWidth && x.getBoundingClientRect().height >= 44); })()"); record(ok, f"{name} ({w}px, {scheme}, text {font or 100}%): the question fits with the longest names", str(end(p)))
+    part("the public name question", asks)
+    def fails():
+        for mode, word in (("taken", "taken"), ("30", "30 days"), ("offline", "online"), ("short", "3–20")):
+            for how in ("arrow", "swipe"):
+                p = prof(mode=mode, prof={"player_name": None}); p.fill("#prof-public", "Al" if mode == "short" else "Knight_Rider"); back(p, how); m = p.inner_text("#prof-msg")
+                a = [where(p) == PRO, word in m and "back again" in m, p.input_value("#prof-public") != ""]; shot(p, f"fail-{mode}"); back(p, how); a += [where(p) == ACC, p.sent == []]
+                p.click("#acct-card"); p.wait_for_timeout(300); a.append(p.input_value("#prof-public")); record(a == [True, True, True, True, True, ""], f"{name} ({mode}, {how}): it can't save, so it stays and says why; back again leaves without saving", f"{a} {m!r} {end(p)}")
+        p = prof(mode="offline"); p.fill("#prof-first", "Al"); back(p); p.S["mode"] = "ok"; p.fill("#prof-first", "Ali"); back(p); record(where(p) == ACC and p.sent == [{"first_name": "Ali"}], f"{name}: after a failed save, another change is saved by going back", f"{where(p)} {p.sent} {end(p)}")
+        p = prof(); p.fill("#prof-first", "Al"); p.evaluate("document.querySelector('#acct-signout').click()"); p.wait_for_timeout(500); a = [p.is_visible("#profile"), p.sent, p.is_visible("#pr-ask")]; record(a == [False, [], False], f"{name}: signing out with unsaved changes saves nothing", f"{a} {end(p)}")
+        p = go(at="#account/profile"); p.fill("#prof-first", "Al"); back(p); record(here(p) == "account" and p.sent == [{"first_name": "Al"}], f"{name}: opened at its own address, back saves and shows the menu", f"{where(p)} {p.sent} {end(p)}")
+    part("when it can't save", fails)
+    def shield():
+        # The test browser has no address bar that shrinks: the start screen is made 60px taller instead, as Safari does
+        top = "['#st-sh svg', '#st-play', '#st-week'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().top))"
+        for w, h in ((390, 844), (390, 664), (375, 667), (320, 568), (844, 390), (1366, 900)):
+            p = go(w=w, h=h); a = p.evaluate(top); gap = p.evaluate("innerHeight - document.querySelector('#st-sh svg').getBoundingClientRect().bottom"); p.add_style_tag(content="#start{bottom:-60px!important}"); b = p.evaluate(top); tall = p.evaluate("document.querySelector('#start').clientHeight - innerHeight")
+            record(a == b and tall == 60, f"{name} ({w}x{h}): the shield stays where it is when the address bar shrinks", f"{a} {b} {tall} {gap} {end(p)}")
+    part("the shield", shield)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -5566,6 +5652,7 @@ def main():
         v104_checks(browser, new_url)
         v105_checks(browser, new_url)
         v106_checks(browser, new_url)
+        v107_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
