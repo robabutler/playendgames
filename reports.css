@@ -161,9 +161,10 @@
 /* v8.7: an opened endgame is the same block as on Endgames and My course (style.css .crs-drawer): the table's own type doesn't reach it */
 #reports .lt tr.lt-gm>td{padding:0;border-top:0;font-size:1rem;font-weight:400;font-variant-numeric:normal}
 /* v8.2: Copy PGN beside the game's level, result and date, under the heart and back buttons */
-#reports .gi-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:6px}
+#reports .gi-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:8px}
 #reports .gi-row .gi{margin-top:0;flex:1;min-width:0}
-#reports .pgnb{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#reports .pgnb{flex:none;box-sizing:border-box;width:96px;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);font:600 .85rem Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#reports .pgnb.ok svg{display:none}
 #reports .pgnb.ok{border-color:var(--green);color:var(--green)}
 #reports .pgnbox{width:100%;box-sizing:border-box;min-height:120px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:16px/1.4 ui-monospace,Menlo,monospace}
 /* v9.7: Endgames has no dates above its count; My level's chevron and ▶ columns, and titles on up to two lines */
@@ -230,3 +231,4 @@
 /* Mastered: the star, the size of the result icon it's in place of */
 #reports :is(.crs-row,.enm) .prog{flex:none;width:28px;height:28px;display:block}
 #reports .rt-o .prog{flex:none;width:24px;height:24px;display:block}
+#reports .rt-o .prog .trk{stroke:var(--line)}   /* v10.5: a favourite not played yet: the empty ring */

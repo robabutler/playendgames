@@ -109,7 +109,7 @@ async function tapHeart(b){
   if (tapped) return;
   tapped = true;
   const {fav: id, fen, title, level} = b.dataset, on = !isFavourite(id);
-  let say = on ? "Added to My endgames" : "Removed from favourites";
+  let say = on ? "Added to favourites" : "Removed from favourites";
   try { await setFavourite({id, fen, title, level: level || null}, on); }
   catch (e) { say = /favourites_limit/.test(e.message) ? e.details || "You’ve reached the most favourites for a Free account." : "Couldn’t update favourites. Check you’re online and try again."; }
   tapped = false;

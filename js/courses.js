@@ -242,7 +242,7 @@ let busy = false;
 // Resolves with {} once it's done, {say} if it couldn't be, or {swap: {id, name}}: a Free player already has that
 // shared course (one at a time), so ask, then call again with swap
 export async function setHeart(id, on, swap){
-  if (!signedIn()) return {say: "Sign in to add courses to My endgames: the account button on the start screen."};
+  if (!signedIn()) return {say: "Sign in to add courses: the account button on the start screen."};
   const c = data && data.courses.find(x => x.id === id);
   if (busy) return {busy: true};   // v9.5.1: not when it isn't in the list: another player's course is only in my_courses once it has been hearted
   busy = true;
