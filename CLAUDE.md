@@ -35,7 +35,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   replace() (see the v6.2 and v6.11 migrations).
 
 ## Checks
-- `python3 tests/check.py --site .` (Playwright, about 25 minutes; output in tests/output/). One set only: call its
+- `python3 tests/check.py --site .` (Playwright, about 30 minutes, GitHub stops it at 45; output in tests/output/). One set only: call its
   function, e.g. v101_checks(browser, url), from a small script.
   Helpers: `app(page, expr)`, `record()`/`check()`, `mate_in_one(page)`; `window.PE` exposes G, TODAY,
   Engine, shareText, gamePgn, plusRating for the checks.
