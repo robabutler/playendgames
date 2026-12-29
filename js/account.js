@@ -53,6 +53,7 @@
      account, which Google Play asks for). Signed out, it says to sign in first.
    - Admin accounts are refused by the database, and the message is shown. */
 
+import { MORE } from "./boards.js";   // v10.5: the avatar's colours
 import { $ } from "./dom.js";
 import { accountPage, backAccount, openAccount, profileAllowed } from "./menu.js";   // v9.0
 import { PIMG } from "./pieces.js";
@@ -143,11 +144,16 @@ export const AV_COLOURS = [["blue", "#24507A", "Blue"], ["green", "#2E7D4F", "Gr
 const AV_NONE = "#5A6B7B";   // no avatar chosen: a pawn on grey
 const PUBLIC_RE = /^[A-Za-z0-9_]{3,20}$/;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+/* v10.5: the colour: one of the first five ("blue"), or one of Board colours' 48 ("blue-4": the colour of its dark squares
+   in light mode, --bd in style.css, whatever the mode, so an avatar looks the same to everyone) */
+const parts = v => { const s = String(v || ""), i = s.indexOf("-"); return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i + 1)]; };
+const isColour = c => AV_COLOURS.some(x => x[0] === c) || Object.prototype.hasOwnProperty.call(MORE, c);
+const colourName = c => (AV_COLOURS.find(x => x[0] === c) || [])[2] || MORE[c] || "";
+const colourAttr = c => MORE[c] ? `data-board="${c}" style="background:var(--bd)"` : `style="background:${(AV_COLOURS.find(x => x[0] === c) || [])[1] || AV_NONE}"`;
 // The avatar as markup: "knight-blue", or "" for none
 export function avatarHtml(v){
-  const [pc, col] = String(v || "").split("-");
-  const p = AV_PIECES.find(x => x[0] === pc), c = AV_COLOURS.find(x => x[0] === col);
-  return `<span class="av" style="background:${c ? c[1] : AV_NONE}"><img src="${PIMG["w" + (p ? p[1] : "p")]}" alt=""></span>`;
+  const [pc, col] = parts(v), p = AV_PIECES.find(x => x[0] === pc);
+  return `<span class="av" ${colourAttr(col)}><img src="${PIMG["w" + (p ? p[1] : "p")]}" alt=""></span>`;
 }
 let ACCT_ICON = "";   // the account button's person icon, for when signed out (v4.25)
 let profFetched = false, profDirty = false;   // fetched this visit; the form has unsaved changes
@@ -156,15 +162,20 @@ function drawAvatars(){
   const pc = draft.piece, col = draft.colour;
   $("#av-now").innerHTML = avatarHtml(pc && col ? pc + "-" + col : "");
   $("#av-pieces").innerHTML = AV_PIECES.map(([k, , label]) => `<button type="button" role="radio" data-piece="${k}" aria-checked="${pc === k}" aria-label="${label}">${avatarHtml(k + "-" + (col || "blue"))}</button>`).join("");
-  $("#av-cols").innerHTML = AV_COLOURS.map(([k, hex, label]) => `<button type="button" role="radio" data-colour="${k}" aria-checked="${col === k}" aria-label="${label}"><span class="av" style="background:${hex}"></span></button>`).join("");
+  const sel = $("#av-sel"), box = $("#av-cols"), open = !box.hidden;
+  sel.innerHTML = `<i ${colourAttr(col)} aria-hidden="true"></i><span>${col ? colourName(col) : "Choose a colour"}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"}"/></svg>`;
+  sel.setAttribute("aria-expanded", String(open));
+  sel.setAttribute("aria-label", "Avatar colour: " + (col ? colourName(col) : "none chosen"));
+  const sw = (k, label) => `<button type="button" role="radio" data-colour="${k}" aria-checked="${col === k}" aria-label="${label}" title="${label}" ${colourAttr(k)}></button>`;
+  box.innerHTML = `<div class="bd-g">${AV_COLOURS.map(([k, , label]) => sw(k, label)).join("")}</div><div class="bd-g av-more">${Object.keys(MORE).map(k => sw(k, MORE[k])).join("")}</div>`;
 }
 function fillProfile(){
   if (profDirty) return;
   $("#prof-first").value = firstName();
   $("#prof-public").value = getLocal(PNAME);
-  const [pc, col] = getLocal(AVATAR).split("-");
+  const [pc, col] = parts(getLocal(AVATAR));
   draft.piece = AV_PIECES.some(x => x[0] === pc) ? pc : "";
-  draft.colour = AV_COLOURS.some(x => x[0] === col) ? col : "";
+  draft.colour = isColour(col) ? col : "";
   drawAvatars();
 }
 async function saveProfile(){
@@ -197,6 +208,9 @@ async function saveProfile(){
   }
 }
 
+// v10.5: "Knight_Rider (Rob)" on your own card; once when they're the same. Other players only ever see the public name
+const cardName = (pub, first) => pub && first && pub.toLowerCase() !== first.toLowerCase() ? pub + " (" + first + ")" : pub || first || "Your profile";
+
 /* ---------- the Account menu's top (v9.0; the Account box in Settings before) ----------
    Signed out: the email form, or the code's boxes. Signed in: your card (avatar, public name, account
    type), which opens the Profile page; straight after a first sign-in the name question instead. */
@@ -225,7 +239,7 @@ function show(state){
   $("#acct-box").classList.toggle("carded", !!s && !ask);
   if (s) {
     $("#acct-card-av").innerHTML = avatarHtml(getLocal(AVATAR));
-    $("#acct-card-n").textContent = getLocal(PNAME) || name || "Your profile";
+    $("#acct-card-n").textContent = cardName(getLocal(PNAME), name);
     $("#acct-card-s").textContent = (TYPES[getLocal(ATYPE)] ? TYPES[getLocal(ATYPE)] + " · " : "") + "Edit profile";
   }
   if (s && !ask) fillProfile();
@@ -418,10 +432,12 @@ $("#av-pieces").addEventListener("click", e => {
   profDirty = true; drawAvatars(); $(`#av-pieces button[data-piece="${draft.piece}"]`).focus();
 });
 $("#av-cols").addEventListener("click", e => {
-  const b = e.target.closest("button[data-colour]"); if (!b) return;
+  const b = e.target.closest("button[data-colour]"); if (!b) return;   // the chart stays open, to try several
   draft.colour = b.dataset.colour; if (!draft.piece) draft.piece = "pawn";
   profDirty = true; drawAvatars(); $(`#av-cols button[data-colour="${draft.colour}"]`).focus();
 });
+$("#av-sel").addEventListener("click", () => { const box = $("#av-cols"); box.hidden = !box.hidden; drawAvatars(); });
+document.addEventListener("pe-account-page", () => { if (!$("#av-cols").hidden) { $("#av-cols").hidden = true; drawAvatars(); } });   // closed each time Profile opens
 // The first time the Account menu opens on a visit, fetch the profile again (a change on another device)
 document.addEventListener("pe-account-open", () => { if (load() && !profFetched && !fetching) fetchName(); });
 show();

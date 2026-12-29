@@ -31,7 +31,7 @@ import { PIMG } from "./pieces.js";
 import { load, rest } from "./session.js";   // v10.1
 import { liveEval } from "./liveeval.js";   // v9.0
 import { slide, SLIDE_MS } from "./slide.js";   // v8.4
-import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, tipPlain, endOfBoard } from "./tipfmt.js";
+import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, tipPlain, endOfBoard, nextNumber } from "./tipfmt.js";
 import { kindSvg } from "./kinds.js";
 
 const $ = s => document.querySelector(s);
@@ -431,6 +431,7 @@ function drawEdit0(){
       <button type="button" data-ins="arrow" title="An arrow"><i style="width:14px;height:4px;border-radius:2px;background:#2F7D4F"></i>Arrow</button>
       <button type="button" data-ins="dotted" title="A dotted arrow"><i style="width:14px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#E08A00 0 3px,transparent 3px 6px)"></i>Dotted</button>
       <button type="button" data-ins="square" title="A shaded area"><i style="width:12px;height:12px;box-sizing:border-box;border:1.5px solid #2F6FD6;background:rgba(47,111,214,.18);border-radius:4px"></i>Area</button>
+      <button type="button" data-ins="number" title="A number on a square"><i style="width:16px;height:16px;border-radius:50%;background:#2F7D4F;color:#fff;font:700 10px/16px Inter,system-ui,sans-serif;text-align:center">1</i>Number</button>
     </div>
     <div class="f"><label class="sr-only" for="tip">Tip text</label>
       <div class="tbox"><div class="tgut" id="tip-g" aria-hidden="true"></div><div class="tw"><div class="tmir" id="tip-m" aria-hidden="true"></div><textarea name="tip" id="tip" rows="7" maxlength="${TIP_MAX}" spellcheck="true" placeholder="Shown to players behind Show tip, before the first move. Blank: no tip.">${esc(p.tip)}</textarea></div></div>
@@ -438,7 +439,7 @@ function drawEdit0(){
     <p class="tcheck" id="tip-c" aria-live="polite"></p>
     <div class="tlab">LIVE PREVIEW</div>
     <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
-    <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area), then Arrow, Dotted or Area.</p>
+    <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
     <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
     <p class="tcom" id="tip-com">${tipComHtml()}</p>
     <p class="msg" id="msg3" aria-live="polite"></p>
@@ -449,10 +450,11 @@ function drawEdit0(){
         <dt>[board: current]</dt><dd>this position’s own starting pieces (follows any change to them)</dd>
         <dt>[arrow: b5-b8 green]</dt><dd>an arrow from one square to another</dd>
         <dt>[square: b5-e8 blue]</dt><dd>a shaded area between two corners, or one square: [square: b5]</dd>
-        <dt>Key</dt><dd>words after an arrow or square code are its line in the key</dd>
+        <dt>[number: d6 1 green]</dt><dd>a number on a square, 1 to 99, for the order of moves; numbers of one colour with words only on the first share a line in the key</dd>
+        <dt>Key</dt><dd>words after an arrow, square or number code are its line in the key</dd>
         <dt>[show more]</dt><dd>on its own line: what follows is hidden until Show more is tapped (use as many as you like)</dd>
         <dt>[study]</dt><dd>on the first line: the button and heading say Study, with a book, for a longer walk-through (training positions; a daily has a tip)</dd>
-        <dt>**Evaluate**</dt><dd>in a study, on its own line: a heading with its icon. The same for **Simplify**, **Weaken**, **Attack** and **Defend**</dd>
+        <dt>**Evaluate**</dt><dd>in a study, on its own line: a heading with its icon. The same for **Attack**, **Defend**, **Weaken** and **Simplify**</dd>
       </dl>
       <h4 class="cols-h">Colours</h4>
       <ul class="cols">
@@ -722,9 +724,10 @@ function pickSquare(svg, sq){
 // Add the code for the picked squares after the lines of their board (before the next [board: …])
 function addPicked(kind){
   const t = $("#tip"), sqs = picks.map(p => p.sq);
-  if (kind !== "square" && sqs.length < 2) { say(sqs.length ? "Tap a second square for the arrow." : "", sqs.length ? "bad" : ""); return; }
-  const code = kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
+  if (kind !== "square" && kind !== "number" && sqs.length < 2) { say(sqs.length ? "Tap a second square for the arrow." : "", sqs.length ? "bad" : ""); return; }
   const ls = t.value.split("\n"), at = endOfBoard(ls, picks[0].board);
+  const code = kind === "number" ? `[number: ${sqs[sqs.length - 1]} ${nextNumber(ls, picks[0].board)} green]`   // v10.5: on the last square tapped
+    : kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
   ls.splice(at, 0, code + " ");
   t.value = ls.join("\n").replace(/^\n/, "");
   picks = [];
@@ -740,7 +743,7 @@ function insert(kind){
     const inner = v.slice(a, z) || "words";
     text = "**" + inner + "**"; pick = [a + 2, a + 2 + inner.length];
   } else {
-    const line = {board: "[board: current]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 green] "}[kind];
+    const line = {board: "[board: current]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 green] ", number: "[number: e4 1 green] "}[kind];
     const before = a > 0 && v[a - 1] !== "\n" ? "\n" : "", after = kind === "board" ? "\n" : "";
     text = before + line + after;
     const s = a + before.length + line.indexOf(":") + 2, e = kind === "board" ? s : a + before.length + line.indexOf("]");
@@ -1455,7 +1458,7 @@ $("#pcx-o").addEventListener("click", async e => {
   }
   const b = e.target.closest("[data-hide]"); if (!b) return;
   const hide = b.dataset.on === "1";
-  if (hide && !confirm("Hide this course? Its link will say it isn’t available, and it goes from players’ My endgames.")) return;
+  if (hide && !confirm("Hide this course? Its link will say it isn’t available, and it goes from players’ Courses.")) return;
   try {
     const s2 = await rest("rpc/admin_hide_player_course", {method: "POST", body: {p_id: b.dataset.hide, p_hide: hide}});
     const c = pcx.find(x => x.id === b.dataset.hide); if (c) { c.status = s2; if (hide) c.featured = c.feature_changed = false; }

@@ -116,8 +116,8 @@ const RATE_WAIT_MS = 2500;       // v6.10: the longest the final position waits 
 const COUNT_MS = 800;            // v6.10: the rating counting to the new one
 
 /* Daily wins badge (v4.9): daily positions won (v9.6: later too, if tried on their day), like parkrun's milestones, so it
-   never goes back to 0. Badges at 5, 10, 25, then every 25 (50, 75, 100 …): a shield with the +
-   at the top, the number, and a band in the badge's colour, inside a ring of one segment per win
+   never goes back to 0. Badges at 5, 10, 25, then every 25 (50, 75, 100 …): a shield in the badge's colour with the +
+   at the top and the number, inside a ring of one segment per win
    from this badge to the next. Signed in only. */
 export function milestones(w){
   const at = m => m < 5 ? 5 : m < 10 ? 10 : m < 25 ? 25 : (Math.floor(m / 25) + 1) * 25;   // the next one after m
@@ -125,8 +125,22 @@ export function milestones(w){
   for (let m = 5; m <= w; m = at(m)) got = m;
   return {got, next: at(w)};
 }
-const BAND = {5: "#5A6B7B", 10: "#2F7A86", 25: "#24507A", 50: "#6B4A8A", 75: "#8C3D4F"};   // 100+: ink with a gold edge
+// v10.5: the whole shield in its colour, [light mode, dark mode], a new colour every 100, lighter to darker; white + and
+// number (at least 3:1 on every one). 500 and up: near-black with a gold edge
+const SHADE = {0: ["#6495CB", "#6495CB"], 5: ["#5588C4", "#5C8FCA"], 10: ["#4079B8", "#4F84C0"], 25: ["#2F6399", "#4377B2"], 50: ["#24507A", "#396AA2"], 75: ["#163655", "#315D91"],
+  100: ["#9A78CC", "#9A78CC"], 125: ["#8058BD", "#8B68C4"], 150: ["#633F9C", "#7C58B8"], 175: ["#432570", "#6C4AA6"],
+  200: ["#3F9A5C", "#3F9A5C"], 225: ["#2F7F49", "#37894F"], 250: ["#236338", "#2F7843"], 275: ["#164A28", "#286839"],
+  300: ["#DE6E1A", "#DE6E1A"], 325: ["#C25A12", "#CA6014"], 350: ["#9E440B", "#B25210"], 375: ["#743006", "#9A450C"],
+  400: ["#BC8A00", "#BC8A00"], 425: ["#A07400", "#A67900"], 450: ["#805C04", "#906900"], 475: ["#604404", "#7B5900"]};
+const SHADE_TOP = ["#1B2733", "#0B1116"], GOLD = "#C9A227";
 const SHIELD = "M50 6 L88 18 V48 C88 72 70 88 50 96 C30 88 12 72 12 48 V18 Z";
+// The shield by itself, 100 x 100 (.shd in style.css picks the mode's colour). got: 0 = none yet, a dashed edge in the
+// colour behind it (back) and the first badge's 5
+export function shieldSvg(got, back = "var(--panel)"){
+  const [l, d] = SHADE[got] || SHADE_TOP, edge = got >= 500 ? `stroke="${GOLD}" stroke-width="4.5"` : got ? "" : `stroke="${back}" stroke-width="4" stroke-dasharray="8 6"`;
+  return `<path class="shd${edge ? "" : " e"}" style="--l:${l};--d:${d}" d="${SHIELD}" ${edge}/><path d="M50 13v16M42 21h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`
+    + `<text x="50" y="72" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="${got >= 1000 ? 24 : got >= 100 ? 29 : 34}" letter-spacing="-1" fill="#fff">${got || 5}</text>`;
+}
 function arc(a0, a1){
   const p = a => [50 + 45 * Math.cos((a - 90) * Math.PI / 180), 50 + 45 * Math.sin((a - 90) * Math.PI / 180)].map(v => v.toFixed(2)).join(" ");
   return "M" + p(a0) + " A45 45 0 " + (a1 - a0 > 180 ? 1 : 0) + " 1 " + p(a1);
@@ -141,16 +155,7 @@ export function badgeSvg(got, total, done, fresh){
     if (i === fresh) ring += `<path class="seg-new" d="${d}" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="7"/>`;
     else if (i < done) ring += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="7"/>`;
   }
-  const g = 'transform="translate(19.6 18.4) scale(0.608)"';
-  if (!got) return ring + `<g ${g}><path d="${SHIELD}" fill="var(--panel)" stroke="var(--line)" stroke-width="4" stroke-dasharray="8 6"/>`
-    + `<path d="M50 16v14M43 23h14" stroke="var(--muted)" stroke-width="4" stroke-linecap="round"/>`
-    + `<text x="50" y="68" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="34" fill="var(--muted)">5</text></g>`;
-  const band = BAND[got] || "#1B2733", edge = got >= 100 ? "#C9A227" : band;
-  return ring + `<g ${g}><clipPath id="stk-clip"><path d="${SHIELD}"/></clipPath><path d="${SHIELD}" fill="var(--panel)"/>`
-    + `<rect width="100" height="34" fill="${band}" clip-path="url(#stk-clip)"/>`
-    + `<path d="M50 13v16M42 21h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`
-    + `<path d="${SHIELD}" fill="none" stroke="${edge}" stroke-width="4.5"/>`
-    + `<text x="50" y="72" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="${got >= 100 ? 29 : 34}" letter-spacing="-1" fill="var(--ink)">${got}</text></g>`;
+  return ring + `<g transform="translate(19.6 18.4) scale(0.608)">${shieldSvg(got)}</g>`;
 }
 // The badge for w daily wins; up: this game added the last one (its segment fills in)
 function drawBadge(w, up){

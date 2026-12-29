@@ -9,7 +9,7 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
-import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, endOfBoard } from "./tipfmt.js";
+import { tipHtml, tipCheck, tipMore, tipEmpty, tipStudy, tipHeading, endOfBoard, nextNumber } from "./tipfmt.js";
 
 export const TIP_MAX = 2000;   // positions.tip's limit, as on admin.html
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -63,7 +63,7 @@ function insert(kind){
     const inner = v.slice(a, z) || "words";
     text = "**" + inner + "**"; pick = [a + 2, a + 2 + inner.length];
   } else {
-    const line = {board: "[board: current]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 green] "}[kind];
+    const line = {board: "[board: current]", arrow: "[arrow: e2-e4 green] ", dotted: "[arrow: e7-e5 orange dotted] ", square: "[square: d4-e5 green] ", number: "[number: e4 1 green] "}[kind];
     const before = a > 0 && v[a - 1] !== "\n" ? "\n" : "", after = kind === "board" ? "\n" : "";
     text = before + line + after;
     const s = a + before.length + line.indexOf(":") + 2, e = a + before.length + line.indexOf("]");
@@ -102,9 +102,10 @@ function pickSquare(svg, sq){
 // Add the code for the picked squares after the lines of their board (before the next [board: …])
 function addPicked(kind){
   const t = $("#ed-tip"), sqs = picks.map(p => p.sq), hint = $("#ed-tip-pick");
-  if (kind !== "square" && sqs.length < 2) { hint.textContent = "Tap a second square for the arrow."; return; }
-  const code = kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
+  if (kind !== "square" && kind !== "number" && sqs.length < 2) { hint.textContent = "Tap a second square for the arrow."; return; }
   const ls = t.value.split("\n"), at = endOfBoard(ls, picks[0].board);
+  const code = kind === "number" ? `[number: ${sqs[sqs.length - 1]} ${nextNumber(ls, picks[0].board)} green]`   // v10.5: on the last square tapped
+    : kind === "square" ? `[square: ${sqs.join("-")} green]` : `[arrow: ${sqs[0]}-${sqs[1]} green${kind === "dotted" ? " dotted" : ""}]`;
   ls.splice(at, 0, code + " ");
   if (ls.join("\n").length > TIP_MAX) return;
   t.value = ls.join("\n").replace(/^\n/, "");
@@ -113,7 +114,7 @@ function addPicked(kind){
   tipDraw(true);
   const pos = t.value.split("\n").slice(0, at + 1).join("\n").length;
   t.focus({preventScroll: true}); t.setSelectionRange(pos, pos);
-  setTimeout(() => { hint.textContent = "Tap two squares on the board above (one for an area), then Arrow, Dotted or Area."; }, 4000);
+  setTimeout(() => { hint.textContent = "Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number."; }, 4000);
 }
 
 export function initTipBox(getFen, onChange){

@@ -1179,7 +1179,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #acct-card-av{display:flex;flex:none}
 #acct-card-av .av{width:52px;height:52px}
 .ac-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.ac-who b{font:700 1.25rem/1.2 Inter,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-who b{font:700 1.25rem/1.2 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
 .ac-who span{font-size:.9rem;line-height:1.3;color:var(--muted)}
 .ac-ver{margin:0;text-align:center;font-size:.8rem;line-height:1.5;color:var(--muted)}
 .ac-list{padding:0 14px}
@@ -1384,7 +1384,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #howto .row{gap:12px;margin-top:20px}
 #howto .st-btn{margin:0}
 #howto .st-btn[hidden]{display:none}
-/* v9.9: the text on The + Method, as How to play's; About's version, engine and email */
+/* v9.9: the text on The +Method, as How to play's; About's version, engine and email */
 .kw-in{display:grid;gap:10px}
 .kw-in .ab-lead{font-size:.9375rem;line-height:1.4;color:var(--muted)}
 .ab-ft{margin:0;display:grid;justify-items:center;text-align:center;font-size:.85rem;line-height:1.4;color:var(--muted)}
@@ -1403,10 +1403,13 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #pcs{--slate:#4A7095;--onslate:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #pcs{--slate:#9DBBD8;--onslate:#0B1419}}
 :root[data-theme="dark"] #pcs{--slate:#9DBBD8;--onslate:#0B1419}
-.pcs-f{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;display:flex;gap:8px;margin:-8px 0;padding:8px 0;background:var(--bg)}
-.pcs-f button{flex:1 0 auto;min-height:var(--btnh);padding:0 14px;border:1.5px solid var(--accent);border-radius:99px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
-.pcs-f [aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
-@media (max-width:374px){.pcs-f{gap:6px} .pcs-f button{padding:0 10px}}
+/* v10.5: one bar, as My progress's (.rp-seg). The page has 20px of space at the top, which a sticky box stops below: -20px
+   takes the bar to the very top, so nothing shows above it (Board colours' preview too) */
+.pcs-f{position:sticky;top:-20px;z-index:2;margin:-8px 0;padding:8px 0;background:var(--bg)}
+.pcs-b{display:flex;flex-wrap:wrap;box-sizing:border-box;min-height:46px;padding:3px;border:1px solid var(--accent);border-radius:12px;background:var(--panel)}
+.pcs-b button{flex:1 0 auto;min-height:38px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 .9rem Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.pcs-b [aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
+.pcs-b button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #pcs-list,#pcs-list .pc-list{gap:12px}
 #pcs-list .pc-list:empty{display:none}
 .pc-tag{margin:0 auto 0 12px;padding:6px 11px;border-radius:99px;background:var(--accent);color:var(--onaccent);font:600 .8rem/1.1 Inter,system-ui,sans-serif}
@@ -1422,7 +1425,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bd-s,.ac-bd i{background:conic-gradient(var(--dark) 25%,var(--light) 0 50%,var(--dark) 0 75%,var(--light) 0)}
 .ac-bd i{flex:none;width:26px;height:26px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
 :is(.bd-s,.ac-bd i)[data-board="news"]{background:conic-gradient(var(--light) 25%,transparent 0 50%,var(--light) 0 75%,transparent 0),repeating-linear-gradient(135deg,var(--hatch) 0 1px,var(--light) 1px 4px)}
-.bd-top{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;padding:8px 0;background:var(--bg)}
+.bd-top{position:sticky;top:-20px;z-index:2;padding:8px 0;background:var(--bg)}
 #bd-pv{--p:min(calc(var(--sq) * 8),44vh);width:var(--p);height:var(--p);margin:0 auto;display:grid;grid-template:repeat(8,1fr) / repeat(8,1fr);border-radius:3px;overflow:hidden}
 #bd-pv .sq{width:auto;height:auto;cursor:default}
 :root[data-board="news"] #bd-pv{outline:2px solid var(--hatch)}
@@ -1441,3 +1444,37 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .gear.fav.off{opacity:.45}   /* a first game here: finish it, then it can be a favourite */
 .ed-dnote.top{z-index:90}
 .prog.st4 .full{fill:#1B5A35!important}   /* mastered: dark green everywhere, with a star */
+
+/* =====================================================================
+   v10.5
+   ===================================================================== */
+/* The daily wins shield (js/results.js shieldSvg): its colour for each mode, --l and --d; .e: an edge of the same colour */
+.shd{fill:var(--l)} .shd.e{stroke:var(--l);stroke-width:4.5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .shd{fill:var(--d)}:root:not([data-theme="light"]) .shd.e{stroke:var(--d)}}
+:root[data-theme="dark"] .shd{fill:var(--d)} :root[data-theme="dark"] .shd.e{stroke:var(--d)}
+/* … at the bottom of the start screen, or under the week strip when there's no room (the page then scrolls) */
+#start .st-in{min-height:100%;box-sizing:border-box}
+.st-sh{margin:auto 0 8px;padding:20px 0 0;border:0;background:none;line-height:0;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent}
+.st-sh[hidden]{display:none}
+.st-sh svg{display:block;height:90px;width:auto}
+.st-sh:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+@media (max-height:700px){.st-sh{margin-bottom:0} .st-sh svg{height:76px}}
+/* A number in a tip board's key */
+.tf-no{flex:none;box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:inline-grid;place-items:center;font:700 .78rem/1 Inter,system-ui,sans-serif}
+#ed-tip-p .tf-num{pointer-events:none}
+/* Profile: the colour selector and its chart */
+.av-sel{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 12px 0 10px;border:1px solid var(--accent);border-radius:12px;background:var(--panel);color:var(--accent);font:600 1rem Inter,system-ui,sans-serif;cursor:pointer}
+.av-sel i{flex:none;width:26px;height:26px;border-radius:50%}
+.av-sel svg{flex:none}
+.av-sel:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.av-chart{width:100%;display:grid;gap:10px}
+.av-chart[hidden]{display:none}
+.av-chart .bd-g{grid-template-columns:repeat(5,minmax(0,1fr))}
+.av-chart .av-more{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.av-chart .bd-g button{min-height:40px}
+.av-chart [aria-checked="true"]::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--panel)}
+/* An endgame's open block in My progress: Add to course and Edit */
+.er-tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}
+.er-tools button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border:1px solid var(--accent);border-radius:12px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer}
+.er-tools button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#pick #pf-none{margin:0 0 14px}

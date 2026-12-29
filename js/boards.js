@@ -15,7 +15,7 @@ import { openAccount } from "./menu.js";
 const STANDARD = {slate: "Slate blue", brown: "Wood brown", news: "Newspaper", turquoise: "Turquoise", tournament: "Tournament green", purple: "Purple", grey: "Grey"};
 const HUES = ["Gold", "Red", "Purple", "Violet", "Blue", "Turquoise", "Green", "Stone"], ROWS = 6;
 const OLD = {"teal-a": "Soft teal", "teal-b": "Deeper teal", green: "Green-grey"};
-const MORE = {};
+export const MORE = {};   // also the avatar's colours (js/account.js)
 for (let i = 1; i <= ROWS; i++) for (const h of HUES) MORE[h.toLowerCase() + "-" + i] = h + " " + i;
 const NAMES = {...OLD, ...MORE, ...STANDARD};
 
