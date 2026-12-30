@@ -30,7 +30,7 @@
      .pages.dev preview) uses one labelled "UAT", the admin page one labelled "Admin" (both on UAT);
      the same files go live unchanged. -->
 <script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);document.getElementById('touch-icon').href=uat?'apple-touch-icon-uat-admin.png':'apple-touch-icon-admin.png';}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=10.8">
+<link rel="stylesheet" href="style.css?v=10.9">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
 /* v6.2: the sand background is html.pe-admin in style.css */
@@ -137,6 +137,7 @@
 .sh-o{position:fixed;inset:0;z-index:40;background:rgba(10,16,22,.45);display:flex;align-items:flex-end;justify-content:center}
 .sh-o[hidden]{display:none}
 #crs-o{z-index:41}
+#pcx-o{z-index:42}   /* v10.9: opened from the Courses box, over it */
 .sh{width:min(560px,100%);max-height:92vh;overflow:auto;box-sizing:border-box;padding:12px 18px calc(20px + env(safe-area-inset-bottom,0px));background:var(--panel);border-radius:20px 20px 0 0;display:flex;flex-direction:column;gap:14px}
 @media (min-width:700px){.sh-o{align-items:center}.sh{border-radius:20px}}
 .sh-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -155,6 +156,19 @@
 .cr-btns,.cp-btns{display:flex;gap:8px;align-items:center}
 .cr-btns .sp{flex:1}
 .cr-del{border-color:var(--err);color:var(--err)}
+/* v10.9: a course's positions, in order */
+.cr-ps{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.cr-ph{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.cr-ph h3{margin:0;font:700 1rem Inter,system-ui,sans-serif;color:var(--ink)}
+.cr-ps ol{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cr-ps li{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 10px;border-bottom:1px solid var(--line)}
+.cr-ps li:last-child{border-bottom:0}
+.cr-ps .mb2{flex:none;width:64px}
+.cr-ps .cr-nm{overflow-wrap:anywhere}
+.cr-ud{flex:none;display:flex}
+.cr-ud button{width:44px;height:44px;border:0;background:none;color:var(--accent);display:grid;place-items:center;border-radius:10px;cursor:pointer}
+.cr-ud button:disabled{opacity:.3;cursor:default}
+.cr-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
 .cr-used{margin:-4px 0 0;font-size:.78rem;color:var(--muted)}
 .cp-top{display:flex;gap:12px;align-items:center}
 .cp-top .mb2{flex:none;width:104px}
@@ -308,6 +322,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* v8.0: player courses (admin_player_courses, admin_hide_player_course) */
 .pcx-b{margin-left:auto;height:34px;padding:0 12px;font-size:.85rem}
+@media (max-width:360px){.ad-hl{flex-wrap:wrap;gap:6px 10px}.ad-hl .pcx-b{margin-left:0}}   /* v10.9: the longer label goes under the heading */
 .pcx-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .pcx-list li{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
 .pcx-list .cr-tx{flex:1;min-width:0}
@@ -320,16 +335,16 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/session.js": "./js/session.js?v=10.8",
-    "./js/pieces.js": "./js/pieces.js?v=10.8",
-    "./js/slide.js": "./js/slide.js?v=10.8",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.8",
-    "./js/dom.js": "./js/dom.js?v=10.8",
-    "./js/engine.js": "./js/engine.js?v=10.8",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.8",
-    "./js/kinds.js": "./js/kinds.js?v=10.8",
-    "./js/keywords.js": "./js/keywords.js?v=10.8",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.8"
+    "./js/session.js": "./js/session.js?v=10.9",
+    "./js/pieces.js": "./js/pieces.js?v=10.9",
+    "./js/slide.js": "./js/slide.js?v=10.9",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.9",
+    "./js/dom.js": "./js/dom.js?v=10.9",
+    "./js/engine.js": "./js/engine.js?v=10.9",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.9",
+    "./js/kinds.js": "./js/kinds.js?v=10.9",
+    "./js/keywords.js": "./js/keywords.js?v=10.9",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.9"
   }
 }
 </script>
@@ -339,7 +354,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
   <!-- First page: the list -->
   <section id="list-v" aria-labelledby="ad-t">
     <div class="ad-top">
-      <div class="ad-hl"><h1 id="ad-t">Admin</h1><span class="adm-tag">ADMIN</span><button type="button" class="btn2 pcx-b" id="pcx-open">Player courses</button></div>   <!-- v8.0 -->
+      <div class="ad-hl"><h1 id="ad-t">Admin</h1><span class="adm-tag">ADMIN</span><button type="button" class="btn2 pcx-b" id="crs-top">Add/edit course</button></div>   <!-- v10.9: the Courses box; Player courses is at its foot -->
       <a class="gear" href="./" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
     </div>
     <p class="ad-note" id="ad-out" hidden></p>
@@ -375,7 +390,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <div class="sh-o" id="cp-o" hidden role="dialog" aria-modal="true"></div>
 <div class="sh-o" id="pcx-o" hidden role="dialog" aria-modal="true" aria-labelledby="pcx-h"></div>   <!-- v8.0: player courses, with Hide -->   <!-- v6.4: no bar; the game's back arrow closes it -->
 
-<script src="chess.js?v=10.8"></script>
-<script type="module" src="./js/adminpage.js?v=10.8"></script>
+<script src="chess.js?v=10.9"></script>
+<script type="module" src="./js/adminpage.js?v=10.9"></script>
 </body>
 </html>

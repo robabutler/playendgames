@@ -1065,11 +1065,11 @@ def admin_page(browser, base):
                name + ": a page of its own; Daily first, in order (coming days, then used); sand background and ADMIN tag (v6.2); New position's + in the middle", f"own {own}, {ids}, bg {bg}, tag {tag}, plus centred {plus}")
         # v8.0: Player courses, with Hide
         page.once("dialog", lambda d: d.accept())
-        page.click("#pcx-open"); page.wait_for_selector("#pcx-o [data-hide]", timeout=5000)
+        page.click("#crs-top"); page.click("#pcx-open"); page.wait_for_selector("#pcx-o [data-hide]", timeout=5000)
         lst = page.inner_text("#pcx-o")
         page.click("#pcx-o [data-hide]"); page.wait_for_timeout(300)
         after = page.inner_text("#pcx-o")
-        page.click("#pcx-x")
+        page.click("#pcx-x"); page.click("#crs-x")
         record("Rook endings for juniors" in lst and "3 players" in lst and ("hide", True) in calls and "HIDDEN" in after.upper() and "Show" in after and page.is_hidden("#pcx-o"),
                name + ": Player courses (v8.0): the list, and Hide", f"{lst[:120]!r} / {after[:160]!r}")
         warn = page.locator('.ad-t[data-id="D1000002"] .ad-warn').inner_text()
@@ -4436,12 +4436,12 @@ def v96_checks(browser, base_url):
         record(a == [True, True, True, "Saved. It’s out of Featured until playendgames+ has checked it.", False], f"{name}: a featured course says a new name takes it out, before and after saving", str(a)); p.context.close()
 
         # Admin: Feature / Stop featuring / Keep featuring, and Notes
-        p = go(kind="admin", page_="admin.html"); p.on("dialog", lambda x: x.accept()); p.wait_for_selector("#grid .ad-t[data-id]", timeout=15000); p.evaluate("document.querySelector('#pcx-open').click()"); p.wait_for_timeout(600)
+        p = go(kind="admin", page_="admin.html"); p.on("dialog", lambda x: x.accept()); p.wait_for_selector("#grid .ad-t[data-id]", timeout=15000); p.evaluate("document.querySelector('#crs-top').click(); document.querySelector('#pcx-open').click()"); p.wait_for_timeout(600)
         btn = lambda i: p.eval_on_selector_all(f"#pcx-o li:nth-child({i}) button", "e => e.map(x => x.textContent.trim())")
         a = [btn(1), btn(2), btn(3), "Changed since featured" in p.text_content("#pcx-o li:nth-child(3)")]; p.screenshot(path=str(OUT / "v9.6-admin-courses.png"))
         p.click("#pcx-o li:nth-child(1) [data-feat]"); p.wait_for_timeout(400); p.click("#pcx-o li:nth-child(3) [data-feat]"); p.wait_for_timeout(400); a += [btn(1), btn(3), [c[1] for c in p.st["calls"] if c[0] == "admin_feature_course"]]
         record(a == [["Feature", "Hide"], ["Hide"], ["Keep featuring", "Stop featuring", "Hide"], True, ["Stop featuring", "Hide"], ["Stop featuring", "Hide"], [{"p_id": "C1000003", "p_on": True}, {"p_id": "C1000006", "p_on": True}]],
-               f"{name}: admin: Feature only once the maker allows it; Keep featuring clears Changed since featured", str(a)); p.click("#pcx-x")
+               f"{name}: admin: Feature only once the maker allows it; Keep featuring clears Changed since featured", str(a)); p.click("#pcx-x"); p.click("#crs-x")
         def notes(p, put=None):
             p.goto(base + "admin.html#p=D1000001"); p.reload(); p.wait_for_selector("textarea[name=notes]", timeout=15000); v = p.input_value("textarea[name=notes]")
             if put is not None: p.fill("textarea[name=notes]", put)
@@ -5609,7 +5609,7 @@ def v108_checks(browser, base_url):
         const rank = {loss: 0, draw: 1, win: 2};
         const moves = c.moves({verbose: true}).map(m => { c.move(m); const k = cat(c.fen()); c.undo(); return {uci: m.from + m.to + (m.promotion || ''), san: m.san, category: k}; }).sort((a, b) => rank[a.category] - rank[b.category]);
         return Promise.resolve(new Response(JSON.stringify({category: cat(f), dtm: null, moves}), {status: 200, headers: {'Content-Type': 'application/json'}})); }; })()"""
-    def go(fen=None, w=390, h=844, scheme="light", signed=False, pos=None, won=False, off=False, rows=None, font=None, prog=None):
+    def go(fen=None, w=390, h=844, scheme="light", signed=False, pos=None, won=False, off=False, rows=None, font=None, prog=None, keep=False):
         ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2); sent = []
         def sb(r):
             u = r.request.url
@@ -5625,6 +5625,7 @@ def v108_checks(browser, base_url):
         p = ctx.new_page(); p.errs = []; p.sent = sent; p.on("pageerror", lambda e: p.errs.append(str(e)))
         p.goto(base + (("?p=" + pos["id"]) if pos else "?fen=" + urllib.parse.quote(fen.replace(" ", "_")) if fen else "")); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(1300)
         if font: p.add_style_tag(content=f"html{{font-size:{font}%!important}}")
+        if not keep and p.is_visible("#hold-x"): p.click("#hold-x")   # v10.9: the message is a box
         return p
     def end(p): e = p.errs[:2]; p.context.close(); return e
     G = lambda p, x: p.evaluate("(() => { const G = PE.G; return " + x + "; })()")
@@ -5649,14 +5650,14 @@ def v108_checks(browser, base_url):
     def starts():
         for what, k, yes in (("3 pieces", dict(fen=KP), True), ("4 pieces", dict(fen=RR), True), ("7 pieces", dict(fen=SEVEN), True), ("8 pieces", dict(fen=EIGHT), False), ("a won start", dict(fen=RR, won=True), False), ("no tablebase", dict(fen=RR, off=True), False),
                              ("a training position", dict(pos={"id": "T1234567", "fen": RR, "title": "Rooks"}), True), ("a daily", dict(pos={"id": "D1234567", "fen": RR, "title": "Rooks"}), False)):
-            p = go(**k); a = [G(p, "G.fen0.split(' ')[0]") == (k.get("fen") or RR).split(" ")[0], G(p, "!!G.hold"), p.is_visible("#holdmsg"), st(p)]
-            if yes: a.append(p.inner_text("#holdmsg"))
-            record(a == ([True, True, True, "Hold the draw", MSG] if yes else [True, False, False, "First try today: Your move"]) and not p.errs, f"{name}: {what}: " + ("a draw to hold" if yes else "a normal game"), f"{a} {end(p)}")
+            p = go(**k, keep=True); a = [G(p, "G.fen0.split(' ')[0]") == (k.get("fen") or RR).split(" ")[0], G(p, "!!G.hold"), p.is_visible("#hold-box"), st(p)]
+            if yes: a.append(p.inner_text("#hold-p"))
+            record(a == ([True, True, True, "Hold the draw · 15 to go", MSG] if yes else [True, False, False, "First try today: Your move"]) and not p.errs, f"{name}: {what}: " + ("a draw to hold" if yes else "a normal game"), f"{a} {end(p)}")
         for w, h, scheme, font in ((320, 568, "light", None), (390, 844, "light", None), (390, 844, "dark", None), (390, 844, "light", 130), (1366, 900, "light", None)):
-            p = go(fen=RR, w=w, h=h, scheme=scheme, font=font); b = "(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.left, r.right, r.bottom].map(Math.round); })"
-            shot(p, f"start-{w}-{scheme}-{font or 100}"); B = lambda s: p.evaluate(b + f"('{s}')"); one, bd, row = B("#holdmsg"), B("#board"), B("#helprow"); mv(p, "g2", "f2")
-            two = B("#board"); shot(p, f"count-{w}-{scheme}-{font or 100}")
-            record(one[1] >= bd[1] and one[2] <= bd[2] + 1 and one[3] <= row[0] and bd == two and st(p).startswith("Hold the draw · 14 to go") and not p.is_visible("#holdmsg"), f"{name}: {w}px {scheme} {font or 100}%: the message fits, and the board doesn't move when it goes", f"{one} {bd} {two} {row} {st(p)} {end(p)}")
+            p = go(fen=RR, w=w, h=h, scheme=scheme, font=font, keep=True); b = "(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.left, r.right, r.bottom].map(Math.round); })"
+            shot(p, f"start-{w}-{scheme}-{font or 100}"); B = lambda s: p.evaluate(b + f"('{s}')"); one, bd, x = B("#hold-box .ed-dnote-in"), B("#board"), B("#hold-x"); p.click("#hold-x"); p.wait_for_timeout(100); two = B("#board"); shut = not p.is_visible("#hold-box"); mv(p, "g2", "f2")
+            shot(p, f"count-{w}-{scheme}-{font or 100}")
+            record(one[1] >= 0 and one[2] <= w and one[0] >= 0 and one[3] <= h and x[3] <= one[3] and x[3] - x[0] >= 44 and bd == two and shut and st(p).startswith("Hold the draw · 14 to go"), f"{name}: {w}px {scheme} {font or 100}%: the message box fits, and the board doesn't move when it closes", f"{one} {x} {bd} {two} {shut} {st(p)} {end(p)}")
     part("how it starts", starts)
     def holds():
         p = go(signed=True, pos={"id": "T1234567", "fen": RR, "title": "Rooks"}); seen = []
@@ -5668,9 +5669,9 @@ def v108_checks(browser, base_url):
         record(a == ["Hold the draw · 1 to go", False, True, True, 30, True, "Draw held 1st try", "15 moves", "100", "Can you hold this position?", 1, "win", 100, False, False, True, True, True, True] and not p.errs, f"{name}: still a draw after the 15th move: held, 100, saved as a win with no time or moves, and Black never repeated a position", f"{a} {end(p)}")
     part("holding for 15 moves", holds)
     def slips():
-        p = go(signed=True, pos={"id": "T1234567", "fen": RR, "title": "Rooks"}); mv(p, "g2", "h2"); p.wait_for_timeout(300); a = [p.is_visible("#slip"), p.inner_text("#slip-h"), p.is_visible("#holdmsg")]
+        p = go(signed=True, pos={"id": "T1234567", "fen": RR, "title": "Rooks"}); mv(p, "g2", "h2"); p.wait_for_timeout(300); a = [p.is_visible("#slip"), p.inner_text("#slip-h"), p.is_visible("#hold-box")]
         p.click("#slip-b"); p.wait_for_timeout(300); a += [st(p), G(p, "G.fens.length")]; mv(p, "g2", "h2"); p.click("#slip-on"); p.wait_for_function("!PE.G.busy && !PE.G.held && PE.G.chess.turn() === 'w'", timeout=20000); p.wait_for_timeout(300); a += [st(p)]
-        record(a == [True, "Oops loss… game paused", False, "Hold the draw", 1, "First try today: Your move"], f"{name}: losing the draw shows the Oops box; Takeback puts the count back; Play on in a lost position has no count", f"{a}")
+        record(a == [True, "Oops loss… game paused", False, "Hold the draw · 15 to go", 1, "First try today: Your move"], f"{name}: losing the draw shows the Oops box; Takeback puts the count back; Play on in a lost position has no count", f"{a}")
         # Still lost at the 15th move: the game goes on
         p.evaluate("(() => { const c = PE.G.chess, o = c.history; c.history = x => { const h = o.call(c, x); return x && x.verbose ? h.concat(Array(30).fill({color: 'w', from: 'a1', to: 'a1'})) : h; }; })()")
         m = p.evaluate("(() => { const m = PE.G.chess.moves({verbose: true}).find(m => m.piece === 'k' && m.to[0] === 'h' && !m.captured) || PE.G.chess.moves({verbose: true}).find(m => m.piece === 'r' && !m.captured); return [m.from, m.to]; })()")
@@ -5720,6 +5721,97 @@ def v108_checks(browser, base_url):
             col = p.evaluate("(() => { const s = getComputedStyle(document.querySelector('#reports .list .ic.held')), w = getComputedStyle(document.querySelector('#reports .list .ic.win')), d = getComputedStyle(document.querySelector('#reports .list .ic.draw')); return [s.color === w.color, s.backgroundColor === d.backgroundColor]; })()")
             record(ends == {"Held": "ic held", "Stale": "ic held", "Left": "ic draw", "Won": "ic win", "Drawn": "ic draw", "Starred": "star"} and ls == want and c == ["5", "2", "0"] and col == [True, True] and not p.errs, f"{name} ({scheme}): My progress shows a held draw as the green cup on yellow, under Won; a win and the star come first", f"{ends} {ls} {c} {col} {end(p)}")
     part("My progress", reports)
+
+
+def v109_checks(browser, base_url):
+    """v10.9: Hold the draw's box, the Courses box from the admin list with a course's positions in order, the richer tip guide, Great work…, Mine's blue"""
+    import json
+    import urllib.parse
+    name = "v10.9"; base = base_url.rsplit("/", 1)[0] + "/"
+    RR = "8/8/4k3/8/r7/8/6K1/3R4 w - - 0 1"
+    AUTH = "localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'}));"
+    shot = lambda p, n: p.screenshot(path=str(OUT / f"v10.9-{n}.png"))
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    def end(p): e = p.errs[:2]; p.context.close(); return e
+    def new(w=390, h=844, scheme="light", route=None, init=""):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2)
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", route or (lambda r: r.fulfill(json=[])))
+        ctx.add_init_script(init); p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); return p
+    # the tablebase says draw, after TBWAIT ms
+    TB = """(() => { const real = window.fetch; window.TBWAIT = window.TBWAIT || 0;
+      window.fetch = (u, o) => { const s = String(u && u.url || u); if (!s.includes('tablebase.lichess')) return real(u, o);
+        const c = new Chess(decodeURIComponent(s.split('fen=')[1]).replace(/_/g, ' ')), moves = c.moves({verbose: true}).map(m => ({uci: m.from + m.to + (m.promotion || ''), san: m.san, category: 'draw'}));
+        return new Promise(ok => setTimeout(() => ok(new Response(JSON.stringify({category: 'draw', dtm: null, moves}), {status: 200, headers: {'Content-Type': 'application/json'}})), window.TBWAIT)); }; })()"""
+    def box():
+        def go(wait=0):
+            p = new(init="localStorage.setItem('pe-howto', '1');" + f"window.TBWAIT = {wait};" + TB); p.goto(base + "?fen=" + urllib.parse.quote(RR.replace(" ", "_"))); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); return p
+        up = lambda p: p.is_visible("#hold-box")
+        p = go(); p.wait_for_selector("#hold-box:not([hidden])", timeout=5000); shot(p, "hold-box"); a = [p.inner_text("#hold-h"), p.inner_text("#hold-p"), p.evaluate("!!document.activeElement.closest('#hold-box')")]
+        p.keyboard.press("Tab"); a.append(p.evaluate("document.activeElement.id")); p.keyboard.press("Tab"); a.append(p.evaluate("document.activeElement.id")); p.keyboard.press("Escape"); a += [up(p), p.is_visible("#board"), p.evaluate("PE.G.chess.history().length")]
+        p.wait_for_timeout(700); a.append(up(p)); p.evaluate("import('./js/state.js').then(m => m.loadFen(PE.G.fen0))"); p.wait_for_timeout(700); a.append(up(p)); p.mouse.click(12, 60); a.append(up(p))
+        record(a == ["Hold the draw", "Your aim is to last 15 moves or finish the game with a draw.", True, "hold-x", "hold-x", False, True, 0, False, True, False], f"{name}: Hold the draw's box: focus stays in it; Escape and a tap outside close it, once a game; the next game shows it again", f"{a} {end(p)}")
+        p = go(1500); p.wait_for_timeout(300); p.click('#board [data-sq="g2"]'); p.click('#board [data-sq="f2"]'); p.wait_for_timeout(2500); a = [up(p), p.evaluate("!!PE.G.hold")]
+        record(a == [False, True], f"{name}: a move made before the tablebase answers: no box, still a draw to hold", f"{a} {end(p)}")
+        p = go(2300); p.wait_for_timeout(900); p.evaluate("document.querySelector('#start').classList.remove('gone')"); p.wait_for_timeout(2600); a = [up(p), p.is_visible('#start'), p.evaluate('!!PE.G.hold')]; p.evaluate("document.querySelector('#start').classList.add('gone')"); p.wait_for_timeout(700); a.append(up(p))
+        p2 = go(2300); p2.wait_for_timeout(1000); p2.evaluate("PE.G.flipping = true"); p2.wait_for_timeout(2400); a += [up(p2), p2.evaluate("!!PE.G.hold")]; p2.evaluate("PE.G.flipping = false"); p2.wait_for_timeout(500); a.append(up(p2)); p2.context.close()
+        record(a == [False, True, True, True, False, True, True], f"{name}: the box never comes over another screen; it waits for the board", f"{a} {end(p)}")
+    part("the box", box)
+    def admin():
+        def pos(i, title, course="c1", place=None, status="confirmed", fen=None): return {"id": f"T000000{i}", "fen": fen or f"8/8/4k3/8/8/8/{i}P{7 - i}/4K3 w - - 0 1".replace("/0P", "/P").replace("P0/", "P/"), "title": title, "status": status, "training_course": course, "course_place": place, "difficulty": "beginner", "created_at": f"2026-12-0{i}T00:00:00Z", "endgame_category": "pawn"}
+        def go(w=390, scheme="light", fail=False, places=False):
+            P = [pos(1, "One", place=3 if places else None), pos(2, "Two", place=1 if places else None), pos(3, "Three", place=2 if places else None), pos(4, "Four", status="provisional"), pos(5, "Five", course="c2")]
+            W = {1: 3.0, 2: 2.5, 3: 4.0}; calls = []; st = {"fail": fail}
+            def sb(r):
+                u = r.request.url
+                if "/rpc/admin_order_course" in u: calls.append(json.loads(r.request.post_data)); return r.fulfill(status=500 if st["fail"] else 200, json={"message": "no"} if st["fail"] else 3)
+                if "/training_courses" in u and r.request.method == "PATCH": return r.fulfill(json=[{"id": "c1", **json.loads(r.request.post_data)}])
+                if "/training_courses" in u and r.request.method == "POST": return r.fulfill(json=[json.loads(r.request.post_data)])
+                if "/training_courses" in u: return r.fulfill(json=[{"id": "c1", "name": "Pawn endings", "description": "", "status": "live"}, {"id": "c2", "name": "Rooks", "description": "", "status": "development"}])
+                if "/position_ratings" in u: return r.fulfill(json=[{"position_id": f"T000000{i}", "overall_difficulty": 2, "weighted": x, "checks": {}, "fen": P[i - 1]["fen"]} for i, x in W.items()])
+                if "/rpc/admin_player_courses" in u: return r.fulfill(json=[])
+                if "/profiles" in u: return r.fulfill(json=[{"account_type": "admin"}])
+                if "/rest/v1/positions" in u and "or=" in u: return r.fulfill(json=P)
+                return r.fulfill(json=[])
+            p = new(w, 844, scheme, sb, AUTH); p.calls = calls; p.st = st; p.goto(base + "admin.html"); p.wait_for_selector("#ad-in:not([hidden])", timeout=15000); p.wait_for_timeout(300); return p
+        names = lambda p: p.eval_on_selector_all(".cr-ps li .cr-nm", "e => e.map(x => x.textContent.trim())")
+        ids = lambda *n: [f"T000000{i}" for i in n]
+        for w, scheme in ((390, "light"), (320, "dark")):
+            p = go(w, scheme); a = [p.inner_text("#crs-top"), p.evaluate("(() => { const b = document.querySelector('#crs-top').getBoundingClientRect(), h = document.querySelector('.ad-top .gear').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && (b.right <= h.left || b.top >= h.bottom); })()")]; shot(p, f"admin-top-{w}"); p.click("#crs-top"); shot(p, f"courses-{w}")
+            p.click("#pcx-open"); p.wait_for_timeout(200); a.append(p.evaluate("(() => { const r = document.querySelector('#pcx-x').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('#pcx-x'); })()")); p.keyboard.press("Escape"); a += [p.is_visible("#pcx-o"), p.is_visible("#crs-o")]
+            p.click('[data-ed="c1"]'); a += [names(p), p.is_disabled("#cr-sort"), p.evaluate("(() => { const s = document.querySelector('#crs-o .sh'); return s.scrollWidth <= s.clientWidth; })()")]; shot(p, f"order-{w}")
+            record(a == ["Add/edit course", True, True, False, True, ["1. Two", "2. One", "3. Three", "4. Four Provisional"], True, True] and not p.errs, f"{name}: admin at {w}px, {scheme}: Add/edit course at the top, Player courses in it, a course's positions easiest first", f"{a} {end(p)}")
+        p = go(); p.click("#crs-top"); p.click('[data-ed="c1"]'); p.fill("#cr-name", "Pawns"); p.click('[data-i="3"][data-mv="-1"]'); a = [names(p), p.input_value("#cr-name"), p.evaluate("document.activeElement.getAttribute('aria-label')")]
+        p.click('[data-i="2"][data-mv="-1"]'); p.click('[data-i="1"][data-mv="-1"]'); p.wait_for_timeout(500); a += [names(p)[0], p.evaluate("document.activeElement.getAttribute('aria-label')"), p.calls[-1], p.inner_text("#cr-msg"), p.is_disabled("#cr-sort")]
+        p.click("#cr-sort"); p.wait_for_timeout(400); a += [names(p)[0], p.calls[-1], p.inner_text("#cr-msg"), p.is_disabled("#cr-sort")]
+        record(a == [["1. Two", "2. One", "3. Four Provisional", "4. Three"], "Pawns", "Move Four up", "1. Four Provisional", "Move Four down", {"p_course": "c1", "p_positions": ids(4, 2, 1, 3)}, "Order saved.", False, "1. Two", {"p_course": "c1", "p_positions": None}, "Back to easiest first.", True] and not p.errs,
+               f"{name}: up and down save the order at once, keep a name being typed and the focus; Sort by difficulty puts it back", f"{a}")
+        p.st["fail"] = True; p.click('[data-i="0"][data-mv="1"]'); p.wait_for_timeout(500); record(names(p)[0] == "1. Two" and "Couldn’t save" in p.inner_text("#cr-msg"), f"{name}: an order that can't be saved goes back, and says so", f"{names(p)} {end(p)}")
+        p = go(places=True); p.click("#crs-top"); p.click('[data-ed="c1"]'); a = [names(p)]; p.click("#cr-cancel"); p.click("#cr-add"); p.fill("#cr-name", "Minor"); p.click("#cr-save"); p.wait_for_timeout(400); p.click("#crs-x"); p.click('#f-type button[data-v="training"]'); a.append("Minor (in development)" in p.eval_on_selector_all("#f-course option", "e => e.map(x => x.textContent)"))
+        record(a == [["1. Two", "2. Three", "3. One", "4. Four Provisional"], True], f"{name}: a course in Rob's order, with a new position last; a course added from the list is in the filter", f"{a} {end(p)}")
+        GUIDE = "(() => { const d = [...document.querySelectorAll('details.more')].find(x => /richer tip/.test(x.textContent)), o = d.nextElementSibling; return [/live preview/i.test(o.textContent), d.open, d.textContent.replace(/\\s+/g, ' ')]; })()"
+        WORDS = ["green · your plan, the winning moves", "orange · the opponent’s best try, a threat", "blue · key squares or key zones to highlight", "red · a mistake, squares to avoid", "[board: 8/8/8/8/3kp3/R7/7r/4K3]", "[number: d6 1] a green 1", "[number: a3 1] Your rook’s route"]
+        EX = "[board: 8/8/8/8/3kp3/R7/7r/4K3]\n[number: a3 1] Your rook’s route\n[number: b3 2]\n[number: b8 3]\n[number: e4 2 orange]\n[number: d6 1]"
+        for w in (390, 320):
+            p = go(w); p.goto(base + "admin.html#p=T0000001"); p.wait_for_selector("#tip", timeout=10000); g = p.evaluate(GUIDE); p.click("details.more summary"); p.wait_for_timeout(150); fits = p.evaluate("document.documentElement.scrollWidth <= innerWidth"); p.locator("details.more").first.screenshot(path=str(OUT / f"v10.9-guide-admin-{w}.png"))
+            p.fill("#tip", EX); p.wait_for_timeout(400); c = p.inner_text("#tip-c"); key = p.inner_text("#tip-p")
+            record(g[:2] == [True, False] and all(x in g[2] for x in WORDS) and fits and "Codes read fine" in c and "Your rook’s route" in key and not p.errs, f"{name}: admin at {w}px: the richer tip guide is above the preview, with Rob's colours and examples that work", f"{g[:2]} {[x for x in WORDS if x not in g[2]]} {fits} {c!r} {end(p)}")
+            p = new(w, init=AUTH); p.goto(base); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(600); p.evaluate("(document.querySelector('#start').classList.add('gone'), document.querySelector('#edit').classList.add('show'))"); p.wait_for_timeout(300); g = p.evaluate(GUIDE); p.evaluate("document.querySelector('#edit details.more').open = true"); fits = p.evaluate("(() => { const e = document.querySelector('#edit'); return e.scrollWidth <= e.clientWidth; })()"); p.locator("#edit details.more").screenshot(path=str(OUT / f"v10.9-guide-app-{w}.png"))
+            record(g[:2] == [True, False] and all(x in g[2] for x in WORDS) and fits and not p.errs, f"{name}: Set up a position at {w}px: the same guide above the preview", f"{g[:2]} {[x for x in WORDS if x not in g[2]]} {fits} {end(p)}")
+    part("admin", admin)
+    def looks():
+        p = new(); p.goto(base); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000)
+        w = p.evaluate("(() => { const d = document.createElement('div'); d.innerHTML = '<div class=\"nx nx-d\"><p>Great work</p></div><button class=\"nx\"><span class=\"nx-t\">T</span></button>'; document.body.append(d); return [getComputedStyle(d.querySelector('p')).fontWeight, getComputedStyle(d.querySelector('.nx-t')).fontWeight]; })()")
+        record(w == ["400", "700"], f"{name}: Great work… isn't bold; the next game's title is", f"{w} {end(p)}")
+        for scheme in ("light", "dark"):
+            p = new(scheme=scheme); p.goto(base); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000)
+            c = p.evaluate("""(() => { const s = document.querySelector('#insights-r') || document.createElement('div'); if (!s.id) { s.id = 'insights-r'; document.querySelector('#reports').append(s); }
+              const d = document.createElement('div'); s.append(d); const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+              const o = {}; for (const k of ['daily', 'training', 'shared', 'mine', 'win']) { const i = document.createElement('i'); i.className = 'in-' + k; d.append(i); const g = getComputedStyle(i), a = lum(g.backgroundColor), b = lum(g.color); o[k] = [g.backgroundColor, (Math.max(a, b) + .05) / (Math.min(a, b) + .05)]; } d.remove(); return o; })()""")
+            bg = [c[k][0] for k in ("daily", "training", "shared", "mine", "win")]
+            record(len(set(bg)) == 5 and c["mine"][1] >= 4.5, f"{name} ({scheme}): Mine is a blue of its own, not a win's green, and its numbers are easy to read", f"{c} {end(p)}")
+    part("the look", looks)
 
 
 def main():
@@ -5788,6 +5880,7 @@ def main():
         v106_checks(browser, new_url)
         v107_checks(browser, new_url)
         v108_checks(browser, new_url)
+        v109_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

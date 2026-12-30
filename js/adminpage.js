@@ -136,7 +136,7 @@ async function boot(){
     if (!me || !me[0] || me[0].account_type !== "admin") { out("This account isn’t an admin. Only admins can use this page."); return; }
     const [rows, rs, cs, notes] = await Promise.all([
       rest("positions?select=*&or=(id.like.D*,id.like.T*)&order=daily_date.asc.nullslast,created_at.asc"),
-      rest("position_ratings?select=position_id,overall_difficulty,checks,fen").catch(() => []),
+      rest("position_ratings?select=position_id,overall_difficulty,weighted,checks,fen").catch(() => []),
       rest("training_courses?select=id,name,description,status&order=name")   // v6.15: status; without it before the v6.15 database change
         .catch(() => rest("training_courses?select=id,name,description&order=name")).catch(() => []),
       loadNotes()
@@ -437,12 +437,6 @@ function drawEdit0(){
       <div class="tbox"><div class="tgut" id="tip-g" aria-hidden="true"></div><div class="tw"><div class="tmir" id="tip-m" aria-hidden="true"></div><textarea name="tip" id="tip" rows="7" maxlength="${TIP_MAX}" spellcheck="true" placeholder="Shown to players behind Show tip, before the first move. Blank: no tip.">${esc(p.tip)}</textarea></div></div>
       <span class="hint" id="tip-n"></span></div>
     <p class="tcheck" id="tip-c" aria-live="polite"></p>
-    <div class="tlab">LIVE PREVIEW</div>
-    <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
-    <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
-    <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
-    <p class="tcom" id="tip-com">${tipComHtml()}</p>
-    <p class="msg" id="msg3" aria-live="polite"></p>
     <details class="more"><summary>How to write a richer tip</summary>
       <dl>
         <dt>**words**</dt><dd>bold</dd>
@@ -458,22 +452,32 @@ function drawEdit0(){
       </dl>
       <h4 class="cols-h">Colours</h4>
       <ul class="cols">
-        <li><i style="background:#2F7D4F"></i><b>green</b> · arrows’ default: your plan, the winning move</li>
+        <li><i style="background:#2F7D4F"></i><b>green</b> · your plan, the winning moves</li>
         <li><i style="background:#E08A00"></i><b>orange</b> · the opponent’s best try, a threat</li>
-        <li><i style="background:#2F6FD6"></i><b>blue</b> · squares’ default: key squares, the square of the pawn, a zone</li>
+        <li><i style="background:#2F6FD6"></i><b>blue</b> · key squares or key zones to highlight</li>
         <li><i style="background:#B3261E"></i><b>red</b> · a mistake, squares to avoid</li>
         <li><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 3px,transparent 3px 7px)"></i><b>dotted</b> · with any colour, on arrows and squares</li>
       </ul>
       <h4 class="cols-h">Examples</h4>
       <ul class="cols ex">
+        <li><code>[board: 8/8/8/8/3kp3/R7/7r/4K3]</code> a board of its own (only the pieces part of a FEN is needed)</li>
         <li><code>[arrow: b5-b8]</code> a green arrow</li>
         <li><code>[arrow: g5-f6 orange dotted]</code></li>
         <li><code>[square: b5-e8]</code> a blue area</li>
         <li><code>[square: e4 red]</code> one square</li>
         <li><code>[square: c6-e6 green dotted]</code></li>
+        <li><code>[number: d6 1]</code> a green 1</li>
+        <li><code>[number: e4 2 orange]</code> an orange 2</li>
+        <li><code style="white-space:pre-line">[number: a3 1] Your rook’s route\n[number: b3 2]\n[number: b8 3]</code> three squares, one line in the key: “1–3 Your rook’s route”</li>
       </ul>
       <p class="ad-note" style="margin:6px 0 0;font-size:.82rem">Any other word (e.g. yellow) is shown in red under the tip box, and the tip won’t save until it’s fixed.</p>
     </details>
+    <div class="tlab">LIVE PREVIEW</div>
+    <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
+    <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
+    <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
+    <p class="tcom" id="tip-com">${tipComHtml()}</p>
+    <p class="msg" id="msg3" aria-live="polite"></p>
   </section>
 
   <section class="card" aria-labelledby="h-det">
@@ -1191,6 +1195,56 @@ addEventListener("resize", () => { if ($("#tip-p")) previewMore(); });
 addEventListener("beforeunload", e => { if (dirty && cur) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ---------- v6.15: the Courses box (Add/edit course) ---------- */
+/* v10.9: from the button at the top of the list too ("list"). A course being edited shows its positions in order, with up
+   and down (admin_order_course: positions.course_place) and Sort by difficulty, which takes the places away again. The order
+   is the database's private.course_positions(): place, then the unrounded difficulty, then title. Positions with no place (added since)
+   come last. Provisional and archived ones show here too, with their label. */
+const TIL = [`<path d="M6 15l6-6 6 6"/>`, `<path d="M6 9l6 6 6-6"/>`].map(d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
+const placed = id => all.some(p => p.training_course === id && p.course_place != null);
+function coursePositions(id){
+  const w = p => { const r = ratings.get(p.id); return r && r.fen === p.fen && r.weighted != null ? +r.weighted : Infinity; };
+  const pl = p => p.course_place == null ? Infinity : p.course_place, cmp = (a, b) => a === b ? 0 : a < b ? -1 : 1;
+  return all.filter(p => p.training_course === id).sort((a, b) => cmp(pl(a), pl(b)) || cmp(w(a), w(b)) || cmp(a.title || "", b.title || "") || cmp(a.id, b.id));
+}
+function positionsHtml(id){
+  const l = coursePositions(id); if (!l.length) return "";
+  return `<div class="cr-ps"><div class="cr-ph"><h3>Positions · ${l.length}</h3><button type="button" class="btn2" id="cr-sort"${placed(id) ? "" : " disabled"}>Sort by difficulty</button></div>
+    <span class="hint">${placed(id) ? "In your order. Positions added later go at the end." : "Easiest first. Move one to set your own order."}</span>
+    <ol>${l.map((p, i) => { const f = facts(p), t = esc(p.title || p.id), st = p.status === "provisional" ? "Provisional" : p.status === "archived" ? "Archived" : "";
+      return `<li>${miniBoard(p.fen)}<span class="cr-tx"><span class="cr-nm">${i + 1}. ${t}${st ? ` <span class="pill">${st}</span>` : ""}</span><span class="cr-ds">${esc(f.level ? f.level[0].toUpperCase() + f.level.slice(1) : "Not rated")} · ${esc(p.id)}</span></span>
+        <span class="cr-ud"><button type="button" data-mv="-1" data-i="${i}" aria-label="Move ${t} up"${i ? "" : " disabled"}>${TIL[0]}</button><button type="button" data-mv="1" data-i="${i}" aria-label="Move ${t} down"${i < l.length - 1 ? "" : " disabled"}>${TIL[1]}</button></span></li>`; }).join("")}</ol></div>`;
+}
+let ordQ = Promise.resolve(), ordN = 0, ordWas = null;   // saves go one after another; ordWas: the places last saved, put back if one fails
+function setOrder(id, ids){
+  const mine = all.filter(p => p.training_course === id), n = ++ordN;
+  if (!ordWas) ordWas = new Map(mine.map(p => [p.id, p.course_place]));
+  mine.forEach(p => { const i = ids ? ids.indexOf(p.id) : -1; p.course_place = i < 0 ? null : i + 1; });
+  drawCoursesKeep("");
+  ordQ = ordQ.then(async () => {
+    if (n !== ordN) return;   // a newer one is waiting
+    try {
+      await rest("rpc/admin_order_course", {method: "POST", body: {p_course: id, p_positions: ids}});
+      if (n === ordN) { ordWas = null; say(ids ? "Order saved." : "Back to easiest first."); }
+      else ordWas = new Map(mine.map(p => { const i = ids ? ids.indexOf(p.id) : -1; return [p.id, i < 0 ? null : i + 1]; }));
+    } catch (e) {
+      if (n !== ordN) return;
+      mine.forEach(p => { p.course_place = ordWas.has(p.id) ? ordWas.get(p.id) : null; }); ordWas = null;
+      if (crsEd && crsEd.id === id && $("#cr-name")) drawCoursesKeep("Couldn’t save the order. Check you’re online and try again.", true);
+    }
+  });
+  function say(t){ const m = $("#cr-msg"); if (m && crsEd && crsEd.id === id) { m.textContent = t; m.className = "msg good"; } }
+}
+function moveBy(i, by){
+  const id = crsEd.id, ids = coursePositions(id).map(p => p.id), at = ids[i];
+  if (!at || i + by < 0 || i + by >= ids.length) return;
+  ids.splice(i, 1); ids.splice(i + by, 0, at);
+  const top = $("#crs-o .sh").scrollTop;
+  setOrder(id, ids);
+  $("#crs-o .sh").scrollTop = top;
+  // the focus stays with the position moved (on its other arrow at the top or bottom)
+  const bs = [...document.querySelectorAll(`#crs-o [data-i="${i + by}"]`)], b = bs.find(x => +x.dataset.mv === by && !x.disabled) || bs.find(x => !x.disabled);
+  if (b) b.focus({preventScroll: false});
+}
 let crsFrom = "edit", crsEd = null;   // where it was opened from; the course being edited ({} for a new one)
 const slugOf = name => String(name).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "course";
 function openCourses(from){
@@ -1201,7 +1255,7 @@ function openCourses(from){
 function closeCourses(){
   const o = $("#crs-o"); if (o.hidden) return;
   o.hidden = true; if ($("#cp-o").hidden) document.body.style.overflow = "";
-  const b = crsFrom === "copy" ? $("#cp-crs") : $("#crs-open"); if (b) b.focus({preventScroll: true});
+  const b = crsFrom === "copy" ? $("#cp-crs") : crsFrom === "list" ? $("#crs-top") : $("#crs-open"); if (b) b.focus({preventScroll: true});
 }
 function drawCourses(msg, bad){
   const e = crsEd;
@@ -1217,7 +1271,7 @@ function drawCourses(msg, bad){
       <div class="cr-btns">${e.id ? `<button type="button" class="btn2 cr-del" id="cr-del"${usedBy(e.id) ? " disabled" : ""}>Delete</button>` : ""}<span class="sp"></span>
         <button type="button" class="btn2" id="cr-cancel">Cancel</button><button type="button" class="btn2 main" id="cr-save">${e.id ? "Save" : "Add course"}</button></div>
       ${e.id && usedBy(e.id) ? `<p class="hint cr-used">Used by ${usedBy(e.id)} position${usedBy(e.id) === 1 ? "" : "s"}, so it can’t be deleted.</p>` : ""}
-    </div>` : "";
+    </div>${e.id ? positionsHtml(e.id) : ""}` : "";
   $("#crs-o").innerHTML = `<div class="sh" role="document">
     <div class="sh-hd"><h2 id="crs-h">${e ? (e.id ? "Edit course" : "Add a course") : "Courses"}</h2><button type="button" class="gear" id="crs-x" aria-label="Close">${XICON}</button></div>
     ${form || `<ul class="cr-list">${courses.map(c => `<li>
@@ -1225,7 +1279,7 @@ function drawCourses(msg, bad){
         ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}<span class="cr-ds">${usedBy(c.id)} position${usedBy(c.id) === 1 ? "" : "s"}</span></span>
         <button type="button" class="gear cr-ed" data-ed="${esc(c.id)}" aria-label="Edit ${esc(c.name)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></button></li>`).join("")
       || `<li class="cr-none">No courses yet.</li>`}</ul>
-    <button type="button" class="btn2 main cr-add" id="cr-add">Add a course</button>`}
+    <div class="cr-foot"><button type="button" class="btn2 main cr-add" id="cr-add">Add a course</button><button type="button" class="btn2" id="pcx-open">Player courses</button></div>`}
     <p class="msg${bad ? " bad" : msg ? " good" : ""}" id="cr-msg" aria-live="polite">${esc(msg || "")}</p>
   </div>`;
   $("#crs-o").setAttribute("aria-labelledby", "crs-h");
@@ -1277,11 +1331,15 @@ function afterCourses(newId){
   if (s && cur) { s.innerHTML = courseOptions(cur.training_course); const h = $("#ed-course-h"); if (h) h.innerHTML = courseHint(cur.training_course); }
   const c = $("#cp-course"); if (c) c.innerHTML = courseOptions(cp.course);
   themes();   // the list page's Course filter
+  if (crsFrom === "list") drawList();   // v10.9
 }
 const crsO = $("#crs-o");
 crsO.addEventListener("click", e => {
   const t = e.target;
   if (t === crsO || t.closest("#crs-x")) { if (crsEd) { crsEd = null; drawCourses(); } else closeCourses(); return; }
+  if (t.closest("#pcx-open")) { openPcx(); return; }   // v10.9: here from the list page
+  const mb = t.closest("[data-mv]"); if (mb) { moveBy(+mb.dataset.i, +mb.dataset.mv); return; }
+  if (t.closest("#cr-sort")) { setOrder(crsEd.id, null); return; }
   if (t.closest("#cr-add")) { crsEd = {status: "development"}; drawCourses(); $("#cr-name").focus(); return; }
   const ed = t.closest("[data-ed]");
   if (ed) { crsEd = Object.assign({}, courses.find(c => c.id === ed.dataset.ed)); drawCourses(); $("#cr-name").focus(); return; }
@@ -1411,7 +1469,7 @@ cpO.addEventListener("change", e => {
   if (t.id === "cp-date") { readCopy(); drawCopy(); }
 });
 addEventListener("keydown", e => {
-  if (e.key !== "Escape") return;
+  if (e.key !== "Escape" || !$("#pcx-o").hidden) return;   // v10.9: Player courses is over the Courses box
   if (!$("#crs-o").hidden) { if (crsEd) { crsEd = null; drawCourses(); } else closeCourses(); }
   else if (!$("#cp-o").hidden && !cp.busy) closeCopy();
 });
@@ -1427,7 +1485,7 @@ async function openPcx(){
   try { pcx = await rest("rpc/admin_player_courses", {method: "POST", body: {}}); } catch (e) { pcx = []; drawPcx("Couldn’t load player courses: " + (e.message || "error"), true); return; }
   drawPcx();
 }
-function closePcx(){ $("#pcx-o").hidden = true; document.body.style.overflow = ""; const b = $("#pcx-open"); if (b) b.focus({preventScroll: true}); }
+function closePcx(){ $("#pcx-o").hidden = true; if ($("#crs-o").hidden) document.body.style.overflow = ""; const b = $("#pcx-open"); if (b) b.focus({preventScroll: true}); }
 function drawPcx(msg, bad){
   const st = {shared: "Shared", draft: "Private", hidden: "Hidden"};   // v8.1: Private, not Draft
   $("#pcx-o").innerHTML = `<div class="sh" role="document">
@@ -1442,7 +1500,7 @@ function drawPcx(msg, bad){
     <p class="msg${bad ? " bad" : msg ? " good" : ""}" aria-live="polite">${esc(msg || "")}</p>
   </div>`;
 }
-$("#pcx-open").addEventListener("click", openPcx);
+$("#crs-top").addEventListener("click", () => openCourses("list"));   // v10.9
 $("#pcx-o").addEventListener("click", async e => {
   if (e.target.closest("#pcx-x") || e.target.id === "pcx-o") { closePcx(); return; }
   const f = e.target.closest("[data-feat]");   // v9.6: Feature / Stop featuring; Keep featuring: its changes have been looked at

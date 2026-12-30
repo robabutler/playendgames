@@ -15,7 +15,7 @@ import { shownEval } from "./tablebase.js";
 import { newFewest, showRecords } from "./records.js";
 import { draw as peekDraw, peekFree, PEEK_COST } from "./peek.js";   // v6.19
 import { slide, SLIDE_MS } from "./slide.js";   // v9.4
-import { held, HOLD_MOVES, holding, holdLeft, paintHold } from "./hold.js";   // v10.8
+import { held, HOLD_MOVES, holding, holdLeft } from "./hold.js";   // v10.8
 import { showTitle } from "./gametitle.js";   // v5.12
 import { updateTip, tipOpenedToday } from "./train-core.js";   // v5.5   // Best / Fastest / fewest on the result screen (v5.1, v5.2)
 
@@ -160,7 +160,7 @@ export function updateStatus(){
   if (G.busy) s = "Thinking…";
   else if (G.held) { const o = oops(); if (o) s = "Black’s reply is shown with an arrow"; }   // v6.11, v6.13
   // v6.19: Watch playing the line from here
-  if (G.peek) { paintHold(); $("#status").textContent = G.peek.done ? "End of the line. Back to your position…" : "Watching the line from here… tap the board to stop"; paintHelp(); updateTip(); return; }
+  if (G.peek) { $("#status").textContent = G.peek.done ? "End of the line. Back to your position…" : "Watching the line from here… tap the board to stop"; paintHelp(); updateTip(); return; }
   if (G.pre) s += " Premove set.";
   // v6.12: "Try 4: Your move" – the try this game is (tries already made + 1), from the 2nd try (when the
   // Restart badge used to show); worked out before the first move, then kept for the game
@@ -168,12 +168,11 @@ export function updateStatus(){
   // v6.14: on every game: "First try today: Your move", "Try 4: Your move" or "Try 4 (won 1): Your move"
   const pre = !G.tryNo ? "" : G.tryNo === 1 ? "First try today: " : "Try " + G.tryNo + (G.wonToday ? " (won " + G.wonToday + ")" : "") + ": ";
   const st = $("#status");
-  paintHold();
-  // v10.8: a draw to hold: "Hold the draw" (its message is under it), then "Hold the draw · 9 to go", Black's turns too
+  // v10.8: a draw to hold: "Hold the draw · 9 to go", Black's turns too (v10.9: from the start; its message is in a box, js/hold.js)
   if (holding() && !G.held) {
     st.textContent = G.tryNo > 1 ? pre : "";
     const b = document.createElement("b"); b.className = "ym"; b.textContent = "Hold the draw";
-    st.append(b, (c.history().length ? " · " + holdLeft() + " to go" : "") + (!G.busy && c.in_check() ? " · in check" : "") + (G.pre ? " · premove set" : ""));
+    st.append(b, " · " + holdLeft() + " to go" + (!G.busy && c.in_check() ? " · in check" : "") + (G.pre ? " · premove set" : ""));
     paintHelp(); return;
   }
   // v6.21: "Your move" bold in the main text colour
