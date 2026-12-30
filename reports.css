@@ -235,9 +235,9 @@
 #reports .rt-o .prog .trk{stroke:var(--line)}   /* v10.5: a favourite not played yet: the empty ring */
 /* v10.6: My insights (js/insights.js): the weeks, then a card for each chart. The numbers on and over the bars are in px, so
    they stay inside them with larger text; a tap on a bar gives its figures in words at the text's own size */
-#reports #insights-r{--in-w:#2E7D4F;--in-wt:#fff;--in-d:#E3C766;--in-dt:#1B2733;--in-l:#B3403A;--in-lt:#fff;--in-a:#24507A;--in-at:#fff;--in-t:#4F77A0;--in-tt:#fff;--in-o:#B4CBE3;--in-ot:#1C4266}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #reports #insights-r{--in-w:#4FA374;--in-wt:#0B1419;--in-d:#D9BC55;--in-dt:#0B1419;--in-l:#D9716A;--in-lt:#0B1419;--in-a:#7FA8D6;--in-at:#0B1419;--in-t:#4D79A8;--in-tt:#fff;--in-o:#C9DCF0;--in-ot:#0B1419}}
-:root[data-theme="dark"] #reports #insights-r{--in-w:#4FA374;--in-wt:#0B1419;--in-d:#D9BC55;--in-dt:#0B1419;--in-l:#D9716A;--in-lt:#0B1419;--in-a:#7FA8D6;--in-at:#0B1419;--in-t:#4D79A8;--in-tt:#fff;--in-o:#C9DCF0;--in-ot:#0B1419}
+#reports #insights-r{--in-w:#2E7D4F;--in-wt:#fff;--in-d:#E3C766;--in-dt:#1B2733;--in-l:#B3403A;--in-lt:#fff;--in-a:#24507A;--in-at:#fff;--in-t:#4F77A0;--in-tt:#fff;--in-o:#B4CBE3;--in-ot:#1C4266;--in-m:#3FA3D8;--in-mt:#0B1419}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #reports #insights-r{--in-w:#4FA374;--in-wt:#0B1419;--in-d:#D9BC55;--in-dt:#0B1419;--in-l:#D9716A;--in-lt:#0B1419;--in-a:#7FA8D6;--in-at:#0B1419;--in-t:#4D79A8;--in-tt:#fff;--in-o:#C9DCF0;--in-ot:#0B1419;--in-m:#1F9BD1;--in-mt:#0B1419}}
+:root[data-theme="dark"] #reports #insights-r{--in-w:#4FA374;--in-wt:#0B1419;--in-d:#D9BC55;--in-dt:#0B1419;--in-l:#D9716A;--in-lt:#0B1419;--in-a:#7FA8D6;--in-at:#0B1419;--in-t:#4D79A8;--in-tt:#fff;--in-o:#C9DCF0;--in-ot:#0B1419;--in-m:#1F9BD1;--in-mt:#0B1419}
 #reports .in-wk{min-width:0;width:100%}
 #reports .in-wk button{flex:1 1 0;min-width:0;min-height:38px;white-space:normal}
 #reports .in-note{margin:2px 0 12px;text-align:center;color:var(--muted);font-size:.9rem}
@@ -250,7 +250,7 @@
 #reports .in-lg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;font-size:.8rem;color:var(--muted)}
 #reports .in-lg i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:3px;vertical-align:-1px}
 #reports .in-win{background:var(--in-w);color:var(--in-wt)}#reports .in-draw{background:var(--in-d);color:var(--in-dt)}#reports .in-loss{background:var(--in-l);color:var(--in-lt)}
-#reports .in-daily{background:var(--in-a);color:var(--in-at)}#reports .in-training{background:var(--in-t);color:var(--in-tt)}#reports .in-shared{background:var(--in-o);color:var(--in-ot)}#reports .in-mine{background:var(--in-w);color:var(--in-wt)}
+#reports .in-daily{background:var(--in-a);color:var(--in-at)}#reports .in-training{background:var(--in-t);color:var(--in-tt)}#reports .in-shared{background:var(--in-o);color:var(--in-ot)}#reports .in-mine{background:var(--in-m);color:var(--in-mt)}   /* v10.9: its own blue, not the green of a win */
 #reports .in-down{background:color-mix(in srgb,var(--muted) 55%,var(--panel))}
 /* upright bars */
 #reports .in-bs{display:flex;gap:10px}
