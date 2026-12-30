@@ -56,7 +56,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - index.html: every screen's markup, the import map and the version. Screens: game, #end (result), #streak ("My scoreboard"),
   #start, #account (the Account menu; its pages .ac-scr: #profile #settings #boards #howto #words #about #privacy #credits),
   #pick (Courses; "My endgames" until v10.4), #edit (Set up a position), #reports (My progress), #pcs (All courses), #course (one course), #pce (Edit course),
-  #pcp (a shared course, ?c=), #pcn (Add a position), #pcpl (Players); sheets and boxes #pcadd #pcshare #pcask #rsc #ed-ask #pce-ask #na.
+  #pcp (a shared course, ?c=), #pcn (Add a position), #pcpl (Players); panels #pcadd #pcshare #pcbig #pcswap #pcask, boxes #rsc #ed-ask #pce-ask #na.
   Small scripts draw the avatar and Today's tick ("pe-av-html", "pe-won-day") before the app loads.
 - admin.html + js/adminpage.js: the admin page, a page of its own without the game's code. The list and its filters; a position
   (Confirm then the next Provisional, Solution and Play on its own board tStart()/tStop()/tTap(), date calendar, tip with live
@@ -69,7 +69,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 
 ## js: start-up and shared
 - main.js → app.js: the module list and start-up; sets window.PE. startup.js: the start screen. dom.js ($), pieces.js, haptics.js,
-  focus.js (returnFocus(): only with keyboard use), slide.js (a piece glides, called after drawing the board).
+  focus.js (returnFocus(): only with keyboard use), panel.js (dragToClose(): the panels and the tip card, by their heading .ph), slide.js (a piece glides, called after drawing the board).
 - state.js: G, the shared game state (fields listed at its top), and loadFen() (a new game).
 - session.js: the saved sign-in "pe-auth", session() (renews it, shared), rest(), authCall(). Used by the game, My progress and admin;
   imports nothing. "pe-session-over": no longer valid (account.js then forgets it).

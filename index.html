@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=10.9" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.10" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=10.9">
-<link rel="stylesheet" href="reports.css?v=10.9">
+<link rel="stylesheet" href="style.css?v=10.10">
+<link rel="stylesheet" href="reports.css?v=10.10">
 </head>
 
 <body>
@@ -258,10 +258,10 @@
 
 <!-- Tip card (v5.10): the position's tip, opened by Show tip. Up to 80% of the screen's height (70% before
      v6.4); a longer tip scrolls inside it, fading at the bottom with "More below" until the end (v6.4).
-     Tapping anywhere closes it (js/training.js); "Tap to close" sits top right (v6.4) -->
+     v10.10: its ✕, a drag down from the heading (js/panel.js) or a tap on the dark area closes it (js/training.js) -->
 <div id="tipcard" role="dialog" aria-modal="true" aria-labelledby="tip-h" hidden>
   <div class="tc-in">
-    <div class="tc-head"><span class="tc-ic" aria-hidden="true"></span><h2 id="tip-h">Tip</h2><p class="tc-close">Tap to close</p></div>
+    <div class="tc-head ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="tc-ic ph-i" aria-hidden="true"></span><h2 id="tip-h">Tip</h2><button class="gear" id="tip-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
     <div id="tip-t"></div>   <!-- a div from v6.1: a tip can hold a board (js/tipfmt.js) -->
     <p class="tc-more" id="tip-more" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p>
   </div>
@@ -358,7 +358,7 @@
         <p class="ed-n" style="margin:6px 0 0">Any other word (e.g. yellow) is shown in red under the tip box, and the tip won’t save until it’s fixed.</p>
       </details>
       <div class="ed-hd">Live preview</div>
-      <div class="tprev"><div class="tc-head"><span class="tc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg></span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="ed-tip-p"></div><p class="tc-more" id="ed-tip-more" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
+      <div class="tprev"><div class="tc-head ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="tc-ic ph-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg></span><h3>Tip</h3><span class="gear" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div></div><div class="tbody" id="ed-tip-p"></div><p class="tc-more" id="ed-tip-more" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
       <!-- v6.6: tap squares on a board in the preview, then Arrow, Dotted, Area or Number, as on admin.html -->
       <p class="ed-n" id="ed-tip-pick" hidden>Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
     </section>
@@ -728,14 +728,18 @@ Full licence text: https://openfontlicense.org</pre>
     <p class="crs-note" id="pcpl-msg" role="status" aria-live="polite"></p>
   </div>
 </div>
+<!-- The panels (.pc-sheet). v10.10: one heading for all, and for the Tip card: .ph (bar, icon, heading, ✕) stays put and drags
+     down to close (js/panel.js); .ph-b under it scrolls -->
 <!-- v9.1: a course's share panel, from the share icon on its card -->
-<div id="pcshare" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcsh-t" hidden>
+<div id="pcshare" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcsh-t pcsh-s" hidden>
   <div class="pc-sh">
-    <span class="pc-grip" aria-hidden="true"></span>
-    <div class="pc-shh"><h2 id="pcsh-t"></h2><button class="gear" id="pcsh-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="ph-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1"/></svg></span>
+    <div class="ph-t"><h2 id="pcsh-t">Share course</h2><p id="pcsh-s"></p></div>
+    <button class="gear" id="pcsh-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div class="ph-b">
     <section class="crs-box pc-share" id="pcsh-box" aria-label="Sharing"></section>
     <p class="crs-note" id="pcsh-msg" role="status" aria-live="polite"></p>
-  </div>
+  </div></div>
 </div>
 <div id="pce" class="crs-scr pc-scr" role="dialog" aria-modal="true" aria-labelledby="pce-t">
   <button class="gear ab-x" id="pce-x" type="button" aria-label="Back" title="Back">
@@ -773,9 +777,10 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 <div id="pcadd" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcadd-t" hidden>
   <div class="pc-sh">
-    <span class="pc-grip" aria-hidden="true"></span>
-    <div class="pc-shh"><div><h2 id="pcadd-t">Add to course</h2><p id="pcadd-sub"></p></div>
-      <button class="gear" id="pcadd-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="ph-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 14v6M15 17h6"/></svg></span>
+    <div class="ph-t"><h2 id="pcadd-t">Add to course</h2><p id="pcadd-sub"></p></div>
+    <button class="gear" id="pcadd-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div class="ph-b">
     <p class="pc-k" id="pcadd-head">YOUR COURSES</p>
     <div id="pcadd-list" class="pc-list"></div>
     <div class="pc-new" id="pcadd-newbox">
@@ -785,39 +790,44 @@ Full licence text: https://openfontlicense.org</pre>
     <p class="crs-note" id="pcadd-msg" role="status" aria-live="polite"></p>
     <p class="crs-note">Your own positions, and any daily or training position, can go in a course. A position can be in more than one.</p>
     <button type="button" class="st-btn st-play" id="pcadd-done">Done</button>
-  </div>
+  </div></div>
 </div>
 <!-- v8.1: a daily or training board in the course editor, full size (view only) -->
 <div id="pcbig" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcbig-t" hidden>
   <div class="pc-sh">
-    <span class="pc-grip" aria-hidden="true"></span>
-    <div class="pc-shh"><div><h2 id="pcbig-t"></h2><p id="pcbig-s"></p></div>
-      <button class="gear" id="pcbig-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="ph-i" id="pcbig-i" aria-hidden="true"></span>
+    <div class="ph-t"><h2 id="pcbig-t"></h2><p id="pcbig-s"></p></div>
+    <button class="gear" id="pcbig-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div class="ph-b">
     <div class="pc-bigb" id="pcbig-b"></div>
     <div class="pc-two pc-eq"><button type="button" class="st-btn st-alt" id="pcbig-prev">‹ Previous</button><button type="button" class="st-btn st-alt" id="pcbig-next">Next ›</button></div>
     <button type="button" class="st-btn st-play" id="pcbig-play">▶ Play</button>
-  </div>
+  </div></div>
 </div>
 <!-- v9.2: a Free player hearting a second shared course -->
-<div id="pcswap" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcswap-t" hidden>
+<div id="pcswap" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcswap-t pcswap-s" hidden>
   <div class="pc-sh">
-    <span class="pc-grip" aria-hidden="true"></span>
-    <h2 id="pcswap-t"></h2>
+  <div class="ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="ph-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/></svg></span>
+    <div class="ph-t"><h2 id="pcswap-t">Swap courses?</h2><p id="pcswap-s"></p></div>
+    <button class="gear" id="pcswap-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div class="ph-b">
     <p id="pcswap-p" class="pc-desc"></p>
     <div class="pc-two pc-eq"><button type="button" class="st-btn st-play" id="pcswap-yes">Swap</button><button type="button" class="st-btn st-alt" id="pcswap-no">Not now</button></div>
-  </div>
+  </div></div>
 </div>
-<div id="pcask" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcask-t" hidden>
+<div id="pcask" class="pc-sheet" role="dialog" aria-modal="true" aria-labelledby="pcask-t pcask-s" hidden>
   <div class="pc-sh">
-    <span class="pc-grip" aria-hidden="true"></span>
+  <div class="ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="ph-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>
+    <div class="ph-t"><h2 id="pcask-t">Share your progress?</h2><p id="pcask-s"></p></div>
+    <button class="gear" id="pcask-x" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div class="ph-b">
     <p class="pc-done" id="pcask-done"></p>
-    <h2 id="pcask-t">Share your progress?</h2>
     <p id="pcask-p" class="pc-desc"></p>
     <p class="pc-name" id="pcask-name"></p>
     <div class="pc-two pc-eq"><button type="button" class="st-btn st-alt" id="pcask-yes">Share</button><button type="button" class="st-btn st-alt" id="pcask-no">Not now</button></div>
     <p class="crs-note" id="pcask-msg" role="status" aria-live="polite"></p>
     <p class="crs-note pc-c">You can change this any time on the course’s page.</p>
-  </div>
+  </div></div>
 </div>
 
 <div id="streak" role="dialog" aria-modal="true" aria-labelledby="stk-t" tabindex="-1">
@@ -848,6 +858,7 @@ Full licence text: https://openfontlicense.org</pre>
       <div class="stk-c stk-badge" id="stk-badge" role="img" hidden>
         <p class="stk-a" aria-hidden="true">Daily endgames won</p>
         <span id="stk-svg" aria-hidden="true"></span>
+        <p class="stk-new" id="stk-new" aria-hidden="true" hidden>Congratulations, a new shield!</p>   <!-- v10.10 -->
         <p class="stk-wl" id="stk-wl" aria-hidden="true"></p>   <!-- "16 won · next badge at 25" -->
       </div>
     </div>
@@ -1027,7 +1038,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=10.9"></script>
+<script src="chess.js?v=10.10"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1036,7 +1047,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "10.9" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.10" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -1051,60 +1062,61 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=10.9",
-    "./js/app.js": "./js/app.js?v=10.9",
-    "./js/dom.js": "./js/dom.js?v=10.9",
-    "./js/pieces.js": "./js/pieces.js?v=10.9",
-    "./js/positions.js": "./js/positions.js?v=10.9",
-    "./js/state.js": "./js/state.js?v=10.9",
-    "./js/screen.js": "./js/screen.js?v=10.9",
-    "./js/clock.js": "./js/clock.js?v=10.9",
-    "./js/moves.js": "./js/moves.js?v=10.9",
-    "./js/engine.js": "./js/engine.js?v=10.9",
-    "./js/analysis.js": "./js/analysis.js?v=10.9",
-    "./js/results.js": "./js/results.js?v=10.9",
-    "./js/storage.js": "./js/storage.js?v=10.9",
-    "./js/controls.js": "./js/controls.js?v=10.9",
-    "./js/startup.js": "./js/startup.js?v=10.9",
-    "./js/account.js": "./js/account.js?v=10.9",
-    "./js/cloud.js": "./js/cloud.js?v=10.9",
-    "./js/favourites.js": "./js/favourites.js?v=10.9",
-    "./js/haptics.js": "./js/haptics.js?v=10.9",
-    "./js/shared.js": "./js/shared.js?v=10.9",
-    "./js/level.js": "./js/level.js?v=10.9",
-    "./js/gamelog.js": "./js/gamelog.js?v=10.9",
-    "./js/keymoments.js": "./js/keymoments.js?v=10.9",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.9",
-    "./js/hold.js": "./js/hold.js?v=10.9",
-    "./js/par.js": "./js/par.js?v=10.9",
-    "./js/records.js": "./js/records.js?v=10.9",
-    "./js/training.js": "./js/training.js?v=10.9",
-    "./js/courses.js": "./js/courses.js?v=10.9",
-    "./js/pcourses.js": "./js/pcourses.js?v=10.9",
-    "./js/gametitle.js": "./js/gametitle.js?v=10.9",
-    "./js/kinds.js": "./js/kinds.js?v=10.9",
-    "./js/train-core.js": "./js/train-core.js?v=10.9",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.9",
-    "./js/edtip.js": "./js/edtip.js?v=10.9",
-    "./js/origin.js": "./js/origin.js?v=10.9",
-    "./js/rpnav.js": "./js/rpnav.js?v=10.9",
-    "./js/version.js": "./js/version.js?v=10.9",
-    "./js/focus.js": "./js/focus.js?v=10.9",
-    "./js/peek.js": "./js/peek.js?v=10.9",
-    "./js/slide.js": "./js/slide.js?v=10.9",
-    "./js/history.js": "./js/history.js?v=10.9",
-    "./js/endgame.js": "./js/endgame.js?v=10.9",
-    "./js/keywords.js": "./js/keywords.js?v=10.9",
-    "./js/menu.js": "./js/menu.js?v=10.9",
-    "./js/boards.js": "./js/boards.js?v=10.9",
-    "./js/session.js": "./js/session.js?v=10.9",
-    "./js/needacct.js": "./js/needacct.js?v=10.9",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.9",
-    "./js/insights.js": "./js/insights.js?v=10.9",
-    "./js/reports.js": "./js/reports.js?v=10.9"
+    "./js/today.js": "./js/today.js?v=10.10",
+    "./js/app.js": "./js/app.js?v=10.10",
+    "./js/dom.js": "./js/dom.js?v=10.10",
+    "./js/pieces.js": "./js/pieces.js?v=10.10",
+    "./js/positions.js": "./js/positions.js?v=10.10",
+    "./js/state.js": "./js/state.js?v=10.10",
+    "./js/screen.js": "./js/screen.js?v=10.10",
+    "./js/clock.js": "./js/clock.js?v=10.10",
+    "./js/moves.js": "./js/moves.js?v=10.10",
+    "./js/engine.js": "./js/engine.js?v=10.10",
+    "./js/analysis.js": "./js/analysis.js?v=10.10",
+    "./js/results.js": "./js/results.js?v=10.10",
+    "./js/storage.js": "./js/storage.js?v=10.10",
+    "./js/controls.js": "./js/controls.js?v=10.10",
+    "./js/startup.js": "./js/startup.js?v=10.10",
+    "./js/account.js": "./js/account.js?v=10.10",
+    "./js/cloud.js": "./js/cloud.js?v=10.10",
+    "./js/favourites.js": "./js/favourites.js?v=10.10",
+    "./js/haptics.js": "./js/haptics.js?v=10.10",
+    "./js/shared.js": "./js/shared.js?v=10.10",
+    "./js/level.js": "./js/level.js?v=10.10",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.10",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.10",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.10",
+    "./js/hold.js": "./js/hold.js?v=10.10",
+    "./js/par.js": "./js/par.js?v=10.10",
+    "./js/records.js": "./js/records.js?v=10.10",
+    "./js/training.js": "./js/training.js?v=10.10",
+    "./js/courses.js": "./js/courses.js?v=10.10",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.10",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.10",
+    "./js/kinds.js": "./js/kinds.js?v=10.10",
+    "./js/train-core.js": "./js/train-core.js?v=10.10",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.10",
+    "./js/edtip.js": "./js/edtip.js?v=10.10",
+    "./js/origin.js": "./js/origin.js?v=10.10",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.10",
+    "./js/version.js": "./js/version.js?v=10.10",
+    "./js/focus.js": "./js/focus.js?v=10.10",
+    "./js/panel.js": "./js/panel.js?v=10.10",
+    "./js/peek.js": "./js/peek.js?v=10.10",
+    "./js/slide.js": "./js/slide.js?v=10.10",
+    "./js/history.js": "./js/history.js?v=10.10",
+    "./js/endgame.js": "./js/endgame.js?v=10.10",
+    "./js/keywords.js": "./js/keywords.js?v=10.10",
+    "./js/menu.js": "./js/menu.js?v=10.10",
+    "./js/boards.js": "./js/boards.js?v=10.10",
+    "./js/session.js": "./js/session.js?v=10.10",
+    "./js/needacct.js": "./js/needacct.js?v=10.10",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.10",
+    "./js/insights.js": "./js/insights.js?v=10.10",
+    "./js/reports.js": "./js/reports.js?v=10.10"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=10.9"></script>
+<script type="module" src="./js/main.js?v=10.10"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@
      hidden until it's tapped. */
 
 import { returnFocus } from "./focus.js";
+import { dragToClose } from "./panel.js";   // v10.10
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { SB_URL, SB_KEY } from "./today.js";
@@ -108,7 +109,7 @@ export function initTraining(){
   const b = $("#tip-b"), card = $("#tipcard");
   if (b && card) {
     updateTip();   // v8.8: the button's and card's word and icon (Tip or Study) are drawn there
-    // v5.10: the tip opens in a card near the bottom of the screen; tapping anywhere closes it
+    // v5.10: the tip opens in a card near the bottom of the screen
     const close = () => { if (card.hidden) return; card.hidden = true; returnFocus(b); };
     b.addEventListener("click", () => { if (b.disabled) return; markTipOpened(); tipShow($("#tip-t"), 0); card.hidden = false; toTop(); card.focus({preventScroll: true}); requestAnimationFrame(toTop); });   // v6.2: 5 off the +score today
     // v8.7: always at the start of the tip. Once the card shows: a hidden element can't be scrolled, and the
@@ -119,8 +120,11 @@ export function initTraining(){
     $("#tip-t").addEventListener("scroll", moreBelow, {passive: true});
     addEventListener("resize", () => { if (!card.hidden) moreBelow(); });
     card.tabIndex = -1;
-    // v8.8: Show more opens the next section and the card stays; anywhere else closes it, as before
-    card.addEventListener("click", e => { const m = e.target.closest(".tf-more"); if (m) { tipMore(m); moreBelow(); return; } if (e.target.closest(".kw")) return; close(); });   // v8.9: the key words board turns, the card stays
+    // v8.8: Show more opens the next section and the card stays
+    card.addEventListener("click", e => { const m = e.target.closest(".tf-more"); if (m) { tipMore(m); moreBelow(); return; } if (e.target === card) close(); });   // v10.10: the dark area only; a tap on the card itself does nothing
+    $("#tip-x").addEventListener("click", close);
+    dragToClose(card, card.querySelector(".tc-in"), close);
+    addEventListener("popstate", close);
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { e.stopPropagation(); close(); } }, true);
   }
   const onLoad = G.onLoad;

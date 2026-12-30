@@ -30,7 +30,7 @@
      .pages.dev preview) uses one labelled "UAT", the admin page one labelled "Admin" (both on UAT);
      the same files go live unchanged. -->
 <script>try{var uat=/^uat\./.test(location.hostname)||/\.pages\.dev$/.test(location.hostname);document.getElementById('touch-icon').href=uat?'apple-touch-icon-uat-admin.png':'apple-touch-icon-admin.png';}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=10.9">
+<link rel="stylesheet" href="style.css?v=10.10">
 <style>
 /* Admin (v6.1): the game's colours, fonts and corner buttons (style.css) */
 /* v6.2: the sand background is html.pe-admin in style.css */
@@ -273,13 +273,18 @@
 .tcheck.bad{color:var(--err)}
 .tlab{font:700 .72rem Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--muted)}
 /* v6.4: the same size as the game's tip card on this screen (style.css #tipcard .tc-in), its text scrolling inside */
-.tprev{box-sizing:border-box;align-self:center;width:min(calc(100% + 30px),calc(var(--sq) * 8 + 32px));margin-inline:-15px !important;max-height:calc(100vh - 56px);max-height:calc(100dvh - max(40px,env(safe-area-inset-top,0px) + 12px) - env(safe-area-inset-bottom,0px) - 16px);margin:0 auto;display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
-.tprev .tc-head{display:flex;align-items:center;gap:12px;flex:none}
-.tprev .tc-close{margin-left:auto;align-self:flex-start;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
-.tprev .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
-.tprev .tc-ic svg{width:24px;height:24px}
-.tprev h3{margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif}
-.tprev .tbody{min-height:0;overflow-y:auto;overscroll-behavior:contain;font:500 1.1rem/1.5 Inter,system-ui,sans-serif}
+.tprev{box-sizing:border-box;align-self:center;width:min(calc(100% + 30px),calc(var(--sq) * 8 + 32px));margin-inline:-15px !important;max-height:calc(100vh - 56px);max-height:calc(100dvh - max(40px,env(safe-area-inset-top,0px) + 12px) - env(safe-area-inset-bottom,0px) - 16px);margin:0 auto;display:flex;flex-direction:column;gap:14px;--ph:22px;padding:0 0 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+/* v10.10: the heading, a copy of style.css .ph */
+.tprev .ph{flex:none;padding:10px var(--ph,16px) 0;-webkit-user-select:none;user-select:none}
+.tprev .ph-g{display:block;width:40px;height:4px;margin:0 auto 14px;border-radius:2px;background:color-mix(in srgb,var(--muted) 45%,var(--panel))}
+.tprev .ph-r{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.tprev .ph-i{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
+.tprev .ph-i svg{width:24px;height:24px}
+.tprev .ph .gear{margin-left:auto}
+.tprev .ph .gear svg{width:20px;height:20px}
+.tprev .ph :is(h2,h3){margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+.tprev .gear{cursor:default}
+.tprev .tbody{min-height:0;padding:0 22px;overflow-y:auto;overscroll-behavior:contain;font:500 1.1rem/1.5 Inter,system-ui,sans-serif}
 .tprev .tbody.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
 .tprev .empty{color:var(--muted);font-size:.9rem}
 /* the engine rating */
@@ -335,16 +340,16 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <script type="importmap">
 {
   "imports": {
-    "./js/session.js": "./js/session.js?v=10.9",
-    "./js/pieces.js": "./js/pieces.js?v=10.9",
-    "./js/slide.js": "./js/slide.js?v=10.9",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.9",
-    "./js/dom.js": "./js/dom.js?v=10.9",
-    "./js/engine.js": "./js/engine.js?v=10.9",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.9",
-    "./js/kinds.js": "./js/kinds.js?v=10.9",
-    "./js/keywords.js": "./js/keywords.js?v=10.9",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.9"
+    "./js/session.js": "./js/session.js?v=10.10",
+    "./js/pieces.js": "./js/pieces.js?v=10.10",
+    "./js/slide.js": "./js/slide.js?v=10.10",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.10",
+    "./js/dom.js": "./js/dom.js?v=10.10",
+    "./js/engine.js": "./js/engine.js?v=10.10",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.10",
+    "./js/kinds.js": "./js/kinds.js?v=10.10",
+    "./js/keywords.js": "./js/keywords.js?v=10.10",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.10"
   }
 }
 </script>
@@ -390,7 +395,7 @@ details.more dd{margin:0;overflow-wrap:anywhere}
 <div class="sh-o" id="cp-o" hidden role="dialog" aria-modal="true"></div>
 <div class="sh-o" id="pcx-o" hidden role="dialog" aria-modal="true" aria-labelledby="pcx-h"></div>   <!-- v8.0: player courses, with Hide -->   <!-- v6.4: no bar; the game's back arrow closes it -->
 
-<script src="chess.js?v=10.9"></script>
-<script type="module" src="./js/adminpage.js?v=10.9"></script>
+<script src="chess.js?v=10.10"></script>
+<script type="module" src="./js/adminpage.js?v=10.10"></script>
 </body>
 </html>
