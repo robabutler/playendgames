@@ -6,7 +6,7 @@ import { isTodays } from "./train-core.js";
 import { showRecords } from "./records.js";
 import { $ } from "./dom.js";
 import { POSITION_ID, TODAY } from "./positions.js";
-import { flip, G } from "./state.js";
+import { FLIP_MAX_W, flip, G } from "./state.js";
 import { gameResult, moveList, plusRating, whiteAccuracy } from "./screen.js";
 import { tick } from "./clock.js";
 import { holdEnd, rateAt } from "./analysis.js";
@@ -111,10 +111,14 @@ export function showEnd(c){
    Spins in before the result screen when a game puts the streak up (you played yesterday
    too) or the daily wins up (your first win at a daily position you tried on its day, signed in),
    so it can show twice in a day. The streak number grows for a moment if the streak went up;
-   the next segment round the badge's ring fills in if the daily wins went up; or both.
+   then, if the daily wins went up, the next segment round the badge's ring fills in and the shield turns (v10.10).
    It stays until you tap anywhere (or press a key), then spins round to the result screen.
    ===================================================================== */
-const NEW_BADGE_MS = 1700;       // a win that reaches a badge: the ring fills, then the new badge pops in
+// v10.10: the shield turns when a daily win fills a segment. All in ms
+const FLIP_WAIT = 900;           // once the screen has spun in
+const NUMBERS_MS = 1400;         // the rating and the streak grow first (js countTo(), style.css stk-bump)
+const SEG_MS = 600;              // the segment filling (style.css stk-seg)
+const TURN_MS = 800, TURNS_MS = 1600;   // one turn for a segment; three for a new shield
 const RATE_WAIT_MS = 2500;       // v6.10: the longest the final position waits for a new rating (after the usual 900 ms)
 const COUNT_MS = 800;            // v6.10: the rating counting to the new one
 
@@ -156,36 +160,68 @@ export function badgeSvg(got, total, done, fresh){
     const d = arc(i * step + gap / 2, (i + 1) * step - gap / 2);
     ring += `<path d="${d}" fill="none" stroke="var(--line)" stroke-width="5"/>`;
     if (i === fresh) ring += `<path class="seg-new" d="${d}" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="7"/>`;
-    else if (i < done) ring += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="7"/>`;
+    else if (i < done) ring += `<path class="seg-on" d="${d}" fill="none" stroke="var(--accent)" stroke-width="7"/>`;
   }
-  return ring + `<g transform="translate(19.6 18.4) scale(0.608)">${shieldSvg(got)}</g>`;
+  return ring + `<g transform="translate(19.6 18.4) scale(0.608)"><g class="shg">${shieldSvg(got)}</g></g>`;
 }
-// The badge for w daily wins; up: this game added the last one (its segment fills in)
-function drawBadge(w, up){
-  const b = $("#stk-badge"), svg = $("#stk-svg"), {got, next} = milestones(w);
+// v10.10: turns the shield like a coin: narrower, edge-on, wider again, so its number is never back to front. grow: how
+// much bigger half-way; at the edge after `edge` turns, swap() changes what's on it. on(): false stops it
+function turn(g, turns, ms, grow, on, edge, swap){
+  return new Promise(ok => {
+    let t0 = 0;
+    requestAnimationFrame(function f(now){
+      if (!on()) return;
+      if (!t0) t0 = now;
+      const k = Math.min(1, (now - t0) / ms), at = turns * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)), s = 1 + grow * Math.sin(Math.PI * k);
+      if (swap && at >= edge) { swap(); swap = null; }
+      if (k === 1) { g.removeAttribute("transform"); ok(); return; }
+      g.setAttribute("transform", `translate(50 50) scale(${Math.max(.03, Math.abs(Math.cos(2 * Math.PI * at))) * s} ${s}) translate(-50 -50)`);
+      requestAnimationFrame(f);
+    });
+  });
+}
+/* The badge for w daily wins; up: this game added the last one. v10.10: once ready (the other numbers have grown) its
+   segment fills in and, on phones, the shield turns once; for a new shield it turns three times and lands on the new
+   number, the ring empties and the congratulations fade in. Bigger screens: the fill, and a new shield pops in */
+let badgeRun = 0;
+function drawBadge(w, up, ready){
+  const b = $("#stk-badge"), svg = $("#stk-svg"), {got, next} = milestones(w), run = ++badgeRun;
   // v6.10: "11 daily games won" (the "· 14 more to 25+" is only read out, in the card's label).
   // v6.11: the whole line is only read out (no line under the badge)
-  const wl = w === 1 ? "1 daily game won" : w + " daily games won";
-  const line = got && got === w && up ? "New badge! " + wl : wl;
-  const more = (next - w) + " more to " + next + "+";
-  $("#stk-wl").innerHTML = "<b>" + w + " won</b> · next badge at " + next;   // v7.0
-  const now = () => svg.innerHTML = `<svg viewBox="0 0 100 100" width="170" height="170" aria-hidden="true">${badgeSvg(got, next - got, w - got, -1)}</svg>`;
-  b.classList.remove("pop");
-  if (up && got === w) {
-    // Reached a badge: the last segment of the old ring fills in, then the new badge pops in
-    const before = milestones(w - 1).got;
-    svg.innerHTML = `<svg viewBox="0 0 100 100" width="170" height="170" aria-hidden="true">${badgeSvg(before, w - before, w - before - 1, w - before - 1)}</svg>`;
-    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const show = () => { now(); void b.offsetWidth; b.classList.add("pop"); };
-    if (still) show(); else setTimeout(show, NEW_BADGE_MS);
-    b.setAttribute("aria-label", got + "+ badge. " + line + ". " + more);
-    b.hidden = false;
-    return;
-  } else if (up) {
-    svg.innerHTML = `<svg viewBox="0 0 100 100" width="170" height="170" aria-hidden="true">${badgeSvg(got, next - got, w - got - 1, w - got - 1)}</svg>`;
-  } else now();
+  const wl = w === 1 ? "1 daily game won" : w + " daily games won", fresh = up && got === w;
+  const line = fresh ? "New badge! " + wl : wl, more = (next - w) + " more to " + next + "+";
+  const words = (n, to) => $("#stk-wl").innerHTML = "<b>" + n + " won</b> · next badge at " + to;   // v7.0
+  const draw = (g, n, done, i) => svg.innerHTML = `<svg viewBox="0 0 100 100" width="170" height="170" aria-hidden="true">${badgeSvg(g, n - g, done, i)}</svg>`;
+  const now = () => { draw(got, next, w - got, -1); words(w, next); };
+  b.classList.remove("pop", "empty"); $("#stk-new").classList.remove("on"); $("#stk-new").hidden = !fresh;
   b.setAttribute("aria-label", (got ? got + "+ badge. " : "") + line + ". " + more);
   b.hidden = false;
+  const mm = q => !!(window.matchMedia && matchMedia(q).matches);
+  const congrats = () => { if (fresh) $("#stk-new").classList.add("on"); };
+  if (!up || mm("(prefers-reduced-motion: reduce)")) { now(); congrats(); return; }
+  const g0 = fresh ? milestones(w - 1).got : got, n0 = fresh ? w : next, phone = mm("(max-width: " + FLIP_MAX_W + "px)");
+  const on = () => run === badgeRun && $("#streak").classList.contains("show");
+  const wait = ms => new Promise(ok => setTimeout(() => { if (on()) ok(); }, ms));   // closed meanwhile: it ends there
+  draw(g0, n0, w - g0 - 1, -1); words(fresh ? w - 1 : w, n0);
+  (async () => {
+    await ready; await wait(0);
+    draw(g0, n0, w - g0 - 1, w - g0 - 1);   // the segment fills
+    const g = svg.querySelector(".shg");
+    if (!fresh) { if (phone) await turn(g, 1, TURN_MS, 0, on); return; }
+    await wait(SEG_MS);
+    if (phone) {
+      await turn(g, 3, TURNS_MS, .25, on, 1.75, () => { g.innerHTML = shieldSvg(got); });
+      b.classList.add("empty"); await wait(300); b.classList.remove("empty"); now();
+    } else { now(); void b.offsetWidth; b.classList.add("pop"); }
+    congrats();
+  })();
+}
+// When the rating and the streak have grown: straight away if neither moves (o as in showStreak())
+function numbersDone(o){
+  const wait = ms => new Promise(ok => setTimeout(ok, ms));
+  const first = wait(o.streakUp || o.rc ? NUMBERS_MS : FLIP_WAIT);
+  if (o.rc || !o.rateP) return first;
+  return Promise.all([first, Promise.race([o.rateP.then(rc => rc ? wait(NUMBERS_MS) : 0), wait(RATE_WAIT_MS + NUMBERS_MS)])]);
 }
 /* o.home (v5.15): opened from the start screen's "10 day" link, so a tap anywhere flips back to the
    start screen (toRes) and the button says so */
@@ -243,7 +279,7 @@ export function showStreak(o, toRes){
   };
   flip(() => {
     s.classList.add("show");
-    if (o.dw) drawBadge(o.dw.n, o.winsUp);
+    if (o.dw) drawBadge(o.dw.n, o.winsUp, o.winsUp ? numbersDone(o) : null);
     const rl = drawRating(o);
     $("#stk-t").textContent = (o.streak ? "You’re on a " + o.streak + " day streak" : "No streak at the moment") + rl;   // for screen readers
     void s.offsetWidth; s.classList.toggle("bump", !!o.streakUp);   // the streak number grows for a moment

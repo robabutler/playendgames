@@ -22,6 +22,9 @@ import { favourites, archive, refreshFavourites, stageOf } from "./favourites.js
 import { progressRing, levelName, tileBadge } from "./level.js";
 import { settled } from "./cloud.js";   // v9.1
 import { returnFocus } from "./focus.js";
+import { dragToClose } from "./panel.js";   // v10.10
+import { chevron } from "./endgame.js";
+import { kindOf, kindSvg } from "./kinds.js";
 import { tipEmpty, tipStudy } from "./tipfmt.js";   // v8.8
 import { needsAccount, askAtAddress } from "./needacct.js";   // v10.0
 import { stageBar, refreshCourses, knowId, playFen, courseChanged, openCourse, loadCourses, courseList, courseById, cachedRows, loadRows, isHearted, setHeart } from "./courses.js";
@@ -92,11 +95,11 @@ let swapping = null;
 function askSwap(c, old, tell, done){
   swapping = {c, tell, done};
   $("#pcswap-p").textContent = "Free players can do one shared course at a time. Adding " + c.name + " takes " + old.name + " off Courses; your progress on it is kept.";
-  $("#pcswap-t").textContent = "Swap " + old.name + " for " + c.name + "?";
+  $("#pcswap-s").textContent = old.name + " for " + c.name;
   show("#pcswap"); $("#pcswap-yes").focus({preventScroll: true});
 }
 async function answerSwap(yes){
-  const s = swapping; swapping = null; hide("#pcswap");
+  const s = swapping; swapping = null; back("#pcswap");
   if (!yes || !s) return;
   const r = await setHeart(s.c.id, true, true);
   hearted(s.c, true, r, s.tell, s.done);
@@ -109,8 +112,11 @@ async function loadMine(){
   try { const r = await rpc("my_player_courses"); if (Array.isArray(r)) mine = r; } catch (e) {}
   return mine || [];
 }
-function show(id){ const el = $(id); el.hidden = false; el.classList.add("show"); el.scrollTop = 0; }
+const from = new Map();   // v10.10: what had the focus when a panel opened
+function show(id){ const el = $(id); if (el.classList.contains("pc-sheet") && el.hidden) from.set(id, document.activeElement);
+  el.hidden = false; el.classList.add("show"); el.scrollTop = 0; const b = el.querySelector(".ph-b"); if (b) b.scrollTop = 0; }
 function hide(id){ const el = $(id); el.classList.remove("show"); if (el.classList.contains("pc-sheet")) el.hidden = true; }
+function back(id){ hide(id); const el = from.get(id); if (el && el !== document.body && el.isConnected) returnFocus(el); }
 const isOpen = id => $(id).classList.contains("show");
 
 /* ---------- Add to course (a sheet) ---------- */
@@ -373,7 +379,7 @@ export async function shareCourse(id, tell){
 }
 export const courseShare = c => canShare(c) ? sharable(c) ? "on" : "off" : "";
 function openShare(id){ shareId = id; shareFrom = document.activeElement; $("#pcsh-msg").textContent = ""; drawSharePanel(); show("#pcshare"); $("#pcsh-x").focus({preventScroll: true}); }
-function drawSharePanel(){ const c = sharing(); if (!c) { closeShare(); return; } $("#pcsh-t").textContent = c.name; $("#pcsh-box").innerHTML = shareHtml(c, "pcsh"); }
+function drawSharePanel(){ const c = sharing(); if (!c) { closeShare(); return; } $("#pcsh-s").textContent = c.name; $("#pcsh-box").innerHTML = shareHtml(c, "pcsh"); }
 function closeShare(){ hide("#pcshare"); shareId = null; if (shareFrom) { const a = shareFrom.dataset && shareFrom.dataset.share; returnFocus(shareFrom.isConnected ? shareFrom : a && $(`#pcs-list [data-share="${CSS.escape(a)}"]`) || $("#pcs-x")); } }
 async function shareTap(e){
   const c = sharing(); if (!c) return;
@@ -599,7 +605,7 @@ function drawPlayers(){
     const st = stagesOf(p.positions || [], x => x.stage), n = (p.positions || []).length, open = openPlayer === p.name;
     return `<div class="pc-pl${open ? " open" : ""}"><button type="button" class="pc-plb" data-pl="${esc(p.name)}" aria-expanded="${open}">`
       + `<span class="pc-plh"><b>${esc(p.name)}</b><span>${ago(p.last)}</span></span>${stageBar(st, n)}`
-      + `<span class="pc-plm"><b>${st[0]}</b> mastered of ${n}</span></button>`
+      + `<span class="pc-plm"><b>${st[0]}</b> mastered of ${n}${chevron(open)}</span></button>`
       + (open ? `<div class="pc-pld">${(p.positions || []).map(x => `<div class="pc-pr">${ring(x.stage)}<span class="pc-prt">${esc(titles.get(x.id) || x.id)}</span>`
         + `<span>${x.tries ? x.tries + (x.tries === 1 ? " game" : " games") : "–"}</span><span>${x.tries ? Math.round(100 * x.wins / x.tries) + "%" : "–"}</span></div>`).join("")}</div>` : "")
       + `</div>`;
@@ -620,6 +626,7 @@ function openBig(i){
   bigAt = Math.max(0, Math.min(i, list.length - 1));
   const p = list[bigAt];
   if (/^U/.test(p.id)) { hide("#pcbig"); openOwn(p); return; }
+  $("#pcbig-i").innerHTML = kindSvg(kindOf(p.id));
   $("#pcbig-t").textContent = p.title || p.id;
   $("#pcbig-s").textContent = [KIND(p.id), p.difficulty ? levelName(p.difficulty) : "", "position " + (bigAt + 1) + " of " + list.length].filter(Boolean).join(" · ");
   $("#pcbig-b").innerHTML = miniBoard(p.fen);
@@ -699,7 +706,7 @@ function askShare(c){
   askFor = c;
   const by = c.by || "the course’s maker";
   $("#pcask-done").textContent = c.name + " is now in Courses.";
-  $("#pcask-t").textContent = "Share your progress with " + by + "?";
+  $("#pcask-s").textContent = "With " + by;
   $("#pcask-p").textContent = by[0].toUpperCase() + by.slice(1) + " made this course. If you share, they’ll see your public name and your progress on this course: each position’s stage, games played and % won. Nothing else.";
   const n = pname();
   $("#pcask-name").innerHTML = n ? `<b>${esc(n)}</b><span>Your public name</span>` : `<b>No public name yet</b><span>Set one in your profile to share</span>`;
@@ -711,7 +718,12 @@ async function answerShare(yes){
   try { await rpc("set_course_sharing", {p_course: askFor.id, p_share: !!yes}); }
   catch (e) { $("#pcask-msg").textContent = sayErr(e, "Couldn’t save that. Check you’re online and try again."); return; }
   const o = courseById(askFor.id); if (o) o.share = !!yes;
-  hide("#pcask"); refreshCourses().then(() => document.dispatchEvent(new Event("pe-course")));
+  back("#pcask"); refreshCourses().then(() => document.dispatchEvent(new Event("pe-course")));
+  askSay(yes);
+}
+// v10.10: ✕, a drag down or Escape: as Not now. It's off unless Share is chosen, so there is nothing to save
+function closeAsk(){ back("#pcask"); askSay(false); }
+function askSay(yes){
   const t = yes ? "You’re sharing your progress with " + (askFor.by || "the maker") + ". Change it any time on the course’s page." : "Your progress isn’t shared. Change it any time on the course’s page.";
   if (isOpen("#pcp")) $("#pcp-msg").textContent = t; else if (isOpen("#course")) $("#crs-pcm").textContent = t; else say(t);
 }
@@ -723,8 +735,8 @@ export function escPc(){
   if (isOpen("#edit") && $("#edit").classList.contains("over")) return false;   // v9.1: Set up a position is on top
   if (isOpen("#pcshare")) { closeShare(); return true; }
   if (isOpen("#pcswap")) { answerSwap(false); return true; }   // v9.2
-  if (isOpen("#pcask")) { hide("#pcask"); return true; }
-  if (isOpen("#pcbig")) { hide("#pcbig"); return true; }   // v8.1
+  if (isOpen("#pcask")) { closeAsk(); return true; }
+  if (isOpen("#pcbig")) { back("#pcbig"); return true; }   // v8.1
   if (isOpen("#pcadd")) { closeAdd(); return true; }
   if (!$("#pce-ask").hidden) { askC(null); return true; }   // v8.6
   if (isOpen("#pcn")) { closeAddPage(); return true; }
@@ -736,6 +748,11 @@ export function escPc(){
   return false;
 }
 export function initPc(){
+  // v10.10: ✕ on the two questions (as Not now), and drag down to close on all five
+  $("#pcswap-x").addEventListener("click", () => answerSwap(false)); $("#pcask-x").addEventListener("click", closeAsk);
+  const drag = (id, close, hold) => dragToClose($(id), $(id + " .pc-sh"), close, hold);
+  drag("#pcadd", closeAdd, () => !$("#pcadd-newbox").hidden && !!$("#pcadd-name").value.trim());   // a name typed, not created: it stays
+  drag("#pcshare", closeShare); drag("#pcbig", () => back("#pcbig")); drag("#pcswap", () => answerSwap(false)); drag("#pcask", closeAsk);
   $("#pcadd-x").addEventListener("click", closeAdd);
   $("#pcadd-done").addEventListener("click", closeAdd);
   $("#pcadd").addEventListener("click", e => { if (e.target.id === "pcadd") closeAdd(); });
@@ -786,8 +803,8 @@ export function initPc(){
   $("#pce-sort").addEventListener("click", () => savePositions([...ed.positions].map((p, i) => [p, i]).sort((a, b) => lvlRank(a[0].difficulty) - lvlRank(b[0].difficulty) || a[1] - b[1]).map(x => x[0]), "Sorted by level, easiest first"));
   $("#pce-add").addEventListener("click", () => leaveEditor(async () => { if (!ed || !ed.id) return; const id = ed.id; await loadMine(); openAdd(id, "editor"); }));   // v9.1
   $("#pce-share").addEventListener("change", e => { if (e.target.id === "pce-feat") setFeature(e.target); });   // v9.6
-  $("#pcbig-x").addEventListener("click", () => hide("#pcbig"));
-  $("#pcbig").addEventListener("click", e => { if (e.target.id === "pcbig") hide("#pcbig"); });
+  $("#pcbig-x").addEventListener("click", () => back("#pcbig"));
+  $("#pcbig").addEventListener("click", e => { if (e.target.id === "pcbig") back("#pcbig"); });
   $("#pcbig-prev").addEventListener("click", () => openBig(bigAt - 1));
   $("#pcbig-next").addEventListener("click", () => openBig(bigAt + 1));
   $("#pcbig-play").addEventListener("click", () => { const p = ed.positions[bigAt]; const wasMine = isOpen("#pcs"); S.at = {id: ed.id, i: bigAt}; knowId(p.fen, p.id); playFen(p.fen, {fen: p.fen, id: p.id, title: p.title, course: ed.name, from: wasMine ? "courses" : null}); });
@@ -805,7 +822,7 @@ export function initPc(){
     else if (e.target.closest("#pce-sl")) shareLinkOut();
   });
   $("#pcpl-filter").addEventListener("input", drawPlayers);
-  $("#pcpl-list").addEventListener("click", e => { const b = e.target.closest("[data-pl]"); if (b) { openPlayer = openPlayer === b.dataset.pl ? null : b.dataset.pl; drawPlayers(); } });
+  $("#pcpl-list").addEventListener("click", e => { const b = e.target.closest("[data-pl]"); if (b) { const n = b.dataset.pl; openPlayer = openPlayer === n ? null : n; drawPlayers(); const x = $(`#pcpl-list [data-pl="${CSS.escape(n)}"]`); if (x) x.focus({preventScroll: true}); } });
   $("#pcp-x").addEventListener("click", closePage);
   $("#pcp-body").addEventListener("click", e => {
     if (e.target.closest("#pcp-do")) { heartPage(); return; }

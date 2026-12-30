@@ -189,19 +189,29 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 #tip-b svg{width:18px;height:18px;flex:none}   /* v6.20: in the row under the board (a 230px Show tip button, v5.11–v6.19) */
 
 /* Tip card (v5.10): opened by Show tip, near the bottom of the screen over a dimmed game. As tall as the
-   tip needs, up to 70% of the screen; a longer tip scrolls inside the card. Tapping anywhere closes it. */
+   tip needs, up to 70% of the screen; a longer tip scrolls inside the card. v10.10: only the dark area, ✕ or a drag down closes it. */
 /* v9.0: the tip card's greatest height, for the game and Set up a position's preview (admin.html has a copy): 16px
    clear below and about 40px above, never under the status bar (80% of the screen before) */
 :root{--tiph:calc(100vh - 56px)}
 @supports (height:100dvh){:root{--tiph:calc(100dvh - max(40px,env(safe-area-inset-top,0px) + 12px) - env(safe-area-inset-bottom,0px) - 16px)}}
-#tipcard{position:fixed;inset:0 0 auto 0;height:100vh;height:100dvh;box-sizing:border-box;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);background:rgba(27,39,51,.45);cursor:pointer}
+#tipcard{position:fixed;inset:0 0 auto 0;height:100vh;height:100dvh;box-sizing:border-box;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);background:rgba(27,39,51,.45);cursor:pointer;overflow:hidden}
 #tipcard[hidden]{display:none}
-#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:var(--tiph);padding:22px 22px 18px;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
-#tipcard .tc-head{display:flex;align-items:center;gap:12px;flex:none}
-#tipcard .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
-#tipcard .tc-ic svg{width:24px;height:24px}
-#tipcard h2{margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif}
-#tip-t{margin:0;min-height:0;overflow-y:auto;font:500 1.1rem/1.5 Inter,system-ui,sans-serif;text-align:left;overscroll-behavior:contain}
+#tipcard:focus{outline:none}
+#tipcard .tc-in{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(100%,calc(var(--sq) * 8 + 32px));max-height:var(--tiph);--ph:22px;padding:0 0 18px;cursor:auto;border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+/* v10.10: one heading for every panel with a bar (the Tip card, its preview and the .pc-sheet panels): the bar, a round icon
+   and the heading on the left, ✕ on the right, a line under them. It stays put; .ph-b (#tip-t in the card) scrolls. --ph: the panel's side padding */
+.ph{flex:none;padding:10px var(--ph,16px) 0;touch-action:none;-webkit-user-select:none;user-select:none}
+.ph-g{display:block;width:40px;height:4px;margin:0 auto 14px;border-radius:2px;background:color-mix(in srgb,var(--muted) 45%,var(--panel))}
+.ph-r{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.ph-i{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
+.ph-i svg{width:24px;height:24px}
+.ph .gear{margin-left:auto}
+.ph .gear svg{width:20px;height:20px}
+.ph-t{flex:1 1 auto;min-width:0}
+.ph :is(h2,h3){margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+.ph-t p{margin:2px 0 0;font:400 .85rem/1.35 Inter,system-ui,sans-serif;color:var(--muted);overflow-wrap:anywhere}
+.ph-t p:empty{display:none}
+#tip-t{margin:0;padding:0 22px;min-height:0;overflow-y:auto;font:500 1.1rem/1.5 Inter,system-ui,sans-serif;text-align:left;overscroll-behavior:contain}
 /* Richer tips (v6.1, js/tipfmt.js): paragraphs, a small board with arrows and shaded squares, and its key */
 .tf-p{margin:0}
 .tf-p+.tf-p,.tf-p+.tf-b,.tf-b+.tf-p,.tf-b+.tf-b{margin-top:.75em}
@@ -219,7 +229,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .tf-sw.tf-sq{width:12px;height:12px;margin:0 5px;border:2px solid;border-radius:4px}   /* v6.3: solid, rounded, as the areas */
 .tf-sw.tf-sq.dot{border-style:dotted}
 .tf-co{font:700 .24px Inter,system-ui,sans-serif;pointer-events:none}   /* v6.3: coordinates on a tip's board */
-#tipcard .tc-close{flex:none;margin:0 0 0 auto;align-self:flex-start;text-align:right;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}   /* v6.4: top right, "Tap to close" */
 /* v6.4: a tip longer than the card fades at the bottom, with "More below", until scrolled to the end */
 #tip-t.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
 .tc-more{flex:none;margin:-8px 0 0;display:flex;align-items:center;justify-content:center;gap:4px;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
@@ -684,13 +693,9 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 /* the live preview: the game's tip card (style.css #tipcard .tc-in), reaching past the box's padding */
 /* v6.6: the same size as the game's tip card on this screen (style.css #tipcard .tc-in): its width, and fixed at
    its full height (--tiph), the text scrolling inside it */
-#edit .tprev{box-sizing:border-box;align-self:center;flex:none;width:min(calc(100vw - 32px),calc(var(--sq) * 8 + 32px));height:var(--tiph);display:flex;flex-direction:column;gap:14px;padding:22px 22px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
-#edit .tprev .tc-head{display:flex;align-items:center;gap:12px;flex:none}
-#edit .tprev .tc-close{margin-left:auto;align-self:flex-start;font:600 .8rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}
-#edit .tprev .tc-ic{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;flex:none}
-#edit .tprev .tc-ic svg{width:24px;height:24px}
-#edit .tprev h3{margin:0;font:800 1.35rem/1.2 Inter,system-ui,sans-serif}
-#edit .tprev .tbody{min-height:0;overflow-y:auto;overscroll-behavior:contain;font:500 1.1rem/1.5 Inter,system-ui,sans-serif}
+#edit .tprev{box-sizing:border-box;align-self:center;flex:none;width:min(calc(100vw - 32px),calc(var(--sq) * 8 + 32px));height:var(--tiph);display:flex;flex-direction:column;gap:14px;--ph:22px;padding:0 0 18px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(27,39,51,.16)}
+.tprev .ph{touch-action:auto} .tprev .gear{cursor:default}   /* v10.10: a picture of the card: nothing to press or drag */
+#edit .tprev .tbody{min-height:0;padding:0 22px;overflow-y:auto;overscroll-behavior:contain;font:500 1.1rem/1.5 Inter,system-ui,sans-serif}
 #edit .tprev .tbody.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
 #edit .tprev .empty{color:var(--muted);font-size:.9rem}
 /* v6.5: Play and the heart under the boxes */
@@ -737,6 +742,9 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak #stk-svg{display:block;width:170px;height:170px}
 #streak .stk-wl{margin:6px 0 0;font:500 .95rem/1.3 Inter,system-ui,sans-serif;color:var(--muted)}
 #streak .stk-wl b{color:var(--ink);font-weight:700}
+#streak .stk-new{margin:8px 0 0;font:800 min(1.0625rem,4.7vw)/1.3 Inter,system-ui,sans-serif;color:var(--ink);text-align:center;visibility:hidden;opacity:0}   /* v10.10: its space is kept, then it fades in */
+#streak .stk-new.on{visibility:visible;opacity:1;transition:opacity .4s}
+#streak .stk-badge.empty .seg-on,#streak .stk-badge.empty .seg-new{opacity:0;transition:opacity .3s}
 #streak .stk-d{margin-top:8px;padding:3px 10px;border-radius:12px;font:700 .875rem/1.3 Inter,system-ui,sans-serif;background:color-mix(in srgb,#2f7d4f 14%,var(--panel));color:#2f7d4f}   /* v7.0: what this game changed */
 #streak .stk-row>.stk-c{justify-content:flex-start}   /* v9.4: the two labels and numbers level */
 #streak .stk-u{display:flex;align-items:center;justify-content:center;gap:8px;min-height:24px;margin:8px 0 0;font:500 1rem/1.2 Inter,system-ui,sans-serif;color:var(--muted)}   /* "days", and what this game changed */
@@ -746,7 +754,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #streak .seg-new{stroke:#4f86c6}   /* v7.0: the segment this win filled, a brighter blue */
 /* The streak number grows for a moment; the new segment round the ring fills in; a new badge pops in */
 #streak.bump .stk-streak .stk-n{animation:stk-bump .7s ease-in-out .5s both}
-#streak .seg-new{stroke-dasharray:1;stroke-dashoffset:1;animation:stk-seg .6s ease-out .9s forwards}
+#streak .seg-new{stroke-dasharray:1;stroke-dashoffset:1;animation:stk-seg .6s ease-out forwards}   /* v10.10: js/results.js says when */
 #streak .stk-badge.pop #stk-svg{animation:stk-pop .55s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes stk-bump{0%,100%{transform:scale(1)}45%{transform:scale(1.28)}}
 @keyframes stk-seg{to{stroke-dashoffset:0}}
@@ -944,7 +952,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pc-pl{border-bottom:1px solid var(--line)} .pc-pl:last-of-type{border-bottom:0}
 .pc-plb{display:flex;flex-direction:column;gap:6px;width:100%;padding:10px 12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .pc-plh{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;color:var(--muted)} .pc-plh b{font-size:.92rem;color:var(--ink)}
-.pc-plm{font:600 .78rem Inter,system-ui,sans-serif;color:var(--muted)} .pc-plm b{color:var(--green)}
+.pc-plm{font:600 .78rem Inter,system-ui,sans-serif;color:var(--muted)} .pc-plm b{color:var(--green)} .pc-plm .crs-cv{display:inline-block;margin-left:6px;vertical-align:-2px}   /* v10.10: ⌄ or ⌃ */
 .pc-pld{padding:0 12px 10px;display:flex;flex-direction:column;gap:4px}
 .pc-pr{display:grid;grid-template-columns:24px minmax(0,1fr) 64px 40px;align-items:center;gap:6px;font-size:.8rem;color:var(--muted)}
 .pc-prt{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -969,11 +977,10 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pk .pk-tl{display:inline-flex;gap:2px}
 .pc-sheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,9,13,.55)}
 .pc-sheet[hidden]{display:none}
-.pc-sh{box-sizing:border-box;width:min(560px,100%);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:10px 16px max(24px,env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1.5px solid var(--line);border-radius:18px 18px 0 0;color:var(--ink);text-align:left}
-.pc-sh h2{margin:0;font:800 1.3rem/1.2 Inter,system-ui,sans-serif}
-.pc-sh .pc-shh p{margin:2px 0 0;font-size:.85rem;color:var(--muted)}
+.pc-sh{box-sizing:border-box;width:min(560px,100%);max-height:88vh;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);border-top:1.5px solid var(--line);border-radius:22px 22px 0 0;color:var(--ink);text-align:left}
+.ph-b{min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:14px 16px max(24px,env(safe-area-inset-bottom,0px))}
+.ph-b>*{flex-shrink:0}
 .pc-sh .st-btn{width:100%;margin:0}
-.pc-grip{align-self:center;width:40px;height:4px;border-radius:2px;background:var(--line)}
 .pc-tick{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer}
 .pc-tick.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .pc-tick input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
@@ -1238,7 +1245,6 @@ button.pc-sbb:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .pcn-k{position:absolute;right:6px;top:6px;width:34px;height:34px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 #pcn-svt{margin:10px 0 0;font:800 1.25rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.02em}
 #pcn-msg:not(:empty){position:sticky;bottom:12px;align-self:center;margin:0;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
-.pc-shh h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-for{align-self:stretch;margin:-4px 0 4px;text-align:left;font:600 .95rem/1.35 Inter,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ---------- v9.2: the shared tile, the solid top bar, course tiles and hearts (agreed look: "playendgames+ shared tile mock-up") ---------- */
 /* v9.4: the solid bar on My endgames and Courses went; their top row scrolls with the page, as everywhere */
