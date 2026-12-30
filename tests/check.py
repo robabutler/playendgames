@@ -137,8 +137,8 @@ def layout_v512(browser, url):
         gi = page.evaluate("""(() => { const g = document.querySelector('#gt .gi'), t = document.querySelector('#gt .ht');
             return [g.dataset.kind, getComputedStyle(g).color === getComputedStyle(t).color, Math.round(g.getBoundingClientRect().right) <= Math.round(t.getBoundingClientRect().left)]; })()""")
         record(gi == ["daily", True, True], name + ": today's position has the calendar before its title, in the title's colour (v5.13)", str(gi))
-        record("Tap to close" in page.evaluate("document.querySelector('#tipcard .tc-close').textContent") and page.evaluate("!!document.querySelector('#tipcard .tc-head .tc-close')"),
-               name + ": the tip card says Tap to close, top right by the heading (v6.4; Tap anywhere to close at the bottom from v5.12)")
+        record(page.evaluate("!!document.querySelector('#tipcard .tc-head #tip-x')") and "Tap to close" not in page.evaluate("document.querySelector('#tipcard').textContent"),
+               name + ": the tip card has an X at the top right (v10.10; Tap to close before)")
         record(not real_errors(page), name + ": no errors in the page", str(real_errors(page)[:2]))
         # v5.14: how long game history is kept, in the privacy policy and About's short version
         about = page.evaluate("document.querySelector('#privacy .ht-l').textContent")
@@ -797,14 +797,14 @@ def streak_screen(browser, url):
         ctx.close()
 
     def both(page):   # streak 3 → 4 and daily wins 9 → 10: a new badge
-        page.wait_for_timeout(2000)
+        page.wait_for_selector("#stk-svg .seg-new", state="attached", timeout=6000)
         shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4" and not page.is_visible("#end")
         bump = page.evaluate("document.querySelector('#streak').classList.contains('bump')")
-        fresh = page.eval_on_selector_all("#stk-svg .seg-new", "els => els.length")
+        fresh = page.eval_on_selector_all("#stk-svg .seg-new", "els => els.length")   # v10.10: once the streak has grown
         page.screenshot(path=str(OUT / "streak-phone.png"))
         record(shown and bump and fresh == 1 and not page.query_selector("#stk-dots"),
                "streak: streak and daily wins up: the number grows, the last segment fills (v4.9)", f"shown {shown}, bump {bump}, new segments {fresh}")
-        page.wait_for_timeout(1400)
+        page.wait_for_timeout(3000)
         badge = page.text_content("#stk-svg text") if page.query_selector("#stk-svg text") else ""
         bl = page.get_attribute("#stk-badge", "aria-label") or ""
         record(badge == "10" and "New badge! 10 daily games won" in bl and not page.query_selector("#stk-bl"),
@@ -825,7 +825,7 @@ def streak_screen(browser, url):
     run("streak screen", {"n": 3, "last": y}, {"daily_wins": 9, "daily_wins_last_day": y}, both)
 
     def wins_only(page):   # streak already counted today; first daily win today: 8 → 9
-        page.wait_for_timeout(2000)
+        page.wait_for_selector("#stk-svg .seg-new", state="attached", timeout=6000)
         shown = page.is_visible("#streak") and page.inner_text("#stk-n").strip() == "4"
         bump = page.evaluate("document.querySelector('#streak').classList.contains('bump')")
         fresh = page.eval_on_selector_all("#stk-svg .seg-new", "els => els.length")
@@ -1379,9 +1379,9 @@ def training(browser, url):
         # tapping anywhere closes it and Show tip stays until the first move
         tip = page.inner_text("#tip-t") if page.is_visible("#tipcard") else "(no tip card)"
         card = page.evaluate("(() => { const r = document.querySelector('#tipcard .tc-in').getBoundingClientRect(); return [Math.round(r.bottom), Math.round(r.height)]; })()")
-        card_ok = card[0] > 844 * .8 and card[1] <= 844 - 56 + 1 and "Tap to close" in page.inner_text("#tipcard")   # v9.0: up to 56px less than the screen
+        card_ok = card[0] > 844 * .8 and card[1] <= 844 - 56 + 1 and page.is_visible("#tip-x")   # v9.0: up to 56px less than the screen
         page.screenshot(path=str(OUT / "training-tip-phone.png"))
-        page.mouse.click(195, 120); page.wait_for_timeout(200)
+        page.mouse.click(195, 12); page.wait_for_timeout(200)
         card_ok = card_ok and not page.is_visible("#tipcard") and page.is_visible("#tip-b")
         # a long tip scrolls inside the card, which stays within 70% of the screen
         page.evaluate("() => { document.querySelector('#tip-t').textContent = 'A long tip. '.repeat(150); }")
@@ -1391,7 +1391,7 @@ def training(browser, url):
         page.evaluate("() => { const t = document.querySelector('#tip-t'); t.scrollTop = t.scrollHeight; t.dispatchEvent(new Event('scroll')); }"); page.wait_for_timeout(100)
         end = page.evaluate("() => [document.querySelector('#tip-more').hidden, document.querySelector('#tip-t').classList.contains('more')]")
         card_ok = card_ok and long_h[0] <= 844 - 56 + 1 and long_h[1] and more == [True, True] and end == [True, False]   # v6.4: More below, gone at the end
-        page.mouse.click(195, 120); page.wait_for_timeout(200)
+        page.mouse.click(195, 12); page.wait_for_timeout(200)
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200)
         page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)   # Qf8 mate
         after = not page.is_disabled("#tip-b")
@@ -1447,7 +1447,7 @@ def daily_tip_and_count(browser, url):
         page.click("#tip-b"); page.wait_for_timeout(300)
         drawn = page.evaluate("() => [document.querySelectorAll('#tip-t svg rect').length >= 64, document.querySelectorAll('#tip-t svg line').length, document.querySelector('#tip-t b') ? document.querySelector('#tip-t b').textContent : '']")
         page.screenshot(path=str(OUT / "daily-tip-board-phone.png"))
-        page.mouse.click(195, 120); page.wait_for_timeout(200)
+        page.mouse.click(195, 12); page.wait_for_timeout(200)
         remembered = "D7777777" in (page.evaluate("localStorage.getItem('pe-tip-open')") or "")
         page.click('[data-sq="f7"]'); page.wait_for_timeout(200); page.click('[data-sq="f8"]'); page.wait_for_timeout(2500)
         for _ in range(20):
@@ -2500,7 +2500,7 @@ def v80_checks(browser, base):
         page.screenshot(path=str(OUT / "v8.0-share-ask.png"))
         no.click(); page.wait_for_timeout(300)
         sh = [c for c in db["calls"] if c[0] == "set_course_sharing"]
-        record("by Rob" in top and db["current"] == "C7000001" and "Share your progress with Rob?" in ask and "is now in Courses" in ask
+        record("by Rob" in top and db["current"] == "C7000001" and "Share your progress?" in ask and "With Rob" in ask and "is now in Courses" in ask
                and same[0] == same[1] and sh and sh[-1][1].get("p_share") is False and page.is_hidden("#pcask"),
                name + ": ?c= page: Add to My endgames (v9.2: the heart) adds it, then Share / Not now (alike, neither picked); Not now saves no sharing", f"{ask!r} {same} {sh}")
         page.click("#pcp-x"); page.wait_for_timeout(200)
@@ -3159,7 +3159,7 @@ def v87_checks(browser, base_url):
         look = lambda: page.evaluate("[document.querySelector('#tip-t').scrollTop, !document.querySelector('#tip-more').hidden, document.querySelector('#tip-t').scrollHeight > document.querySelector('#tip-t').clientHeight]")
         fill(); page.evaluate("document.querySelector('#tip-b').click()"); page.wait_for_timeout(200); a = look()
         page.evaluate("(() => { const t = document.querySelector('#tip-t'); t.scrollTop = t.scrollHeight; })()"); page.wait_for_timeout(150); end = look()
-        page.mouse.click(195, 60); page.wait_for_timeout(200); shut = not page.is_visible("#tipcard")
+        page.mouse.click(195, 12); page.wait_for_timeout(200); shut = not page.is_visible("#tipcard")
         page.evaluate("document.querySelector('#tip-b').click()"); page.wait_for_timeout(250); b = look()
         record(a == [0, True, True] and end[0] > 0 and not end[1] and shut and b == [0, True, True], name + ": a tip scrolled to its end opens at its start again, with More below", f"{a} {end} {shut} {b}")
     except Exception as e:
@@ -4098,7 +4098,7 @@ def v91_checks(browser, base_url):
         sent = page.evaluate("window.shared || []")
         record("only people with the link" in off and stop0 == 1 and "by Sam" in sam and "Stop" not in sam and "Anyone with the link" in priv[0] and priv[1] == "draft" and shd == ["shared", True, True] and un == "draft" and len(sent) == 2 and "?c=C6000001" in sent[0] and "?c=C1000002" in sent[1],
                f"{n}: the share panel for each kind of course; opening it shares nothing", f"{off!r} {sam!r} {priv} {shd} {un} {sent}")
-        page.click(card("C1000003") + "[data-players]"); page.wait_for_timeout(500); pl = page.inner_text("#pcpl"); page.click("#pcpl-list [data-pl]"); page.wait_for_timeout(100); det = page.locator("#pcpl .pc-pr").count(); page.screenshot(path=str(OUT / "v9.1-players.png")); page.click("#pcpl-x")
+        page.click(card("C1000003") + "[data-players]"); page.wait_for_timeout(500); pl = page.inner_text("#pcpl"); cv = lambda: page.eval_on_selector_all("#pcpl-list .pc-plm .crs-cv path", "e => e.map(x => x.getAttribute('d')[3])"); cv0 = cv(); page.click("#pcpl-list [data-pl]"); page.wait_for_timeout(100); cv1 = cv(); record(cv0 and set(cv0) == {"4"} and cv1[0] == "9" and "9" not in cv1[1:] and page.evaluate("document.activeElement.dataset.pl") is not None, "v10.10: Players: a down chevron after each player's number, up when open", f"{cv0} {cv1}"); det = page.locator("#pcpl .pc-pr").count(); page.screenshot(path=str(OUT / "v9.1-players.png")); page.click("#pcpl-x")
         offp = page.locator(card("C1000001") + "[data-players]").count(); w["pl"] = False; w["mine"][2]["doing"] = 0; page.wait_for_timeout(100)
         page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("#pick-mc"); page.wait_for_timeout(900); none = [page.locator(card("C1000003") + "[data-players]").count() == 0, "No players yet" in page.inner_text(card("C1000003") + ".pc-cmeta")]
         record("2 players · 1 sharing progress" in pl and "KnightOwl_12" in pl and "1 player hasn’t shared" in pl and det == 4 and offp == 1 and none == [True, True] and page.locator(card("kp") + "[data-players]").count() == 0,
@@ -4158,9 +4158,9 @@ def v91_checks(browser, base_url):
         record(not css, f"{v}: a tile's blue border on hover isn't used on phones", str(css))
         # Free: a second shared course offers a swap; another player's course asks about sharing, once it's in
         w["swap"] = {"id": "C6000009", "name": "Old lessons"}; page.click("#pick-mc"); page.wait_for_selector("#pcs-rest .pc-card", timeout=8000); page.wait_for_timeout(500)
-        page.click(card("C6000001") + "[data-heart]"); page.wait_for_timeout(500); q = [page.is_visible("#pcswap"), page.inner_text("#pcswap-t"), list(w["hearts"])]; page.screenshot(path=str(OUT / "v9.2-swap.png")); page.click("#pcswap-no"); page.wait_for_timeout(200); no = [page.is_visible("#pcswap"), list(w["hearts"])]
-        page.click(card("C6000001") + "[data-heart]"); page.wait_for_timeout(500); page.click("#pcswap-yes"); page.wait_for_timeout(600); yes = [list(w["hearts"]), page.is_visible("#pcask"), page.inner_text("#pcask-t")]; page.click("#pcask-no"); page.wait_for_timeout(300)
-        record(q == [True, "Swap Old lessons for Sam’s rook lessons?", ["C1000001"]] and no == [False, ["C1000001"]] and yes == [["C1000001", "C6000001"], True, "Share your progress with Sam?"] and w.get("shared_with") == {"p_course": "C6000001", "p_share": False} and not page.errors,
+        page.click(card("C6000001") + "[data-heart]"); page.wait_for_timeout(500); q = [page.is_visible("#pcswap"), page.inner_text("#pcswap-s"), list(w["hearts"])]; page.screenshot(path=str(OUT / "v9.2-swap.png")); page.click("#pcswap-no"); page.wait_for_timeout(200); no = [page.is_visible("#pcswap"), list(w["hearts"])]
+        page.click(card("C6000001") + "[data-heart]"); page.wait_for_timeout(500); page.click("#pcswap-yes"); page.wait_for_timeout(600); yes = [list(w["hearts"]), page.is_visible("#pcask"), page.inner_text("#pcask-s")]; page.click("#pcask-no"); page.wait_for_timeout(300)
+        record(q == [True, "Old lessons for Sam’s rook lessons", ["C1000001"]] and no == [False, ["C1000001"]] and yes == [["C1000001", "C6000001"], True, "With Sam"] and w.get("shared_with") == {"p_course": "C6000001", "p_share": False} and not page.errors,
                f"{v}: Free: a second shared course offers a swap, then asks whether to share progress", f"{q} {no} {yes} {w.get('shared_with')} {page.errors[:2]}")
         page.close()
         one = start(world("free"), path="?c=C6000001"); one.wait_for_selector("#pcp-do", timeout=8000); b0 = one.inner_text("#pcp-do"); one.click("#pcp-do"); one.wait_for_timeout(900); ask = one.is_visible("#pcask"); one.click("#pcask-no"); one.wait_for_timeout(300); b1 = one.inner_text("#pcp-do"); one.screenshot(path=str(OUT / "v9.2-shared-page.png"))
@@ -4173,10 +4173,10 @@ def v91_checks(browser, base_url):
             f = start(w, path="?c=C6000001"); f.wait_for_selector("#pcp-do", timeout=8000); f.wait_for_timeout(500); f.click("#pcp-do"); f.wait_for_timeout(700); bad = f.inner_text("#pcp-msg"); w["fail"] = set()
             f.click("#pcp-do"); f.wait_for_timeout(700)
             if swap: f.click("#pcswap-yes"); f.wait_for_timeout(700)
-            ask = [f.is_visible("#pcask"), f.inner_text("#pcask-t")]; f.click("#pcask-no"); f.wait_for_timeout(400); on = f.inner_text("#pcp-do").strip(); h = list(w["hearts"])
+            ask = [f.is_visible("#pcask"), f.inner_text("#pcask-s")]; f.click("#pcask-no"); f.wait_for_timeout(400); on = f.inner_text("#pcp-do").strip(); h = list(w["hearts"])
             f.click("#pcp-do"); f.wait_for_timeout(700)
             got.append([bad[:8], ask, on, "C6000001" in h, f.inner_text("#pcp-do").strip(), "C6000001" in w["hearts"], f.errors[:1]]); f.close()
-        record(got == [["Couldn’t", [True, "Share your progress with Sam?"], "In Courses", True, "Add to Courses", False, []]] * 2, "v9.5.1: a shared link's heart works for someone who has never had the course: it's added, asks about sharing, and comes off again", str(got))
+        record(got == [["Couldn’t", [True, "With Sam"], "In Courses", True, "Add to Courses", False, []]] * 2, "v9.5.1: a shared link's heart works for someone who has never had the course: it's added, asks about sharing, and comes off again", str(got))
     part("course tiles and hearts", tiles)
 
     def nextgame():   # v9.3: the next recommended game on the result screen, after every game
@@ -4382,7 +4382,7 @@ def v96_checks(browser, base_url):
         page.click("#st-rep"); page.wait_for_timeout(700)
         page.select_option("#rp-rep", "daily")
         page.wait_for_timeout(700); page.click('#dh-tab [data-row="D7000002"]'); page.wait_for_timeout(300); page.click('#dh-tab [data-play="D7000002"]'); page.wait_for_timeout(1400); mate(page)
-    def mate(page): page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(3300)
+    def mate(page): page.click('[data-sq="a1"]'); page.click('[data-sq="a8"]'); page.wait_for_timeout(5500)
     try:
         # A late win at yesterday's: the next segment, once
         for o, wins, want in ((True, 9, "10 won"), (True, 20, "21 won"), (False, 9, None), (None, 9, None)):
@@ -4414,9 +4414,9 @@ def v96_checks(browser, base_url):
             p.screenshot(path=str(OUT / f"v9.6-courses-{w}.png")); p.context.close()
         p = go(); courses(p); a = heads(p)
         p.click('[data-card="C6000001"] [data-heart]'); p.wait_for_timeout(900)
-        b = [p.is_visible("#pcask"), p.inner_text("#pcask-t")]; p.click("#pcask-no"); p.wait_for_timeout(700); c = heads(p)
+        b = [p.is_visible("#pcask"), p.inner_text("#pcask-s")]; p.click("#pcask-no"); p.wait_for_timeout(700); c = heads(p)
         p.click("#pcs-x"); p.wait_for_timeout(400); p.click("#pick-mc"); p.wait_for_timeout(1200); d = p.eval_on_selector_all("#pcs-list [data-card]", "e => e.map(x => x.dataset.card)")
-        record(a == c == ["SHARED WITH ME", "FEATURED COURSES", "playendgames+ COURSES"] and b == [True, "Share your progress with Ann?"] and heads(p) == ["SHARED WITH ME", "playendgames+ COURSES"] and d.count("C6000001") == 1,
+        record(a == c == ["SHARED WITH ME", "FEATURED COURSES", "playendgames+ COURSES"] and b == [True, "With Ann"] and heads(p) == ["SHARED WITH ME", "playendgames+ COURSES"] and d.count("C6000001") == 1,
                f"{name}: hearting a featured course asks about sharing and doesn't move it; next time it's under SHARED WITH ME, once", f"{a} {b} {c} {heads(p)} {d}"); p.context.close()
         p = go(feat=False); courses(p); record("FEATURED COURSES" not in heads(p), f"{name}: nothing featured: no section", str(heads(p))); p.context.close()
 
@@ -5814,6 +5814,115 @@ def v109_checks(browser, base_url):
     part("the look", looks)
 
 
+def v1010_checks(browser, base_url):
+    """v10.10: one heading for the six panels, drag down to close, the shield's turns, the chevron on Players"""
+    import datetime, json
+    name = "v10.10"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'}));"
+    shot = lambda p, n: p.screenshot(path=str(OUT / f"v10.10-{n}.png"))
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    def new(w=390, h=844, scheme="light", route=None, **kw):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2, **kw)
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", route or (lambda r: r.fulfill(json=[])))
+        ctx.add_init_script(AUTH); p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e)))
+        p.goto(base); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(500); return p
+    LONG = "Rook and pawn against rook now"   # 30 characters, the longest a course's name can be
+    # every panel, filled as the app fills it, and the tip
+    OPEN = """([id, long]) => { const q = s => document.querySelector(s), rows = n => Array.from({length: n}, (_, i) => `<label class="pc-tick"><input type="checkbox"><span class="pc-tt"><b>Course ${i}</b><span>4 positions</span></span></label>`).join('');
+      if (id === 'tipcard') { q('#tip-t').innerHTML = '<p class="tf-p">' + 'Keep checking and bring your queen closer. '.repeat(40) + '</p>'; q('#start').classList.add('gone'); const b = q('#tip-b'); b.disabled = false; b.click(); return; }
+      if (id === 'pcadd') { q('#pcadd-sub').textContent = 'Wed 30 Dec 2026 · Intermediate'; q('#pcadd-list').innerHTML = rows(20); q('#pcadd-newbox').hidden = false; }
+      if (id === 'pcshare') { q('#pcsh-s').textContent = long; q('#pcsh-box').innerHTML = '<b>Shared by link</b>'; }
+      if (id === 'pcbig') { q('#pcbig-t').textContent = 'Wed 30 Dec 2026'; q('#pcbig-s').textContent = 'Daily · Intermediate · position 2 of 4'; }
+      if (id === 'pcswap') { q('#pcswap-s').textContent = long + ' for ' + long; q('#pcswap-p').textContent = 'Free players can do one shared course at a time.'; }
+      if (id === 'pcask') { q('#pcask-s').textContent = 'With Rob'; q('#pcask-p').textContent = 'Rob made this course.'; }
+      const el = q('#' + id); el.hidden = false; el.classList.add('show'); }"""
+    IDS = ["tipcard", "pcadd", "pcshare", "pcbig", "pcswap", "pcask"]
+    up = lambda p, i: p.is_visible("#" + i)
+    def heading():
+        LOOK = """id => { const s = document.querySelector('#' + id), c = s.querySelector('.tc-in, .pc-sh'), R = q => c.querySelector(q).getBoundingClientRect(), k = c.getBoundingClientRect(), i = R('.ph-i'), h = R('h2'), x = R('.gear'), g = R('.ph-g'), body = c.querySelector('.ph-b, #tip-t'), t0 = h.top; body.scrollTop = 9999;
+          return [Math.round(g.top - k.top) <= 12, i.width === 44 && x.width === 44 && x.height === 44, i.right < h.left && h.left < x.left, Math.abs((i.top + i.bottom) / 2 - (x.top + x.bottom) / 2) < 1, R('h2').top === t0, getComputedStyle(c.querySelector('h2')).fontSize, k.top >= 0 && k.bottom <= innerHeight + 1, body.scrollWidth <= body.clientWidth && c.scrollWidth <= c.clientWidth, x.right <= k.right - 14, c.querySelector('h2').textContent]; }"""
+        for w, h, scheme in ((390, 844, "light"), (320, 568, "dark"), (1200, 800, "light")):
+            p = new(w, h, scheme); got = {}
+            for i in IDS:
+                p.evaluate(OPEN, [i, LONG]); p.wait_for_timeout(150); shot(p, f"{i}-{w}"); got[i] = p.evaluate(LOOK, i); p.click(f"#{i} .ph .gear"); p.wait_for_timeout(100); got[i].append(up(p, i))
+            want = lambda t: [True] * 5 + ["21.6px"] + [True] * 3 + [t, False]
+            record(all(got[i] == want(t) for i, t in zip(IDS, ["Tip", "Add to course", "Share course", "Wed 30 Dec 2026", "Swap courses?", "Share your progress?"])) and not p.errs, f"{name}: at {w}px, {scheme}: the six panels have the same heading, it stays put, and their X closes them", f"{ {k: v for k, v in got.items() if v[:9] != want('')[:9] or v[10]} } {p.errs[:2]}"); p.context.close()
+    part("the heading", heading)
+    def drag():
+        def pull(p, i, dy, dx=0, steps=12, wait=0, at=(60, 30), slow=12):
+            r = p.evaluate("i => { const r = document.querySelector('#' + i + ' :is(.tc-in,.pc-sh)').getBoundingClientRect(); return [r.x, r.y, r.height]; }", i); x, y = r[0] + at[0], r[1] + at[1]
+            p.mouse.move(x, y); p.mouse.down()
+            for n in range(1, steps + 1): p.mouse.move(x + dx * n / steps, y + dy * n / steps); p.wait_for_timeout(slow)
+            p.wait_for_timeout(wait); mid = p.evaluate("i => document.querySelector('#' + i + ' :is(.tc-in,.pc-sh)').style.transform", i); p.mouse.up(); p.wait_for_timeout(400); return [mid, up(p, i), p.evaluate("i => document.querySelector('#' + i + ' :is(.tc-in,.pc-sh)').style.transform", i)]
+        for rm in ("no-preference", "reduce"):
+            p = new(reduced_motion=rm); bad = []
+            for i in IDS:
+                p.evaluate(OPEN, [i, LONG]); p.wait_for_timeout(100); h = p.evaluate("i => document.querySelector('#' + i + ' :is(.tc-in,.pc-sh)').offsetHeight", i)
+                a = pull(p, i, 40, wait=200); b = pull(p, i, -60, wait=200); c = pull(p, i, 5, dx=120, wait=200); d = pull(p, i, h * .3, wait=200)
+                if a != ["translateY(40px)", True, ""] or not b[1] or b[0] or not c[1] or c[0] or d[1:] != [False, ""]: bad.append([i, a, b, c, d])
+            record(not bad and not p.errs, f"{name}: each panel ({'reduced motion' if rm == 'reduce' else 'usual'}): a short pull springs back, up and sideways do nothing, over a quarter closes it", f"{bad} {p.errs[:2]}")
+            p.evaluate(OPEN, ["pcadd", LONG]); a = pull(p, "pcadd", 70, steps=4, slow=5); record(not a[1], f"{name}: a flick closes it ({rm})", str(a))
+            p.evaluate(OPEN, ["pcadd", LONG]); p.fill("#pcadd-name", "Club"); a = pull(p, "pcadd", 400, wait=200); p.fill("#pcadd-name", " "); b = pull(p, "pcadd", 400, wait=200)
+            record(a[1] and not b[1], f"{name}: a course name typed but not made: it springs back ({rm})", f"{a} {b}")
+            p.evaluate(OPEN, ["pcadd", LONG]); a = pull(p, "pcadd", 400, wait=100, at=(60, 200)); x = p.evaluate("(() => { const r = document.querySelector('#pcadd-x').getBoundingClientRect(), k = document.querySelector('#pcadd .pc-sh').getBoundingClientRect(); return [r.x + 20 - k.x, r.y + 20 - k.y]; })()"); b = pull(p, "pcadd", 40, wait=200, at=x); p.click("#pcadd-x"); p.wait_for_timeout(150)
+            record(a[1] and a[0] == "" and b[1] and not up(p, "pcadd") and not p.errs, f"{name}: the list doesn't drag it; a pull that starts on the X isn't a tap on it ({rm})", f"{a} {b} {p.errs[:2]}"); p.context.close()
+        # with a finger
+        p = new(has_touch=True, is_mobile=True); p.evaluate(OPEN, ["tipcard", LONG]); p.wait_for_timeout(200); c = p.context.new_cdp_session(p); y = p.evaluate("document.querySelector('#tipcard .tc-in').getBoundingClientRect().y") + 30
+        def touch(dy, y0):
+            c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 150, "y": y0}]})
+            for n in range(1, 11): c.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 150, "y": y0 + dy * n / 10}]}); p.wait_for_timeout(16)
+            c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); p.wait_for_timeout(500)
+        touch(-150, y + 400); a = [up(p, "tipcard"), p.evaluate("document.querySelector('#tip-t').scrollTop > 0")]; touch(300, y); a.append(up(p, "tipcard"))
+        record(a == [True, True, False] and not p.errs, f"{name}: with a finger: the tip's text scrolls, its heading drags it shut", f"{a} {p.errs[:2]}"); p.context.close()
+    part("dragging", drag)
+    def tip():
+        p = new(); p.evaluate(OPEN, ["tipcard", LONG]); p.wait_for_timeout(150); r = p.evaluate("(() => { const r = document.querySelector('#tipcard .tc-in').getBoundingClientRect(); return [r.x, r.y, r.bottom]; })()"); a = []
+        for y in (r[1] + 30, r[1] + 200, r[2] - 8): p.mouse.click(r[0] + 120, y); p.wait_for_timeout(80); a.append(up(p, "tipcard"))
+        p.mouse.click(195, r[1] - 15); p.wait_for_timeout(80); a.append(up(p, "tipcard"))
+        p.evaluate("document.querySelector('#tip-b').click()"); p.keyboard.press("Tab"); a.append(p.evaluate("document.activeElement.id")); p.keyboard.press("Enter"); a += [up(p, "tipcard"), p.evaluate("document.activeElement.id")]
+        p.evaluate("document.querySelector('#tip-b').click()"); p.keyboard.press("Escape"); a.append(up(p, "tipcard")); p.evaluate("document.querySelector('#tip-b').click(); window.dispatchEvent(new PopStateEvent('popstate'))"); a.append(up(p, "tipcard"))
+        record(a == [True, True, True, False, "tip-x", False, "tip-b", False, False] and not p.errs, f"{name}: a tap on the tip itself does nothing; the dark area, X, Escape and Back close it", f"{a} {p.errs[:2]}")
+        p.evaluate("(document.querySelector('#edit').classList.add('show'), document.querySelector('#ed-tip').value = 'Cut the king off', document.querySelector('#ed-tip').dispatchEvent(new Event('input', {bubbles: true})))"); p.wait_for_timeout(300); d = p.evaluate("[document.querySelectorAll('#edit .tprev .ph :is(.ph-g,.ph-i,.gear)').length, document.querySelectorAll('#edit .tprev .ph button').length, /Tap to close/.test(document.body.textContent)]"); p.locator("#edit .tprev").screenshot(path=str(OUT / "v10.10-preview.png"))
+        record(d == [3, 0, False], f"{name}: Set up a position's preview has the same heading, with nothing to press", str(d)); p.context.close()
+    part("the tip", tip)
+    def shield():
+        t = datetime.date.today().isoformat(); y = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+        row = {"id": "D2527276", "fen": MATE_IN_ONE, "title": "Rook mate", "material": "KR v KPPP", "daily_date": t, "set_by_name": None, "source": None, "difficulty": "grandmaster"}
+        # frames: what's on the shield, how wide it is, the ring and the message, at every frame from the win
+        SPY = r"""() => { window.F = []; const t0 = performance.now(); (function f(){ const g = document.querySelector('#stk-svg .shg'), m = g && (g.getAttribute('transform') || '').match(/scale\(([-\d.]+) ([\d.]+)/);
+          if (g) F.push([Math.round(performance.now() - t0), g.querySelector('text').textContent, m ? +m[1] : 1, m ? +m[2] : 1, document.querySelectorAll('#stk-svg .seg-new').length, document.querySelectorAll('#stk-svg .seg-on').length, document.querySelector('#stk-new').classList.contains('on'), document.querySelector('#stk-wl').textContent, document.querySelector('#stk-n').getAnimations().some(a => a.playState === 'running')]); requestAnimationFrame(f); })(); }"""
+        def go(wins, w=390, h=844, scheme="light", streak=1, stop=None, **kw):
+            def sb(r):
+                u = r.request.url
+                if "/rest/v1/positions" in u and "daily_date=not.is.null" in u: return r.fulfill(json=[row])
+                if "/rest/v1/profiles" in u and "daily_wins" in u: return r.fulfill(json=[{"streak": streak, "streak_last_day": y, "daily_wins": wins, "daily_wins_last_day": y}])
+                return r.fulfill(json=[])
+            p = new(w, h, scheme, sb, **kw); p.wait_for_timeout(700); p.click("#st-play"); p.wait_for_timeout(700); p.evaluate(SPY); p.click('[data-sq="a1"]'); p.click('[data-sq="a8"]'); p.wait_for_selector("#streak.show", timeout=6000)
+            if stop: p.wait_for_timeout(stop); p.mouse.click(60, 20); p.wait_for_timeout(1500); return p
+            p.wait_for_timeout(5500); p.F = p.evaluate("F"); return p
+        turns = lambda F: sum(1 for a, b in zip(F, F[1:]) if a[2] > .5 >= b[2])
+        p = go(12); F = p.F; first = next(f for f in F if f[4]); still = all(f[2] == 1 for f in F if f[0] < first[0]); bumps = [f[0] for f in F if f[8]]
+        record(turns(F) == 2 and min(f[2] for f in F) > 0 and F[-1][1:8] == ["10", 1, 1, 1, 2, False, "13 won · next badge at 25"] and not any(f[6] for f in F) and still and bumps and first[0] >= bumps[-1] - 40 and p.is_hidden("#stk-new") and not p.errs,
+               f"{name}: a segment: once the streak has grown, it fills and the shield turns once, never back to front", f"{turns(F)} {F[-1]} {still} {bumps[-1:]} {first[0]} {p.errs[:2]}"); shot(p, "segment"); p.context.close()
+        for wins, w, h, scheme, was in ((4, 390, 844, "light", "5"), (9, 390, 844, "dark", "5"), (24, 390, 844, "light", "10"), (49, 320, 568, "dark", "25")):
+            p = go(wins, w, h, scheme); F = p.F; now = str(wins + 1); first = next(f for f in F if f[4]); msg = next((f for f in F if f[6]), None)
+            swap = next((f for f in F if f[1] == now and f[0] > first[0]), None); nxt = {5: 10, 10: 25, 25: 50, 50: 75}[wins + 1]
+            ok = turns(F) == 6 and first[1] == was and first[7].startswith(f"{wins} won") and swap and (swap[2] < .45 or was == now) and max(f[3] for f in F) > 1.2 and msg and msg[0] - first[0] < 3600 and F[-1][1:8] == [now, 1, 1, 0, 0, True, f"{wins + 1} won · next badge at {nxt}"]
+            fit = p.evaluate("[document.querySelector('#streak').scrollWidth <= innerWidth, document.querySelector('#stk-new').innerText]"); shot(p, f"shield-{now}-{w}")
+            record(ok and fit == [True, "Congratulations, a new shield!"] and not p.errs, f"{name}: a new shield at {now} ({w}px, {scheme}): three turns, lands on {now}, the ring empties, congratulations", f"{turns(F)} first {first} swap {swap} msg {msg} last {F[-1]} {fit} {p.errs[:2]}"); p.context.close()
+        p = go(24, reduced_motion="reduce"); F = p.F; record(turns(F) == 0 and F[-1][1:8] == ["25", 1, 1, 0, 0, True, "25 won · next badge at 50"], f"{name}: reduced motion: the new shield and its message, no turning", str(F[-1])); p.context.close()
+        p = go(24, 1200, 800); F = p.F; record(turns(F) == 0 and F[-1][1:8] == ["25", 1, 1, 0, 0, True, "25 won · next badge at 50"] and p.evaluate("document.querySelector('#stk-badge').classList.contains('pop')"), f"{name}: a laptop: the fill and the pop as before, and the message", str(F[-1])); shot(p, "shield-laptop"); p.context.close()
+        p = go(24, stop=2600); a = [p.is_visible("#streak"), p.is_visible("#end")]; p.click("#endhome" if p.locator("#endhome").count() else "#home", force=True); p.wait_for_timeout(1500)
+        record(a == [False, True] and not p.errs, f"{name}: a tap part-way goes on to the result", f"{a} {p.errs[:2]}")
+        if p.is_visible("#st-sh"):
+            p.click("#st-sh"); p.wait_for_timeout(1500); b = [p.is_visible("#streak"), p.is_hidden("#stk-new"), p.evaluate("document.querySelectorAll('#stk-svg .seg-new').length")]; record(b == [True, True, 0], f"{name}: opened from the start screen: no turn, no congratulations", str(b))
+        else: record(False, f"{name}: couldn't get back to the start screen")
+        p.context.close()
+    part("the shield", shield)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -5881,6 +5990,7 @@ def main():
         v107_checks(browser, new_url)
         v108_checks(browser, new_url)
         v109_checks(browser, new_url)
+        v1010_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

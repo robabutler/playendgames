@@ -473,7 +473,7 @@ function drawEdit0(){
       <p class="ad-note" style="margin:6px 0 0;font-size:.82rem">Any other word (e.g. yellow) is shown in red under the tip box, and the tip won’t save until it’s fixed.</p>
     </details>
     <div class="tlab">LIVE PREVIEW</div>
-    <div class="tprev"><div class="tc-head"><span class="tc-ic">${BULB}</span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
+    <div class="tprev"><div class="tc-head ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="tc-ic ph-i">${BULB}</span><h3>Tip</h3><span class="gear" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
     <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
     <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
     <p class="tcom" id="tip-com">${tipComHtml()}</p>
