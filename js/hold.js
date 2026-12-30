@@ -13,6 +13,7 @@
    - +score: from 100 in place of the accuracy, and 0 for a loss (js/screen.js plusRating). */
 
 import { $ } from "./dom.js";
+import { returnFocus } from "./focus.js";
 import { G, over } from "./state.js";
 import { render } from "./screen.js";
 import { resultFor } from "./analysis.js";
@@ -35,24 +36,55 @@ export const holding = () => !!G.hold && !over() && holdLeft() > 0 && !lost();
 // Your move that reached ply k is the last one needed, and it's still a draw (or better)
 export const holdsNow = k => !!G.hold && holdLeft() <= 0 && resultFor(k, G.human) > 0;
 
-// The message before the first move, in the space under the status line
-export function paintHold(){
-  const el = $("#holdmsg"); if (!el) return;
-  el.hidden = !holding() || G.endShown || !!G.peek || G.chess.history().length > 0;
-  if (!el.textContent) el.textContent = "Your aim is to last " + HOLD_MOVES + " moves or finish the game with a draw.";
+/* v10.9: the message, in a box over the game (#hold-box), at the start of every one of these games. It waits until the
+   board is on the screen with nothing over it (another screen, the card flip, a tip), and doesn't come after a move. */
+const boxOpen = () => { const b = $("#hold-box"); return !!b && !b.hidden; };
+let boxT = null, boxFrom = null;
+function boardClear(){
+  const r = $("#board").getBoundingClientRect(), y = Math.min((r.top + r.bottom) / 2, innerHeight - 1);
+  const at = r.width && y > 0 ? document.elementFromPoint((r.left + r.right) / 2, y) : null;
+  return !!at && !!at.closest("#board");
+}
+function shutBox(focus){
+  clearInterval(boxT); boxT = null;
+  if (!boxOpen()) return;
+  $("#hold-box").hidden = true;
+  if (focus) returnFocus(boxFrom);
+}
+function askBox(log){
+  shutBox();
+  const look = () => {
+    if (G.log !== log || !G.hold || G.chess.history().length || G.chess.game_over()) { shutBox(); return; }
+    if (G.flipping || G.peek || !boardClear()) return;   // not while the card turns: the box would turn with it
+    clearInterval(boxT); boxT = null;
+    boxFrom = document.activeElement;
+    $("#hold-p").textContent = "Your aim is to last " + HOLD_MOVES + " moves or finish the game with a draw.";
+    $("#hold-box").hidden = false;
+    $("#hold-box .ed-dnote-in").focus({preventScroll: true});   // the box itself: read out whole
+  };
+  boxT = setInterval(look, 200); look();
 }
 
 async function findHold(){
-  G.hold = false;
+  G.hold = false; shutBox();
   const fen = G.fen0, log = G.log;   // the log is new for every game
   if (!fen || !tbSize(fen) || fen.split(" ")[1] !== G.human || isTodays() || /^D/.test((G.idOf && G.idOf(fen)) || "")) return;
   const j = await tbProbe(fen);
   if (G.log !== log || G.endShown || tbResult(j) !== "draw") return;   // another game, or over already
   G.hold = true;
   render();
+  if (!G.chess.history().length) askBox(log);
 }
 export function initHold(){
   const before = G.onLoad;
   G.onLoad = () => { if (before) before(); findHold(); };
+  $("#hold-x").addEventListener("click", () => shutBox(true));
+  $("#hold-box").addEventListener("click", e => { if (e.target.id === "hold-box") shutBox(true); });
+  addEventListener("popstate", () => { if (boxOpen()) shutBox(); });   // the phone's Back leaves the game: the box goes too
+  document.addEventListener("keydown", e => {   // before the other screens' own Escape; Tab stays inside the box
+    if (!boxOpen()) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); shutBox(true); }
+    else if (e.key === "Tab") { e.preventDefault(); $("#hold-x").focus(); }
+  }, true);
   findHold();
 }

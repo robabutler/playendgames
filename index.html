@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=10.8" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.9" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=10.8">
-<link rel="stylesheet" href="reports.css?v=10.8">
+<link rel="stylesheet" href="style.css?v=10.9">
+<link rel="stylesheet" href="reports.css?v=10.9">
 </head>
 
 <body>
@@ -113,6 +113,15 @@
   <div class="ed-dnote-in" tabindex="-1">
     <p id="na-p">Sign in or create an account, it’s free and no passwords are required.</p>
     <div class="pc-two"><button class="st-btn st-play" id="na-go" type="button">Sign in</button><button class="st-btn st-alt" id="na-no" type="button">Not now</button></div>
+  </div>
+</div>
+
+<!-- v10.9: the start of a game to draw (js/hold.js) -->
+<div class="ed-dnote" id="hold-box" role="dialog" aria-modal="true" aria-labelledby="hold-h" aria-describedby="hold-p" hidden>
+  <div class="ed-dnote-in" tabindex="-1">
+    <h3 id="hold-h">Hold the draw</h3>
+    <p id="hold-p"></p>
+    <button class="st-btn st-play" id="hold-x" type="button">Close</button>
   </div>
 </div>
 
@@ -198,7 +207,6 @@
     <!-- v7.0: the area under the board keeps one height (.under.fix) so nothing jumps when the Oops box swaps in -->
     <div id="under" class="under">
       <div id="status" aria-live="polite"></div>
-      <p id="holdmsg" aria-live="polite" hidden></p>   <!-- v10.8: Hold the draw, before the first move (js/hold.js) -->
     <!-- Tip (v5.6): only before the first move, for a position with a tip (js/training.js). From v5.10 a large
          Show tip button, as the start screen's buttons; tapped, the tip opens in a card near the bottom of the screen -->
     <!-- v6.20: Tip, Hint and Watch as one row under the status line (Show tip's bar and the status line's pills before);
@@ -311,11 +319,7 @@
       <div class="tbox"><div class="tgut" id="ed-tip-g" aria-hidden="true"></div><div class="tw"><div class="tmir" id="ed-tip-m" aria-hidden="true"></div><textarea id="ed-tip" rows="6" maxlength="2000" spellcheck="true" placeholder="Optional: shown behind Show tip, before the first move"></textarea></div></div>
       <span class="ed-n" id="ed-tip-n">0 of 2000 characters</span>
       <p class="tcheck" id="ed-tip-c" aria-live="polite"></p>
-      <div class="ed-hd">Live preview</div>
-      <div class="tprev"><div class="tc-head"><span class="tc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg></span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="ed-tip-p"></div><p class="tc-more" id="ed-tip-more" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
-      <!-- v6.6: tap squares on a board in the preview, then Arrow, Dotted, Area or Number, as on admin.html -->
-      <p class="ed-n" id="ed-tip-pick" hidden>Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
-      <!-- v6.6: the same help as admin.html -->
+      <!-- v6.6: the same help as admin.html; v10.9: above the preview -->
       <details class="more"><summary>How to write a richer tip</summary>
         <dl>
           <dt>**words**</dt><dd>bold</dd>
@@ -331,22 +335,32 @@
         </dl>
         <h4 class="cols-h">Colours</h4>
         <ul class="cols">
-          <li><i style="background:#2F7D4F"></i><b>green</b> · arrows’ default: your plan, the winning move</li>
+          <li><i style="background:#2F7D4F"></i><b>green</b> · your plan, the winning moves</li>
           <li><i style="background:#E08A00"></i><b>orange</b> · the opponent’s best try, a threat</li>
-          <li><i style="background:#2F6FD6"></i><b>blue</b> · squares’ default: key squares, the square of the pawn, a zone</li>
+          <li><i style="background:#2F6FD6"></i><b>blue</b> · key squares or key zones to highlight</li>
           <li><i style="background:#B3261E"></i><b>red</b> · a mistake, squares to avoid</li>
           <li><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 3px,transparent 3px 7px)"></i><b>dotted</b> · with any colour, on arrows and squares</li>
         </ul>
         <h4 class="cols-h">Examples</h4>
         <ul class="cols ex">
+          <li><code>[board: 8/8/8/8/3kp3/R7/7r/4K3]</code> a board of its own (only the pieces part of a FEN is needed)</li>
           <li><code>[arrow: b5-b8]</code> a green arrow</li>
           <li><code>[arrow: g5-f6 orange dotted]</code></li>
           <li><code>[square: b5-e8]</code> a blue area</li>
           <li><code>[square: e4 red]</code> one square</li>
           <li><code>[square: c6-e6 green dotted]</code></li>
+          <li><code>[number: d6 1]</code> a green 1</li>
+          <li><code>[number: e4 2 orange]</code> an orange 2</li>
+          <li><code style="white-space:pre-line">[number: a3 1] Your rook’s route
+[number: b3 2]
+[number: b8 3]</code> three squares, one line in the key: “1–3 Your rook’s route”</li>
         </ul>
         <p class="ed-n" style="margin:6px 0 0">Any other word (e.g. yellow) is shown in red under the tip box, and the tip won’t save until it’s fixed.</p>
       </details>
+      <div class="ed-hd">Live preview</div>
+      <div class="tprev"><div class="tc-head"><span class="tc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg></span><h3>Tip</h3><span class="tc-close">Tap to close</span></div><div class="tbody" id="ed-tip-p"></div><p class="tc-more" id="ed-tip-more" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
+      <!-- v6.6: tap squares on a board in the preview, then Arrow, Dotted, Area or Number, as on admin.html -->
+      <p class="ed-n" id="ed-tip-pick" hidden>Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
     </section>
     <div class="ed-act">
       <button class="st-btn st-play" id="ed-play" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play</button>
@@ -1013,7 +1027,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=10.8"></script>
+<script src="chess.js?v=10.9"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1022,7 +1036,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "10.8" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.9" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -1037,60 +1051,60 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=10.8",
-    "./js/app.js": "./js/app.js?v=10.8",
-    "./js/dom.js": "./js/dom.js?v=10.8",
-    "./js/pieces.js": "./js/pieces.js?v=10.8",
-    "./js/positions.js": "./js/positions.js?v=10.8",
-    "./js/state.js": "./js/state.js?v=10.8",
-    "./js/screen.js": "./js/screen.js?v=10.8",
-    "./js/clock.js": "./js/clock.js?v=10.8",
-    "./js/moves.js": "./js/moves.js?v=10.8",
-    "./js/engine.js": "./js/engine.js?v=10.8",
-    "./js/analysis.js": "./js/analysis.js?v=10.8",
-    "./js/results.js": "./js/results.js?v=10.8",
-    "./js/storage.js": "./js/storage.js?v=10.8",
-    "./js/controls.js": "./js/controls.js?v=10.8",
-    "./js/startup.js": "./js/startup.js?v=10.8",
-    "./js/account.js": "./js/account.js?v=10.8",
-    "./js/cloud.js": "./js/cloud.js?v=10.8",
-    "./js/favourites.js": "./js/favourites.js?v=10.8",
-    "./js/haptics.js": "./js/haptics.js?v=10.8",
-    "./js/shared.js": "./js/shared.js?v=10.8",
-    "./js/level.js": "./js/level.js?v=10.8",
-    "./js/gamelog.js": "./js/gamelog.js?v=10.8",
-    "./js/keymoments.js": "./js/keymoments.js?v=10.8",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.8",
-    "./js/hold.js": "./js/hold.js?v=10.8",
-    "./js/par.js": "./js/par.js?v=10.8",
-    "./js/records.js": "./js/records.js?v=10.8",
-    "./js/training.js": "./js/training.js?v=10.8",
-    "./js/courses.js": "./js/courses.js?v=10.8",
-    "./js/pcourses.js": "./js/pcourses.js?v=10.8",
-    "./js/gametitle.js": "./js/gametitle.js?v=10.8",
-    "./js/kinds.js": "./js/kinds.js?v=10.8",
-    "./js/train-core.js": "./js/train-core.js?v=10.8",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.8",
-    "./js/edtip.js": "./js/edtip.js?v=10.8",
-    "./js/origin.js": "./js/origin.js?v=10.8",
-    "./js/rpnav.js": "./js/rpnav.js?v=10.8",
-    "./js/version.js": "./js/version.js?v=10.8",
-    "./js/focus.js": "./js/focus.js?v=10.8",
-    "./js/peek.js": "./js/peek.js?v=10.8",
-    "./js/slide.js": "./js/slide.js?v=10.8",
-    "./js/history.js": "./js/history.js?v=10.8",
-    "./js/endgame.js": "./js/endgame.js?v=10.8",
-    "./js/keywords.js": "./js/keywords.js?v=10.8",
-    "./js/menu.js": "./js/menu.js?v=10.8",
-    "./js/boards.js": "./js/boards.js?v=10.8",
-    "./js/session.js": "./js/session.js?v=10.8",
-    "./js/needacct.js": "./js/needacct.js?v=10.8",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.8",
-    "./js/insights.js": "./js/insights.js?v=10.8",
-    "./js/reports.js": "./js/reports.js?v=10.8"
+    "./js/today.js": "./js/today.js?v=10.9",
+    "./js/app.js": "./js/app.js?v=10.9",
+    "./js/dom.js": "./js/dom.js?v=10.9",
+    "./js/pieces.js": "./js/pieces.js?v=10.9",
+    "./js/positions.js": "./js/positions.js?v=10.9",
+    "./js/state.js": "./js/state.js?v=10.9",
+    "./js/screen.js": "./js/screen.js?v=10.9",
+    "./js/clock.js": "./js/clock.js?v=10.9",
+    "./js/moves.js": "./js/moves.js?v=10.9",
+    "./js/engine.js": "./js/engine.js?v=10.9",
+    "./js/analysis.js": "./js/analysis.js?v=10.9",
+    "./js/results.js": "./js/results.js?v=10.9",
+    "./js/storage.js": "./js/storage.js?v=10.9",
+    "./js/controls.js": "./js/controls.js?v=10.9",
+    "./js/startup.js": "./js/startup.js?v=10.9",
+    "./js/account.js": "./js/account.js?v=10.9",
+    "./js/cloud.js": "./js/cloud.js?v=10.9",
+    "./js/favourites.js": "./js/favourites.js?v=10.9",
+    "./js/haptics.js": "./js/haptics.js?v=10.9",
+    "./js/shared.js": "./js/shared.js?v=10.9",
+    "./js/level.js": "./js/level.js?v=10.9",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.9",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.9",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.9",
+    "./js/hold.js": "./js/hold.js?v=10.9",
+    "./js/par.js": "./js/par.js?v=10.9",
+    "./js/records.js": "./js/records.js?v=10.9",
+    "./js/training.js": "./js/training.js?v=10.9",
+    "./js/courses.js": "./js/courses.js?v=10.9",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.9",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.9",
+    "./js/kinds.js": "./js/kinds.js?v=10.9",
+    "./js/train-core.js": "./js/train-core.js?v=10.9",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.9",
+    "./js/edtip.js": "./js/edtip.js?v=10.9",
+    "./js/origin.js": "./js/origin.js?v=10.9",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.9",
+    "./js/version.js": "./js/version.js?v=10.9",
+    "./js/focus.js": "./js/focus.js?v=10.9",
+    "./js/peek.js": "./js/peek.js?v=10.9",
+    "./js/slide.js": "./js/slide.js?v=10.9",
+    "./js/history.js": "./js/history.js?v=10.9",
+    "./js/endgame.js": "./js/endgame.js?v=10.9",
+    "./js/keywords.js": "./js/keywords.js?v=10.9",
+    "./js/menu.js": "./js/menu.js?v=10.9",
+    "./js/boards.js": "./js/boards.js?v=10.9",
+    "./js/session.js": "./js/session.js?v=10.9",
+    "./js/needacct.js": "./js/needacct.js?v=10.9",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.9",
+    "./js/insights.js": "./js/insights.js?v=10.9",
+    "./js/reports.js": "./js/reports.js?v=10.9"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=10.8"></script>
+<script type="module" src="./js/main.js?v=10.9"></script>
 </body>
 </html>
