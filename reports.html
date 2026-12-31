@@ -1,27 +1,27 @@
 <!DOCTYPE html>
 <!--
   playendgames+ — reports.html
-  From v4.30 to v6.8 My games was this page of its own. From v6.9 it is a screen on the main page
+  From v4.30 to v6.8 My progress was this page of its own. From v6.9 it is a screen on the main page
   (#reports in index.html, js/rpnav.js and js/reports.js), so going there and back turns like the
   game's other screens instead of loading a new page. This page stays for old links and Home
-  Screen bookmarks: it sends you to My games on the main page (reports.html?g=<key> to that game).
+  Screen bookmarks: it sends you to My progress on the main page (reports.html?g=<key> to that game).
 -->
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<title>My games · playendgames+</title>
+<title>My progress · playendgames+</title>
 <script>
 (function(){
   var g = null;
   try { g = new URLSearchParams(location.search).get("g"); } catch (e) {}
-  var h = location.hash && /^#(g=|lv=)/.test(location.hash) ? location.hash : g ? "#g=" + encodeURIComponent(g) : "#my-games";
+  var h = location.hash && /^#g=/.test(location.hash) ? location.hash : g ? "#g=" + encodeURIComponent(g) : "#my-games";
   location.replace("./" + h);
 })();
 </script>
 <meta http-equiv="refresh" content="0; url=./#my-games">
 </head>
 <body>
-<p><a href="./#my-games">My games</a></p>
+<p><a href="./#my-games">My progress</a></p>
 </body>
 </html>

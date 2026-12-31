@@ -17,7 +17,7 @@ import { setShared } from "./shared.js";   // v6.6: Share on a favourite's tile
 import { dayKey, readStreak, readWins, recordAttempt, recordPlay } from "./storage.js";
 import { levelOrAhead, saveTry, settled } from "./cloud.js";
 import { origin, setOrigin } from "./origin.js";   // v5.8
-import { hideReports, showGames } from "./rpnav.js";   // v6.9: My games on this page
+import { hideReports, showGames } from "./rpnav.js";   // v6.9: My progress on this page
 import { favourites, archive, refreshFavourites, renameFavourite, stageOf, savePosition, savedOf } from "./favourites.js";
 import { LADDER, recommendedTile, refreshRecommended, playingFromTile, playingAs, recDone, recCountText } from "./training.js";   // v5.5
 import { courseLine, refreshCourses, openCourse, onPlay, onNextGame, onCourseChange, escCourses, heartedCourses, recCourse, stageBar, setHeart } from "./courses.js";   // v6.16
@@ -35,7 +35,7 @@ import { initTipBox, tipDraw, tipOk } from "./edtip.js";   // v6.5: the Tip box 
 // Board and toolbar
 $("#board").addEventListener("click", e => { if (G.peek) { stopPeek(); return; } const b = e.target.closest(".sq"); if (b) click(b.dataset.sq); });   // v6.19: a tap stops Watch
 // Home: back to where the game was started from (v5.8, js/origin.js): the start screen, My
-// endgames or My games. A game left with at least one move played (and no result yet) counts
+// endgames or My progress. A game left with at least one move played (and no result yet) counts
 // as a try, and the board goes back to the position's starting point. Leaving "Watch
 // solution" stops it and resets the board (not a try).
 // v6.13: part-way through a game (a move played, no result yet) Home asks first:
@@ -84,12 +84,12 @@ let leaving = false;
 function goBack(flipped){
   // v10.0: signed out, only to the start screen, or the shared course's own page
   const to = needsAccount() && origin() !== "home" ? (origin() === "course" && G.backShared ? "shared" : "home") : origin();
-  if (to === "games") {   // My games: wait for the try to be saved first (at most 8 seconds), so it's in the list
+  if (to === "games") {   // My progress: wait for the try to be saved first (at most 8 seconds), so it's in the list
     if (leaving) return;
     leaving = true;
     ["#home", "#end-home"].forEach(s => $(s).disabled = true);
-    // v6.9: My games is on this page (js/rpnav.js), so it turns in like the other screens; the start
-    // screen goes underneath, so Home in My games comes back to it
+    // v6.9: My progress is on this page (js/rpnav.js), so it turns in like the other screens; the start
+    // screen goes underneath, so Home in My progress comes back to it
     settled().then(() => showGames(G.backKey, () => {
       $("#end").classList.remove("show");
       setOrigin("home");
@@ -109,7 +109,7 @@ function goBack(flipped){
     $("#st-play").focus();
   });
 }
-// Back on this page from another one (the browser's back button after going to My games):
+// Back on this page from another one (the browser's back button after going to My progress):
 // the page may come back as it was left, so let the buttons work again
 addEventListener("pageshow", () => { leaving = false; ["#home", "#end-home"].forEach(s => $(s).disabled = false); });
 
@@ -441,7 +441,7 @@ function playFromList(fen){   // from a report in My progress
   if (G.err) return;
   flip(() => { hideReports(); $("#pick").classList.remove("show"); $("#start").classList.add("gone"); window.scrollTo(0, 0); });
 }
-// v9.7: ▶ on Endgames and My level (js/reports.js) plays on this page too, so back comes to the same place
+// v9.7: ▶ on Endgames (js/reports.js) plays on this page too, so back comes to the same place
 document.addEventListener("pe-play", e => {
   const {id, fen, title} = e.detail;
   if (!fen) return;   // the link then opens it

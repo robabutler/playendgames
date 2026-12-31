@@ -113,7 +113,7 @@
 :root[data-board="news"] .sq .co{color:var(--hatch)}
 :root[data-board="news"] #board{outline:2px solid var(--hatch);outline-offset:0}
 /* v6.15: the same hatching on every small board, which had been plain white (My endgames tiles and the position card,
-   Key moments, Set up a position, My games; the admin page's boards are in admin.html), and dark coordinates on all of them.
+   Key moments, Set up a position, My progress; the admin page's boards are in admin.html), and dark coordinates on all of them.
    Lines 3px apart on the small boards so they stay lines rather than a grey blur */
 :root[data-board="news"] :is(.pk .mb i.d,.nx .mb i.d,.km-b .mb i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3px)}
 :root[data-board="news"] :is(#ed-board button.d,#reports .bd i.d){background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 4px)}
@@ -304,7 +304,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 .sq.last::before,.sq.lastb::before,.sq.sel::before,.sq.chk::before{content:"";position:absolute;inset:0}
 .sq.last::before{background:var(--last)}   /* White's last move, hint, or White's best move */
 .sq.lastb::before{background:var(--lastb)} /* Black's last move */
-/* v6.12: your last move in its rating's colour (the same as My games' game review, reports.css), kept after Black replies */
+/* v6.12: your last move in its rating's colour (the same as My progress' game review, reports.css), kept after Black replies */
 .sq.last.r-best::before{background:rgba(23,138,106,.55)}.sq.last.r-exc::before{background:rgba(58,154,58,.55)}.sq.last.r-good::before{background:rgba(91,124,153,.6)}
 .sq.last.r-inacc::before{background:rgba(166,124,0,.5)}.sq.last.r-mist::before{background:rgba(200,98,26,.55)}.sq.last.r-blun::before{background:rgba(192,58,54,.55)}
 .sq.sel::before{background:var(--sel)}     /* selected piece */
@@ -583,7 +583,7 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 #pick.show{display:flex}
 #pick .ab-x{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);z-index:1}
 #pick .card{width:min(520px,100%);display:flex;flex-direction:column;align-items:center}
-/* v5.11: the heading top-left, level with Home, the same size as My games on the report pages; always one
+/* v5.11: the heading top-left, level with Home, the same size as My progress on the report pages; always one
    line, ending "…" if there isn't room. Line height 1.3 so the tails of y and g aren't cut off */
 #pick h2{align-self:stretch;box-sizing:border-box;min-height:44px;margin:0 0 4px;padding-right:56px;display:flex;align-items:center;font:800 1.75rem/1.3 Inter,system-ui,sans-serif;letter-spacing:-.03em;text-align:left}
 #pick h2 .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -768,7 +768,7 @@ textarea,select,input,#ed-fen,.pk.editing input{font-size:16px}
 /* Corner buttons are 44px from v4.26 (Apple's smallest comfortable tap size), with 24px icons */
 .gear svg{width:24px;height:24px}
 
-/* v5.11: opened by Play again in My games (index.html sets data-direct): nothing shows until the game
+/* v5.11: opened by Play again in My progress (index.html sets data-direct): nothing shows until the game
    board is ready, so the start screen doesn't flash up on the way (js/shared.js clears it) */
 html[data-direct] body{visibility:hidden}
 
@@ -889,7 +889,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .crs-intro{margin:-6px 0 0;color:var(--muted);font-size:.92rem;line-height:1.45}
 .crs-row .prog .trk{stroke:var(--line)} .crs-row .prog .arc{stroke:var(--green)} .crs-row .prog .full{fill:#1B5A35}
 .crs-scr h2 .ht{white-space:normal;overflow:visible;text-overflow:clip}   /* a long course name wraps (the mock-up) */
-/* v7.1: My course's open row lists your games at the position under its board (My level's game lines,
+/* v7.1: My course's open row lists your games at the position under its board (the reports' game lines,
    js/reports.js gameLineHtml); a game opens its review over My course (#reports.over) */
 .crs-games{display:flex;flex-direction:column;margin:0 0 6px;border-top:1px solid var(--line)}
 .crs-games .row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
@@ -977,6 +977,7 @@ h2.hd .ht{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pk .pk-tl{display:inline-flex;gap:2px}
 .pc-sheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,9,13,.55)}
 .pc-sheet[hidden]{display:none}
+:is(#tipcard,.pc-sheet).going{display:flex!important}   /* v10.12: closed, but still sliding down (js/panel.js) */
 .pc-sh{box-sizing:border-box;width:min(560px,100%);max-height:88vh;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);border-top:1.5px solid var(--line);border-radius:22px 22px 0 0;color:var(--ink);text-align:left}
 .ph-b{min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:14px 16px max(24px,env(safe-area-inset-bottom,0px))}
 .ph-b>*{flex-shrink:0}

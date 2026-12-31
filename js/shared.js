@@ -83,7 +83,7 @@ export function initShared(){
   open();
 }
 
-// v5.11: from Play again in My games the game board opens straight away, without the start screen
+// v5.11: from Play again in My progress the game board opens straight away, without the start screen
 // turning over to it (index.html keeps the page hidden until then: data-direct)
 let direct = false;
 const board = () => {
@@ -100,7 +100,7 @@ async function openLink(){
   if (!params.has("p") && !params.has("fen")) return;
   direct = params.get("from") === "games";
   const rawFen = params.get("fen");
-  // v5.8: "Play again" in My games adds from=games and the game's key, to go back there
+  // v5.8: "Play again" in My progress adds from=games and the game's key, to go back there
   if (params.get("from") === "games") setOrigin("games", params.get("g") || "");
   params.delete("p"); params.delete("fen"); params.delete("from"); params.delete("g");
   try { history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash); } catch (e) {}

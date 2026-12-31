@@ -149,7 +149,7 @@ function anonPlay(resigned){
     headers: {apikey: SB_KEY, "Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => {}));
 }
 
-/* Tries still being sent (v5.8). Going back to My games leaves this page, which would stop a
+/* Tries still being sent (v5.8). Going back to My progress leaves this page, which would stop a
    save part-way, so js/controls.js waits for them first (at most ms). */
 const pending = new Set();
 function track(p){ pending.add(p); p.finally(() => pending.delete(p)); return p; }
