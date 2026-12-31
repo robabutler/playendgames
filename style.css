@@ -1365,7 +1365,13 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ci-fav:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
 .ci-h .favmsg{top:32px;width:max-content;max-width:min(260px,70vw);font-weight:500}
 /* How to play: four points; v9.9: About and Privacy too. The heading is level with the middle of its icon */
+/* v10.11: the quote at the top of About */
+.ab-q{align-self:stretch;margin:0 0 6px;padding:2px 0 2px 14px;border-left:3px solid var(--accent);text-align:left}
+.ab-q p{margin:0;font:600 1.0625rem/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.ab-q footer{margin:6px 0 0;font:400 .85rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
+.ab-q cite{font-style:normal}
 .ht-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left}
+@media (max-height:660px){ #howto .ht-l{gap:4px} }   /* v10.11: the longer first point, still without scrolling on a small phone */
 .ht-l li{display:flex;gap:14px}
 .ht-i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,var(--bg));color:var(--accent)}
 .ht-l h3{margin:0;min-height:44px;display:flex;align-items:center;font:700 1.0625rem/1.3 Inter,system-ui,sans-serif}

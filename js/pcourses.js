@@ -176,7 +176,7 @@ function closeAdd(){ hide("#pcadd"); if (addFrom && addFrom.isConnected) returnF
 /* ---------- Courses (v9.1; My courses until v9.0) ----------
    Every course you can do, in one list: New course, MY COURSES (the ones you've made), SHARED WITH ME,
    FEATURED COURSES (v9.6: a maker allows it, an admin features it; one you already have stays under SHARED WITH ME)
-   and playendgames+ COURSES, each A to Z (v10.5). A card (agreed look: "Player courses" canvas, 9b): the name
+   and playendgames+ COURSES, each A to Z (v10.5; v10.11: the playendgames+ ones in the admin page's order, if it has one). A card (agreed look: "Player courses" canvas, 9b): the name
    (its progress page, js/courses.js openCourse) with a pencil on your own and Share; positions, level and pill;
    a row of boards that scrolls sideways (tap to play) with each one's name, your progress and level; the + board on
    your own. v10.2: a label says whose it is (TAG; My course and Shared are tinted too) in place of headings, which
@@ -208,7 +208,8 @@ function ordered(){
   if (!S.order) {
     S.order = true;   // opened: only a featured course's section is remembered now
   }
-  return cards.sort((a, b) => RANK[a.group] - RANK[b.group] || AZ.compare(azName(a), azName(b)) || String(a.id).localeCompare(String(b.id)));
+  const pl = c => c.group === "official" && c.place != null ? c.place : Infinity;   // v10.11: Rob's order for the playendgames+ ones; the rest A to Z after them
+  return cards.sort((a, b) => RANK[a.group] - RANK[b.group] || (pl(a) === pl(b) ? 0 : pl(a) - pl(b)) || AZ.compare(azName(a), azName(b)) || String(a.id).localeCompare(String(b.id)));
 }
 const editable = r => /^U/.test(r.id) ? "own" : /^T/.test(r.id) && isAdmin() ? "admin" : "";
 const pen = (attr, label) => `<button type="button" class="pc-penb" ${attr} aria-label="Edit ${label}" title="Edit">${PENCIL}</button>`;

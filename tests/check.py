@@ -1109,7 +1109,7 @@ def admin_page(browser, base):
         order = page.evaluate("() => { const s = [...document.querySelectorAll('#edit-v section.card')].map(x => x.id || x.getAttribute('aria-labelledby')); return s.indexOf('played') === s.indexOf('h-notes') - 1; }")
         record("43 games" in pl and "12 devices" in pl and "30 phone" in pl and "60%" in pl and order,
                name + ": the Played box, just above Notes (v6.2)", f"{pl[:120]!r} order {order}")
-        record("D1000002" in head and "provisional" in head.lower() and location_hash(page) == "#p=D1000002" and rated and wide[0] <= wide[1] + 1,
+        record("D1000002" in head and "position to confirm" in head.lower() and location_hash(page) == "#p=D1000002" and rated and wide[0] <= wide[1] + 1,
                name + ": tapping a tile opens the position, its rating, and fits the phone", f"{head[:60]!r} {location_hash(page)} rated {rated} {wide}")
         # The date calendar: days already taken are marked and can't be chosen; a free one can
         page.click("#d-btn"); page.wait_for_timeout(200)
@@ -1194,9 +1194,10 @@ def admin_page(browser, base):
         page.click("#t-del"); page.wait_for_timeout(200)
         asked = page.is_visible("#ask") and "admin_delete_position" not in calls
         page.click("#ask-yes"); page.wait_for_timeout(800)
-        gone = page.locator('.ad-t[data-id="D1000002"]').count() == 0 and page.is_visible("#list-v")
-        record(asked and "admin_delete_position" in calls and gone and "Deleted D1000002" in page.inner_text("#list-msg"),
-               name + ": Delete asks first, deletes and goes back to the list", f"asked {asked}, gone {gone}")
+        gone = location_hash(page) == "#p=D1000003" and "Deleted D1000002" in page.inner_text("#msg")   # v10.11: on to the next one
+        page.click("#ed-back"); page.wait_for_timeout(400); gone = gone and page.locator('.ad-t[data-id="D1000002"]').count() == 0 and page.is_visible("#list-v")
+        record(asked and "admin_delete_position" in calls and gone,
+               name + ": Delete asks first, deletes and goes on to the next one", f"asked {asked}, gone {gone}")
         # New position: a training one, set up on the board; a Black-to-move FEN with Black winning is turned round (v4.23)
         page.click("#f-type button[data-v=\"training\"]"); page.click("#ad-newbtn"); page.wait_for_selector("#ed-fen", timeout=5000)
         page.fill("#ed-fen", "4k3/8/8/8/8/8/3q4/K7 b - - 0 1"); page.press("#ed-fen", "Enter")
@@ -2105,7 +2106,7 @@ def v68_checks(browser, base):
         to_list = page.is_visible("#list-v") and not page.is_visible("#edit-v")
         record(to_list, name + ": v7.2: Confirm on the last Provisional position goes back to the list", f"list {to_list}")
         page.evaluate("location.hash = '#p=D2000001'"); page.wait_for_timeout(600)
-        record(prov == ["D2000001"] and used == (True, True) and back[:2] == (False, False) and back[2].lower() == "provisional" and calls == ["admin_confirm_position"],
+        record(prov == ["D2000001"] and used == (True, True) and back[:2] == (False, False) and back[2].lower() == "position to confirm" and calls == ["admin_confirm_position"],
                name + ": admin: a 2026 back-catalogue position is Provisional and can be confirmed or deleted; a used day stays locked",
                f"provisional {prov}, used day disabled {used}, back-catalogue {back}, calls {calls}")
         # v6.19: Weighted, Evaluation and Moves in the header; Save floats top right, grey until something changes
@@ -3837,15 +3838,15 @@ def v891_checks(browser, base_url):
         page.evaluate("location.hash = '#new-training'"); page.wait_for_timeout(400); heads.append(page.text_content("#h-tip"))
         record(heads == [["Tip for D1000001", False, 1, True], ["Tip for T1000001", False, 1, True], "Tip"], name + ": admin: Tip for and the position's code, nothing to its right; Tip for a new one", str(heads))
         has[0] = False; go("T1000001"); delete(); old = page.inner_text("#msg"); has[0] = True
-        asked = delete(); said = page.inner_text("#list-msg"); left = ids()
+        asked = delete(); said = page.inner_text("#msg"); page.click("#ed-back"); page.wait_for_timeout(300); left = ids()   # v10.11: on to the next one
         page.select_option("#f-status", "archived"); page.wait_for_timeout(100); arch = ids(); page.screenshot(path=str(OUT / "v8.9.1-admin-archived.png"))
         go("T1000001"); pill = [page.inner_text("#edit-v .ad-eh2 .pill").lower(), page.inner_text("#t-conf").strip(), page.is_disabled("#t-del")]; page.screenshot(path=str(OUT / "v8.9.1-admin-restore.png"))
         page.click("#t-conf"); page.wait_for_timeout(500); back = [page.inner_text("#msg"), page.inner_text("#edit-v .ad-eh2 .pill").lower(), page.inner_text("#t-conf").strip()]
         page.click("#ed-back"); page.wait_for_timeout(300); page.select_option("#f-status", "all"); page.wait_for_timeout(100); all3 = ids()
         record("archived instead" in asked and said == "T1000001 has been played, so it was archived, not deleted." and left == ["T1000002", "T1000003"] and arch == ["T1000001"] and pill == ["archived", "Restore", True]
-               and back == ["Restored T1000001.", "confirmed", "Confirmed"] and all3 == ["T1000001", "T1000002", "T1000003"] and "can’t be deleted" in old,
+               and back == ["Restored T1000001.", "confirmed", "Position confirmed"] and all3 == ["T1000001", "T1000002", "T1000003"] and "can’t be deleted" in old,
                name + ": admin: deleting a played training position archives it (only under Archived), Restore brings it back; before the database change, the message as before", f"{asked!r} {said!r} {left} {arch} {pill} {back} {all3} {old!r}")
-        go("T1000002"); delete(); gone = [page.inner_text("#list-msg"), ids()]
+        go("T1000002"); delete(); gone = [page.inner_text("#msg")]; page.click("#ed-back"); page.wait_for_timeout(300); gone.append(ids())
         page.click('#f-type button[data-v="daily"]'); opts = page.locator("#f-status option").evaluate_all("e => e.map(x => x.value)"); go("D1000001"); calls.clear(); delete(); d = page.inner_text("#msg")
         record(gone == ["Deleted T1000002.", ["T1000001", "T1000003"]] and "archived" not in opts and "can’t be deleted" in d and not any(c[0] == "admin_archive_position" for c in calls), name + ": admin: an unplayed one is deleted; a played daily is still refused", f"{gone} {opts} {d!r} {calls}")
     except Exception as e: record(False, name + ": admin stopped with an error", " ".join(str(e).split())[:300])
@@ -4659,7 +4660,7 @@ def v98_checks(browser, base_url):
     except Exception as x: record(False, f"{name}: the category names stopped with an error", " ".join(str(x).split())[:400])
     page.context.close()
     # First visit and How to play
-    POINTS = ["Win the endgame", "Tap to move", "Help is here", "Keep improving"]
+    POINTS = ["Know your goal", "Tap to move", "Help is here", "Keep improving"]
     btns = lambda page: [page.inner_text(x).strip() for x in ("#howto-easy", "#howto-close") if page.is_visible(x)]
     EASY, GOT = ["Start with an easy win", "Go to the start page"], ["Got it"]
     for w, h, scheme in ((390, 844, "dark"), (360, 740, "light")):
@@ -4717,7 +4718,7 @@ def v99_checks(browser, base_url):
                 page.go_back(); page.wait_for_timeout(250)
             record(got["howto"][0] == [True] * 4 and got["about"][0] == [True] * 4 and got["privacy"][0] == [True] * 5, f"{v}: every heading is level with its icon on How to play, About and Privacy", str(got))
             fit = [got[k][1] for k in ("howto", "words", "about", "privacy")]
-            record(all(f[1] for f in fit) and (w < 393 or all(f[0] for f in fit)) and fit[0][0] and fit[1][0], f"{v}: nothing too wide; the four pages fit at 393 x 693, How to play and The +Method at 360 x 640", str(fit))
+            record(all(f[1] for f in fit) and (w < 393 or all(fit[i][0] for i in (0, 1, 3))) and fit[0][0] and fit[1][0], f"{v}: nothing too wide; How to play, The +Method and Privacy fit at 393 x 693 (About scrolls a little since v10.11’s quote), How to play and The +Method at 360 x 640", str(fit))
             record(got["about"][2] and got["privacy"][2] and got["words"][2] and got["about"][3:] == [True, "mailto:hello@playendgames.com", "ab-ft"], f"{v}: the same text style on all four; About ends with the version, engine and email", str(got))
             record(got["words"][3] == ["The playendgames+ approach to reviewing any endgame position.", "Always start with Evaluate. Consider the other four words to identify the best way forward.", "Tap a word to see what it means."] and row == "The Plus Method" and "Five key words" not in page.evaluate("document.body.innerText"), f"{v}: The +Method, its text, and read out as The Plus Method", f"{row!r} {got['words'][3]}")
             record(got["credits"] == ["Source code at github.com · GNU GPL v3", True], f"{v}: the shorter This app line; the full address is still in the licence text", str(got["credits"]))
@@ -5781,15 +5782,15 @@ def v109_checks(browser, base_url):
             p = go(w, scheme); a = [p.inner_text("#crs-top"), p.evaluate("(() => { const b = document.querySelector('#crs-top').getBoundingClientRect(), h = document.querySelector('.ad-top .gear').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && (b.right <= h.left || b.top >= h.bottom); })()")]; shot(p, f"admin-top-{w}"); p.click("#crs-top"); shot(p, f"courses-{w}")
             p.click("#pcx-open"); p.wait_for_timeout(200); a.append(p.evaluate("(() => { const r = document.querySelector('#pcx-x').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('#pcx-x'); })()")); p.keyboard.press("Escape"); a += [p.is_visible("#pcx-o"), p.is_visible("#crs-o")]
             p.click('[data-ed="c1"]'); a += [names(p), p.is_disabled("#cr-sort"), p.evaluate("(() => { const s = document.querySelector('#crs-o .sh'); return s.scrollWidth <= s.clientWidth; })()")]; shot(p, f"order-{w}")
-            record(a == ["Add/edit course", True, True, False, True, ["1. Two", "2. One", "3. Three", "4. Four Provisional"], True, True] and not p.errs, f"{name}: admin at {w}px, {scheme}: Add/edit course at the top, Player courses in it, a course's positions easiest first", f"{a} {end(p)}")
+            record(a == ["Add/edit course", True, True, False, True, ["1. Two", "2. One", "3. Three", "4. Four Position to confirm"], True, True] and not p.errs, f"{name}: admin at {w}px, {scheme}: Add/edit course at the top, Player courses in it, a course's positions easiest first", f"{a} {end(p)}")
         p = go(); p.click("#crs-top"); p.click('[data-ed="c1"]'); p.fill("#cr-name", "Pawns"); p.click('[data-i="3"][data-mv="-1"]'); a = [names(p), p.input_value("#cr-name"), p.evaluate("document.activeElement.getAttribute('aria-label')")]
         p.click('[data-i="2"][data-mv="-1"]'); p.click('[data-i="1"][data-mv="-1"]'); p.wait_for_timeout(500); a += [names(p)[0], p.evaluate("document.activeElement.getAttribute('aria-label')"), p.calls[-1], p.inner_text("#cr-msg"), p.is_disabled("#cr-sort")]
         p.click("#cr-sort"); p.wait_for_timeout(400); a += [names(p)[0], p.calls[-1], p.inner_text("#cr-msg"), p.is_disabled("#cr-sort")]
-        record(a == [["1. Two", "2. One", "3. Four Provisional", "4. Three"], "Pawns", "Move Four up", "1. Four Provisional", "Move Four down", {"p_course": "c1", "p_positions": ids(4, 2, 1, 3)}, "Order saved.", False, "1. Two", {"p_course": "c1", "p_positions": None}, "Back to easiest first.", True] and not p.errs,
+        record(a == [["1. Two", "2. One", "3. Four Position to confirm", "4. Three"], "Pawns", "Move Four up", "1. Four Position to confirm", "Move Four down", {"p_course": "c1", "p_positions": ids(4, 2, 1, 3)}, "Order saved.", False, "1. Two", {"p_course": "c1", "p_positions": None}, "Back to easiest first.", True] and not p.errs,
                f"{name}: up and down save the order at once, keep a name being typed and the focus; Sort by difficulty puts it back", f"{a}")
         p.st["fail"] = True; p.click('[data-i="0"][data-mv="1"]'); p.wait_for_timeout(500); record(names(p)[0] == "1. Two" and "Couldn’t save" in p.inner_text("#cr-msg"), f"{name}: an order that can't be saved goes back, and says so", f"{names(p)} {end(p)}")
         p = go(places=True); p.click("#crs-top"); p.click('[data-ed="c1"]'); a = [names(p)]; p.click("#cr-cancel"); p.click("#cr-add"); p.fill("#cr-name", "Minor"); p.click("#cr-save"); p.wait_for_timeout(400); p.click("#crs-x"); p.click('#f-type button[data-v="training"]'); a.append("Minor (in development)" in p.eval_on_selector_all("#f-course option", "e => e.map(x => x.textContent)"))
-        record(a == [["1. Two", "2. Three", "3. One", "4. Four Provisional"], True], f"{name}: a course in Rob's order, with a new position last; a course added from the list is in the filter", f"{a} {end(p)}")
+        record(a == [["1. Two", "2. Three", "3. One", "4. Four Position to confirm"], True], f"{name}: a course in Rob's order, with a new position last; a course added from the list is in the filter", f"{a} {end(p)}")
         GUIDE = "(() => { const d = [...document.querySelectorAll('details.more')].find(x => /richer tip/.test(x.textContent)), o = d.nextElementSibling; return [/live preview/i.test(o.textContent), d.open, d.textContent.replace(/\\s+/g, ' ')]; })()"
         WORDS = ["green · your plan, the winning moves", "orange · the opponent’s best try, a threat", "blue · key squares or key zones to highlight", "red · a mistake, squares to avoid", "[board: 8/8/8/8/3kp3/R7/7r/4K3]", "[number: d6 1] a green 1", "[number: a3 1] Your rook’s route"]
         EX = "[board: 8/8/8/8/3kp3/R7/7r/4K3]\n[number: a3 1] Your rook’s route\n[number: b3 2]\n[number: b8 3]\n[number: e4 2 orange]\n[number: d6 1]"
@@ -5923,6 +5924,105 @@ def v1010_checks(browser, base_url):
     part("the shield", shield)
 
 
+def v1011_checks(browser, base_url):
+    """v10.11: Know your goal, the quote on About, and the admin page: Tip checked, the courses in order, Delete goes on"""
+    import json, re
+    name = "v10.11"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 't@example.com', id: 'u1'}));"
+    shot = lambda p, n: p.screenshot(path=str(OUT / f"v10.11-{n}.png"))
+    def part(what, fn):
+        try: fn()
+        except Exception as e: record(False, f"{name}: {what} stopped with an error", " ".join(str(e).split())[:400])
+    def new(w=390, h=844, scheme="light", route=None, init=AUTH):
+        ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2)
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", route or (lambda r: r.fulfill(json=[]))); ctx.add_init_script(init)
+        p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); return p
+    def words():
+        for w, h, scheme in ((390, 844, "light"), (320, 568, "dark")):
+            p = new(w, h, scheme, init=""); p.goto(base); p.wait_for_selector("#howto.show", timeout=15000); p.wait_for_timeout(300); shot(p, f"howto-{w}")
+            a = p.evaluate("(() => { const l = document.querySelector('#howto .ht-l li'); return [l.querySelector('h3').textContent, l.querySelector('p').textContent, /Stockfish|Win the endgame/.test(document.querySelector('#howto').textContent)]; })()")
+            p.evaluate("(document.querySelector('#howto').classList.remove('show'), document.querySelector('#about').hidden = false, document.querySelector('#about').classList.add('show'))"); p.wait_for_timeout(300); shot(p, f"about-{w}")
+            b = p.evaluate("(() => { const q = document.querySelector('#about .ab-q'), r = q.getBoundingClientRect(), n = document.querySelector('#about .ht-l').getBoundingClientRect(), s = document.querySelector('#about'); return [q.tagName, q.innerText.replace(/\s+/g, ' '), r.bottom < n.top, r.left >= 0 && r.right <= innerWidth && s.scrollWidth <= s.clientWidth]; })()")
+            record(a == ["Know your goal", "You always play White. In daily endgames, your goal is to convert a winning position. In training, it’s either to convert a winning position or to hold a drawn one.", False]
+                   and b == ["BLOCKQUOTE", "A book can only be a guide: “the rest must be learned by experience.” Capablanca, Chess Fundamentals", True, True] and not p.errs, f"{name}: at {w}px, {scheme}: How to play starts with Know your goal; the quote is at the top of About", f"{a} {b} {p.errs[:2]}"); p.context.close()
+    part("the words", words)
+    F = lambda i: f"8/8/4k3/8/8/8/{i}P{7 - i}/4K3 w - - 0 1".replace("/0P", "/P").replace("P0/", "P/")
+    def pos(i, tip="Go.", at=None, status="confirmed", course=None): return {"id": f"T000000{i}", "fen": F(i), "title": f"Pos {i}", "status": status, "training_course": course, "course_place": None, "difficulty": "beginner", "created_at": f"2026-12-0{i}T10:00:00Z", "theme": "", "tip": tip, "tip_checked_at": at, "is_daily": False, "daily_date": None, "start_eval": None, "source": None, "set_by_name": None, "endgame_category": "pawn"}
+    def admin(P, C=(), w=390, scheme="light", at="", h=844):
+        calls = []; st = {"fail": "", "played": ""}
+        def sb(r):
+            u, m = r.request.url, r.request.method; fn = (re.search(r"/rpc/(\w+)", u) or [0, ""])[1]; b = json.loads(r.request.post_data) if m in ("POST", "PATCH") and r.request.post_data else {}
+            if fn.startswith("admin_") and fn not in ("admin_position_stats", "admin_player_courses"): calls.append([fn, b])
+            if fn and fn == st["fail"]: return r.fulfill(status=400, json={"message": "tip_changed", "details": "The tip has changed since you opened this page."})
+            x = next((q for q in P if q["id"] == b.get("p_id")), None)
+            if fn == "admin_check_tip": x["tip_checked_at"] = "2026-12-31T10:00:00Z" if b["p_on"] else None; return r.fulfill(json=x)
+            if fn == "admin_save_position":
+                if x["tip"] != b["p_tip"]: x["tip_checked_at"] = None
+                x["tip"] = b["p_tip"]; x["title"] = b["p_title"]; return r.fulfill(json=x)
+            if fn == "admin_confirm_position": x["status"] = "confirmed"; return r.fulfill(json=x)
+            if fn == "admin_delete_position": return r.fulfill(status=400, json={"message": "position_in_use", "details": "Played."}) if b["p_id"] == st["played"] else r.fulfill(json=None)
+            if fn == "admin_archive_position": return r.fulfill(json={**x, "status": "archived"})
+            if fn: return r.fulfill(json=[] if fn == "admin_player_courses" else {} if fn != "admin_order_courses" else 3)
+            if "/training_courses" in u and m == "PATCH": return r.fulfill(json=[{**next(c for c in C if "eq." + c["id"] in u), **b}])
+            if "/training_courses" in u and m == "POST": return r.fulfill(json=[{**b, "place": None}])
+            if "/training_courses" in u: return r.fulfill(json=list(C))
+            if "/profiles" in u: return r.fulfill(json=[{"account_type": "admin"}])
+            if "/rest/v1/positions" in u and "or=" in u: return r.fulfill(json=P)
+            return r.fulfill(json=[])
+        p = new(w, h, scheme, sb, AUTH + "localStorage.setItem('" + KEEP + "', JSON.stringify({type: 'training'}));"); p.calls = calls; p.st = st
+        p.goto(base + "admin.html" + at); p.wait_for_selector("#ad-in:not([hidden])", state="attached", timeout=15000); p.wait_for_timeout(300); return p
+    KEEP = re.search(r'FILTERS = "([^"]+)"', (Path(__file__).resolve().parent.parent / "js/adminpage.js").read_text(encoding="utf-8"))[1]
+    row = lambda p: p.eval_on_selector_all(".acts button", "e => e.map(b => b.textContent.trim())")
+    look = lambda p, i: p.evaluate("i => { const b = document.querySelector(i); return [b.textContent.trim(), b.className.replace(/btn2|tipck/g, '').trim(), b.disabled, b.getAttribute('aria-pressed')]; }", i)
+    TODO, DONE, NONE = ["Tip to check", "todo", False, "false"], ["Tip checked", "on", False, "true"], ["No tip", "", True, "false"]
+    code = lambda p: p.evaluate("location.hash.slice(3)")
+    def tip():
+        for w, scheme in ((390, "light"), (320, "dark")):
+            p = admin([pos(1, status="provisional")], w=w, scheme=scheme, at="#p=T0000001"); a = [row(p), look(p, "#t-tip"), look(p, "#tip-ck"), look(p, "#t-conf")[:2], p.inner_text(".ad-eh2 .pill").lower()]
+            fit = p.evaluate("[...document.querySelectorAll('.acts button,.save button,.ad-eh2>*')].every(b => b.scrollWidth <= b.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth"); shot(p, f"tip-{w}"); p.locator("#tip-ck").scroll_into_view_if_needed(); shot(p, f"tip-save-{w}")
+            col = p.evaluate("[getComputedStyle(document.querySelector('#t-tip')).color, getComputedStyle(document.querySelector('#t-del')).color]")
+            record(a == [["Position to confirm", "Tip to check", "Play", "Solution", "Delete"], TODO, TODO, ["Position to confirm", "todo"], "position to confirm"] and fit and col[0] != col[1] and not p.errs, f"{name}: admin at {w}px, {scheme}: Position to confirm and Tip to check, in the row and by Save; Rate now has gone", f"{a} {fit} {col} {p.errs[:2]}"); p.context.close()
+        P = [pos(1), pos(2, tip=None), pos(3, at="2026-12-30T10:00:00Z"), pos(4, tip="[study]\n**Evaluate**\nGood."), pos(5, status="archived"), pos(6)]
+        p = admin(P, at="#p=T0000001"); p.click("#t-tip"); p.wait_for_timeout(300); a = [code(p), p.inner_text("#msg"), p.calls[-1], look(p, "#t-tip")]
+        p.locator("#tip-ck").click(); p.wait_for_timeout(300); a += [code(p)]; p.click("#t-tip"); p.wait_for_timeout(500); a += [p.is_visible("#list-v"), p.inner_text("#list-msg")]
+        record(a == ["T0000004", "Tip checked for T0000001.", ["admin_check_tip", {"p_id": "T0000001", "p_on": True, "p_tip": "Go."}], TODO, "T0000006", True, "Tip checked for T0000006. None left to check after it."] and not p.errs, f"{name}: Tip checked goes on to the next tip to check, past those with none, checked or archived; then the list", f"{a} {p.errs[:2]}"); p.context.close()
+        p = admin([dict(x) for x in P], at="#p=T0000003"); a = [look(p, "#t-tip"), look(p, "#tip-ck")]; shot(p, "tip-done"); p.click("#t-tip"); p.wait_for_timeout(300); a += [code(p), look(p, "#t-tip"), p.calls[-1][1]["p_on"], p.inner_text("#msg")]
+        p.evaluate("location.hash = '#p=T0000002'"); p.wait_for_timeout(200); a += [look(p, "#t-tip")]; p.fill("#tip", "New words"); a += [look(p, "#t-tip")]; p.fill("#tip", " "); a += [look(p, "#tip-ck")]
+        record(a == [DONE, DONE, "T0000003", TODO, False, "Tip for T0000003 is to check again.", NONE, TODO, NONE] and not p.errs, f"{name}: a second tap takes the mark off and stays; no tip: grey, until something is typed", f"{a} {p.errs[:2]}"); p.context.close()
+        P2 = [pos(1, at="2026-12-30T10:00:00Z"), pos(2)]; p = admin(P2, at="#p=T0000001"); p.fill("#tip", "Better words"); a = [look(p, "#t-tip")]; p.fill("#tip", "Go."); a += [look(p, "#t-tip")]; p.fill("#tip", "Better words"); p.click("#tip-ck"); p.wait_for_timeout(500)
+        a += [[c[0] for c in p.calls], p.calls[-1][1]["p_tip"], code(p)]; p.st["fail"] = "admin_check_tip"; p.click("#t-tip"); p.wait_for_timeout(300); a += [code(p), look(p, "#t-tip"), p.inner_text("#msg")]
+        record(a == [TODO, DONE, ["admin_save_position", "admin_check_tip"], "Better words", "T0000002", "T0000002", TODO, "The tip has changed since you opened this page."] and not p.errs, f"{name}: changed words are to check again; a tap saves them first; one that changed meanwhile isn't marked", f"{a} {p.errs[:2]}"); p.context.close()
+        P3 = [pos(1), pos(2, tip=None), pos(3, at="x"), pos(4), pos(5, status="provisional")]; p = admin(P3); p.select_option("#f-status", "tips"); p.wait_for_timeout(100); ids = lambda: p.eval_on_selector_all("#grid [data-id]", "e => e.map(x => x.dataset.id.slice(-1)).join('')"); a = [ids(), p.locator("#ad-newbtn").count(), p.eval_on_selector_all("#f-status option", "e => e.map(x => x.textContent)")]
+        p.click('[data-id="T0000004"]'); p.wait_for_timeout(200); p.click("#t-tip"); p.wait_for_timeout(300); a += [code(p)]; p.click("#ed-back"); p.wait_for_timeout(300); a += [ids()]
+        record(a == ["145", 0, ["All", "Position to confirm", "Confirmed", "Tip to check", "Check failed", "Archived"], "T0000005", "15"] and not p.errs, f"{name}: the Tip to check filter", f"{a} {p.errs[:2]}"); p.context.close()
+    part("Tip checked", tip)
+    def delete():
+        P = [pos(1), pos(2, course="c1"), pos(3), pos(4, course="c1")]; p = admin(P, [{"id": "c1", "name": "C", "description": "", "status": "live", "place": None}]); rm = lambda: (p.click("#t-del"), p.click("#ask-yes"), p.wait_for_timeout(400))
+        p.select_option("#f-course", "c1"); p.click('[data-id="T0000002"]'); p.wait_for_timeout(200); p.click("#t-del"); a = [p.inner_text("#ask-t")[:16]]; p.click("#ask-yes"); p.wait_for_timeout(400); a += [code(p), p.inner_text("#msg"), p.is_visible("#ask")]
+        p.st["played"] = "T0000004"; rm(); a += [p.is_visible("#list-v"), p.inner_text("#list-msg")]; p.select_option("#f-course", "all"); p.click('[data-id="T0000001"]'); p.wait_for_timeout(200); p.st["fail"] = "admin_delete_position"; rm(); a += [code(p), p.inner_text("#msg")]
+        p.st["fail"] = ""; rm(); a += [code(p)]; p.go_back(); p.wait_for_timeout(300); a += [p.is_visible("#list-v")]
+        record(a == ["Delete T0000002?", "T0000004", "Deleted T0000002.", False, True, "T0000004 has been played, so it was archived, not deleted.", "T0000001", "The tip has changed since you opened this page.", "T0000003", True] and not p.errs, f"{name}: Delete goes on to the next one with the filters, the last one to the list; a failed one stays; Back is the list", f"{a} {p.errs[:2]}"); p.context.close()
+    part("Delete", delete)
+    def courses():
+        C = [{"id": x, "name": n, "description": "What it teaches", "status": s, "place": None} for x, n, s in (("a", "Pawn: Basics", "live"), ("b", "Must know 1", "live"), ("c", "Rook: Beginner", "development"))]
+        names = lambda p: p.eval_on_selector_all(".cr-list .cr-nm", "e => e.map(x => x.firstChild.textContent.trim())"); opt = lambda p: p.eval_on_selector_all("#f-course option", "e => e.slice(1, 4).map(x => x.value).join('')")
+        for w, scheme in ((390, "light"), (320, "dark")):
+            p = admin([pos(1)], [dict(c) for c in C], w=w, scheme=scheme); p.click("#crs-top"); a = [names(p), p.is_disabled("#cr-az"), p.evaluate("(() => { const s = document.querySelector('#crs-o .sh'); return s.scrollWidth <= s.clientWidth; })()")]; shot(p, f"courses-{w}")
+            p.click('[data-ci="2"][data-cm="-1"]'); p.click('[data-ci="1"][data-cm="-1"]'); p.wait_for_timeout(500); a += [names(p), p.evaluate("document.activeElement.getAttribute('aria-label')"), p.calls[-1], p.inner_text("#cr-msg"), opt(p)]
+            p.st["fail"] = "admin_order_courses"; p.click('[data-ci="0"][data-cm="1"]'); p.wait_for_timeout(400); a += [names(p)[0], p.inner_text("#cr-msg")[:22]]; p.st["fail"] = ""; p.click("#cr-add"); p.fill("#cr-name", "Bishops"); p.click("#cr-save"); p.wait_for_timeout(400); a += [names(p)[-1]]
+            p.click("#cr-az"); p.wait_for_timeout(400); a += [names(p), p.calls[-1][1], p.inner_text("#cr-msg"), p.is_disabled("#cr-az")]
+            record(a == [["Must know 1", "Pawn: Basics", "Rook: Beginner"], True, True, ["Rook: Beginner", "Must know 1", "Pawn: Basics"], "Move Rook: Beginner down", ["admin_order_courses", {"p_courses": ["c", "b", "a"]}], "Order saved.", "cba", "Rook: Beginner", "Couldn’t save the orde", "Bishops",
+                         ["Bishops", "Must know 1", "Pawn: Basics", "Rook: Beginner"], {"p_courses": None}, "Back to A to Z.", True] and not p.errs, f"{name}: admin at {w}px, {scheme}: the courses in order: up and down, put back if it fails, a new one last, Sort A to Z", f"{a} {p.errs[:2]}"); p.context.close()
+        # the app's Courses page
+        for places, want in ((None, "Alpha,Beta 2,Beta 10"), ({"b10": 1, "a": 2}, "Beta 10,Alpha,Beta 2")):
+            cs = [{"id": i, "name": n, "kind": "official", "status": "live", "positions": 1, "games": 0, "stages": [0, 0, 0, 0, 1], "place": (places or {}).get(i)} for i, n in (("b10", "Beta 10"), ("a", "Alpha"), ("b2", "Beta 2"))]
+            p = new(route=lambda r: r.fulfill(json={"current": "a", "courses": cs}) if "/rpc/my_courses" in r.request.url else r.fulfill(json=[])); p.goto(base + "#courses"); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(1200)
+            if not p.is_visible("#pcs"): p.evaluate("import('./js/pcourses.js').then(m => (m.openMyCourses || m.openCourses || m.openPcs)())"); p.wait_for_timeout(900)
+            g = p.evaluate("[...document.querySelectorAll('#pcs-rest [data-card]')].map(c => c.dataset.card)"); order = [dict((c["id"], c["name"]) for c in cs)[x] for x in g]
+            record(",".join(order) == want and not p.errs, f"{name}: players see the playendgames+ courses {'in that order, the rest A to Z after them' if places else 'A to Z until one is moved'}", f"{order} {p.errs[:2]}"); p.context.close()
+    part("the courses", courses)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -5991,6 +6091,7 @@ def main():
         v108_checks(browser, new_url)
         v109_checks(browser, new_url)
         v1010_checks(browser, new_url)
+        v1011_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

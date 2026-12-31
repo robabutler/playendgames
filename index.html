@@ -28,7 +28,7 @@
 
 <!-- Inter font (the only typeface used for text): served from this site's fonts/ folder,
      loaded by the @font-face rules at the top of style.css. The regular weight is fetched early. -->
-<link rel="preload" href="fonts/inter-400.woff?v=10.10" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff?v=10.11" as="font" type="font/woff" crossorigin>
 
 <title>playendgames+ Practise chess endgames daily and from any position</title>
 
@@ -64,8 +64,8 @@
 <script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>   <!-- board colours and Appearance (light/dark, from v3.16), before the page draws -->
 
 <!-- All the page's styles ("?v=" makes browsers fetch the new file after each version) -->
-<link rel="stylesheet" href="style.css?v=10.10">
-<link rel="stylesheet" href="reports.css?v=10.10">
+<link rel="stylesheet" href="style.css?v=10.11">
+<link rel="stylesheet" href="reports.css?v=10.11">
 </head>
 
 <body>
@@ -546,6 +546,7 @@
   </button>
   <div class="card">
     <h2 id="about-t" class="hd"><span class="ht">About</span></h2>
+    <blockquote class="ab-q"><p>A book can only be a guide: “the rest must be learned by experience.”</p><footer>Capablanca, <cite>Chess Fundamentals</cite></footer></blockquote>   <!-- v10.11 -->
     <ul class="ht-l"><li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></svg></span><div><h3>Play it out</h3><p>Endgames are won at the board, not from memory. On playendgames+ you play every position out against Stockfish and a perfect-play tablebase that defends to the last move, so the only way to win is to actually convert it.</p></div></li><li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><path d="M9 10h6M10.5 10c0 3.5-1 5.5-3 7.5h9c-2-2-3-4-3-7.5M6.5 20.5h11"/></svg></span><div><h3>Real games</h3><p>These are not tactics, they are actual games to play.</p></div></li><li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.5 2.5 4.7-5"/></svg></span><div><h3>Learn what works</h3><p>Any winning method counts, and every move gets instant feedback, so you learn what works rather than recite a line.</p></div></li><li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 0 1 14-4.5L20 8.5M20 4v4.5h-4.5M20 13a8 8 0 0 1-14 4.5L4 15.5M4 20v-4.5h4.5"/></svg></span><div><h3>Make it stick</h3><p>With a new position every day and training that brings back the ones you need, the technique sticks until you can finish any game you’ve earned.</p></div></li></ul>
     <!-- v9.9: two small lines in place of the box; js/menu.js and js/engine.js fill them in -->
     <p class="ab-ft"><span>Version <span id="ab-ver"></span> · <span id="ab-eng">starting…</span></span><a href="mailto:hello@playendgames.com">hello@playendgames.com</a></p>
@@ -878,7 +879,7 @@ Full licence text: https://openfontlicense.org</pre>
   <div class="card">
     <h2 id="howto-t" class="hd"><span class="ht">How to play</span></h2>
     <ul class="ht-l">   <!-- v9.8: four points; the same list on About and Privacy from v9.9 -->
-      <li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H16V10A4 4 0 0 1 8 10ZM8 6H4.5C4.5 9 6 10.5 8.3 10.7M16 6H19.5C19.5 9 18 10.5 15.7 10.7M12 14V19M8.5 20H15.5"/></svg></span><div><h3>Win the endgame</h3><p>You play White and start in a winning position against Stockfish. Learn how to consistently convert it.</p></div></li>
+      <li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H16V10A4 4 0 0 1 8 10ZM8 6H4.5C4.5 9 6 10.5 8.3 10.7M16 6H19.5C19.5 9 18 10.5 15.7 10.7M12 14V19M8.5 20H15.5"/></svg></span><div><h3>Know your goal</h3><p>You always play White. In daily endgames, your goal is to convert a winning position. In training, it’s either to convert a winning position or to hold a drawn one.</p></div></li>
       <li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13V5.5A1.5 1.5 0 0 1 12 5.5V11M12 10.5A1.5 1.5 0 0 1 15 10.5V12M15 11.5A1.5 1.5 0 0 1 18 11.5V16C18 19 16 21 13 21C10.5 21 9.3 20 8.2 18.2L5.8 14.4A1.5 1.5 0 0 1 8.3 12.8L9 13.8"/></svg></span><div><h3>Tap to move</h3><p>Tap a piece, then its square. You get instant feedback on the move. In Today’s endgame you have 5 minutes. The clock starts with your first move, so take time to evaluate the position.</p></div></li>
       <li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.3 21h3.4M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5v0c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg></span><div><h3>Help is here</h3><p>Tip, Hint and Watch are under the board, and you can take back 3 moves a game. They cost a little of your +score.</p></div></li>
       <li><span class="ht-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg></span><div><h3>Keep improving</h3><p>There’s a new endgame every day. The week starts easy and gets harder. Play, create and share courses to build skills.</p></div></li>
@@ -1038,7 +1039,7 @@ Full licence text: https://openfontlicense.org</pre>
 </div>
 </div>
 
-<script src="chess.js?v=10.10"></script>
+<script src="chess.js?v=10.11"></script>
 
 <!-- The version number and settings. Kept here in the page (not in the script files) so the
      version tagger only needs this one file.
@@ -1047,7 +1048,7 @@ Full licence text: https://openfontlicense.org</pre>
      "(UAT)" to the version and asks search engines not to list it. -->
 <script>
 const UAT = /^uat\./.test(location.hostname) || /\.pages\.dev$/.test(location.hostname);
-const APP_VERSION = "10.10" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
+const APP_VERSION = "10.11" + (UAT ? " (UAT)" : "");   // shown on About and the Account screen; update with each version (and every ?v= below)
 const SF_FILE = "stockfish-18-lite-single.js";   // Stockfish engine file (js/engine.js uses it)
 if (UAT) {
   const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow";
@@ -1062,61 +1063,61 @@ if (UAT) {
 <script type="importmap">
 {
   "imports": {
-    "./js/today.js": "./js/today.js?v=10.10",
-    "./js/app.js": "./js/app.js?v=10.10",
-    "./js/dom.js": "./js/dom.js?v=10.10",
-    "./js/pieces.js": "./js/pieces.js?v=10.10",
-    "./js/positions.js": "./js/positions.js?v=10.10",
-    "./js/state.js": "./js/state.js?v=10.10",
-    "./js/screen.js": "./js/screen.js?v=10.10",
-    "./js/clock.js": "./js/clock.js?v=10.10",
-    "./js/moves.js": "./js/moves.js?v=10.10",
-    "./js/engine.js": "./js/engine.js?v=10.10",
-    "./js/analysis.js": "./js/analysis.js?v=10.10",
-    "./js/results.js": "./js/results.js?v=10.10",
-    "./js/storage.js": "./js/storage.js?v=10.10",
-    "./js/controls.js": "./js/controls.js?v=10.10",
-    "./js/startup.js": "./js/startup.js?v=10.10",
-    "./js/account.js": "./js/account.js?v=10.10",
-    "./js/cloud.js": "./js/cloud.js?v=10.10",
-    "./js/favourites.js": "./js/favourites.js?v=10.10",
-    "./js/haptics.js": "./js/haptics.js?v=10.10",
-    "./js/shared.js": "./js/shared.js?v=10.10",
-    "./js/level.js": "./js/level.js?v=10.10",
-    "./js/gamelog.js": "./js/gamelog.js?v=10.10",
-    "./js/keymoments.js": "./js/keymoments.js?v=10.10",
-    "./js/tablebase.js": "./js/tablebase.js?v=10.10",
-    "./js/hold.js": "./js/hold.js?v=10.10",
-    "./js/par.js": "./js/par.js?v=10.10",
-    "./js/records.js": "./js/records.js?v=10.10",
-    "./js/training.js": "./js/training.js?v=10.10",
-    "./js/courses.js": "./js/courses.js?v=10.10",
-    "./js/pcourses.js": "./js/pcourses.js?v=10.10",
-    "./js/gametitle.js": "./js/gametitle.js?v=10.10",
-    "./js/kinds.js": "./js/kinds.js?v=10.10",
-    "./js/train-core.js": "./js/train-core.js?v=10.10",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=10.10",
-    "./js/edtip.js": "./js/edtip.js?v=10.10",
-    "./js/origin.js": "./js/origin.js?v=10.10",
-    "./js/rpnav.js": "./js/rpnav.js?v=10.10",
-    "./js/version.js": "./js/version.js?v=10.10",
-    "./js/focus.js": "./js/focus.js?v=10.10",
-    "./js/panel.js": "./js/panel.js?v=10.10",
-    "./js/peek.js": "./js/peek.js?v=10.10",
-    "./js/slide.js": "./js/slide.js?v=10.10",
-    "./js/history.js": "./js/history.js?v=10.10",
-    "./js/endgame.js": "./js/endgame.js?v=10.10",
-    "./js/keywords.js": "./js/keywords.js?v=10.10",
-    "./js/menu.js": "./js/menu.js?v=10.10",
-    "./js/boards.js": "./js/boards.js?v=10.10",
-    "./js/session.js": "./js/session.js?v=10.10",
-    "./js/needacct.js": "./js/needacct.js?v=10.10",
-    "./js/liveeval.js": "./js/liveeval.js?v=10.10",
-    "./js/insights.js": "./js/insights.js?v=10.10",
-    "./js/reports.js": "./js/reports.js?v=10.10"
+    "./js/today.js": "./js/today.js?v=10.11",
+    "./js/app.js": "./js/app.js?v=10.11",
+    "./js/dom.js": "./js/dom.js?v=10.11",
+    "./js/pieces.js": "./js/pieces.js?v=10.11",
+    "./js/positions.js": "./js/positions.js?v=10.11",
+    "./js/state.js": "./js/state.js?v=10.11",
+    "./js/screen.js": "./js/screen.js?v=10.11",
+    "./js/clock.js": "./js/clock.js?v=10.11",
+    "./js/moves.js": "./js/moves.js?v=10.11",
+    "./js/engine.js": "./js/engine.js?v=10.11",
+    "./js/analysis.js": "./js/analysis.js?v=10.11",
+    "./js/results.js": "./js/results.js?v=10.11",
+    "./js/storage.js": "./js/storage.js?v=10.11",
+    "./js/controls.js": "./js/controls.js?v=10.11",
+    "./js/startup.js": "./js/startup.js?v=10.11",
+    "./js/account.js": "./js/account.js?v=10.11",
+    "./js/cloud.js": "./js/cloud.js?v=10.11",
+    "./js/favourites.js": "./js/favourites.js?v=10.11",
+    "./js/haptics.js": "./js/haptics.js?v=10.11",
+    "./js/shared.js": "./js/shared.js?v=10.11",
+    "./js/level.js": "./js/level.js?v=10.11",
+    "./js/gamelog.js": "./js/gamelog.js?v=10.11",
+    "./js/keymoments.js": "./js/keymoments.js?v=10.11",
+    "./js/tablebase.js": "./js/tablebase.js?v=10.11",
+    "./js/hold.js": "./js/hold.js?v=10.11",
+    "./js/par.js": "./js/par.js?v=10.11",
+    "./js/records.js": "./js/records.js?v=10.11",
+    "./js/training.js": "./js/training.js?v=10.11",
+    "./js/courses.js": "./js/courses.js?v=10.11",
+    "./js/pcourses.js": "./js/pcourses.js?v=10.11",
+    "./js/gametitle.js": "./js/gametitle.js?v=10.11",
+    "./js/kinds.js": "./js/kinds.js?v=10.11",
+    "./js/train-core.js": "./js/train-core.js?v=10.11",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=10.11",
+    "./js/edtip.js": "./js/edtip.js?v=10.11",
+    "./js/origin.js": "./js/origin.js?v=10.11",
+    "./js/rpnav.js": "./js/rpnav.js?v=10.11",
+    "./js/version.js": "./js/version.js?v=10.11",
+    "./js/focus.js": "./js/focus.js?v=10.11",
+    "./js/panel.js": "./js/panel.js?v=10.11",
+    "./js/peek.js": "./js/peek.js?v=10.11",
+    "./js/slide.js": "./js/slide.js?v=10.11",
+    "./js/history.js": "./js/history.js?v=10.11",
+    "./js/endgame.js": "./js/endgame.js?v=10.11",
+    "./js/keywords.js": "./js/keywords.js?v=10.11",
+    "./js/menu.js": "./js/menu.js?v=10.11",
+    "./js/boards.js": "./js/boards.js?v=10.11",
+    "./js/session.js": "./js/session.js?v=10.11",
+    "./js/needacct.js": "./js/needacct.js?v=10.11",
+    "./js/liveeval.js": "./js/liveeval.js?v=10.11",
+    "./js/insights.js": "./js/insights.js?v=10.11",
+    "./js/reports.js": "./js/reports.js?v=10.11"
   }
 }
 </script>
-<script type="module" src="./js/main.js?v=10.10"></script>
+<script type="module" src="./js/main.js?v=10.11"></script>
 </body>
 </html>
