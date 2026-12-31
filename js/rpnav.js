@@ -4,14 +4,14 @@
    came in two halves. Now it turns like the game's other screens (js/state.js flip).
    - The address says what's showing, so the phone's Back works as before:
        #my-games       the reports (the address is from when the first was My games)
-       #lv=…           My level's pages, gone in v10.12: opens Endgames
+       #lv=…           My level's pages, gone in v10.12: opens Played
        #g=<key>        one game
      Anything else (no #) is the start screen.
    - Each step into My progress is a new history entry carrying {rp: n}, n steps deep, so Home can go
      back past all of them at once (history.go(-n)) and the phone's Back after it doesn't reopen them.
    - js/reports.js draws My progress; it is only loaded the first time My progress opens. Each time it
      opens, it fetches your games again (you may have played since).
-   - v10.3: opened from the start screen it starts fresh: Endgames, no filters. Coming back from a game or a
+   - v10.3: opened from the start screen it starts fresh: Played, no filters. Coming back from a game or a
      review, or after a reload, it's as it was left (js/reports.js startFresh, "pe-rp").
    - reports.html still works for old links and Home Screen bookmarks: it sends you to ./#my-games.
    - v10.0: signed out, the button and the addresses show the pop-up instead (js/needacct.js).
@@ -34,7 +34,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // Open My progress. turn: with the card turn; before: run as the screens swap (from a game: show the
 // start screen underneath, so closing My progress lands there); key: open at the latest game at the
 // same position as this game ("Play again" then the game's corner button)
-// v10.3: fresh: from the start screen, so on Endgames with nothing filtered; otherwise as it was left
+// v10.3: fresh: from the start screen, so on Played with nothing filtered; otherwise as it was left
 async function open({turn = true, before, key, top = 0, fresh = false} = {}){
   // v8.7: the first time, ask for the live version as the code loads: if this page is older it reloads
   // (from the start screen; the address already says #my-games, so it opens there)
