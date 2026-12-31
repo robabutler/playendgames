@@ -2985,7 +2985,7 @@ def v86_checks(browser, base_url):
         q = titles(); num = page.inner_text("#rpf-num")
         page.select_option("#rpf-level", "grandmaster"); page.wait_for_timeout(200); none = page.is_visible("#rp-none") and page.inner_text("#rp-none-t") == "No endgames match these filters."
         page.click("#rp-none-x"); page.wait_for_timeout(200); back = len(titles())
-        record(opts == ["Endgames", "Daily endgames", "My insights"] and first[:3] == ["End 0", "End 1", "End 2"] and len(first) == 10 and more == "Show 3 more" and after == 13
+        record(opts == ["Played", "Daily endgames", "My insights"] and first[:3] == ["End 0", "End 1", "End 2"] and len(first) == 10 and more == "Show 3 more" and after == 13
                and ring == [1, "Best result: won", "Best result: won"] and drawer[0] == 3 and drawer[1].startswith("./?p=U2000001") and drawer[2] == "YOUR GAMES · 1"
                and q == ["End %d" % i for i in range(7, 13)] and num == "1" and none and back == 10,
                name + ": Endgames: latest first, 10 then Show 3 more, the best result on each, a star once mastered (v10.4), the board and your games, level and category filters",
@@ -3169,7 +3169,7 @@ def v87_checks(browser, base_url):
         said = page.inner_text("#rp-none-t") if page.is_visible("#rp-none") and page.is_visible("#rp-none-x") else ""
         page.click("#rp-fl-x"); page.wait_for_timeout(150); off = [page.is_visible("#rp-fl"), page.inner_text("#rp-sub"), page.is_visible("#rp-none"), page.evaluate("localStorage.getItem('pe-ended-f')")]
         want = ["9 games · 2 endgames", "Rook · Clear", True, "1"]
-        record(head == ["Endgames", True, True] and nogap and rook == want and kept == want and two[1] == "Rook · Intermediate · Clear"
+        record(head == ["Played", True, True] and nogap and rook == want and kept == want and two[1] == "Rook · Intermediate · Clear"
                and said == "No endgames match these filters." and off == [False, "10 games · 3 endgames", False, None],
                name + ": the filters on Endgames, in words with Clear, kept after a reload; the heading in full on a narrow phone",
                f"{head} {nogap} {rook} {kept} {two} {said} {off}")
@@ -4641,7 +4641,7 @@ def v99_checks(browser, base_url):
             page.click("#st-rep"); page.wait_for_timeout(1500); bad = []
             for font in ("Arial", ""):
                 page.evaluate("f => { document.querySelector('#reports .rsel').style.fontFamily = f; }", font)
-                for o, n in (("ended", "Endgames"), ("daily", "Daily endgames"), ("insights", "My insights")):
+                for o, n in (("ended", "Played"), ("daily", "Daily endgames"), ("insights", "My insights")):
                     page.select_option("#rp-rep", o); page.wait_for_timeout(80)
                     r = page.evaluate("(() => { const h = document.querySelector('#reports .rsel'), n = h.querySelector('.rs-n'), s = h.querySelector('select').getBoundingClientRect(), b = h.getBoundingClientRect(), c = h.querySelector('.chev').getBoundingClientRect(); return [n.textContent, h.scrollWidth <= h.clientWidth, n.getBoundingClientRect().right <= c.left + 1, Math.abs(s.width - b.width) < 1 && s.height >= 36 || [s.width, b.width, s.height], b.right <= innerWidth]; })()")
                     if r != [n, True, True, True, True]: bad.append([font, r])
@@ -5983,7 +5983,7 @@ def v1012_checks(browser, base_url):
     part("the panels", slides)
     def links():
         rep = lambda p: [p.is_visible("#reports"), p.input_value("#rp-rep"), p.inner_text("#rp-rep >> xpath=preceding-sibling::span"), p.locator("#er-tab .crs-r").count(), p.url.split("/")[-1]]
-        want = [True, "ended", "Endgames", 2, "#my-games"]; got = {}
+        want = [True, "ended", "Played", 2, "#my-games"]; got = {}
         for at in ("#my-games", "#lv=beginner", "#lv=beginner&e=T0000001", "reports.html", "reports.html#lv=master"):
             p = new(at); got[at] = rep(p); p.context.close() if at != "#my-games" else None
             if at == "#my-games":
@@ -6004,6 +6004,58 @@ def v1012_checks(browser, base_url):
         record(a == [True, 2, 2, True, "daily", 2, "Rook"] and not p.errs, f"{name}: reviews open from Endgames and Daily endgames and come back to the open row; the filters stay between reports", f"{a} {p.errs[:2]}")
         t = p.evaluate("[document.body.innerHTML, ...document.querySelectorAll('[aria-label],[title]')].map(x => typeof x === 'string' ? '' : x.getAttribute('aria-label') + ' ' + x.title).join(' ') + document.body.textContent"); pv = p.evaluate("fetch('privacy.html').then(r => r.text())"); record("My games" not in t and "My level" not in t and "My games" not in pv, f"{name}: neither report is named anywhere", ""); p.context.close()
     part("reviews", reviews)
+
+
+def v1013_checks(browser, base_url):
+    """v10.13: the report is called Played; boards on Courses in older Chrome; no blue flash on Android"""
+    import json
+    name = "v10.13"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 'a@b.c'}));"
+    course = {"id": "kp", "name": "Ted’s tough simplification", "description": "", "status": "live", "kind": "official", "mine": False, "hearted": True, "level": "beginner", "positions": 5, "stages": [4, 1, 0, 0, 0]}
+    def api(r):
+        u = r.request.url
+        if "/rpc/my_courses" in u: return r.fulfill(json={"current": "kp", "courses": [course]})
+        if "/rpc/my_recommended_count" in u: return r.fulfill(json=[{"played": 1, "due_left": 2}])
+        if "/rpc/my_recommended" in u: return r.fulfill(json=[{"id": "T0000001", "title": "Rook mate", "fen": "7k/8/8/8/8/8/8/R3K3 w - - 0 1", "difficulty": "beginner", "stage": 1, "course": "kp", "course_name": course["name"]}])
+        r.fulfill(json=[])
+    def new(at="", w=390, scheme="light", css=""):
+        ctx = browser.new_context(viewport={"width": w, "height": 844}, color_scheme=scheme, device_scale_factor=2, has_touch=True)
+        ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", api); ctx.add_init_script(AUTH)
+        p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); p.goto(base + at); p.wait_for_function("typeof PE !== 'undefined'", timeout=15000); p.wait_for_timeout(1200)
+        if css: p.add_style_tag(content=css)
+        return p
+    try:   # 1: the name, in full on every phone, larger text included
+        bad = []
+        for w in (320, 360, 390, 393):
+            for scheme in ("light", "dark"):
+                p = new("#my-games", w, scheme)
+                for size in (100, 125, 150):
+                    p.evaluate("s => { document.documentElement.style.fontSize = s + '%'; }", size); p.wait_for_timeout(80)
+                    r = p.evaluate("(() => { const h = document.querySelector('#reports .rsel'), n = h.querySelector('.rs-n'), c = h.querySelector('.chev').getBoundingClientRect(); return [n.textContent, h.scrollWidth <= h.clientWidth && n.scrollWidth <= n.clientWidth, n.getBoundingClientRect().right <= c.left + 1, c.right <= innerWidth]; })()")
+                    if r != ["Played", True, True, True]: bad.append([w, scheme, size, r])
+                if p.errs: bad.append(p.errs[:2])
+                p.evaluate("document.documentElement.style.fontSize = ''"); p.screenshot(path=str(OUT / f"v10.13-played-{w}-{scheme}.png"))
+                opts = p.eval_on_selector_all("#rp-rep option", "o => o.map(x => x.textContent)"); say = p.get_attribute("#er-tab", "aria-label"); p.context.close()
+        record(not bad and opts == ["Played", "Daily endgames", "My insights"] and say == "Played", f"{name}: the report is called Played, in full from 320px with text up to 150%", f"{bad} {opts} {say}")
+    except Exception as e: record(False, f"{name}: Played stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 2: older Chrome's own button rule stood in for by a layer, which any rule of ours beats, as it beats the browser's
+        got = []
+        for w in (320, 360, 412):
+            for scheme in ("light", "dark"):
+                p = new("", w, scheme, "@layer old{button{align-items:flex-start}}"); p.click("#st-alt"); p.wait_for_selector("#pick-grid .pk.rec .crs-l", timeout=8000); p.wait_for_timeout(700)
+                got.append(p.evaluate("""(() => { const b = s => document.querySelector('#pick-grid ' + s).getBoundingClientRect(), mid = (x, y) => Math.abs(x.x + x.width / 2 - y.x - y.width / 2) < 1.5 && Math.abs(x.y + x.height / 2 - y.y - y.height / 2) < 1.5;
+                  return ['.own', '.rec'].map(t => { const m = b('.pk' + t + ' .mb'), i = b(t === '.own' ? '.own-plus' : '.rec-play'), k = b('.pk' + t); return m.width >= Math.min(156, k.width - 22) && Math.abs(m.width - m.height) < 1.5 && mid(m, i); }).concat(b('.pk.rec .crs-l').width > b('.pk.rec').width - 24); })()""") + p.errs[:2])
+                p.screenshot(path=str(OUT / f"v10.13-courses-{w}-{scheme}.png")); p.context.close()
+        record(all(g == [True, True, True] for g in got), f"{name}: Courses in older Chrome: both tiles have their board, with the + and the play circle in its middle, and the course strip is full width", str(got))
+    except Exception as e: record(False, f"{name}: the tiles stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 3: every element, on each page
+        n = []
+        for at in ("", "admin.html", "privacy.html"):
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", api)
+            p = ctx.new_page(); p.goto(base + at); p.wait_for_timeout(1200)
+            n.append(p.evaluate("[...document.querySelectorAll('*')].filter(e => getComputedStyle(e).webkitTapHighlightColor !== 'rgba(0, 0, 0, 0)').length")); ctx.close()
+        record(n == [0, 0, 0], f"{name}: nothing flashes when tapped (the app, the admin page, the privacy policy)", str(n))
+    except Exception as e: record(False, f"{name}: the tap colour stopped with an error", " ".join(str(e).split())[:400])
 
 
 def main():
@@ -6076,6 +6128,7 @@ def main():
         v1010_checks(browser, new_url)
         v1011_checks(browser, new_url)
         v1012_checks(browser, new_url)
+        v1013_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
