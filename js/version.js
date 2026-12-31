@@ -2,7 +2,7 @@
    An old page and new code. A phone can keep a page open for days while a new version goes live; a file
    the page then fetches for the first time (js/reports.js) is the new version's. So:
    - version.json on the site says the live version. The page asks for it when it comes back into view
-     (at most every 10 minutes) and as My games' code is first loaded (js/rpnav.js).
+     (at most every 10 minutes) and as My progress' code is first loaded (js/rpnav.js).
    - If it's newer than this page, the page reloads itself, only at a safe moment: on the start screen or
      My endgames with nothing being typed (safe()). Otherwise it waits for one. Only once for each version
      ("pe-reloaded"), so a page that comes back old can't go round and round.

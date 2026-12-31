@@ -1,27 +1,25 @@
 /* =====================================================================
-   playendgames+ — js/reports.js (from v4.30): My games (reports.html until v6.8; from v6.9 #reports in index.html)
+   playendgames+ — js/reports.js (from v4.30): My progress (reports.html until v6.8; from v6.9 #reports in index.html)
    =====================================================================
    - Reads the signed-in player's results (row-level security only returns their own) with
      each try's saved game (results.games, from v4.16: {try, played_at, result, termination,
      pgn}). Games from before then weren't saved, so they don't show.
-   - The list: Today / Week (Monday to Sunday) / Month / All, with ‹ › to step back and
-     forward (not past today). Times are this device's. Won, drawn and lost counts; a
-     resignation is a loss and shows +0 (the game gives no +score for resigning).
+   - Times are this device's. A resignation is a loss and shows +0 (the game gives no +score for resigning).
    - A game: its board at the start; step through it with the buttons, the arrow keys or the
      moves; ▶ plays it through (a move every 0.9 s). The verdict after each move comes from the
      saved game ([%eval], White's view). "Play again from the start" opens the position in the
      game by its code (./?p=D1234567), or by its FEN if it has none.
-   - From v4.35 the heading is a drop-down: My games (the list) or My level (played, won and % won
-     for each level in the same period).
-   - v10.3: opened from the start screen it's on Endgames, with no filters (startFresh()). While it's in use the report,
-     period and filters stay, through games, reviews and a reload ("pe-rp", this tab only).
-   - v10.3: Endgames and My games can show one group, Daily, Training, Shared or Mine (groupOf()), and favourites only;
-     Endgames is a list or tiles (the choice is remembered on this device, "pe-ended-v").
-   - From v5.3 each game in the list ends with an ⓘ mark; a game opens with a card flip on a phone (as
-     the game's screens turn); under "Play again" it lists every game at that position, newest first;
+   - The heading is a drop-down of three reports: Endgames, Daily endgames (js/history.js) and My insights
+     (js/insights.js). My games and My level went in v10.12: their old addresses open Endgames.
+   - v10.3: opened from the start screen it's on Endgames, with no filters (startFresh()). While it's in use the
+     report and filters stay, through games, reviews and a reload ("pe-rp", this tab only).
+   - Endgames can show one group, Daily, Training, Shared or Mine (groupOf()), and favourites only; a list or
+     tiles (the choice is remembered on this device, "pe-ended-v").
+   - A game opens with a card flip on a phone (as the game's screens turn); under "Play again" it lists every game at that
+     position, newest first;
      and the heart top right adds the position to your favourites (My endgames).
    - #g=<key> in the address is the game being looked at, so the phone's Back returns to the list.
-   - From v6.9 My games is a screen on the main page (#reports in index.html), not a page of its
+   - From v6.9 this is a screen on the main page (#reports in index.html), not a page of its
      own: js/rpnav.js opens and closes it, and loads this file the first time. Each step in it is a
      history entry carrying {rp: n} (n steps deep), so Home can go straight back to the start screen.
    ===================================================================== */
@@ -30,7 +28,6 @@ import { load, rest } from "./session.js";   // v10.1 (a new file, so there is n
 import { PIMG } from "./pieces.js";
 import { slide } from "./slide.js";   // v8.4
 import { positionLink } from "./shared.js";   // v10.3 (older than v8.7)
-import { kindOf, kindSvg as kindIcon } from "./kinds.js";
 import { SHOW_GAMES, GO, chevron, rowHtml as endRow, rowSays, infoHtml } from "./endgame.js";   // v9.7 (a new file, so there is no older version of it)
 import { insightSums, insightsHtml, barNote, tapBar, WEEKS } from "./insights.js";   // v10.6 (a new file)
 
@@ -45,7 +42,6 @@ const $ = s => document.querySelector(s) || document.createElement("div");
 const PLAY_MS = 900;   // a move every 0.9 s when playing through
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LEVELS = {beginner: "Beginner", intermediate: "Intermediate", master: "Master", grandmaster: "Grandmaster"};
 
 /* ---------- reading a saved game ---------- */
@@ -112,34 +108,17 @@ function outcome(g){
 const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const shortDay = d => DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear();
 const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-// The period [from, to) for a span ("day", "week", "month", "all") stepped `back` times back from today
-function period(span, back){
-  const t = dayStart(new Date());
-  if (span === "day") { const f = new Date(t); f.setDate(f.getDate() - back); const to = new Date(f); to.setDate(to.getDate() + 1); return {f, to, label: shortDay(f)}; }
-  if (span === "week") {
-    const f = new Date(t); f.setDate(f.getDate() - ((f.getDay() + 6) % 7) - 7 * back);   // Monday
-    const to = new Date(f); to.setDate(to.getDate() + 7);
-    const last = new Date(to); last.setDate(last.getDate() - 1);
-    const label = (f.getMonth() === last.getMonth() ? f.getDate() : f.getDate() + " " + MONTHS[f.getMonth()]) + "–" + last.getDate() + " " + MONTHS[last.getMonth()] + " " + last.getFullYear();
-    return {f, to, label};
-  }
-  if (span === "month") {
-    const f = new Date(t.getFullYear(), t.getMonth() - back, 1), to = new Date(f.getFullYear(), f.getMonth() + 1, 1);
-    return {f, to, label: MONTHS_LONG[f.getMonth()] + " " + f.getFullYear()};
-  }
-  return {f: null, to: null, label: ""};
-}
 
 /* ---------- the games ---------- */
 // v9.7: your record at each position, all time, by its code: {best: best +score, fast: quickest win in seconds, wins}
 let recs = new Map();
 let games = [];   // newest first: {key, at, id, fen, title, level, plus, kind, how, pgn}
-const KEEP = "pe-rp", REPS = ["ended", "games", "level", "daily", "insights"];
+const KEEP = "pe-rp", REPS = ["ended", "daily", "insights"];
 const hasRep = r => REPS.includes(r) && !!document.querySelector(`#rp-rep option[value="${r}"]`);   // v8.7: only one this page has
-const START = () => ({span: "day", back: 0, rep: hasRep("ended") ? "ended" : "games", level: "", cat: "", grp: "", fav: false, weeks: 8});
+const START = () => ({rep: "ended", level: "", cat: "", grp: "", fav: false, weeks: 8});
 const view = START();
 try { const k = JSON.parse(sessionStorage.getItem(KEEP) || "null");   // a reload while My progress was in use
-  if (k) { Object.assign(view, {span: ["day", "week", "month", "all"].includes(k.span) ? k.span : "day", back: Math.max(0, k.back | 0), level: String(k.level || ""), cat: String(k.cat || ""),
+  if (k) { Object.assign(view, {level: String(k.level || ""), cat: String(k.cat || ""),
     grp: ["daily", "training", "shared", "mine"].includes(k.grp) ? k.grp : "", fav: k.fav === true, weeks: WEEKS.includes(k.weeks) ? k.weeks : 8}); if (hasRep(k.rep)) view.rep = k.rep; } } catch (e) {}
 try { ["pe-report", "pe-ended-f"].forEach(k => localStorage.removeItem(k)); } catch (e) {}   // kept on the device until v10.2
 const keepView = () => { try { sessionStorage.setItem(KEEP, JSON.stringify(view)); } catch (e) {} };
@@ -209,23 +188,23 @@ const look = g => g.held ? "held" : g.kind;
 const lvlPill = lv => lv ? `<span class="lvl lvl-${lv}">${LEVELS[lv]}</span>` : "";
 const plusText = p => p === null ? "–" : "+" + p;
 
-// v8.7: the three reports share these: the round blue + and − (My course's), and a result icon
+// The round blue + at the end of a game's row
 const PLUS_C = '<span class="crs-pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>';
 /* v10.4: an endgame's icon is your best result there (the last one until v10.3): the fallen king, ½, the trophy, and a star
-   once it's mastered (js/level.js), whatever the period. list: its games; ever: all time (Endgames), so a win from before
-   games were saved counts too */
+   once it's mastered (js/level.js), of all time, so a win from before
+   games were saved counts too. list: its games */
 let mastered = new Set();   // the codes of the positions you've mastered
-function bestIcon(list, ever){
+function bestIcon(list){
   if (!list.length) return progressRing(0);   // v10.5: a favourite you haven't played
   const id = list[0].id;
   if (mastered.has(id)) return progressRing(4);
   const wins = recordAt(id).wins - games.filter(g => g.id === id && g.held).length;   // v10.8: held draws are saved as wins
-  const k = ever && wins > 0 ? "win" : ["win", "held", "draw", "loss"].find(x => list.some(g => look(g) === x));
+  const k = wins > 0 ? "win" : ["win", "held", "draw", "loss"].find(x => list.some(g => look(g) === x));
   return `<span class="ic ${k}" role="img" aria-label="Best result: ${WORD[k].toLowerCase()}">${ICON[k]}</span>`;
 }
-// One game in a list: icon, title over level and how it ended, +score and the + mark; the whole row opens the game
-function rowHtml(g, withDay, current){
-  return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[look(g)] + ", " + g.how + ", " + (withDay ? shortDay(g.at) + " " : "") + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
+// One game in the list under a game's review: icon, title over level and how it ended, +score and the + mark; the whole row opens the game
+function rowHtml(g, current){
+  return `<button type="button" class="row" data-key="${esc(g.key)}"${current ? ' aria-current="true"' : ""} aria-label="${esc(g.title + ", " + WORD[look(g)] + ", " + g.how + ", " + shortDay(g.at) + " " + hhmm(g.at) + ", +score " + (g.plus === null ? "none" : g.plus) + (current ? ", showing" : ", more information"))}">`
     + `<span class="ic ${look(g)}">${ICON[look(g)]}</span>`
     + `<span class="mid"><span class="nm" style="display:block">${esc(g.title)}</span>`
     + `<span class="meta">${lvlPill(g.level)}<span class="how">${esc((g.held ? "Held · " : "") + g.how)}</span></span></span>`
@@ -251,45 +230,25 @@ let loaded = false, signedOff = false;   // the games have been fetched; the sig
 function drawList(){
   if (view.rep === "daily") { paintRep(); return; }
   if (view.rep === "insights") { paintRep(); drawInsights(); return; }   // v10.6
-  const ended = view.rep === "ended";   // v9.7: Endgames has no dates: every endgame you've played, and no Won, Drawn and Lost
-  const {p, list} = inPeriod(), all = ended ? games : list, f = view, groups = view.rep !== "level";   // My level has no groups
-  const shown = all.filter(g => (!f.level || (g.level || "none") === f.level) && (!f.cat || g.cat === f.cat)
-    && (!groups || (!f.grp || groupOf(g) === f.grp) && (!f.fav || isFavourite(g.id))));   // v8.7: the filters, on all three reports
-  $("#reports .seg").hidden = ended;
-  $("#dstep").hidden = ended || view.span === "all";
-  $("#d-label").textContent = p.label;
-  $("#d-next").disabled = view.back === 0;
-  const oldest = games.length ? games[games.length - 1].at : new Date();
-  $("#d-prev").disabled = !p.f || p.f <= dayStart(oldest);
-  document.querySelectorAll("#reports .seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === view.span ? "true" : "false"));
-  const ends = new Set(shown.map(posKey));   // v8.7: as the reports group them
-  const extra = ended && (f.fav || f.grp === "mine") ? notPlayed(f) : [];   // v10.5; v10.5.1: Mine too
+  // every endgame you've played (v9.7: no dates), less what the filters, the group and the heart leave out
+  const f = view, shown = games.filter(g => (!f.level || (g.level || "none") === f.level) && (!f.cat || g.cat === f.cat)
+    && (!f.grp || groupOf(g) === f.grp) && (!f.fav || isFavourite(g.id)));
+  const ends = new Set(shown.map(posKey));
+  const extra = f.fav || f.grp === "mine" ? notPlayed(f) : [];   // v10.5; v10.5.1: Mine too
   extra.forEach(x => ends.add(x.k));
   $("#rp-sub").textContent = shown.length === 1 && ends.size === 1 ? "1 game · 1 endgame" : shown.length + (shown.length === 1 ? " game · " : " games · ") + ends.size + (ends.size === 1 ? " endgame" : " endgames");
-  $("#rp-g").hidden = !groups;
-  // v10.4: the filter button is at the end of the first row: after the heart, or beside the period on My level
-  const host = document.querySelector(groups ? "#rp-g .rp-two" : "#rp-fhost"), ff = document.querySelector("#rp-f");
-  if (host && ff && ff.parentNode !== host) host.append(ff);
   document.querySelectorAll("#rp-grp button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.g === f.grp)));
   $("#rp-hb").setAttribute("aria-pressed", String(f.fav));
   const to = asTiles() ? "list" : "tiles", vw = $("#rp-vw"), says = to === "list" ? "Show as a list" : "Show as tiles";
-  vw.hidden = !ended; vw.innerHTML = VIEWS[to]; vw.setAttribute("aria-label", says); vw.title = says;
+  vw.hidden = false; vw.innerHTML = VIEWS[to]; vw.setAttribute("aria-label", says); vw.title = says;
   favSeen = favSig();
   paintFilters(f);
   paintRep();
-  const none = !shown.length && !extra.length && all.length > 0;   // games in the period, but none match the filters
+  const none = !shown.length && !extra.length && games.length > 0;   // games, but none match the filters
   $("#rp-none").hidden = !none;
-  $("#rp-none-t").textContent = noneSays(f, groups, ended || view.span === "all");
-  $("#games-r").hidden = none || view.rep !== "games";
-  $("#level-r").hidden = none || view.rep !== "level";
-  $("#ended-r").hidden = none || view.rep !== "ended";   // v8.6
-  $("#rp-sum").hidden = view.rep !== "games";
-  if (view.rep === "level") drawLevels(shown, f.level);
-  if (view.rep === "ended") drawEnded(shown, extra);
-  ["win", "draw", "loss"].forEach(k => { $("#n-" + k).textContent = shown.filter(g => g.kind === k).length; });
-  $("#rp-list").innerHTML = shown.length ? shown.slice(0, ER.games).map(g => rowHtml(g, view.span !== "day", false)).join("")   // v8.9: 10 at a time, as Endgames
-    + (shown.length > ER.games ? `<button type="button" class="crs-all" id="rl-more">Show ${Math.min(ER_STEP, shown.length - ER.games)} more</button>` : "")
-    : `<p class="empty">${games.length ? "No games in this period." : "No games yet. Games are listed from 10 December 2026."}</p>`;
+  $("#rp-none-t").textContent = noneSays(f);
+  $("#ended-r").hidden = none;
+  drawEnded(shown, extra);
 }
 
 // v9.9: the report's name is ordinary text, with the drop-down lying unseen over it, so it always has the room it
@@ -326,8 +285,8 @@ $("#in-all").addEventListener("click", tapBar);
    Every endgame you've played (v9.7: all time, no dates), laid out like My course: your best result there (v10.4; bestIcon()), title, games (#), and v9.7: a chevron (the row opens the board, its details
    and YOUR GAMES; each game opens its review, and back comes here with it still open) and ▶, straight to the game.
    Latest game first, 10 at a time.
-   The filters, level and category, cover all three reports from v8.7 and stay while My progress is in use (view, v10.3). */
-const ER = {open: null, all: false, n: 10, games: 10}, ER_STEP = 10;
+   The filters, level and category, stay while My progress is in use (view, v10.3). */
+const ER = {open: null, all: false, n: 10}, ER_STEP = 10;
 function setRpFilters(f){ Object.assign(view, f); keepView(); }
 function erBoard(fen){
   let h = "", i = 0;
@@ -354,7 +313,7 @@ function playAt(e){   // true if the tap was on a ▶
   if (!document.dispatchEvent(new CustomEvent("pe-play", {cancelable: true, detail: {id: a.dataset.pid, fen: a.dataset.fen, title: a.dataset.title}}))) e.preventDefault();
   return true;
 }
-// v8.7: an opened endgame, on Endgames and My level: the board, its details (v9.7), then your games as cards (My
+// v8.7: an opened endgame: the board, its details (v9.7), then your games as cards (My
 // course's styles, style.css .crs-drawer): the first few, or all of them. Won is of the games given; the rest is all time
 function drawer(x, all){
   const list = all ? x.games : x.games.slice(0, SHOW_GAMES), r = recordAt(x.id);
@@ -362,16 +321,14 @@ function drawer(x, all){
   return `<div class="crs-drawer"><div class="crs-det">${erBoard(x.fen)}`
     + infoHtml({level: levelAt(x), fen: x.fen, won: x.games.filter(g => g.kind === "win").length, n: x.games.length, rec: {best, fast: r.fast},
         fav: {id: x.id, title: x.title || x.games[0].title, on: isFavourite(x.id)}}) + `</div>` + toolsHtml(x)
-    + (!x.games.length ? "</div>" : `<p class="crs-glab">YOUR GAMES · ${x.games.length}</p><div class="crs-games">${list.map(g => gameLine(g, true)).join("")}`
+    + (!x.games.length ? "</div>" : `<p class="crs-glab">YOUR GAMES · ${x.games.length}</p><div class="crs-games">${list.map(g => gameLine(g)).join("")}`
     + (list.length < x.games.length ? `<button type="button" class="gl-all crs-gall">Show all ${x.games.length} games</button>` : "") + `</div></div>`);
 }
 // v10.3: nothing to show: which group is empty, or that no game matches when more than one filter is on
-function noneSays(f, groups, ever){
-  const on = groups ? (f.grp ? 1 : 0) + (f.fav ? 1 : 0) : 0;
-  if (on !== 1 || f.level || f.cat) return view.rep === "ended" ? "No endgames match these filters." : "No games match these filters.";
+function noneSays(f){
+  if ((f.grp ? 1 : 0) + (f.fav ? 1 : 0) !== 1 || f.level || f.cat) return "No endgames match these filters.";
   const what = f.fav ? "favourites" : f.grp === "mine" ? "endgames you set up yourself" : f.grp + " endgames";
-  if (view.rep === "ended" && (f.fav || f.grp === "mine")) return "No " + what + " yet.";   // v10.5.1: they needn't have been played
-  return "No " + what + " played " + (ever ? "yet." : "in this period.");
+  return "No " + what + (f.fav || f.grp === "mine" ? " yet." : " played yet.");   // v10.5.1: those two needn't have been played
 }
 
 /* ---------- Endgames as tiles (v10.3) ----------
@@ -391,7 +348,7 @@ function tileHtml(x, open){
   return `<article class="rt${open ? " open" : ""}"><div class="rt-t"><button type="button" data-shr="${esc(x.k)}" aria-label="Share ${t}" title="Share">${SHARE_I}</button>`
     + ((n || on) && /^[DUT]\d{7}$/.test(x.id) ? `<button type="button" class="ci-fav${on ? " on" : ""}" data-fav="${x.id}" data-fen="${esc(x.fen)}" data-title="${t}" data-level="${lv}" aria-label="${on ? "Remove" : "Add"} ${t} ${on ? "from" : "to"} favourites">${HEART_I}</button><span class="favmsg" role="status" hidden></span>` : "") + `</div>`
     + `<a class="rt-b" ${playAttrs(x)} aria-label="Play ${t}">${erBoard(x.fen)}</a><h3 class="rt-n">${t}</h3>`
-    + `<button type="button" class="rt-o" data-er="${esc(x.k)}" aria-expanded="${open}" aria-label="${esc(rowSays(x.title, n, open))}">${bestIcon(x.games, true)}<span>${!n ? "Not played yet" : n === 1 ? "1 game" : n + " games"}</span>${chevron(open)}</button>`
+    + `<button type="button" class="rt-o" data-er="${esc(x.k)}" aria-expanded="${open}" aria-label="${esc(rowSays(x.title, n, open))}">${bestIcon(x.games)}<span>${!n ? "Not played yet" : n === 1 ? "1 game" : n + " games"}</span>${chevron(open)}</button>`
     + (lvlPill(lv) || '<span class="lvl lvl-pending">Not rated</span>') + `</article>` + (open ? `<div class="rt-d">${drawer(x, ER.all)}</div>` : "");
 }
 // The line at the bottom of the screen: a link copied, or a favourite taken off with Undo
@@ -466,13 +423,13 @@ function drawEnded(shown, extra = []){
   $("#er-tab").innerHTML = (tl ? "" : `<div class="crs-hd"><span>ENDGAME</span><span>#</span><span></span></div>`)
     + ends.slice(0, ER.n).map(x => { const open = ER.open === x.k;
       if (tl) return tileHtml(x, open);
-      return endRow({attr: `data-er="${esc(x.k)}"`, icon: bestIcon(x.games, true), title: x.title, n: x.games.length, open, play: playLink(x), under: open ? drawer(x, ER.all) : ""}); }).join("")
+      return endRow({attr: `data-er="${esc(x.k)}"`, icon: bestIcon(x.games), title: x.title, n: x.games.length, open, play: playLink(x), under: open ? drawer(x, ER.all) : ""}); }).join("")
     + (ends.length > ER.n ? `<button type="button" class="crs-all" id="er-more">Show ${Math.min(ER_STEP, ends.length - ER.n)} more</button>` : "");
 }
 const optText = (sel, v) => { const o = [...(sel.options || [])].find(x => x.value === v); return o ? o.textContent : ""; };
 function paintFilters(f){
   const n = (f.level ? 1 : 0) + (f.cat ? 1 : 0), fb = $("#rp-fb");
-  fb.hidden = false;   // v8.7: on all three reports
+  fb.hidden = false;
   fb.setAttribute("aria-label", n ? "Filters, " + n + " applied" : "Filters");
   $("#rpf-num").hidden = !n; $("#rpf-num").textContent = n || "";
   $("#rpf-clear").hidden = !n;
@@ -504,49 +461,14 @@ $("#ended-r").addEventListener("click", e => {
   const nb = $(`#er-tab [data-er="${CSS.escape(b.dataset.er)}"]`); if (nb) returnFocus(nb);
 });
 
-/* ---------- My level (v4.35) ---------- */
-// One row per level (always all four), then "Not rated" if any game has no level, then Total
-const pct = (won, n) => n ? Math.round(won / n * 100) + "%" : "–";
-/* v6.18 (Rob, 18 December 2026, mock-up "My level: open in place"): the rows open where they are, in place
-   of the drill-down pages (v5.14–v5.15). v9.7: chevrons in place of the +, ▶ on each endgame, no % won. A level's row opens its endgames underneath (v8.7: how your last
-   game there ended, title, played and won); an endgame's row opens the same block as Endgames
-   (drawer(): v9.7: the board, its details and your games; a game opens its review and back comes here with the same rows
-   open). Every row, button and card has the same sizes on the three reports (reports.css, v8.7).
-   One level and one endgame open at a time; more than 3 games: the first 3, then "Show all".
-   Changing the period or the report closes them. */
-const open = {lv: null, end: null, all: false};
-export function closeRows(){ open.lv = null; open.end = null; open.all = false; ER.open = null; ER.all = false; ER.n = ER.games = ER_STEP; }   // v8.6: Endgames too
+export function closeRows(){ ER.open = null; ER.all = false; ER.n = ER_STEP; }
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-// One game under an endgame: result icon, how it ended, (day and) time, +score and ›
-function gameLine(g, withDay){
-  const when = (withDay ? DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()] + " · " : "") + hhmm(g.at);
+// One game under an endgame: result icon, how it ended, day and time, +score and ›
+function gameLine(g){
+  const when = DAYS[g.at.getDay()] + " " + g.at.getDate() + " " + MONTHS[g.at.getMonth()] + " · " + hhmm(g.at);
   return `<button type="button" class="row gl" data-key="${esc(g.key)}" aria-label="${esc(WORD[look(g)] + ", " + g.how + ", " + when + ", +score " + (g.plus === null ? "none" : g.plus) + ". Open the game review")}">`
     + `<span class="ic ${look(g)}">${ICON[look(g)]}</span><span class="mid"><span class="nm" style="display:block">${esc(WORD[look(g)] + " · " + g.how)}</span>`
     + `<span class="meta">${esc(when)}</span></span><span class="pr">${plusText(g.plus)}</span>${CHEV}</button>`;
-}
-function drawLevels(shown, only){   // only (v8.7): the level filter: just that level's row
-  const won = l => l.filter(g => g.kind === "win").length;
-  const btn = (isOpen, say) => `<td class="go-c"><button type="button" class="crs-ch" aria-expanded="${isOpen}" aria-label="${esc(say)}">${chevron(isOpen)}</button></td>`;
-  const row = (label, list, lv, name) => {
-    const n = list.length, isOpen = !!lv && open.lv === lv && n > 0, go = n && lv, c = n ? "" : ' class="none"';
-    let h = `<tr${go ? ` class="lt-go" data-lv="${lv}"` : ""}><td>${label}</td><td${c}>${n}</td><td${c}>${won(list)}</td>`
-      + (go ? btn(isOpen, name + (isOpen ? ": hide its endgames" : ": show its endgames")) : `<td class="go-c"></td>`) + `<td class="go-p"></td></tr>`;
-    if (!isOpen) return h;
-    // the level's endgames, most played first
-    const ends = byEndgame(list).sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
-    for (const x of ends) {
-      const eo = open.end === x.k;   // v9.7: one row again (two from v6.19): the title has the room % won took
-      h += `<tr class="lt-go lt-end" data-end="${esc(x.k)}"><td class="en"><span class="enm">${bestIcon(x.games)}<span class="crs-tt">${esc(x.title)}</span></span></td>`
-        + `<td class="pl">${x.games.length}</td><td class="pl">${won(x.games)}</td>${btn(eo, rowSays(x.title, x.games.length, eo))}<td class="go-p">${playLink(x)}</td></tr>`;
-      if (eo) h += `<tr class="lt-gm"><td colspan="5">${drawer(x, open.all)}</td></tr>`;
-    }
-    return h;
-  };
-  const rows = Object.keys(LEVELS).filter(lv => !only || only === lv).map(lv => row(lvlPill(lv), shown.filter(g => g.level === lv), lv, LEVELS[lv]));
-  const unrated = shown.filter(g => !g.level);
-  if (unrated.length) rows.push(row("Not rated", unrated, "none", "Not rated"));
-  $("#lt-body").innerHTML = rows.join("");
-  $("#lt-foot").innerHTML = row("Total", shown);
 }
 
 /* ---------- one game ---------- */
@@ -636,7 +558,7 @@ function openGame(key){
   // Every game at this position, newest first (v5.3): by its code, or its starting position
   const same = games.filter(x => /^[DUT]\d{7}$/.test(g.id) ? x.id === g.id : (x.fen || "").split(" ").slice(0, 2).join(" ") === start.split(" ").slice(0, 2).join(" "));
   $("#g-hh").textContent = same.length === 1 ? "Your only game at this position" : "Your " + same.length + " games at this position";
-  $("#g-hist").innerHTML = same.map(x => rowHtml(x, true, x.key === g.key)).join("");
+  $("#g-hist").innerHTML = same.map(x => rowHtml(x, x.key === g.key)).join("");
   drawHeart();
   $("#g-pgnbox").hidden = true; $("#g-pgn-t").textContent = "PGN"; $("#g-pgn").classList.remove("ok");   // v8.2
   if (!$("#list-v").hidden) listTop = $("#reports").scrollTop;
@@ -697,80 +619,26 @@ function flip(swap){
     .catch(() => {})
     .then(() => { m.getAnimations().forEach(a => a.cancel()); m.style.transformOrigin = ""; flipping = false; });
 }
-/* ---------- one level, one endgame (v5.14) ---------- */
+
 // The same position: its code, or its starting position for one with no code (as backFromGame)
 const posKey = x => x.id && /^[DUT]\d{7}$/.test(x.id) ? x.id : (x.fen || "").split(" ").slice(0, 2).join(" ");
-// The kind before an endgame's name, as on the game screen (js/gametitle.js): calendar, target, person
-const kindSvg = id => kindIcon(kindOf(id));   // daily, training or set up by a player (js/kinds.js; a person from v5.15)
-// The report's period (Today, Week, Month, All, stepped back or not), as the lists above
-function inPeriod(){
-  const p = period(view.span, view.back);
-  return {p, list: p.f ? games.filter(g => g.at >= p.f && g.at < p.to) : games};
-}
-const periodWords = p => view.span === "all" ? "All time" : (view.span === "day" && view.back === 0 ? "Today · " : "") + p.label;
-// lv: a level (or "none" for games with no level); e: null for the level's endgames, or one endgame's key
-function drawDrill(lv, e){
-  const {p, list} = inPeriod();
-  const atLevel = list.filter(g => lv === "none" ? !g.level : g.level === lv);
-  const lvName = lv === "none" ? "Not rated" : LEVELS[lv] || "Level";
-  const won = l => l.filter(g => g.kind === "win").length;
-  if (e === null) {   // the endgames played at this level, most played first: games played (a grey number, no heading), % won and a + (v5.15: no Won column, so the name has more room)
-    const by = new Map();
-    atLevel.forEach(g => { const k = posKey(g); if (!by.has(k)) by.set(k, {k, id: g.id, fen: g.fen, title: g.title, games: []}); by.get(k).games.push(g); });
-    const ends = [...by.values()].sort((a, b) => b.games.length - a.games.length || a.title.localeCompare(b.title));
-    $("#dr-t .dk").innerHTML = "";
-    $("#dr-t .ht").textContent = lvName;
-    $("#dr-sub").textContent = periodWords(p) + " · " + (atLevel.length === 1 ? "1 game" : atLevel.length + " games")
-      + " · " + (ends.length === 1 ? "1 endgame" : ends.length + " endgames");
-    const row = x => `<tr class="lt-go" data-href="#lv=${lv}&e=${encodeURIComponent(x.k)}"><td class="en"><span class="enm">${kindSvg(x.id)}<span>${esc(x.title)}</span></span></td>`
-      + `<td class="pl">${x.games.length}</td><td class="pc">${pct(won(x.games), x.games.length)}</td>`
-      + `<td class="go-c"><button type="button" aria-label="${esc(x.title)}: see the games">${PLUS_C}</button></td></tr>`;
-    $("#dr-body").innerHTML = ends.length
-      ? `<table class="lt" aria-label="${esc(lvName)} endgames"><thead><tr><th scope="col">Endgame</th><th scope="col" class="pl"><span class="sr-only">Played</span></th><th scope="col">% won</th><th class="go-c"><span class="sr-only">Games</span></th></tr></thead>`
-        + `<tbody>${ends.map(row).join("")}</tbody>`
-        + `<tfoot><tr><td>Total</td><td class="pl">${atLevel.length}</td><td>${pct(won(atLevel), atLevel.length)}</td><td class="go-c"></td></tr></tfoot></table>`
-        + `<p class="lt-note">The number is games played. Most played first. Draws and resignations count as played, not won.</p>`
-      : `<p class="empty">No games at this level in this period.</p>`;
-    return;
-  }
-  const mine = atLevel.filter(g => posKey(g) === e);   // the games at one endgame, in My games' format
-  const first = mine[0], n = k => mine.filter(g => g.kind === k).length;
-  $("#dr-t .dk").innerHTML = first ? kindSvg(first.id) : "";
-  $("#dr-t .ht").textContent = first ? first.title : "Endgame";
-  $("#dr-sub").textContent = lvName + " · " + periodWords(p) + " · " + (mine.length === 1 ? "1 game" : mine.length + " games");
-  $("#dr-body").innerHTML = `<div class="sum">`
-    + `<div class="chip"><span class="ic win">${ICON.win}</span><div class="n">${n("win")}</div><div class="l">Won</div></div>`
-    + `<div class="chip"><span class="ic draw">${ICON.draw}</span><div class="n">${n("draw")}</div><div class="l">Drawn</div></div>`
-    + `<div class="chip"><span class="ic loss">${ICON.loss}</span><div class="n">${n("loss")}</div><div class="l">Lost</div></div></div>`
-    + `<div class="list" id="dr-list">${mine.length ? mine.map(g => rowHtml(g, view.span !== "day", false)).join("") : `<p class="empty">No games in this period.</p>`}</div>`;
-}
 
 let listTop = 0;   // v9.7: how far down the list was when a game's review opened: back comes to the same place
 function closeGame(){
   stop();
   const back = !$("#game-v").hidden;
-  $("#game-v").hidden = true; $("#drill-v").hidden = true; $("#list-v").hidden = false;
+  $("#game-v").hidden = true; $("#list-v").hidden = false;
   if (back) { $("#reports").scrollTop = listTop; listTop = 0; }
 }
-const viewNow = () => !$("#game-v").hidden ? "game" : !$("#drill-v").hidden ? "drill:" + ($("#drill-v").dataset.at || "") : "list";
+const viewNow = () => $("#game-v").hidden ? "list" : "game";
 export function route(first){
-  const m = /^#g=(.+)$/.exec(location.hash), d = /^#lv=([a-z]+)(?:&e=(.+))?$/.exec(location.hash);
-  const to = m ? "game" : d ? "drill:" + location.hash : "list";   // #my-games: the list
-  const go = () => {
-    if (m) { $("#drill-v").hidden = true; openGame(decodeURIComponent(m[1])); return; }
-    if (d) {   // v5.14: a level's endgames, or an endgame's games
-      stop();
-      $("#game-v").hidden = true; $("#list-v").hidden = true; $("#drill-v").hidden = false;
-      $("#drill-v").dataset.at = location.hash;
-      drawDrill(d[1], d[2] === undefined ? null : decodeURIComponent(d[2]));
-      $("#reports").scrollTop = 0;
-      return;
-    }
-    closeGame();
-  };
-  if (to !== viewNow() && !first) flip(go); else go();   // each change of screen turns the card (v5.3; the level lists from v5.14)
+  // v10.12: an old link to one of My level's pages opens Endgames
+  if (/^#lv=/.test(location.hash)) { try { history.replaceState(history.state, "", "#my-games"); } catch (e) {} if (view.rep !== "ended") { view.rep = "ended"; keepView(); drawList(); } }
+  const m = /^#g=(.+)$/.exec(location.hash), to = m ? "game" : "list";   // #my-games: the list
+  const go = () => { if (m) openGame(decodeURIComponent(m[1])); else closeGame(); };
+  if (to !== viewNow() && !first) flip(go); else go();   // each change of screen turns the card (v5.3)
 }
-// v6.9: a step in My games is a new history entry, one deeper ({rp: n}; js/rpnav.js); replace: instead of this one
+// v6.9: a step in here is a new history entry, one deeper ({rp: n}; js/rpnav.js); replace: instead of this one
 const depth = () => (history.state && +history.state.rp) || 0;
 function goTo(hash, replace){
   try { replace ? history.replaceState({rp: Math.max(1, depth())}, "", hash) : history.pushState({rp: depth() + 1}, "", hash); }
@@ -779,37 +647,13 @@ function goTo(hash, replace){
 }
 
 /* ---------- set-up ---------- */
-document.querySelectorAll("#reports .seg button").forEach(b => b.addEventListener("click", () => { view.span = b.dataset.span; view.back = 0; keepView(); closeRows(); drawList(); }));
+// v10.12: an older open page still has My games, My level and their parts: they go
+document.querySelectorAll("#rp-rep option").forEach(o => { if (!REPS.includes(o.value)) o.remove(); });
+document.querySelectorAll("#rp-in .rp-row,#dstep,#rp-sum,#games-r,#level-r").forEach(e => e.remove());
 $("#rp-rep").addEventListener("change", e => {
-  view.rep = REPS.includes(e.target.value) ? e.target.value : "games"; keepView(); closeRows(); hideUndo();
+  view.rep = REPS.includes(e.target.value) ? e.target.value : "ended"; keepView(); closeRows(); hideUndo();
   drawList();
 });
-$("#d-prev").addEventListener("click", () => { view.back++; keepView(); closeRows(); drawList(); });
-$("#d-next").addEventListener("click", () => { view.back = Math.max(0, view.back - 1); keepView(); closeRows(); drawList(); });
-$("#rp-list").addEventListener("click", e => {
-  if (e.target.closest("#rl-more")) { ER.games += ER_STEP; drawList(); return; }   // v8.9
-  const b = e.target.closest(".row"); if (!b) return;
-  goTo("#g=" + encodeURIComponent(b.dataset.key));
-});
-// v5.14: a level's row (or its +) opens its endgames; an endgame's opens its games; a game opens it
-// v6.18: a level's row (or its +) opens its endgames in place; an endgame's opens its games; a game opens its review
-$("#level-r").addEventListener("click", e => {
-  if (playAt(e)) return;
-  const g = e.target.closest(".gl"); if (g) { goTo("#g=" + encodeURIComponent(g.dataset.key)); return; }
-  if (e.target.closest(".gl-all")) { open.all = true; drawList(); return; }
-  const r = e.target.closest("tr.lt-go"); if (!r) return;
-  if (r.dataset.end !== undefined) { open.end = open.end === r.dataset.end ? null : r.dataset.end; open.all = false; }
-  else if (r.dataset.lv) { const was = open.lv === r.dataset.lv; open.lv = was ? null : r.dataset.lv; open.end = null; open.all = false; }
-  drawList();
-  const b = r.dataset.end !== undefined ? $(`#lt-body tr[data-end="${CSS.escape(r.dataset.end)}"] button.crs-ch`) : $(`#lt-body tr[data-lv="${r.dataset.lv}"] button`);
-  if (b && e.target.closest("button")) returnFocus(b);
-});
-$("#dr-body").addEventListener("click", e => {
-  const r = e.target.closest("tr.lt-go"); if (r) { goTo(r.dataset.href); return; }
-  const b = e.target.closest(".row"); if (b) goTo("#g=" + encodeURIComponent(b.dataset.key));
-});
-// Back: one step back in the history when it came from a step in My games, otherwise up to the list
-$("#dr-back").addEventListener("click", () => { if (/^#lv=/.test(location.hash) && depth() > 1) history.back(); else goTo("#my-games", true); });
 // Another game at the same position, from the list under a game (v5.3): replaces the one showing
 $("#g-hist").addEventListener("click", e => {
   const b = e.target.closest(".row"); if (!b || b.getAttribute("aria-current") === "true") return;
@@ -863,7 +707,7 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowRight") { stop(); show(cur.ply + 1, true); e.preventDefault(); }
 });
 
-/* Back from a game started with "Play again" (v5.8): My games opens at the latest game at the same
+/* Back from a game started with "Play again" (v5.8): it opens at the latest game at the same
    position as the one played again (usually the one just played), as if it had been tapped in the
    list, so the card's back arrow goes to the list (js/rpnav.js showGames). */
 export function latestAt(k){
@@ -875,28 +719,28 @@ export function latestAt(k){
 }
 
 /* v7.1: your games at one position, newest first, for My course's open row (js/courses.js), and the
-   line each one is drawn with there (the same as My level's game lines) */
+   line each one is drawn with there */
 export async function gamesAt(id){ await refresh(); return games.filter(g => g.id === id); }
 // v9.7: your record there, once gamesAt() has them: {best, fast, wins}
 export const recordAt = id => recs.get(id) || {best: 0, fast: null, wins: 0};
-export const gameLineHtml = g => gameLine(g, true);
+export const gameLineHtml = g => gameLine(g);
 
-// Leaving My games: stop a game playing through
+// Leaving My progress: stop a game playing through
 export function leave(){ stop(); listTop = 0; hideUndo(); document.dispatchEvent(new CustomEvent("pe-daily", {detail: false})); }
 
-// v6.9: each time My games opens (js/rpnav.js) your games are fetched again: you may have played since
+// v6.9: each time My progress opens (js/rpnav.js) your games are fetched again: you may have played since
 let loading = null;
 export function refresh(){ return loading || (loading = fetchAll().finally(() => { loading = null; })); }
 async function fetchAll(){
   signedOff = false;
   if (!load()) { games = []; loaded = false; rated = undefined; ratedP = null; paintRep(); return; }
   paintRep();
-  if (!games.length) $("#rp-list").innerHTML = `<p class="empty">Loading your games…</p>`;
+  if (!games.length) { $("#ended-r").hidden = false; $("#er-tab").innerHTML = `<p class="crs-note">Loading your games…</p>`; }
   try {
     games = await fetchGames(); loaded = true; ratedP = null;
   } catch (e) {
     if (e.status === 401) { signedOff = true; paintRep(); return; }
-    if (!games.length) $("#rp-list").innerHTML = $("#in-all").innerHTML = `<p class="empty">Couldn’t load your games. Check you’re online and try again.</p>`;
+    if (!games.length) { const t = "Couldn’t load your games. Check you’re online and try again."; $("#er-tab").innerHTML = `<p class="crs-note">${t}</p>`; $("#in-all").innerHTML = `<p class="empty">${t}</p>`; }
     return;
   }
   drawList();

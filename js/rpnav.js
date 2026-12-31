@@ -1,15 +1,15 @@
 /* playendgames+ – js/rpnav.js (from v6.9)
-   Opens and closes My games (#reports in index.html) on this page. Until v6.8 My games was a
+   Opens and closes My progress (#reports in index.html) on this page. Until v6.8 My progress was a
    page of its own (reports.html), so going there and back loaded a new page and the card turn
    came in two halves. Now it turns like the game's other screens (js/state.js flip).
    - The address says what's showing, so the phone's Back works as before:
-       #my-games       the list (or My level)
-       #lv=…           a level's endgames, or one endgame's games
+       #my-games       the reports (the address is from when the first was My games)
+       #lv=…           My level's pages, gone in v10.12: opens Endgames
        #g=<key>        one game
      Anything else (no #) is the start screen.
-   - Each step into My games is a new history entry carrying {rp: n}, n steps deep, so Home can go
+   - Each step into My progress is a new history entry carrying {rp: n}, n steps deep, so Home can go
      back past all of them at once (history.go(-n)) and the phone's Back after it doesn't reopen them.
-   - js/reports.js draws My games; it is only loaded the first time My games opens. Each time it
+   - js/reports.js draws My progress; it is only loaded the first time My progress opens. Each time it
      opens, it fetches your games again (you may have played since).
    - v10.3: opened from the start screen it starts fresh: Endgames, no filters. Coming back from a game or a
      review, or after a reload, it's as it was left (js/reports.js startFresh, "pe-rp").
@@ -31,8 +31,8 @@ let mod = null;
 const load = () => mod || (mod = import("./reports.js"));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// Open My games. turn: with the card turn; before: run as the screens swap (from a game: show the
-// start screen underneath, so closing My games lands there); key: open at the latest game at the
+// Open My progress. turn: with the card turn; before: run as the screens swap (from a game: show the
+// start screen underneath, so closing My progress lands there); key: open at the latest game at the
 // same position as this game ("Play again" then the game's corner button)
 // v10.3: fresh: from the start screen, so on Endgames with nothing filtered; otherwise as it was left
 async function open({turn = true, before, key, top = 0, fresh = false} = {}){
@@ -83,7 +83,7 @@ export function stepToGame(key){
   load().then(m => m.route());
 }
 
-// Home in My games: back to the start screen, past every step taken in My games
+// Home in My progress: back to the start screen, past every step taken in My progress
 export function goHome(){
   const n = depth();
   if (n > 0 && isRp(location.hash)) { history.go(-n); return; }   // the hash change closes it
@@ -91,7 +91,7 @@ export function goHome(){
   close();
 }
 
-// From a game started with "Play again" in My games (js/controls.js goBack): back into My games
+// From a game started with "Play again" in My progress (js/controls.js goBack): back into My progress
 export function showGames(key, before){
   try { history.pushState({rp: depth() + 1}, "", "#my-games"); } catch (e) {}
   const top = keptTop; keptTop = 0;
@@ -116,7 +116,7 @@ export function initReportsNav(){
     try { history.pushState({rp: 1}, "", "#my-games"); } catch (x) {}
     open({fresh: true});
   });
-  // Sign in (signed out in My games): back to the start screen, then the account box
+  // Sign in (signed out in My progress): back to the start screen, then the account box
   $("#rp-out a").addEventListener("click", e => { e.preventDefault(); goHome(); setTimeout(() => $("#acct").click(), 700); });
   $("#rp-home").addEventListener("click", e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -128,6 +128,6 @@ export function initReportsNav(){
     else if (reportsOpen()) close();
     else if (location.hash === "#courses" && needsAccount()) askAtAddress();
   });
-  // Opened at My games (reports.html sends you here, or the page was reloaded there)
+  // Opened at My progress (reports.html sends you here, or the page was reloaded there)
   if (isRp(location.hash)) { if (needsAccount()) askAtAddress(); else open({turn: false}); }
 }

@@ -95,7 +95,7 @@ function canFavourite(){
 }
 const isFav = id => favourites().some(x => x.id === id);
 
-/* v9.8: the hearts beside the boards on a course's page, Endgames, Daily endgames and My level (js/endgame.js draws
+/* v9.8: the hearts beside the boards on a course's page, Endgames and Daily endgames (js/endgame.js draws
    them), filled or not as the list changes; "pe-favs" tells a game's review (js/reports.js) */
 function paintHearts(){
   document.querySelectorAll("button.ci-fav").forEach(b => {

@@ -4,7 +4,7 @@
    - insightSums() does all the adding up, apart from the drawing, so the database can take it over later.
    - Always 8 bars, whichever weeks are picked (8, 16, 32, 64: 1, 2, 4 or 8 weeks a bar), Monday to Sunday, the last one
      holding today; fewer only when the first game is more recent. A bar with no games keeps its place.
-   - Won, drawn and lost leave out restarts; Games played counts them, as My games does.
+   - Won, drawn and lost leave out restarts; Games played counts them.
    - Every bar is a button: a tap shows its figures in words under the chart (its name, for screen readers, says them too). */
 
 export const WEEKS = [8, 16, 32, 64], BARS = 8;

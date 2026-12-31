@@ -69,7 +69,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 
 ## js: start-up and shared
 - main.js → app.js: the module list and start-up; sets window.PE. startup.js: the start screen. dom.js ($), pieces.js, haptics.js,
-  focus.js (returnFocus(): only with keyboard use), panel.js (dragToClose(): the panels and the tip card, by their heading .ph), slide.js (a piece glides, called after drawing the board).
+  focus.js (returnFocus(): only with keyboard use), panel.js (dragToClose(), slideIn(), slideOut(): the panels and the tip card; .going: closed, still sliding down), slide.js (a piece glides, called after drawing the board).
 - state.js: G, the shared game state (fields listed at its top), and loadFen() (a new game).
 - session.js: the saved sign-in "pe-auth", session() (renews it, shared), rest(), authCall(). Used by the game, My progress and admin;
   imports nothing. "pe-session-over": no longer valid (account.js then forgets it).
@@ -106,10 +106,10 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
-- reports.js + rpnav.js: My progress: Endgames, My games, My level, a game's review, Copy PGN. Opened from the start
-  screen it's on Endgames with no filters (startFresh()); in use, the report, period and filters are kept ("pe-rp", sessionStorage). Endgames and My games:
-  Daily, Training, Shared, Mine (groupOf()) and the heart; Endgames as a list or tiles ("pe-ended-v"); with the heart on, favourites never played too, and with Mine on every saved position of yours (notPlayed()); Add to course and Edit in an open one (toolsHtml(), done by controls.js). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
-  and closes it and loads reports.js the first time. "pe-play" asks controls.js to play. history.js: Daily endgames, its fourth report (#daily-r),
+- reports.js + rpnav.js: My progress: Endgames, a game's review, Copy PGN. Opened from the start
+  screen it's on Endgames with no filters (startFresh()); in use, the report and filters are kept ("pe-rp", sessionStorage). My games and My level went in v10.12 (#lv=… opens Endgames). Endgames:
+  Daily, Training, Shared, Mine (groupOf()) and the heart; a list or tiles ("pe-ended-v"); with the heart on, favourites never played too, and with Mine on every saved position of yours (notPlayed()); Add to course and Edit in an open one (toolsHtml(), done by controls.js). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
+  and closes it and loads reports.js the first time. "pe-play" asks controls.js to play. history.js: Daily endgames, its second report (#daily-r),
   shown on "pe-daily"; canPlay() says who can play what. insights.js: My insights, the last report (#insights-r): insightSums() adds up, insightsHtml() draws.
 - Category names: Pawn, Rook, Minor, Mixed, Queen; saved as pawn, rook, minor_piece, rook_minor, queen.
 
