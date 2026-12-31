@@ -15,13 +15,13 @@
        position's difficulty; neither, "Not rated".
        Theme: a training position's theme up to its colon ("Rook endings: Lucena" → "Rook endings");
        a daily position's endgame category, in the same words where they match.
-       Status: Provisional, Confirmed, Used (a daily position whose day has come: date and pieces fixed)
+       Status: Position to confirm ("provisional" in the database), Confirmed, Used (a daily position whose day has come: date and pieces fixed)
        (v8.9.1: Archived, a training position deleted after it was played: only under that filter),
        and Check failed (a check in the rating failed, or the rating was done on other pieces).
    - A position (#p=D1234567; #new for a new one): the board; Edit pieces (a tray of pieces, the
      eraser and Clear, or paste a FEN; a Black-to-move FEN with Black winning is turned round and the
      colours swapped, as from v4.23); Confirm (admin_confirm_position), Play and Solution (on the
-     page's own board), Rate now (to come in v6) and Delete (asks first; admin_delete_position); the details;
+     page's own board), Tip checked (v10.11) and Delete (asks first; admin_delete_position); the details;
      the tip, written with the richer format and shown in a live preview exactly as players will see
      it; the engine rating; private notes; more about the position; Save (admin_save_position, which
      checks the rules: one position per day, today or later, no duplicate pieces, dates and pieces
@@ -75,7 +75,10 @@ const LOCK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 let all = [];   // positions (D and T), as from the database
 const ratings = new Map();   // position ID → {overall_difficulty, checks, fen} (for the tiles)
 const fullRatings = new Map();
-let courses = [];   // training_courses rows {id, name, description, status}, by name (v6.2; status Live / In development from v6.15)
+let courses = [];   // training_courses rows {id, name, description, status, place} (v6.2; status Live / In development from v6.15)
+// v10.11: in Rob's order, then those with no place (all of them until one is moved) A to Z, as the app has them
+const courseAZ = new Intl.Collator("en-GB", {numeric: true, sensitivity: "base"});
+function sortCourses(){ const pl = c => c.place == null ? Infinity : c.place; courses.sort((a, b) => (pl(a) === pl(b) ? 0 : pl(a) - pl(b)) || courseAZ.compare(a.name, b.name)); }
 const stats = new Map();   // position ID → admin_position_stats(), for the Played box (v6.2)   // position ID → its whole position_ratings row, or null (for the edit page)
 
 const kindOf = p => p.new ? p.kind : /^T/.test(p.id) ? "training" : "daily";
@@ -137,11 +140,11 @@ async function boot(){
     const [rows, rs, cs, notes] = await Promise.all([
       rest("positions?select=*&or=(id.like.D*,id.like.T*)&order=daily_date.asc.nullslast,created_at.asc"),
       rest("position_ratings?select=position_id,overall_difficulty,weighted,checks,fen").catch(() => []),
-      rest("training_courses?select=id,name,description,status&order=name")   // v6.15: status; without it before the v6.15 database change
-        .catch(() => rest("training_courses?select=id,name,description&order=name")).catch(() => []),
+      rest("training_courses?select=id,name,description,status,place&order=name")   // v10.11: place; without it before the v10.11 database change
+        .catch(() => rest("training_courses?select=id,name,description,status&order=name")).catch(() => []),
       loadNotes()
     ]);
-    courses = cs || [];
+    courses = cs || []; sortCourses();
     all = rows || [];
     if (notes) all.forEach(x => { x.notes = notes.get(x.id) || ""; });
     for (const r of rs || []) ratings.set(r.position_id, r);
@@ -169,8 +172,8 @@ function themes(){
   s.innerHTML = `<option value="all">All</option>` + have.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
   if (F.theme !== "all" && !have.includes(F.theme)) F.theme = "all";
   const st = F.type === "daily"
-    ? [["all", "All"], ["provisional", "Provisional"], ["confirmed", "Confirmed"], ["used", "Used"], ["check", "Check failed"]]
-    : [["all", "All"], ["provisional", "Provisional"], ["confirmed", "Confirmed"], ["check", "Check failed"], ["archived", "Archived"]];   // v8.9.1: a played training position that was deleted
+    ? [["all", "All"], ["provisional", "Position to confirm"], ["confirmed", "Confirmed"], ["tips", "Tip to check"], ["used", "Used"], ["check", "Check failed"]]
+    : [["all", "All"], ["provisional", "Position to confirm"], ["confirmed", "Confirmed"], ["tips", "Tip to check"], ["check", "Check failed"], ["archived", "Archived"]];   // v8.9.1: a played training position that was deleted
   $("#f-status").innerHTML = st.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
   if (!st.some(([v]) => v === F.status)) F.status = "all";
   const c = $("#f-course");
@@ -179,30 +182,35 @@ function themes(){
   c.disabled = F.type === "daily";   // daily positions have no course
   if (F.type === "daily" || (F.course !== "none" && F.course !== "all" && !courses.some(x => x.id === F.course))) F.course = "all";
 }
-// v7.2: the next Provisional position after this one, in the list's order and filters
-function nextProvisional(id){
-  const list = all.slice().sort(order), i = list.findIndex(p => p.id === id);
-  return list.slice(i + 1).find(p => fits(p) && facts(p).status === "provisional") || null;
+/* v10.11: a tip is checked once an admin has said so (positions.tip_checked_at); the database takes the mark off when its
+   words change. "" no tip, "todo", "done". On the page being edited, words typed but not saved are still to check */
+const tipState = p => !String(p.tip || "").trim() ? "" : p.tip_checked_at ? "done" : "todo";
+function tipNow(){
+  const was = cur.new ? null : all.find(x => x.id === cur.id);
+  return tipState(Object.assign({}, cur, was && String(was.tip || "").trim() !== String(cur.tip || "").trim() ? {tip_checked_at: null} : {}));
 }
-function fits(p){
+// In the list with the filters as they are; status: another status than the filter's
+function listed(p, status = F.status){
   const f = facts(p);
   return f.kind === F.type
     && (F.type !== "training" || F.course === "all" || (F.course === "none" ? !p.training_course : p.training_course === F.course))
     && (F.level === "all" || (F.level === "none" ? !f.level : f.level === F.level))
     && (F.theme === "all" || f.theme === F.theme)
-    && (F.status === "all" || F.status === "provisional" || (F.status === "check" ? !!f.warn : f.status === F.status));
+    && (status === "archived") === (f.status === "archived")   // v8.9.1: archived ones only under Archived
+    && (status === "all" || (status === "check" ? !!f.warn : status === "tips" ? tipState(p) === "todo" : f.status === status));
 }
-function shown(){
-  return all.slice().sort(order).filter(p => {
-    const f = facts(p);
-    return f.kind === F.type
-      && (F.type !== "training" || F.course === "all" || (F.course === "none" ? !p.training_course : p.training_course === F.course))
-      && (F.level === "all" || (F.level === "none" ? !f.level : f.level === F.level))
-      && (F.theme === "all" || f.theme === F.theme)
-      && (F.status === "archived") === (f.status === "archived")   // v8.9.1: archived ones only under Archived
-      && (F.status === "all" || (F.status === "check" ? !!f.warn : f.status === F.status));
-  });
+const shown = () => all.slice().sort(order).filter(p => listed(p));
+// The next one after this that ok() says yes to, in the list's order. v7.2: after Confirm, the next position to confirm;
+// v10.11: after Tip checked, the next tip to check; after Delete, the next in the list
+function nextOf(id, ok){
+  const list = all.slice().sort(order), i = list.findIndex(p => p.id === id);
+  return list.slice(i + 1).find(ok) || null;
 }
+// The filter's own status, unless it's one the position being done has just left
+const also = (p, mine) => F.status === "all" || F.status === mine || listed(p);
+const nextProvisional = id => nextOf(id, p => listed(p, "provisional") && also(p, "provisional"));
+const nextTip = id => nextOf(id, p => listed(p, "tips") && also(p, "tips"));
+function goNext(next, msg){ flash = msg; history.replaceState(null, "", "#p=" + next.id); route(); window.scrollTo(0, 0); }
 function miniBoard(fen){
   let html = "", sq = 0;
   for (const ch of String(fen).split(" ")[0].replace(/\//g, "")) {
@@ -217,7 +225,7 @@ function miniBoard(fen){
 function tile(p){
   const f = facts(p);
   const mark = f.status === "used" ? `<span class="mk-used">${p.daily_date === today ? "TODAY" : "USED"}</span>`
-    : f.status === "provisional" ? `<span class="mk prov" title="Provisional" aria-label="Provisional">${TICK}</span>`
+    : f.status === "provisional" ? `<span class="mk prov" title="Position to confirm" aria-label="Position to confirm">${TICK}</span>`
     : f.status === "archived" ? `<span class="mk-used">ARCHIVED</span>`
     : `<span class="mk conf" title="Confirmed" aria-label="Confirmed">${TICK}</span>`;
   const sub = [p.id, f.n ? "rating " + f.n : "", kindOf(p) === "training" ? (p.theme || "") : f.theme].filter(Boolean).join(" · ");
@@ -364,11 +372,23 @@ function boardHtml(b, editing){
 const PN = {k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn"};
 const TRAY = ["wk", "wq", "wr", "wb", "wn", "wp", "x", "bk", "bq", "br", "bb", "bn", "bp", "clear"];
 
+// v10.11: Tip to check / Tip checked, in the row under the board and beside the tip's Save
+const TICKB = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>`;
+const TIPW = {"": "No tip", todo: "Tip to check", done: "Tip checked"}, TIPC = {"": "", todo: "todo", done: "on"};
+function tipBtn(id, cls = ""){ const s = tipNow(); return `<button type="button" id="${id}" class="${cls}tipck ${TIPC[s]}"${tipOff(s) ? " disabled" : ""} aria-pressed="${s === "done"}">${TICKB}<span>${TIPW[s]}</span></button>`; }
+const tipOff = s => !s || cur.new || !!T.mode || cur.status === "archived";
+function paintTip(){
+  const s = tipNow();
+  for (const b of document.querySelectorAll("#edit-v .tipck")) {
+    b.classList.toggle("todo", s === "todo"); b.classList.toggle("on", s === "done"); b.disabled = tipOff(s);
+    b.setAttribute("aria-pressed", String(s === "done")); b.lastElementChild.textContent = TIPW[s];
+  }
+}
 function statusPill(){
   if (cur.new) return `<span class="pill green">New</span>`;
   if (isUsed(cur) && !isBack(cur)) return `<span class="pill none">${cur.daily_date === today ? "Today" : "Used"}</span>`;
   if (cur.status === "archived") return `<span class="pill none">Archived</span>`;   // v8.9.1
-  return cur.status === "provisional" ? `<span class="pill">Provisional</span>` : `<span class="pill solid">Confirmed</span>`;
+  return cur.status === "provisional" ? `<span class="pill">Position to confirm</span>` : `<span class="pill solid">Confirmed</span>`;
 }
 function heading(){
   const kind = kindOf(cur);
@@ -412,10 +432,10 @@ function drawEdit0(){
   </div>`}
 
   <div class="acts" role="toolbar" aria-label="This position">
-    <button type="button" id="t-conf" class="${p.status === "confirmed" && !p.new ? "on" : ""}"${p.new || T.mode || (used && !isBack(p)) ? " disabled" : ""} aria-pressed="${p.status === "confirmed"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="tick-bg" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>${p.status === "confirmed" && !p.new ? "Confirmed" : p.status === "archived" ? "Restore" : "Confirm"}</button>
+    <button type="button" id="t-conf" class="${p.new ? "" : p.status === "confirmed" ? "on" : p.status === "provisional" ? "todo" : ""}"${p.new || T.mode || (used && !isBack(p)) ? " disabled" : ""} aria-pressed="${p.status === "confirmed" && !p.new}">${TICKB}${p.new ? "Position to confirm" : p.status === "confirmed" ? "Position confirmed" : p.status === "archived" ? "Restore" : "Position to confirm"}</button>
+    ${tipBtn("t-tip")}
     <button type="button" id="t-play"${T.mode === "sol" ? " disabled" : ""}>${T.mode === "play" ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V9h4.5"/></svg>Reset` : `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play`}</button>
     <button type="button" id="t-sol"${T.mode === "play" ? " disabled" : ""}>${T.mode === "sol" ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5"/><path d="M10.3 21h3.4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3V16h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>Solution`}</button>
-    <button type="button" id="t-rate" disabled title="Coming later in v6. Until then positions are rated overnight."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Rate now</button>
     <button type="button" id="t-del" class="del"${p.new || T.mode || p.status === "archived" || (used && !isBack(p)) ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7"/></svg>Delete</button>
   </div>
   <div class="ask" id="ask" role="alertdialog" aria-labelledby="ask-t" hidden><span id="ask-t"></span><button class="btn2 yes" type="button" id="ask-yes"></button><button class="btn2" type="button" id="ask-no">Cancel</button></div>
@@ -475,7 +495,7 @@ function drawEdit0(){
     <div class="tlab">LIVE PREVIEW</div>
     <div class="tprev"><div class="tc-head ph"><span class="ph-g" aria-hidden="true"></span><div class="ph-r"><span class="tc-ic ph-i">${BULB}</span><h3>Tip</h3><span class="gear" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div></div><div class="tbody" id="tip-p"></div><p class="tc-more" id="tip-pmore" hidden aria-hidden="true">More below <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></p></div>
     <p class="hint" id="tip-pick" style="margin:-4px 0 0;font-size:.78rem;color:var(--muted)">Tap two squares on the board above (one for an area or a number), then Arrow, Dotted, Area or Number.</p>
-    <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button></div>
+    <div class="save"><button class="btn2 main" type="submit" id="save-tip">Save</button>${tipBtn("tip-ck", "btn2 ")}</div>
     <p class="tcom" id="tip-com">${tipComHtml()}</p>
     <p class="msg" id="msg3" aria-live="polite"></p>
   </section>
@@ -671,6 +691,7 @@ function tipDraw(){
   const t = $("#tip"); if (!t) return;
   if (openedIn !== t || !t.value.trim()) { openedIn = t; opened = 0; }
   const v = t.value, daily = kindOf(cur) !== "training";
+  if (cur.tip === v) paintTip();
   let c = tipCheck(v, liveFen());
   if (c.ok && daily && tipStudy(v)) c = {ok: false, text: NO_STUDY, lines: [1 + v.split("\n").findIndex(l => l.trim())]};   // v8.9
   $("#tip-n").textContent = v.length + " of " + TIP_MAX + " characters";
@@ -944,6 +965,7 @@ async function save(){
     if (wasNew) { history.replaceState(null, "", "#p=" + row.id); }
     drawEdit(); loadRating(row.id); loadStats(row.id); loadTipCom(row.id);
     say(wasNew ? "Saved as " + row.id + "." : "Saved.", "good");
+    return true;
   } catch (e) {
     say(e.details || e.message || "Couldn’t save. Check you’re online and try again.", "bad");
   } finally { busy = false; const s = $("#save"); if (s) s.disabled = false; paintSave(); }
@@ -965,14 +987,12 @@ async function confirmIt(){
       say("Restored " + cur.id + "." + (keep ? " Other changes aren’t saved yet: tap Save." : ""), "good");
       return;
     }
-    // v7.2: on to the next Provisional position in the list's order and filters (unless there are
+    // v7.2: on to the next position to confirm in the list's order and filters (unless there are
     // unsaved changes here); none left: back to the list
     const next = keep ? null : nextProvisional(cur.id);
     if (!keep) {
-      flash = "Confirmed " + cur.id + "." + (next ? "" : " None left to confirm.");
       busy = false;
-      if (next) { history.replaceState(null, "", "#p=" + next.id); route(); window.scrollTo(0, 0); }
-      else { flash = ""; back(); }
+      if (next) goNext(next, "Confirmed " + cur.id + "."); else back();
       return;
     }
     drawEdit(); dirty = keep;
@@ -981,18 +1001,45 @@ async function confirmIt(){
     say(e.details || e.message || "Couldn’t confirm. Check you’re online and try again.", "bad");
   } finally { busy = false; paintSave(); }
 }
+/* v10.11: Tip checked. Anything typed is saved first; then the mark goes on and it's on to the next tip to check in the
+   list's order and filters (none left: back to the list). A second tap takes the mark off, and stays */
+async function checkTip(){
+  if (busy || !cur || cur.new) return;
+  const on = tipNow() === "todo", id = cur.id;
+  if (dirty && !(await save())) return;
+  if (!cur || cur.id !== id || busy) return;
+  busy = true; say("Saving…");
+  try {
+    const r = await rest("rpc/admin_check_tip", {method: "POST", body: {p_id: id, p_on: on, p_tip: cur.tip || ""}});
+    const row = Array.isArray(r) ? r[0] : r, x = all.find(y => y.id === id);
+    if (x) x.tip_checked_at = row.tip_checked_at;
+    if (!cur || cur.id !== id) return;
+    cur.tip_checked_at = row.tip_checked_at; paintTip();
+    if (!on) { say("Tip for " + id + " is to check again.", "good"); return; }
+    const next = nextTip(id); busy = false;
+    if (dirty) { say("Tip checked for " + id + ". Other changes aren’t saved yet: tap Save.", "good"); return; }   // typed meanwhile
+    if (next) goNext(next, "Tip checked for " + id + ".");
+    else { back(); $("#list-msg").textContent = "Tip checked for " + id + ". None left to check after it."; }
+  } catch (e) { say(e.details || e.message || "Couldn’t save that. Check you’re online and try again.", "bad"); }
+  finally { busy = false; paintSave(); }
+}
 // v8.9.1: a training position someone has played can't be deleted (its games would go), so it's archived:
 // out of its playendgames+ course and not recommended, with players' games, results and favourites kept
 async function archiveIt(id){
   try {
     const r = await rest("rpc/admin_archive_position", {method: "POST", body: {p_id: id}});
     const row = Array.isArray(r) ? r[0] : r, x = all.find(y => y.id === id);
+    const next = nextOf(id, p => listed(p));
     if (x) x.status = (row && row.status) || "archived";
-    dirty = false; themes();
-    location.hash = "";
-    $("#list-msg").textContent = id + " has been played, so it was archived, not deleted.";
+    gone(next, id + " has been played, so it was archived, not deleted.");
     return true;
   } catch (e) { return false; }   // a database without it yet: the message as before
+}
+// v10.11: after Delete, on to the next position in the list; the last one: back to the list, as before
+function gone(next, msg){
+  dirty = false; themes();
+  if (next) { busy = false; goNext(next, msg); return; }
+  location.hash = ""; $("#list-msg").textContent = msg;
 }
 async function deleteIt(){
   if (busy || !cur || cur.new) return;
@@ -1000,10 +1047,9 @@ async function deleteIt(){
   busy = true; say("Deleting…");
   try {
     await rest("rpc/admin_delete_position", {method: "POST", body: {p_id: id}});
+    const next = nextOf(id, p => listed(p));
     all = all.filter(x => x.id !== id); ratings.delete(id); fullRatings.delete(id);
-    dirty = false; themes();
-    location.hash = "";
-    $("#list-msg").textContent = "Deleted " + id + ".";
+    gone(next, "Deleted " + id + ".");
   } catch (e) {
     if (/in_use/.test(e.message || "") && /^T/.test(id) && await archiveIt(id)) return;   // v8.9.1
     say(e.details || e.message || "Couldn’t delete. Check you’re online and try again.", "bad");
@@ -1132,6 +1178,7 @@ ev.addEventListener("click", e => {
     return;
   }
   if (t.closest("#t-conf")) { closeAsk(); confirmIt(); return; }
+  if (t.closest(".tipck")) { closeAsk(); checkTip(); return; }   // v10.11
   // v6.21: on the page's own board
   // Play; while playing, Reset puts the start back, and Reset at the start ends Play
   if (t.closest("#t-play")) { if (T.mode === "play" && !T.c.history().length) tStop(); else if (T.mode !== "sol") tStart("play"); return; }
@@ -1167,7 +1214,7 @@ ev.addEventListener("input", e => {
   if (["title", "set_by_name", "theme", "start_eval", "source", "tip", "notes", "training_course"].includes(t.name)) {
     cur[t.name] = t.value; dirty = true;
     if (t.name === "start_eval") cur.evTyped = t.value !== "";   // v9.0: the live figure leaves it alone
-    if (t.name === "tip") tipDraw();
+    if (t.name === "tip") { tipDraw(); paintTip(); }
     if (t.name === "title") { $("#ed-title").textContent = heading(); titleCount(); }
     if (t.name === "training_course") { const h = $("#ed-course-h"); if (h) h.innerHTML = courseHint(t.value); }
   }
@@ -1198,7 +1245,7 @@ addEventListener("beforeunload", e => { if (dirty && cur) { e.preventDefault(); 
 /* v10.9: from the button at the top of the list too ("list"). A course being edited shows its positions in order, with up
    and down (admin_order_course: positions.course_place) and Sort by difficulty, which takes the places away again. The order
    is the database's private.course_positions(): place, then the unrounded difficulty, then title. Positions with no place (added since)
-   come last. Provisional and archived ones show here too, with their label. */
+   come last. Positions to confirm and archived ones show here too, with their label. */
 const TIL = [`<path d="M6 15l6-6 6 6"/>`, `<path d="M6 9l6 6 6-6"/>`].map(d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
 const placed = id => all.some(p => p.training_course === id && p.course_place != null);
 function coursePositions(id){
@@ -1210,7 +1257,7 @@ function positionsHtml(id){
   const l = coursePositions(id); if (!l.length) return "";
   return `<div class="cr-ps"><div class="cr-ph"><h3>Positions · ${l.length}</h3><button type="button" class="btn2" id="cr-sort"${placed(id) ? "" : " disabled"}>Sort by difficulty</button></div>
     <span class="hint">${placed(id) ? "In your order. Positions added later go at the end." : "Easiest first. Move one to set your own order."}</span>
-    <ol>${l.map((p, i) => { const f = facts(p), t = esc(p.title || p.id), st = p.status === "provisional" ? "Provisional" : p.status === "archived" ? "Archived" : "";
+    <ol>${l.map((p, i) => { const f = facts(p), t = esc(p.title || p.id), st = p.status === "provisional" ? "Position to confirm" : p.status === "archived" ? "Archived" : "";
       return `<li>${miniBoard(p.fen)}<span class="cr-tx"><span class="cr-nm">${i + 1}. ${t}${st ? ` <span class="pill">${st}</span>` : ""}</span><span class="cr-ds">${esc(f.level ? f.level[0].toUpperCase() + f.level.slice(1) : "Not rated")} · ${esc(p.id)}</span></span>
         <span class="cr-ud"><button type="button" data-mv="-1" data-i="${i}" aria-label="Move ${t} up"${i ? "" : " disabled"}>${TIL[0]}</button><button type="button" data-mv="1" data-i="${i}" aria-label="Move ${t} down"${i < l.length - 1 ? "" : " disabled"}>${TIL[1]}</button></span></li>`; }).join("")}</ol></div>`;
 }
@@ -1245,6 +1292,39 @@ function moveBy(i, by){
   const bs = [...document.querySelectorAll(`#crs-o [data-i="${i + by}"]`)], b = bs.find(x => +x.dataset.mv === by && !x.disabled) || bs.find(x => !x.disabled);
   if (b) b.focus({preventScroll: false});
 }
+// v10.11: the courses themselves (admin_order_courses: training_courses.place); saves go one after another, as above
+let cQ = Promise.resolve(), cN = 0, cWas = null;
+function setCourses(ids){
+  const n = ++cN, places = () => new Map(courses.map(c => [c.id, c.place]));
+  if (!cWas) cWas = places();
+  courses.forEach(c => { const i = ids ? ids.indexOf(c.id) : -1; c.place = i < 0 ? null : i + 1; });
+  sortCourses(); redrawCourses(""); const now = places();
+  cQ = cQ.then(async () => {
+    if (n !== cN) return;   // a newer one is waiting
+    try {
+      await rest("rpc/admin_order_courses", {method: "POST", body: {p_courses: ids}});
+      if (n !== cN) { cWas = now; return; }
+      cWas = null; afterCourses(null);
+      const m = $("#cr-msg"); if (m && !crsEd) { m.textContent = ids ? "Order saved." : "Back to A to Z."; m.className = "msg good"; }
+    } catch (e) {
+      if (n !== cN) return;
+      courses.forEach(c => { c.place = cWas.has(c.id) ? cWas.get(c.id) : null; }); cWas = null;
+      sortCourses(); redrawCourses("Couldn’t save the order. Check you’re online and try again.", true);
+    }
+  });
+}
+function redrawCourses(msg, bad){
+  if (crsEd || $("#crs-o").hidden) return;
+  const y = $("#crs-o .sh").scrollTop; drawCourses(msg, bad); $("#crs-o .sh").scrollTop = y;
+}
+function moveCourse(i, by){
+  const ids = courses.map(c => c.id), at = ids[i];
+  if (!at || i + by < 0 || i + by >= ids.length) return;
+  ids.splice(i, 1); ids.splice(i + by, 0, at);
+  setCourses(ids);
+  const bs = [...document.querySelectorAll(`#crs-o [data-ci="${i + by}"]`)], b = bs.find(x => +x.dataset.cm === by && !x.disabled) || bs.find(x => !x.disabled);
+  if (b) b.focus({preventScroll: false});
+}
 let crsFrom = "edit", crsEd = null;   // where it was opened from; the course being edited ({} for a new one)
 const slugOf = name => String(name).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "course";
 function openCourses(from){
@@ -1274,9 +1354,11 @@ function drawCourses(msg, bad){
     </div>${e.id ? positionsHtml(e.id) : ""}` : "";
   $("#crs-o").innerHTML = `<div class="sh" role="document">
     <div class="sh-hd"><h2 id="crs-h">${e ? (e.id ? "Edit course" : "Add a course") : "Courses"}</h2><button type="button" class="gear" id="crs-x" aria-label="Close">${XICON}</button></div>
-    ${form || `<ul class="cr-list">${courses.map(c => `<li>
+    ${form || `${courses.length > 1 ? `<div class="cr-ph"><span class="hint">${courses.some(c => c.place != null) ? "In your order, for players too. New courses go at the end." : "A to Z. Move one to set your own order, for players too."}</span><button type="button" class="btn2" id="cr-az"${courses.some(c => c.place != null) ? "" : " disabled"}>Sort A to Z</button></div>` : ""}
+    <ul class="cr-list">${courses.map((c, i) => `<li>
         <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "live" ? " solid" : ""}">${c.status === "live" ? "Live" : "In development"}</span></span>
         ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}<span class="cr-ds">${usedBy(c.id)} position${usedBy(c.id) === 1 ? "" : "s"}</span></span>
+        ${courses.length > 1 ? `<span class="cr-ud"><button type="button" data-cm="-1" data-ci="${i}" aria-label="Move ${esc(c.name)} up"${i ? "" : " disabled"}>${TIL[0]}</button><button type="button" data-cm="1" data-ci="${i}" aria-label="Move ${esc(c.name)} down"${i < courses.length - 1 ? "" : " disabled"}>${TIL[1]}</button></span>` : ""}
         <button type="button" class="gear cr-ed" data-ed="${esc(c.id)}" aria-label="Edit ${esc(c.name)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></button></li>`).join("")
       || `<li class="cr-none">No courses yet.</li>`}</ul>
     <div class="cr-foot"><button type="button" class="btn2 main cr-add" id="cr-add">Add a course</button><button type="button" class="btn2" id="pcx-open">Player courses</button></div>`}
@@ -1302,7 +1384,7 @@ async function saveCourse(){
     }
     if (!row) throw new Error("Not saved");
     if (row.status == null) row.status = status;
-    courses = courses.filter(c => c.id !== row.id).concat(row).sort((a, b) => a.name.localeCompare(b.name));
+    courses = courses.filter(c => c.id !== row.id).concat(row); sortCourses();
     crsEd = null;
     afterCourses(e.id ? null : row.id);
     drawCourses((e.id ? "Saved " : "Added ") + row.name + ".");
@@ -1339,6 +1421,8 @@ crsO.addEventListener("click", e => {
   if (t === crsO || t.closest("#crs-x")) { if (crsEd) { crsEd = null; drawCourses(); } else closeCourses(); return; }
   if (t.closest("#pcx-open")) { openPcx(); return; }   // v10.9: here from the list page
   const mb = t.closest("[data-mv]"); if (mb) { moveBy(+mb.dataset.i, +mb.dataset.mv); return; }
+  const cm = t.closest("[data-cm]"); if (cm) { moveCourse(+cm.dataset.ci, +cm.dataset.cm); return; }   // v10.11
+  if (t.closest("#cr-az")) { setCourses(null); $("#crs-x").focus({preventScroll: true}); return; }
   if (t.closest("#cr-sort")) { setOrder(crsEd.id, null); return; }
   if (t.closest("#cr-add")) { crsEd = {status: "development"}; drawCourses(); $("#cr-name").focus(); return; }
   const ed = t.closest("[data-ed]");

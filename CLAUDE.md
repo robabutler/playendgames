@@ -59,8 +59,8 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   #pcp (a shared course, ?c=), #pcn (Add a position), #pcpl (Players); panels #pcadd #pcshare #pcbig #pcswap #pcask, boxes #rsc #ed-ask #pce-ask #na.
   Small scripts draw the avatar and Today's tick ("pe-av-html", "pe-won-day") before the app loads.
 - admin.html + js/adminpage.js: the admin page, a page of its own without the game's code. The list and its filters; a position
-  (Confirm then the next Provisional, Solution and Play on its own board tStart()/tStop()/tTap(), date calendar, tip with live
-  preview and Tip comments, rating, play stats, notes from position_notes, floating Save); Courses (openCourses()), Copy as
+  (Position confirmed then the next to confirm, Tip checked then the next tip to check, Delete then the next one: goNext(); Solution and Play on its own board tStart()/tStop()/tTap(), date calendar, tip with live
+  preview and Tip comments, rating, play stats, notes from position_notes, floating Save); Courses (openCourses(); up and down, sortCourses(): training_courses.place), Copy as
   training or daily (openCopy()), Player courses (Hide, Feature). Deleting a played training position archives it (archiveIt()).
 - reports.html: only sends old links to #my-games. privacy.html: the full policy.
 - style.css: all styles; reports.css: My progress (keep its list rules under .list, so they can't reach .crs-drawer).
@@ -102,7 +102,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 ## js: Courses, All courses, reports
 - favourites.js: hearts (only on a position you've played: hasPlayed(), "pe-played"; dailyNote() the first time it's your own), saved positions (a favourites row with removed_at = created_at), stageOf() (Mastered: 4 games and 3 wins in a row, then stays; a star, progressRing(4)).
 - courses.js: a course's page #course, hearted courses, Recommended's course; the result screen's last box endCourseCard() (3 recommended a day).
-- pcourses.js: All courses, A to Z (allCards(), cardHtml()), player courses: Add to course, Edit course, Share (4 positions or more), Players, featured courses,
+- pcourses.js: All courses, A to Z, ours in the admin's order (allCards(), ordered(), cardHtml()), player courses: Add to course, Edit course, Share (4 positions or more), Players, featured courses,
   labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
@@ -116,4 +116,6 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 ## Database
 - supabase/migrations/: every change, by date and version. Main tables: positions, position_ratings, results, favourites, profiles,
   player_courses, player_course_positions, training_courses, private.course_hearts, private.position_reviews, rating_games.
+- positions.tip_checked_at: an admin has checked the tip (admin_check_tip); a trigger clears it when the tip or the pieces change.
+  training_courses.place: the order of our courses (admin_order_courses; null: A to Z), sent by my_courses().
 - Players' lists use only status 'confirmed'; player courses keep archived ones. Rows are protected by row-level security.
