@@ -135,6 +135,11 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html.flipping{background:color-mix(in srgb,var(--bg) 85%,#000);overflow:hidden}
 html.flipping body{backface-visibility:hidden}   /* height and turning point: set to the visible height by flip() in js/state.js (v4.12) */
 *{box-sizing:border-box}
+/* v10.13: Chrome on Android flashed light blue on everything tapped; inherited by the whole page */
+html{-webkit-tap-highlight-color:transparent}
+/* v10.13: Chrome before about 138 lines a button's contents up to the left, so a board in one shrank to nothing
+   (Courses: Set up a position, Recommended). As newer Chrome does it; a class's own align-items still wins */
+button{align-items:normal}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 
 /* Main area: board column, then setup panel (side by side on wide screens) */
@@ -424,7 +429,7 @@ button.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on
 /* "Show more" (v4.4): result screen only. Folded, the pills are hidden and a colour bar shows instead */
 .more-tog{display:none}
 #endbox .more-tog{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;margin:14px 0 0;padding:12px 2px 2px;
-  border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer}
 #endbox .info:not(.more) #tally{display:none}
 #endbox .info.more .more-tog{margin-top:12px}
 .more-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
@@ -610,7 +615,6 @@ button.btn.bad{background:var(--err);border-color:var(--err);color:#fff}
 .pk .own-b::after{content:"";position:absolute;inset:0;border-radius:4px;background:color-mix(in srgb,var(--panel) 62%,transparent)}
 .pk .own-plus{position:absolute;left:50%;top:50%;z-index:1;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 @media (hover:hover){.pk.own:hover .own-plus{transform:scale(1.06)}}
-.pk[data-id]{-webkit-tap-highlight-color:transparent}
 /* Level badge on each tile (v4.5), smaller than the result screen's; "Rating tonight" / "Not rated" dashed and grey */
 .pk .lvl{align-self:flex-start;font-size:10px;padding:5px 8px 4px;margin:0}
 /* Progress ring (v4.6), top right of each tile: New, Started, Learning, Winning, Mastered */
@@ -1455,7 +1459,7 @@ button.nx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #start .st-in{--stb:24px;min-height:calc(100svh - max(calc(env(safe-area-inset-top,0px) + 88px),18vh) - var(--stb))}
   @media (display-mode:standalone){#start .st-in{--stb:max(24px,env(safe-area-inset-bottom,0px))}}
 }
-.st-sh{margin:auto 0 8px;padding:20px 0 0;border:0;background:none;line-height:0;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent}
+.st-sh{margin:auto 0 8px;padding:20px 0 0;border:0;background:none;line-height:0;cursor:pointer;border-radius:12px}
 .st-sh[hidden]{display:none}
 .st-sh svg{display:block;height:90px;width:auto}
 .st-sh:focus-visible{outline:3px solid var(--accent);outline-offset:4px}

@@ -63,7 +63,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   preview and Tip comments, rating, play stats, notes from position_notes, floating Save); Courses (openCourses(); up and down, sortCourses(): training_courses.place), Copy as
   training or daily (openCopy()), Player courses (Hide, Feature). Deleting a played training position archives it (archiveIt()).
 - reports.html: only sends old links to #my-games. privacy.html: the full policy.
-- style.css: all styles; reports.css: My progress (keep its list rules under .list, so they can't reach .crs-drawer).
+- style.css: all styles (page basics near the top: no tap flash; button{align-items:normal} for Chrome before about 138); reports.css: My progress (keep its list rules under .list, so they can't reach .crs-drawer).
   --thumb small board (156px), --btnh button height (44px), --tiph tip card, .st-alt light button, .gear .ab-x corner button.
   Every page: the top row 20px down, scrolling with it, in line with the board's edges, 8 squares wide.
 
@@ -106,8 +106,8 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
-- reports.js + rpnav.js: My progress: Endgames, a game's review, Copy PGN. Opened from the start
-  screen it's on Endgames with no filters (startFresh()); in use, the report and filters are kept ("pe-rp", sessionStorage). My games and My level went in v10.12 (#lv=… opens Endgames). Endgames:
+- reports.js + rpnav.js: My progress: Played ("Endgames" until v10.13), a game's review, Copy PGN. Opened from the start
+  screen it's on Played with no filters (startFresh()); in use, the report and filters are kept ("pe-rp", sessionStorage). My games and My level went in v10.12 (#lv=… opens Played). Played:
   Daily, Training, Shared, Mine (groupOf()) and the heart; a list or tiles ("pe-ended-v"); with the heart on, favourites never played too, and with Mine on every saved position of yours (notPlayed()); Add to course and Edit in an open one (toolsHtml(), done by controls.js). An endgame's icon is your best result there, or the star (bestIcon(); history.js does the same). rpnav.js opens
   and closes it and loads reports.js the first time. "pe-play" asks controls.js to play. history.js: Daily endgames, its second report (#daily-r),
   shown on "pe-daily"; canPlay() says who can play what. insights.js: My insights, the last report (#insights-r): insightSums() adds up, insightsHtml() draws.

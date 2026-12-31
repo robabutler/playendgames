@@ -9,11 +9,11 @@
      moves; ▶ plays it through (a move every 0.9 s). The verdict after each move comes from the
      saved game ([%eval], White's view). "Play again from the start" opens the position in the
      game by its code (./?p=D1234567), or by its FEN if it has none.
-   - The heading is a drop-down of three reports: Endgames, Daily endgames (js/history.js) and My insights
-     (js/insights.js). My games and My level went in v10.12: their old addresses open Endgames.
-   - v10.3: opened from the start screen it's on Endgames, with no filters (startFresh()). While it's in use the
+   - The heading is a drop-down of three reports: Played ("Endgames" until v10.13), Daily endgames (js/history.js) and My insights
+     (js/insights.js). My games and My level went in v10.12: their old addresses open Played.
+   - v10.3: opened from the start screen it's on Played, with no filters (startFresh()). While it's in use the
      report and filters stay, through games, reviews and a reload ("pe-rp", this tab only).
-   - Endgames can show one group, Daily, Training, Shared or Mine (groupOf()), and favourites only; a list or
+   - Played can show one group, Daily, Training, Shared or Mine (groupOf()), and favourites only; a list or
      tiles (the choice is remembered on this device, "pe-ended-v").
    - A game opens with a card flip on a phone (as the game's screens turn); under "Play again" it lists every game at that
      position, newest first;
@@ -141,7 +141,7 @@ async function fetchGames(){
   let rows;
   const prog = rest("rpc/my_progress", {method: "POST", body: {}}).catch(() => null);   // v10.4: which are mastered; without it the icons stop at the trophy
   const ask = cols => rest("results?select=day,position_id,strength,games,wins,best_score,fastest_win_secs,positions(" + cols + ")&order=updated_at.desc");
-  try {   // v8.6: the category, for the Endgames report; v10.3: whether you set it up
+  try {   // v8.6: the category, for the Played report; v10.3: whether you set it up
     try { rows = await ask("title,difficulty,fen,endgame_category,is_mine"); }
     catch (e) { if (e.status !== 400) throw e; rows = await ask("title,difficulty,fen,endgame_category"); }
   }
@@ -281,7 +281,7 @@ function drawInsights(){
 $("#in-wk").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (!b) return; view.weeks = +b.dataset.w; keepView(); drawInsights(); });
 $("#in-all").addEventListener("click", tapBar);
 
-/* ---------- Endgames (v8.6; "Endgames played" until v8.7) ----------
+/* ---------- Played (v8.6; "Endgames" from v8.7 to v10.12) ----------
    Every endgame you've played (v9.7: all time, no dates), laid out like My course: your best result there (v10.4; bestIcon()), title, games (#), and v9.7: a chevron (the row opens the board, its details
    and YOUR GAMES; each game opens its review, and back comes here with it still open) and ▶, straight to the game.
    Latest game first, 10 at a time.
@@ -331,7 +331,7 @@ function noneSays(f){
   return "No " + what + (f.fav || f.grp === "mine" ? " yet." : " played yet.");   // v10.5.1: those two needn't have been played
 }
 
-/* ---------- Endgames as tiles (v10.3) ----------
+/* ---------- Played as tiles (v10.3) ----------
    As My endgames' tiles: Share and the heart, the board (a tap plays it), title, your best result with the number
    of games, and level. The ⌄ opens the same block as in the list, across the page under that row of tiles (the grid
    fills the gap beside it: reports.css .rt-g, dense). */
@@ -632,7 +632,7 @@ function closeGame(){
 }
 const viewNow = () => $("#game-v").hidden ? "list" : "game";
 export function route(first){
-  // v10.12: an old link to one of My level's pages opens Endgames
+  // v10.12: an old link to one of My level's pages opens Played
   if (/^#lv=/.test(location.hash)) { try { history.replaceState(history.state, "", "#my-games"); } catch (e) {} if (view.rep !== "ended") { view.rep = "ended"; keepView(); drawList(); } }
   const m = /^#g=(.+)$/.exec(location.hash), to = m ? "game" : "list";   // #my-games: the list
   const go = () => { if (m) openGame(decodeURIComponent(m[1])); else closeGame(); };
