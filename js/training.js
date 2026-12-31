@@ -18,7 +18,7 @@
      hidden until it's tapped. */
 
 import { returnFocus } from "./focus.js";
-import { dragToClose } from "./panel.js";   // v10.10
+import { dragToClose, slideIn, slideOut } from "./panel.js";   // v10.10, v10.12
 import { $ } from "./dom.js";
 import { G } from "./state.js";
 import { SB_URL, SB_KEY } from "./today.js";
@@ -110,8 +110,8 @@ export function initTraining(){
   if (b && card) {
     updateTip();   // v8.8: the button's and card's word and icon (Tip or Study) are drawn there
     // v5.10: the tip opens in a card near the bottom of the screen
-    const close = () => { if (card.hidden) return; card.hidden = true; returnFocus(b); };
-    b.addEventListener("click", () => { if (b.disabled) return; markTipOpened(); tipShow($("#tip-t"), 0); card.hidden = false; toTop(); card.focus({preventScroll: true}); requestAnimationFrame(toTop); });   // v6.2: 5 off the +score today
+    const box = card.querySelector(".tc-in"), close = () => { if (card.hidden) return; card.hidden = true; slideOut(card, box); returnFocus(b); };
+    b.addEventListener("click", () => { if (b.disabled) return; markTipOpened(); tipShow($("#tip-t"), 0); card.hidden = false; slideIn(card, box); toTop(); card.focus({preventScroll: true}); requestAnimationFrame(toTop); });   // v6.2: 5 off the +score today
     // v8.7: always at the start of the tip. Once the card shows: a hidden element can't be scrolled, and the
     // browser puts back where it was; again on the next frame, once the boards are laid out
     const toTop = () => { $("#tip-t").scrollTop = 0; moreBelow(); };
@@ -123,7 +123,7 @@ export function initTraining(){
     // v8.8: Show more opens the next section and the card stays
     card.addEventListener("click", e => { const m = e.target.closest(".tf-more"); if (m) { tipMore(m); moreBelow(); return; } if (e.target === card) close(); });   // v10.10: the dark area only; a tap on the card itself does nothing
     $("#tip-x").addEventListener("click", close);
-    dragToClose(card, card.querySelector(".tc-in"), close);
+    dragToClose(card, box, close);
     addEventListener("popstate", close);
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { e.stopPropagation(); close(); } }, true);
   }

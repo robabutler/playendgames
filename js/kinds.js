@@ -1,6 +1,6 @@
 /* playendgames+ – js/kinds.js
    The kind of a position, shown as a plain icon before its title (v5.13 on the game screen and in
-   My level; from v5.15 also on the My endgames tiles), by its code's first letter:
+   the reports; from v5.15 also on the My endgames tiles), by its code's first letter:
    D a calendar (daily) · T a target (training) · anything else a person (set up by a player; a pencil
    before v5.15, now kept for the edit button). One place for all three, so they always match. */
 export const KINDS = {

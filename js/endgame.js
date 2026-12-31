@@ -1,5 +1,5 @@
 /* playendgames+ – js/endgame.js (from v9.7)
-   An endgame in a list, the same on a course's page (js/courses.js), Endgames and My level (js/reports.js) and
+   An endgame in a list, the same on a course's page (js/courses.js), Endgames (js/reports.js) and
    Daily endgames (js/history.js). Styles: style.css .crs-row2, .crs-op, .crs-go, .crs-info.
    - The row: icon, title, number of games and a chevron (⌄ closed, ⌃ open) open and close it; the round ▶ at its
      end plays it straight away (a padlock when it can't be played).

@@ -30,7 +30,7 @@ import { initCourses } from "./courses.js";   // v6.16: courses for players (My 
 import { initPc } from "./pcourses.js";   // v8.0: player courses (the Courses page, the editor, ?c= links)
 import { initHistory } from "./history.js";   // v8.9: Daily endgames, from the result screen
 import "./keymoments.js";   // key moments on the result screen (from v4.16)
-import { initReportsNav } from "./rpnav.js";   // My games on this page (from v6.9; js/reports.js loads when it first opens)
+import { initReportsNav } from "./rpnav.js";   // My progress on this page (from v6.9; js/reports.js loads when it first opens)
 import { initMenu } from "./menu.js";   // v9.0: the Account menu and its pages
 import { initBoards } from "./boards.js";   // v10.2: Board colours, from Settings
 import { initNeedAccount } from "./needacct.js";   // v10.0: My endgames and My progress need an account
@@ -54,7 +54,7 @@ initHold();    // is this game one to draw? (js/hold.js, from v10.8)
 initPar();     // par for the move score (js/par.js, from v4.21)
 initRecords(); // your records at the position (js/records.js, from v5.1)
 initShared();  // opens a position from a shared link, if the address has one
-initReportsNav();   // My games: the start screen button, Back and Home (js/rpnav.js, from v6.9)
+initReportsNav();   // My progress: the start screen button, Back and Home (js/rpnav.js, from v6.9)
 initBoards();
 initMenu();      // the Account menu (js/menu.js, from v9.0)
 initVersion();   // js/version.js, from v8.7

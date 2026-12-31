@@ -22,7 +22,7 @@ import { favourites, archive, refreshFavourites, stageOf } from "./favourites.js
 import { progressRing, levelName, tileBadge } from "./level.js";
 import { settled } from "./cloud.js";   // v9.1
 import { returnFocus } from "./focus.js";
-import { dragToClose } from "./panel.js";   // v10.10
+import { dragToClose, slideIn, slideOut } from "./panel.js";   // v10.10, v10.12
 import { chevron } from "./endgame.js";
 import { kindOf, kindSvg } from "./kinds.js";
 import { tipEmpty, tipStudy } from "./tipfmt.js";   // v8.8
@@ -113,9 +113,11 @@ async function loadMine(){
   return mine || [];
 }
 const from = new Map();   // v10.10: what had the focus when a panel opened
-function show(id){ const el = $(id); if (el.classList.contains("pc-sheet") && el.hidden) from.set(id, document.activeElement);
-  el.hidden = false; el.classList.add("show"); el.scrollTop = 0; const b = el.querySelector(".ph-b"); if (b) b.scrollTop = 0; }
-function hide(id){ const el = $(id); el.classList.remove("show"); if (el.classList.contains("pc-sheet")) el.hidden = true; }
+function show(id){ const el = $(id), sheet = el.classList.contains("pc-sheet"), opening = sheet && el.hidden; if (opening) from.set(id, document.activeElement);
+  el.hidden = false; el.classList.add("show"); el.scrollTop = 0; const b = el.querySelector(".ph-b"); if (b) b.scrollTop = 0;
+  if (opening) slideIn(el, el.querySelector(".pc-sh")); }
+// now (v10.12): a panel goes without sliding down, when the whole screen is changing
+function hide(id, now){ const el = $(id); el.classList.remove("show"); if (!el.classList.contains("pc-sheet") || el.hidden) return; el.hidden = true; if (now !== true) slideOut(el, el.querySelector(".pc-sh")); }
 function back(id){ hide(id); const el = from.get(id); if (el && el !== document.body && el.isConnected) returnFocus(el); }
 const isOpen = id => $(id).classList.contains("show");
 
@@ -313,7 +315,7 @@ function toPlace(){
   if (b) { const x = b.offsetLeft - st.offsetLeft, w = b.offsetWidth; if (x < st.scrollLeft || x + w > st.scrollLeft + st.clientWidth) st.scrollLeft = Math.max(0, x - 12); S.left[st.dataset.strip] = st.scrollLeft; fillStrip(st); }
 }
 // Going to the game: every course screen closes inside the card's turn (js/controls.js toBoard)
-export function hideCourses(){ ["#pcs", "#pce", "#pcp", "#pcn", "#pcpl", "#pcshare", "#pcbig"].forEach(hide); $("#course").classList.remove("show"); }
+export function hideCourses(){ ["#pcs", "#pce", "#pcp", "#pcn", "#pcpl", "#pcshare", "#pcbig"].forEach(id => hide(id, true)); $("#course").classList.remove("show"); }
 // … and the corner button comes back to it, at the same course and board, then with the new result
 export function backToCourses(){
   show("#pcs"); drawMine(); toPlace();
