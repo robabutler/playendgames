@@ -684,7 +684,7 @@ function drawPage(){
   body.innerHTML = `<p class="pc-k">COURSE</p><h2 class="hd"><span class="ht">${esc(p.name)}</span></h2>`
     + `<p class="pc-meta">${[p.by ? "by " + esc(p.by) : "", list.length + (list.length === 1 ? " position" : " positions"), p.level ? esc(levelName(p.level)) : ""].filter(Boolean).join(" · ")}</p>`
     + (p.description ? `<p class="pc-desc">${esc(p.description)}</p>` : "")
-    + `<div class="crs-gd" id="pcp-gd" hidden></div>`   // v11.0
+    + `<div class="crs-guides" id="pcp-gd" hidden></div>`   // v11.0
     + (signedIn() ? `<section class="crs-box"><div class="crs-ph"><span class="crs-lab">YOUR PROGRESS</span><span class="crs-mm"><b>${st[0]}</b> mastered of ${list.length}</span></div>${stageBar(st, list.length, "big")}</section>` : "")
     + lead
     + `<section class="crs-box crs-tab pc-tab"><div class="crs-hd"><span>POSITION</span><span>GAMES</span><span>WON</span></div>`

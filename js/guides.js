@@ -20,7 +20,7 @@ export async function drawGuides(el, code){
   if (el.dataset.code !== code) { el.dataset.code = code; el.hidden = true; el.innerHTML = ""; }
   const list = await guidesFor(code);
   if (el.dataset.code !== code) return;   // another course by now
-  const html = list.map(g => `<a class="crs-g" href="${esc(guideUrl(g.slug))}">${BOOK}<span><small>GUIDE</small>${esc(g.title)}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>`).join("");
+  const html = list.map(g => `<a class="crs-guide" href="${esc(guideUrl(g.slug))}">${BOOK}<span><small>GUIDE</small>${esc(g.title)}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>`).join("");
   if (el.innerHTML !== html) el.innerHTML = html;
   el.hidden = !list.length;
 }
