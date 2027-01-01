@@ -1,0 +1,26 @@
+/* playendgames+ – js/guides.js (from v11.0)
+   The published guides for a course, on its screen (#course) and on its shared page (#pcp): a row each, between the
+   description and Your progress, opening the guide's web page. Nothing shows if there are none, if they can't be loaded, or
+   in a database from before v11.0. Asked for once a visit for each course. */
+import { SB_URL, SB_KEY } from "./session.js";
+import { BOOK } from "./tipfmt.js";
+import { guideUrl } from "./guideurl.js";
+
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+const got = new Map();
+function guidesFor(code){
+  if (!got.has(code)) got.set(code, fetch(SB_URL + "/rest/v1/rpc/guide_list", {method: "POST", body: JSON.stringify({p_course: code}),
+    headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"}})
+    .then(r => r.ok ? r.json() : []).then(l => Array.isArray(l) ? l.filter(g => g && g.slug && g.title) : []).catch(() => { got.delete(code); return []; }));
+  return got.get(code);
+}
+export async function drawGuides(el, code){
+  if (!el) return;
+  if (!/^[CP]\d{7}$/.test(code || "")) { el.hidden = true; el.dataset.code = ""; return; }
+  if (el.dataset.code !== code) { el.dataset.code = code; el.hidden = true; el.innerHTML = ""; }
+  const list = await guidesFor(code);
+  if (el.dataset.code !== code) return;   // another course by now
+  const html = list.map(g => `<a class="crs-g" href="${esc(guideUrl(g.slug))}">${BOOK}<span><small>GUIDE</small>${esc(g.title)}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>`).join("");
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.hidden = !list.length;
+}

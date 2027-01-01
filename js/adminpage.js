@@ -140,8 +140,8 @@ async function boot(){
     const [rows, rs, cs, notes] = await Promise.all([
       rest("positions?select=*&or=(id.like.D*,id.like.T*)&order=daily_date.asc.nullslast,created_at.asc"),
       rest("position_ratings?select=position_id,overall_difficulty,weighted,checks,fen").catch(() => []),
-      rest("training_courses?select=id,name,description,status,place&order=name")   // v10.11: place; without it before the v10.11 database change
-        .catch(() => rest("training_courses?select=id,name,description,status&order=name")).catch(() => []),
+      rest("training_courses?select=id,name,description,status,place,code&order=name")   // v11.0: its P code; v10.11: place; without them before those database changes
+        .catch(() => rest("training_courses?select=id,name,description,status,place&order=name")).catch(() => rest("training_courses?select=id,name,description,status&order=name")).catch(() => []),
       loadNotes()
     ]);
     courses = cs || []; sortCourses();
@@ -1357,7 +1357,7 @@ function drawCourses(msg, bad){
     ${form || `${courses.length > 1 ? `<div class="cr-ph"><span class="hint">${courses.some(c => c.place != null) ? "In your order, for players too. New courses go at the end." : "A to Z. Move one to set your own order, for players too."}</span><button type="button" class="btn2" id="cr-az"${courses.some(c => c.place != null) ? "" : " disabled"}>Sort A to Z</button></div>` : ""}
     <ul class="cr-list">${courses.map((c, i) => `<li>
         <span class="cr-tx"><span class="cr-nm">${esc(c.name)} <span class="pill${c.status === "live" ? " solid" : ""}">${c.status === "live" ? "Live" : "In development"}</span></span>
-        ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}<span class="cr-ds">${usedBy(c.id)} position${usedBy(c.id) === 1 ? "" : "s"}</span></span>
+        ${c.description ? `<span class="cr-ds">${esc(c.description)}</span>` : ""}<span class="cr-ds">${c.code ? esc(c.code) + " · " : ""}${usedBy(c.id)} position${usedBy(c.id) === 1 ? "" : "s"}</span></span>
         ${courses.length > 1 ? `<span class="cr-ud"><button type="button" data-cm="-1" data-ci="${i}" aria-label="Move ${esc(c.name)} up"${i ? "" : " disabled"}>${TIL[0]}</button><button type="button" data-cm="1" data-ci="${i}" aria-label="Move ${esc(c.name)} down"${i < courses.length - 1 ? "" : " disabled"}>${TIL[1]}</button></span>` : ""}
         <button type="button" class="gear cr-ed" data-ed="${esc(c.id)}" aria-label="Edit ${esc(c.name)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></button></li>`).join("")
       || `<li class="cr-none">No courses yet.</li>`}</ul>

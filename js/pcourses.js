@@ -27,6 +27,7 @@ import { chevron } from "./endgame.js";
 import { kindOf, kindSvg } from "./kinds.js";
 import { tipEmpty, tipStudy } from "./tipfmt.js";   // v8.8
 import { needsAccount, askAtAddress } from "./needacct.js";   // v10.0
+import { drawGuides } from "./guides.js";   // v11.0
 import { stageBar, refreshCourses, knowId, playFen, courseChanged, openCourse, loadCourses, courseList, courseById, cachedRows, loadRows, isHearted, setHeart } from "./courses.js";
 import { miniBoard, openPick, editOwnPosition, newForCourse, playedLine, ghostBoard, byLevel, SHARE as SHARE_ICON, HEART, HEART_O } from "./controls.js";
 
@@ -39,6 +40,7 @@ const LEVELS = ["beginner", "intermediate", "master", "grandmaster"];
 const lvlRank = d => { const i = LEVELS.indexOf(d); return i < 0 ? 9 : i; };
 const site = () => location.host || "playendgames.com";
 export const courseLink = code => site() + "/?c=" + code;
+const linkOf = c => courseLink(c.code || c.id);   // v11.0: a playendgames+ course's P code (players' courses: their C code is the id)
 // A position that may go in a course you make: any daily or training position, or your own position
 export const courseable = o => !!o && !!o.id && (/^[DT]\d{7}$/.test(o.id) || (/^U\d{7}$/.test(o.id) && !!o.mine));
 const PLUS = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
@@ -403,9 +405,9 @@ const STOP_ASK = "Stop sharing? The link stops working and the course goes from 
 function shareHtml(c, pre){
   const n = c.positions && c.positions.length !== undefined ? c.positions.length : c.positions || 0, link = `<button type="button" class="st-btn st-play" id="${pre}-sl">Share link</button>`;
   if (c.status === "hidden") return `<p class="crs-note">This course has been hidden by playendgames+, so its link doesn’t work. Email hello@playendgames.com if you think that’s a mistake.</p>`;
-  if (c.own === false) return `<div class="pc-shh"><b>${isOurs(c) ? "by playendgames+" : c.by ? "by " + esc(c.by) : "Shared by link"}</b></div><p class="pc-link">${esc(courseLink(c.id))}</p>` + link;
+  if (c.own === false) return `<div class="pc-shh"><b>${isOurs(c) ? "by playendgames+" : c.by ? "by " + esc(c.by) : "Shared by link"}</b></div><p class="pc-link">${esc(linkOf(c))}</p>` + link;
   if (c.status === "shared") return `<div class="pc-shh"><b>Shared by link</b><span class="pc-st shared">Shared</span></div>`
-    + `<p class="pc-link">${esc(courseLink(c.id))} · ${c.featured ? "featured, so everyone can see it in Courses" : "only people with the link can see it"}</p>`
+    + `<p class="pc-link">${esc(linkOf(c))} · ${c.featured ? "featured, so everyone can see it in Courses" : "only people with the link can see it"}</p>`
     + `<div class="pc-two">${link}<button type="button" class="st-btn st-alt" id="${pre}-stop">Stop sharing</button></div>`
     // v9.6: Edit course only: the maker's yes to being featured (nothing shows until an admin features it)
     + (pre === "pce" && "feature_ok" in c ? `<label class="pc-tick pc-feat${c.feature_ok ? " on" : ""}"><input type="checkbox" id="pce-feat"${c.feature_ok ? " checked" : ""}><span class="pc-tt pc-wrap"><b>Allow playendgames+ to feature this course</b><span>If we pick it, every player will see it in Courses, with your “by” name.</span></span></label>` : "");
@@ -582,7 +584,7 @@ async function setShared(on){
 }
 export async function shareLinkOut(c = ed){
   const n = (c.positions || []).length;
-  const text = ["Can you master this course?", c.name + " · " + n + " position" + (n === 1 ? "" : "s"), "https://" + courseLink(c.id)].join("\n");
+  const text = ["Can you master this course?", c.name + " · " + n + " position" + (n === 1 ? "" : "s"), "https://" + linkOf(c)].join("\n");
   try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   const out = isOpen("#pcshare") ? "#pcsh-msg" : isOpen("#pcpl") ? "#pcpl-msg" : isOpen("#pcp") ? "#pcp-msg" : "#pce-msg";
   try { await navigator.clipboard.writeText(text); $(out).textContent = "Link copied to the clipboard"; }
@@ -649,9 +651,10 @@ function closeEditor(){ hide("#pce"); if (ed && ed.id) S.at = {id: ed.id}; if (i
 let page = null, pageFrom = null;
 // v10.2: a playendgames+ course's link, by its id: the same page from the course list (Live ones only) and its positions
 async function ourCourse(id){
-  const d = await anyone("my_courses", {}), c = d && (d.courses || []).find(x => x.id === id);
+  const d = await anyone("my_courses", {}), c = d && (d.courses || []).find(x => x.id === id || (x.code && x.code === id));   // v11.0: or its P code
   if (!c) return {id, status: "hidden"};
-  return {id, name: c.name, description: c.description, by: "playendgames+", level: c.level, status: c.status, official: true, doing: !!c.hearted, positions: await anyone("my_course_positions", {p_course: id})};
+  id = c.id;
+  return {id, code: c.code, name: c.name, description: c.description, by: "playendgames+", level: c.level, status: c.status, official: true, doing: !!c.hearted, positions: await anyone("my_course_positions", {p_course: id})};
 }
 export async function openSharedCourse(code){
   pageFrom = document.activeElement;
@@ -681,6 +684,7 @@ function drawPage(){
   body.innerHTML = `<p class="pc-k">COURSE</p><h2 class="hd"><span class="ht">${esc(p.name)}</span></h2>`
     + `<p class="pc-meta">${[p.by ? "by " + esc(p.by) : "", list.length + (list.length === 1 ? " position" : " positions"), p.level ? esc(levelName(p.level)) : ""].filter(Boolean).join(" · ")}</p>`
     + (p.description ? `<p class="pc-desc">${esc(p.description)}</p>` : "")
+    + `<div class="crs-gd" id="pcp-gd" hidden></div>`   // v11.0
     + (signedIn() ? `<section class="crs-box"><div class="crs-ph"><span class="crs-lab">YOUR PROGRESS</span><span class="crs-mm"><b>${st[0]}</b> mastered of ${list.length}</span></div>${stageBar(st, list.length, "big")}</section>` : "")
     + lead
     + `<section class="crs-box crs-tab pc-tab"><div class="crs-hd"><span>POSITION</span><span>GAMES</span><span>WON</span></div>`
@@ -689,6 +693,7 @@ function drawPage(){
     + `</section><p class="crs-note">Tap a position to play it, signed in or not. Tips show only when you tap Tip.</p>`
     + `<div class="pc-foot"><button type="button" class="st-btn st-alt fit" id="pcp-share">Share this course</button>`
     + (p.official ? "" : `<a class="pc-lnk pc-rep" href="mailto:hello@playendgames.com?subject=${encodeURIComponent("Report course " + p.id)}">Report this course</a>`) + `</div>`;
+  drawGuides($("#pcp-gd"), p.code || p.id);   // v11.0
 }
 async function heartPage(){
   const p = page;
@@ -848,13 +853,13 @@ export function initPc(){
     try { history.replaceState(null, "", location.pathname + location.search); sessionStorage.removeItem("pe-courses-at"); } catch (x) {}
     if (isOpen("#pcs")) loadPage();
   });
-  // A course link (?c=C1234567, or a playendgames+ course's id from v10.2) opens its page over the start screen
+  // A course link (?c=C1234567, a playendgames+ course's ?c=P1234567 from v11.0, or its id from v10.2) opens its page over the start screen
   try {
     const params = new URLSearchParams(location.search), c = (params.get("c") || "").trim();
     if (params.has("c")) {
       params.delete("c");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
-      if (/^C\d{7}$/i.test(c)) openSharedCourse(c.toUpperCase());
+      if (/^[CP]\d{7}$/i.test(c)) openSharedCourse(c.toUpperCase());
       else if (/^[a-z0-9-]{1,40}$/i.test(c)) openSharedCourse(c.toLowerCase());
     }
   } catch (e) {}

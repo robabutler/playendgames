@@ -4,3 +4,4 @@ supabase/
 tests/
 .github/
 CLAUDE.md
+tools/

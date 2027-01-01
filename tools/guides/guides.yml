@@ -1,0 +1,32 @@
+# For the private repository playendgames-guides: .github/workflows/guides.yml (see tools/guides/README.md).
+# Makes the pages and PDFs of every published guide, and saves them there if anything changed; Cloudflare then publishes them.
+name: Guides
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * *"
+permissions:
+  contents: write
+concurrency: guides
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: robabutler/playendgames
+          path: app
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet playwright && python -m playwright install --with-deps chromium
+      - run: python app/tools/guides/build.py --site app --out dist
+      - run: |
+          rm -rf app
+          git config user.name "playendgames+ guides" && git config user.email "hello@playendgames.com"
+          git add -A dist
+          # A PDF made again differs only in its date: keep the old one unless its page changed too
+          for f in $(git diff --cached --name-only --diff-filter=M -- 'dist/guides/*.pdf'); do git diff --cached --quiet -- "${f%.pdf}.html" && git restore --staged --worktree "$f"; done
+          git diff --cached --quiet || (git commit -q -m "Guides" && git push -q)
