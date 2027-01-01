@@ -62,6 +62,9 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   (Position confirmed then the next to confirm, Tip checked then the next tip to check, Delete then the next one: goNext(); Solution and Play on its own board tStart()/tStop()/tTap(), date calendar, tip with live
   preview and Tip comments, rating, play stats, notes from position_notes, floating Save); Courses (openCourses(); up and down, sortCourses(): training_courses.place), Copy as
   training or daily (openCopy()), Player courses (Hide, Feature). Deleting a played training position archives it (archiveIt()).
+- guides-admin.html + js/guidesadmin.js (v11.0): Guides, linked from admin.html: the list; one guide (#g=G1234567, #new) as Edit, Web page and PDF; Save draft,
+  Publish (copies the draft to guides.published, so later drafts don't show), Take off the website, Delete.
+- guide.html: one published guide (?g=slug), printed as its A4 sheet. guide.css: both, with nothing from style.css.
 - reports.html: only sends old links to #my-games. privacy.html: the full policy.
 - style.css: all styles (page basics near the top: no tap flash; button{align-items:normal} for Chrome before about 138); reports.css: My progress (keep its list rules under .list, so they can't reach .crs-drawer).
   --thumb small board (156px), --btnh button height (44px), --tiph tip card, .st-alt light button, .gear .ab-x corner button.
@@ -96,6 +99,9 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - train-core.js: a position's code (idOf(), playingAs()), tips opened (5 off). training.js: Recommended and the tip card.
 - tipfmt.js: the richer tip format: [board: …], [arrow: …], [square: …], [number: …], [show more], [study]; the endings. A daily's tip is never a study.
   edtip.js: the Tip box. Tips to 2000 characters: TIP_MAX (edtip.js, adminpage.js), #ed-tip, favourites.js, positions_tip_check.
+- guide.js (v11.0): draws a guide as a page (guideHtml()) and an A4 landscape sheet (sheetHtml(), sheetOver(): what doesn't fit); boxes are in the tip format,
+  250 characters each (BOX_MAX, boxLength(); the database's private.guide_length() counts the same). qr.js: the sheet's QR code. guideurl.js: where a guide is (GUIDES_SITE).
+  guides.js: a course's guides on #course and #pcp. tools/guides/: makes playendgames.com/guides/ (README.md there). Guides' words aren't under the GPL.
 - keywords.js: the five key words (The +Method, #words; order Evaluate, Attack, Defend, Weaken, Simplify). liveeval.js: the evaluation while setting up.
 - today.js, positions.js: TODAY. shared.js: ?p= and ?fen= links. gametitle.js, level.js (badges), kinds.js (icons).
 
@@ -103,7 +109,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - favourites.js: hearts (only on a position you've played: hasPlayed(), "pe-played"; dailyNote() the first time it's your own), saved positions (a favourites row with removed_at = created_at), stageOf() (Mastered: 4 games and 3 wins in a row, then stays; a star, progressRing(4)).
 - courses.js: a course's page #course, hearted courses, Recommended's course; the result screen's last box endCourseCard() (3 recommended a day).
 - pcourses.js: All courses, A to Z, ours in the admin's order (allCards(), ordered(), cardHtml()), player courses: Add to course, Edit course, Share (4 positions or more), Players, featured courses,
-  labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567, or a playendgames+ course's id: ourCourse()),
+  labels on the cards (TAG) and the Mine / Shared / playendgames+ buttons (S.g), links (?c=C1234567; ours ?c=P1234567 from v11.0, training_courses.code, and still by id: ourCourse(), linkOf()),
   a shared course's page. Free: one shared course at a time (#pcswap); featured ones don't count.
 - endgame.js: an endgame's row and opened block, shared by courses and reports (rowHtml(), infoHtml(), category()). Imports nothing.
 - reports.js + rpnav.js: My progress: Played ("Endgames" until v10.13), a game's review, Copy PGN. Opened from the start
@@ -118,4 +124,6 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   player_courses, player_course_positions, training_courses, private.course_hearts, private.position_reviews, rating_games.
 - positions.tip_checked_at: an admin has checked the tip (admin_check_tip); a trigger clears it when the tip or the pieces change.
   training_courses.place: the order of our courses (admin_order_courses; null: A to Z), sent by my_courses().
+- training_courses.code: a P code, set by a trigger and never changed; the worded id is still the key everywhere (an id starting with C is a player's course).
+- guides (v11.0): admins read it; written only by admin_save_guide, admin_publish_guide, admin_delete_guide. Anyone: guide_list(course code), guide_page(slug), published only.
 - Players' lists use only status 'confirmed'; player courses keep archived ones. Rows are protected by row-level security.

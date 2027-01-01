@@ -26,6 +26,9 @@ const WORDS = {
     short: "Would trades help?", full: "Would fewer pieces help me?",
     text: "Picture the position after a trade. Simplify when what’s left is easier to win. If it isn’t, keep the pieces on."}
 };
+// v11.0: for a guide's own +Method board (js/guide.js)
+export const KEY_WORDS = Object.keys(WORDS).map(word => ({word, at: WORDS[word].at}));
+export const kwIcon = (w, n) => icon(w, n);
 export const isKeyWord = w => Object.prototype.hasOwnProperty.call(WORDS, w);
 const icon = (w, n) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${WORDS[w].d}"/></svg>`;
 export const kwHead = w => `<h3 class="tf-h"><span class="tf-hi">${icon(w, 20)}</span>${w}</h3>`;

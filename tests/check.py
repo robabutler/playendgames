@@ -6058,6 +6058,103 @@ def v1013_checks(browser, base_url):
     except Exception as e: record(False, f"{name}: the tap colour stopped with an error", " ".join(str(e).split())[:400])
 
 
+def v110_checks(browser, base_url):
+    """v11.0: P codes for our courses; Guides: the admin page, the web page, the A4 sheet, and the rows on a course's screen"""
+    import json, copy
+    name = "v11.0"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1'); localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 'a@b.c'}));"
+    LUC = "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"
+    pos = {"T5799893": {"id": "T5799893", "title": "Lucena position", "fen": LUC, "difficulty": "intermediate"}}
+    words = ["Your own king is in the pawn’s way, and it can’t get out.", "If you hurry out, Black’s rook checks from behind again and again.", "Check on d1, then put your rook on d4. It’s ready to block.", "Walk your king down to b5. Your rook blocks the last check on **b4**."]
+    codes = ["[board: current]\n[square: a7-a8 orange]\n", "[board: 8/1P2k3/1K6/8/8/8/1r6/3R4 w - - 0 1]\n[arrow: b2-b6 orange]\n", "[board: 1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1]\n[arrow: d1-d4 green]\n", "[board: 8/1P2k3/8/1K6/3R4/8/8/1r6 w - - 0 1]\n[arrow: d4-b4 green]\n"]
+    heads = ["White to move and win", "Don’t rush out", "1. Check, then d4", "2. Build the bridge"]
+    G = {"id": "G1000001", "title": "The Lucena position: how to build a bridge", "subtitle": "The most useful win to know in rook endings.", "slug": "lucena-position", "position_id": "T5799893", "course": "P1234567",
+         "boxes": [{"head": h, "text": c + w} for h, c, w in zip(heads, codes, words)], "key_word": "Defend", "key_text": "Get your block ready first.", "status": "draft", "published": None, "first_published_at": None}
+    OTHER = {**copy.deepcopy(G), "id": "G1000002", "title": "The Philidor position: how to hold the draw", "slug": "philidor-position", "status": "published", "first_published_at": "2027-01-01"}
+    snap = lambda g: {k: g[k] for k in ("id", "slug", "title", "subtitle", "boxes", "key_word", "key_text", "course")} | {"position": pos.get(g["position_id"])}
+    OTHER["published"] = snap(OTHER)
+    course = {"id": "rooks", "code": "P1234567", "name": "Rook endings", "description": "Rooks", "status": "live", "kind": "official", "mine": False, "hearted": True, "level": "beginner", "positions": 1, "stages": [0, 0, 0, 0, 1]}
+    def world(guides=(), old=False):
+        return {"g": {g["id"]: copy.deepcopy(g) for g in guides}, "old": old, "asked": []}
+    def api(w):
+        def go(r):
+            u = r.request.url; body = json.loads(r.request.post_data or "{}") if r.request.method == "POST" else {}
+            def err(d): return r.fulfill(status=400, json={"message": "x", "details": d})
+            if w["old"] and ("guide" in u or "select=code" in u or ",code" in u): return r.fulfill(status=404, json={"message": "not found"})
+            if "/profiles?select=account_type" in u: return r.fulfill(json=[{"account_type": "admin"}])
+            if "/training_courses" in u: return r.fulfill(json=[{"id": "rooks", "code": "P1234567", "name": "Rook endings", "status": "live"}])
+            if "/rpc/my_courses" in u: return r.fulfill(json={"current": "rooks", "courses": [{k: v for k, v in course.items() if k != "code" or not w["old"]}]})
+            if "/rpc/my_course_positions" in u: w["asked"].append(body.get("p_course")); return r.fulfill(json=[{**pos["T5799893"], "tries": 0, "wins": 0}])
+            if "/guides?select" in u: return r.fulfill(json=list(w["g"].values()))
+            if "/positions?select=id,title" in u: return r.fulfill(json=[p for k, p in pos.items() if u.endswith(k)])
+            if "/rpc/admin_save_guide" in u:
+                d = body["p_guide"]
+                if any(g["slug"] == d["slug"] and g["id"] != body["p_id"] for g in w["g"].values()): return err("Another guide already has that web address.")
+                g = w["g"].setdefault(body["p_id"] or "G1000009", {"id": body["p_id"] or "G1000009", "status": "draft", "published": None, "first_published_at": None}); g.update(d); return r.fulfill(json=g)
+            if "/rpc/admin_publish_guide" in u:
+                g = w["g"][body["p_id"]]; on = body["p_on"]; g.update(status="published" if on else "draft", published=snap(g) if on else None, first_published_at="2027-01-01"); return r.fulfill(json=g)
+            if "/rpc/admin_delete_guide" in u: w["g"].pop(body["p_id"]); return r.fulfill(json=True)
+            if "/rpc/guide_list" in u: return r.fulfill(json=[{k: g["published"][k] for k in ("id", "slug", "title", "subtitle", "course")} for g in w["g"].values() if g["status"] == "published" and g["published"]["course"] == body["p_course"]])
+            if "/rpc/guide_page" in u:
+                g = next((g for g in w["g"].values() if g["status"] == "published" and g["slug"] == body["p_slug"]), None)
+                return r.fulfill(content_type="application/json", body=json.dumps({**g["published"], "course": {"code": "P1234567", "name": "Rook endings"}, "others": [{"slug": "x", "title": "Another one"}]} if g else None))
+            r.fulfill(json=[])
+        return go
+    def new(w, at="", width=390, scheme="light", auth=True):
+        ctx = browser.new_context(viewport={"width": width, "height": 844}, color_scheme=scheme, device_scale_factor=2); ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", api(w))
+        ctx.add_init_script(AUTH if auth else AUTH.split("localStorage.setItem('pe-auth'")[0])
+        p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); p.goto(base + at); p.wait_for_timeout(1300); return p
+    wide = "document.documentElement.scrollWidth <= innerWidth"
+    try:   # 1: the admin page: write, save, publish, change, take off, delete
+        w = world([OTHER]); p = new(w, "guides-admin.html"); p.click("text=New guide"); p.fill('[name="title"]', "The Lucena position: how to build a bridge"); slug = p.input_value('[name="slug"]')
+        p.fill('[name="subtitle"]', G["subtitle"]); p.fill('[name="position_id"]', "t5799893"); p.wait_for_timeout(400); found = p.inner_text("#g-pos"); p.select_option('[name="course"]', "P1234567")
+        for i, b in enumerate(G["boxes"]):
+            if i: p.click(f'[data-box="{i}"] .ga-bh')
+            p.fill(f'[data-box="{i}"] [data-k="head"]', b["head"]); p.fill(f'[data-box="{i}"] [data-k="text"]', b["text"])
+        p.click('[data-kw="Defend"]'); p.fill('[name="key_text"]', G["key_text"]); none = len(w["g"]); p.screenshot(path=str(OUT / "v11.0-edit.png"), full_page=True)
+        p.click("#g-save"); p.wait_for_timeout(500); saved = [w["g"]["G1000009"]["status"], p.inner_text("#g-msg"), p.inner_text("#g-st"), "#g=G1000009" in p.url]
+        p.click('[data-v="web"]'); p.wait_for_timeout(200); web = p.evaluate("[document.querySelectorAll('.ga-web .tf-b').length, document.querySelector('.ga-web h1').textContent, " + wide + "]")
+        p.click('[data-v="pdf"]'); p.wait_for_timeout(200); fit = p.inner_text("#g-fit"); p.screenshot(path=str(OUT / "v11.0-pdf-view.png"))
+        p.click("#g-pub"); p.wait_for_timeout(600); pub = [w["g"]["G1000009"]["status"], p.inner_text("#g-st")]
+        p.click('[data-v="edit"]'); p.fill('[name="subtitle"]', "Changed."); p.click("#g-save"); p.wait_for_timeout(500); later = [w["g"]["G1000009"]["published"]["subtitle"] == G["subtitle"], p.inner_text("#g-st"), p.evaluate("document.querySelector('[name=slug]').readOnly")]
+        record(slug == "lucena-position" and found.startswith("Lucena position") and none == 1 and saved == ["draft", "Draft saved. Only admins can see it.", "Not on the website yet", True] and web == [4, G["title"], True] and fit == "Fits on one A4 page"
+               and pub == ["published", "On the website"] and later == [True, "Changes not published", True] and not p.errs, f"{name}: a guide is written, saved as a draft, seen both ways and published; a later draft leaves the website alone", f"{slug} {found} {none} {saved} {web} {fit} {pub} {later} {p.errs[:2]}")
+        p.click('[data-box="1"] .ga-bh'); p.fill('[data-box="1"] [data-k="text"]', codes[1] + "word " * 60); long = p.evaluate("[document.querySelector('[data-box=\"1\"]').classList.contains('bad'), document.querySelector('[data-box=\"1\"] .tcheck').textContent]")
+        p.click("#g-pub"); p.wait_for_timeout(300); stop = p.inner_text("#g-msg"); p.click("#g-back"); p.wait_for_timeout(200); asked = p.inner_text("#g-ask-t"); p.click("#g-no"); stay = p.is_visible("#g-fm")
+        p.click("#g-back"); p.wait_for_timeout(200); p.click("#g-yes"); p.wait_for_timeout(300); rows = p.inner_text("#ga-list"); p.screenshot(path=str(OUT / "v11.0-list.png"))
+        p.click('a[href="#g=G1000009"]'); p.wait_for_timeout(300); p.click("#g-off"); p.click("#g-yes"); p.wait_for_timeout(500); off = w["g"]["G1000009"]["status"]; p.click("#g-del"); p.click("#g-yes"); p.wait_for_timeout(500)
+        record(long == [True, "Too long: shorten it by 49."] and "Box 2" in stop and asked.startswith("Leave without saving") and stay and "Changes not published" in rows and off == "draft" and "G1000009" not in w["g"] and p.is_visible("#ga-list") and not p.errs,
+               f"{name}: a box that's too long can't be published; leaving with changes asks; taken off the website, then deleted", f"{long} {stop} {asked} {stay} {rows!r} {off} {p.errs[:2]}"); p.context.close()
+    except Exception as e: record(False, f"{name}: the Guides admin page stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 2: the published page, each width, light and dark; its printed sheet is one A4 landscape page
+        bad = []
+        for width in (320, 360, 390, 1280):
+            for scheme in ("light", "dark"):
+                p = new(world([OTHER]), "guide.html?g=philidor-position", width, scheme, auth=False)
+                r = p.evaluate("[document.title, document.querySelectorAll('.g-page .tf-b svg').length, document.querySelector('.g-btn').getAttribute('href'), document.querySelector('.g-more a').getAttribute('href'), " + wide + ", getComputedStyle(document.querySelector('#sheet')).display]")
+                if r != [OTHER["title"] + " · playendgames+", 4, "./?p=T5799893", "./?c=P1234567", True, "none"] or p.errs: bad.append([width, scheme, r, p.errs[:2]])
+                p.screenshot(path=str(OUT / f"v11.0-guide-{width}-{scheme}.png"), full_page=True)
+                if width == 1280 and scheme == "light":
+                    pdf = p.pdf(path=str(OUT / "v11.0-guide.pdf"), prefer_css_page_size=True, print_background=True); pages = pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages")
+                p.context.close()
+        p = new(world([G]), "guide.html?g=lucena-position", auth=False); draft = p.inner_text(".say"); p.context.close()
+        record(not bad and pages == 1 and draft.startswith("That guide isn’t here"), f"{name}: a published guide's page at every width, light and dark, and one printed page; a draft isn't shown", f"{bad} {pages} {draft}")
+    except Exception as e: record(False, f"{name}: the guide's page stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 3: P code links, old links, and a course's guides, here and in a database from before v11.0
+        got = []
+        for at, old in (("?c=P1234567", False), ("?c=p1234567", False), ("?c=rooks", False), ("?c=rooks", True)):
+            w = world([OTHER], old); p = new(w, at, auth=False); got.append(p.evaluate("[document.querySelector('#pcp').classList.contains('show'), document.querySelector('#pcp-body .ht').textContent, [...document.querySelectorAll('#pcp-gd a')].map(a => a.getAttribute('href'))]") + [w["asked"][-1:], p.errs[:1]]); p.screenshot(path=str(OUT / f"v11.0-shared-{old}.png")); p.context.close()
+        g = ["guide.html?g=philidor-position"]
+        p = new(world([OTHER])); p.evaluate("import('./js/courses.js').then(m => m.openCourse({id: 'rooks'}))"); p.wait_for_timeout(1200)
+        own = p.evaluate("(() => { const a = document.querySelector('#crs-gd a'), b = a.getBoundingClientRect(), y = s => document.querySelector(s).getBoundingClientRect().y; return [a.getAttribute('href'), b.height >= 44, y('#crs-desc') < b.y && b.bottom < y('#crs-prog')]; })()"); p.screenshot(path=str(OUT / "v11.0-course.png")); p.context.close()
+        link = []
+        for old in (False, True):
+            p = new(world([], old)); p.evaluate("import('./js/pcourses.js').then(m => { navigator.share = undefined; Object.defineProperty(navigator, 'clipboard', {value: {writeText: t => { window._t = t; return Promise.resolve(); }}}); return m.shareLinkOut(" + json.dumps({"id": "rooks", "name": "Rook endings", "positions": [1], **({} if old else {"code": "P1234567"})}) + "); })"); link.append(p.evaluate("window._t").split("?c=")[-1]); p.context.close()
+        record(got == [[True, "Rook endings", g, ["rooks"], []]] * 3 + [[True, "Rook endings", [], ["rooks"], []]] and own == [g[0], True, True] and link == ["P1234567", "rooks"],
+               f"{name}: a P code link and the old worded one open the course with its guides; Share gives the P code; fine in an older database", f"{got} {own} {link}")
+    except Exception as e: record(False, f"{name}: course links stopped with an error", " ".join(str(e).split())[:400])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", required=True, help="folder with the version being checked (served as the site root)")
@@ -6129,6 +6226,7 @@ def main():
         v1011_checks(browser, new_url)
         v1012_checks(browser, new_url)
         v1013_checks(browser, new_url)
+        v110_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 
