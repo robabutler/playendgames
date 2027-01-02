@@ -6214,7 +6214,7 @@ def v111_checks(browser, base_url):
         bad = []
         look = """(() => { const q = s => document.querySelector(s), y = e => e.getBoundingClientRect(), bds = [...document.querySelectorAll('.g-step')].map(s => [y(s.querySelector('h2')).bottom <= y(s.querySelector('svg')).top, y(s.querySelector('svg')).bottom <= y(s.querySelector('.tf-p')).top]),
           f = q('.g-play'); return {order: bds.flat().every(Boolean) && y(f.querySelector('h2')).bottom <= y(f.querySelector('svg')).top && y(q('#play')).bottom <= y(f.querySelector('.tf-p')).top,
-          tops: new Set([...document.querySelectorAll('.g-step svg')].map(s => Math.round(y(s).top))).size, back: [q('.g-back').hidden, y(q('.g-today')).height, y(q('.g-today')).right <= innerWidth - 19], wide: document.documentElement.scrollWidth <= innerWidth,
+          tops: new Set([...document.querySelectorAll('.g-step svg')].map(s => Math.round(y(s).top))).size, back: [q('.g-back').hidden, y(q('.g-today')).height, y(q('.g-today')).right <= innerWidth - 19 || [y(q('.g-today')).left, y(q('.g-today')).right, innerWidth, document.documentElement.clientWidth]], wide: document.documentElement.scrollWidth <= innerWidth,
           dark: getComputedStyle(q('.g-play rect[data-sq=b8]')).fill, sheet: getComputedStyle(q('#sheet .g-sheet')).getPropertyValue('--dark').trim(), key: [...document.querySelectorAll('.kw-q.key')].map(k => k.dataset.kw), kws: document.querySelectorAll('.kw-q span').length,
           more: [...document.querySelectorAll('.g-more a:not([data-to])')].map(a => a.textContent), foot: q('.g-foot').textContent, rights: q('.s-rights').textContent}; })()"""
         LINE = "© playendgames+ guides are free to print and share for teaching. Please don’t change or sell them."

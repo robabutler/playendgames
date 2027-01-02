@@ -39,7 +39,7 @@
 .g-back{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--accent);border-radius:10px;background:var(--panel)}   /* the app's corner button */
 .g-page .g-top [hidden]{display:none}
 .g-today{flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--accent);border-radius:10px;background:var(--panel);font-size:15px;font-weight:600;white-space:nowrap}
-@media (max-width:360px){.g-top{gap:8px} .g-page .g-logo{font-size:18px} .g-today{padding:0 9px;font-size:13px}}
+@media (max-width:360px){.g-top{gap:8px} .g-page .g-logo{font-size:18px} .g-today{flex:0 1 auto;min-width:0;padding:0 9px;font-size:13px;line-height:1.2;text-align:center;white-space:normal}}
 .g-page main{display:flex;flex-direction:column;gap:40px;padding-top:12px;padding-bottom:40px}
 .g-page h1{font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
 .g-page h2{font-size:22px;line-height:1.25;font-weight:700}
