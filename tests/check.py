@@ -6206,7 +6206,7 @@ def v111_checks(browser, base_url):
                 want = [G1, ["Back to the guide", "Back to the guide", True, ""], True, G1, [btn, True], "guide.html?g=philidor-position", G1, ["Rook endings", "", ""] if auth else ["", "Rook endings", ""]]
                 if got != want or p.errs: bad.append([auth, btn, got, p.errs[:2]])
                 p.context.close()
-        p = new(G1); tap(p, ".g-back"); direct = p.url.rstrip("#") == base; p.context.close()
+        p = new(G1); tap(p, ".g-today"); direct = p.url.rstrip("#") == base; p.context.close()
         p = new("?p=T5799893"); link = p.get_attribute("#home", "aria-label"); p.context.close()
         record(not bad and direct and link == "Home", f"{name}: back from a game goes to its guide, at the button tapped, then to the guide before and the course; opened directly, Home; a shared link keeps its house", f"{bad} {direct} {link}")
     except Exception as e: record(False, f"{name}: the ways back stopped with an error", " ".join(str(e).split())[:400])
@@ -6214,13 +6214,13 @@ def v111_checks(browser, base_url):
         bad = []
         look = """(() => { const q = s => document.querySelector(s), y = e => e.getBoundingClientRect(), bds = [...document.querySelectorAll('.g-step')].map(s => [y(s.querySelector('h2')).bottom <= y(s.querySelector('svg')).top, y(s.querySelector('svg')).bottom <= y(s.querySelector('.tf-p')).top]),
           f = q('.g-play'); return {order: bds.flat().every(Boolean) && y(f.querySelector('h2')).bottom <= y(f.querySelector('svg')).top && y(q('#play')).bottom <= y(f.querySelector('.tf-p')).top,
-          tops: new Set([...document.querySelectorAll('.g-step svg')].map(s => Math.round(y(s).top))).size, back: [q('.g-back').getAttribute('aria-label'), y(q('.g-back')).width, y(q('.g-back')).height], wide: document.documentElement.scrollWidth <= innerWidth,
+          tops: new Set([...document.querySelectorAll('.g-step svg')].map(s => Math.round(y(s).top))).size, back: [q('.g-back').hidden, y(q('.g-today')).height, y(q('.g-today')).right <= innerWidth - 19 || [y(q('.g-today')).left, y(q('.g-today')).right, innerWidth, document.documentElement.clientWidth]], wide: document.documentElement.scrollWidth <= innerWidth,
           dark: getComputedStyle(q('.g-play rect[data-sq=b8]')).fill, sheet: getComputedStyle(q('#sheet .g-sheet')).getPropertyValue('--dark').trim(), key: [...document.querySelectorAll('.kw-q.key')].map(k => k.dataset.kw), kws: document.querySelectorAll('.kw-q span').length,
           more: [...document.querySelectorAll('.g-more a:not([data-to])')].map(a => a.textContent), foot: q('.g-foot').textContent, rights: q('.s-rights').textContent}; })()"""
         LINE = "© playendgames+ guides are free to print and share for teaching. Please don’t change or sell them."
         for width, scheme, board, dark in ((320, "light", None, "rgb(111, 140, 168)"), (390, "light", "brown", "rgb(181, 136, 99)"), (390, "dark", "brown", "rgb(154, 114, 82)"), (768, "light", "news", None), (1280, "light", "tournament", "rgb(110, 154, 85)"), (1280, "dark", None, "rgb(86, 114, 142)")):
             p = new(G1, width, scheme, board=board); r = p.evaluate(look); p.screenshot(path=str(OUT / f"v11.1-guide-{width}-{scheme}-{board}.png"), full_page=True)
-            ok = r["order"] and r["tops"] == (1 if width == 1280 else r["tops"]) and r["back"] == ["Back", 44, 44] and r["wide"] and (r["dark"] == dark if dark else "url(" in r["dark"]) and r["sheet"] == "#6F8CA8" and r["key"] == ["Defend"] and r["kws"] == 5 and r["more"] == ["Rook endings", "Pawn endings"] and r["foot"] == LINE and r["rights"] == LINE + " Chess pieces by Colin M.L. Burnett (BSD licence)."
+            ok = r["order"] and r["tops"] == (1 if width == 1280 else r["tops"]) and r["back"] == [True, 44, True] and r["wide"] and (r["dark"] == dark if dark else "url(" in r["dark"]) and r["sheet"] == "#6F8CA8" and r["key"] == ["Defend"] and r["kws"] == 5 and r["more"] == ["Rook endings", "Pawn endings"] and r["foot"] == LINE and r["rights"] == LINE + " Chess pieces by Colin M.L. Burnett (BSD licence)."
             if not ok or p.errs: bad.append([width, scheme, board, r, p.errs[:2]])
             if width == 390:
                 for w in ("Attack", "Defend"):
@@ -6243,11 +6243,184 @@ def v111_checks(browser, base_url):
         for i, c in enumerate(("P1234567", "P2222222", "P3333333")): p.select_option(f'[name="course{i}"]', c); steps.append(n())
         twice = p.locator('[name="course1"] option[value="P1234567"]').count(); p.screenshot(path=str(OUT / "v11.1-courses.png"), full_page=True)
         p.select_option('[name="course0"]', ""); left = p.evaluate("[...document.querySelectorAll('#g-crs select')].map(s => s.value)"); p.fill('[name="title"]', "A guide"); p.click('.ga-kw [data-kw="Weaken"]')
-        p.click('[data-v="web"]'); p.wait_for_timeout(200); p.click(".ga-web .g-back"); p.click('.ga-web .kw-q[data-kw="Attack"]'); p.wait_for_timeout(700); turned = p.locator(".ga-web .kw-f.on").count(); stay = "guides-admin" in p.url
+        p.click('[data-v="web"]'); p.wait_for_timeout(200); p.click(".ga-web .g-today"); p.click('.ga-web .kw-q[data-kw="Attack"]'); p.wait_for_timeout(700); turned = p.locator(".ga-web .kw-f.on").count(); stay = "guides-admin" in p.url
         p.click("#g-save"); p.wait_for_timeout(500); d = saved[-1] if saved else {}
         record(steps == [1, 2, 3, 3] and twice == 0 and left == ["P2222222", "P3333333", ""] and turned == 1 and stay and d.get("courses") == ["P2222222", "P3333333"] and d.get("course") == "P2222222" and d.get("key_word") == "Weaken" and not p.errs,
                f"{name}: a guide can have up to three courses, each once; its previews can be tapped safely", f"{steps} {twice} {left} {turned} {stay} {d.get('courses')} {d.get('key_word')} {p.errs[:2]}"); p.context.close()
     except Exception as e: record(False, f"{name}: a guide's courses stopped with an error", " ".join(str(e).split())[:400])
+
+
+def v113_checks(browser, base_url):
+    """v11.3: a guide opens its game, and its course, without the start screen; guides counted on the course cards; Today's endgame, the daily box and Share"""
+    import json, time
+    name = "v11.3"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');"
+    IN = "localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 'a@b.c'}));"
+    LUC = "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"; POS = {"id": "T5799893", "title": "Lucena position", "fen": LUC, "difficulty": "intermediate"}
+    names = {"P1234567": "Rook endings", "P2222222": "Pawn endings", "P3333333": "Queen endings", "P4444444": "Bishop endings"}
+    def guide(slug, title, heads):
+        return {"id": "G1000001", "slug": slug, "title": title, "subtitle": "The most useful win to know.", "key_word": "Defend", "key_text": "Get your block ready first.", "position": POS,
+                "courses": [{"code": "P1234567", "name": "Rook endings"}, {"code": "P2222222", "name": "Pawn endings"}], "boxes": [{"head": h, "text": "[board: current]\n[arrow: c1-d1 green]\nSome words about it."} for h in heads]}
+    GS = {"lucena-position": {**guide("lucena-position", "The Lucena position: how to build a bridge", ["White to move and win", "Don’t rush out of the corner too soon here", "1. Check", "2. Build"]), "others": [{"slug": "philidor-position", "title": "The Philidor position"}]},
+          "philidor-position": {**guide("philidor-position", "The Philidor position: how to hold", ["Hold", "Two", "Three", "Four"]), "others": [{"slug": "lucena-position", "title": "The Lucena position"}]}}
+    course = {"id": "rooks", "code": "P1234567", "name": "Rook endings", "description": "Rooks", "status": "live", "kind": "official", "mine": False, "hearted": True, "level": "beginner", "positions": 1, "stages": [0, 0, 0, 0, 1]}
+    def api(r):
+        u = r.request.url; body = json.loads(r.request.post_data or "{}") if r.request.method == "POST" else {}
+        if "/profiles?select=account_type" in u: return r.fulfill(json=[{"account_type": "admin"}])
+        if "/training_courses" in u: return r.fulfill(json=[{"id": c, "code": c, "name": n, "status": "live"} for c, n in names.items()])
+        if "/rpc/my_courses" in u: return r.fulfill(json={"current": "rooks", "courses": [course]})
+        if "/rpc/my_course_positions" in u: return r.fulfill(json=[{**POS, "tries": 0, "wins": 0}])
+        if "/rpc/guide_list" in u: return (r.abort() if state.get("off") else r.fulfill(json=[{"id": "G1", "slug": "a", "title": "A", "courses": ["P1234567", "P2222222"]}, {"id": "G2", "slug": "b", "title": "B", "courses": ["P1234567"]}] if "p_course" not in body else [{"id": "G1000001", "slug": "lucena-position", "title": "The Lucena position"}]))
+        if "/rpc/guide_page" in u: return r.fulfill(content_type="application/json", body=json.dumps(GS.get(body["p_slug"])))
+        if "/rpc/shared_position" in u:
+            if state.get("none"): return r.abort()
+            time.sleep(.6); return r.fulfill(json=[POS])
+        if "/rpc/admin_save_guide" in u: saved.append(body["p_guide"]); return r.fulfill(json={**body["p_guide"], "id": "G1000009", "status": "draft", "published": None, "first_published_at": None})
+        r.fulfill(json=[])
+    saved = []; state = {}
+    def new(at, width=390, scheme="light", auth=False, board=None, **kw):
+        ctx = browser.new_context(viewport={"width": width, "height": 844}, color_scheme=scheme, device_scale_factor=2, **kw); ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", api)
+        ctx.add_init_script(AUTH + (IN if auth else "") + (f"localStorage.setItem('pe-board', '{board}');" if board else ""))
+        p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); p.goto(base + at); p.wait_for_timeout(1300); return p
+    at = lambda p: p.url.split("/")[-1]
+    def tap(p, s, ms=1300): p.click(s); p.wait_for_timeout(ms)
+    G1 = "guide.html?g=lucena-position"
+    # what could be seen, and when: the start screen, every 20 ms from the first paint
+    WATCH = """window.__seen = []; setInterval(() => { const s = document.querySelector('#start'); if (!s || !document.body) return; const v = getComputedStyle(document.body).visibility === 'visible';
+      const over = ['#course', '#pick'].some(q => { const e = document.querySelector(q); return e && e.classList.contains('show'); });
+      if (v && !s.classList.contains('gone') && getComputedStyle(s).display !== 'none' && !over) window.__seen.push(Math.round(performance.now())); }, 20);"""
+    try:   # 1: no start screen on the way to the game or back to the course; a shared link, and no connection, as before
+        bad = []
+        for auth in (False, True):
+            p = new(G1, auth=auth); p.add_init_script(WATCH); tap(p, "#play", 2000)
+            got = p.evaluate("[window.__seen.length, document.querySelector('#start').classList.contains('gone'), getComputedStyle(document.body).visibility, document.querySelector('#home').getAttribute('aria-label')]")
+            p.click("#home"); p.wait_for_timeout(1500); ring = p.evaluate("[document.activeElement.id, getComputedStyle(document.activeElement).outlineWidth, getComputedStyle(document.activeElement).outlineStyle]"); p.keyboard.press("Shift"); key = p.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+            if got != [0, True, "visible", "Back to the guide"] or ring[0] != "play" or ring[2] != "none" and ring[1] != "0px" or key != "solid" or p.errs: bad.append([auth, got, ring, key, p.errs[:2]])
+            p.context.close()
+        for me in ("1", "courses"):
+            p = new("privacy.html", auth=True); p.add_init_script(WATCH); p.goto(base + "?c=rooks&me=" + me); p.wait_for_timeout(1500)
+            got = p.evaluate("[window.__seen.length, document.querySelector('#course').classList.contains('show'), getComputedStyle(document.body).visibility, location.search]")
+            if got != [0, True, "visible", ""] or p.errs: bad.append([me, got, p.errs[:2]])
+            p.context.close()
+        p = new("privacy.html"); p.goto(base + "?c=P1234567&me=1"); p.wait_for_timeout(900); out = p.evaluate("[getComputedStyle(document.body).visibility, ['#pcp', '#course'].some(q => document.querySelector(q).classList.contains('show'))]"); p.context.close()
+        p = new("privacy.html"); p.add_init_script(WATCH); p.goto(base + "?p=T5799893"); p.wait_for_timeout(2000); link = p.evaluate("window.__seen.length") > 0; p.context.close()
+        state["none"] = 1; p = new("?p=T5799893&from=guide&g=lucena-position"); none = p.evaluate("[getComputedStyle(document.body).visibility, document.querySelector('#start').classList.contains('gone')]"); p.context.close(); state.clear()
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}); ctx.route("**/*.supabase.co/**", api); p = ctx.new_page(); p.goto(base + "?p=T5799893&from=guide&g=lucena-position"); p.wait_for_timeout(2000)
+        first = p.evaluate("[document.querySelector('#howto').classList.contains('show'), localStorage.getItem('pe-howto'), document.querySelector('#start').classList.contains('gone')]"); ctx.close()
+        record(not bad and out == ["visible", True] and link and none == ["visible", False] and first == [False, None, True], f"{name}: a guide's Play opens the game, and its back arrow the course, without the start screen; no connection and shared links as before", f"{bad} {out} {link} {none} {first}")
+    except Exception as e: record(False, f"{name}: straight to the game stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 2: the guides on the course cards
+        line = lambda p: p.evaluate("[...document.querySelectorAll('#pcs-list [data-card]')].map(c => [c.dataset.card, [...c.querySelectorAll('.pc-mt')].map(m => m.textContent).join('|')])"); res = []
+        for off in (False, True):
+            if off: state["off"] = 1
+            p = new("", 320, auth=True); p.evaluate("import('./js/pcourses.js').then(m => m.openMyCourses())"); p.wait_for_timeout(1300); res.append(dict(line(p))); wide = p.evaluate("document.querySelector('#pcs').scrollWidth <= innerWidth")
+            if not off: p.screenshot(path=str(OUT / "v11.3-cards-320.png"))
+            errs = p.errs[:2]; p.context.close()
+        state.clear(); a, z = res
+        record("2 guides" in a.get("rooks", "") and a["rooks"].split("|")[:2] == ["1 position", "2 guides"] and not any("guide" in v for v in z.values()) and wide and not errs, f"{name}: a course's card says how many guides it has; none, or no answer, and the line is as it was", f"{a} {z} {wide} {errs}")
+    except Exception as e: record(False, f"{name}: the course cards stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 3, 4: the top right, the daily box and Share
+        bad = []
+        for width, scheme in ((320, "light"), (390, "dark"), (1280, "light")):
+            p = new(G1, width, scheme); p.evaluate("window.__sh = []; Object.defineProperty(navigator, 'share', {configurable: true, value: d => { window.__sh.push(d); return Promise.resolve(); }})")
+            top = p.evaluate("[document.querySelector('.g-today').hidden, document.querySelector('.g-back').hidden, document.documentElement.scrollWidth <= innerWidth, document.querySelector('.g-daily .g-btn').textContent, document.querySelector('.g-daily').textContent.includes('daily chess endgame') && document.querySelector('.g-daily').textContent.includes('practise chess endgames against the computer') && document.querySelector('.g-daily').textContent.includes('chess endgame trainer')]")
+            tap(p, "[data-gshare]", 200); sh = p.evaluate("window.__sh")
+            p.evaluate("Object.defineProperty(navigator, 'share', {configurable: true, value: undefined}); Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { window.__cp = t; return Promise.resolve(); }}})"); tap(p, "[data-gshare]", 200); said = p.evaluate("[window.__cp, document.querySelector('.g-said').textContent]")
+            p.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: () => Promise.reject()}})"); tap(p, "[data-gshare]", 200); shown = p.inner_text(".g-said")
+            p.locator(".g-now").scroll_into_view_if_needed(); p.screenshot(path=str(OUT / f"v11.3-guide-{width}.png"), full_page=True)
+            if top != [False, True, True, "See today’s endgame", True] or sh != [{"title": "The Lucena position: how to build a bridge", "url": base + G1}] or said != [base + G1, "Link copied"] or shown != base + G1 or p.errs: bad.append([width, top, sh, said, shown, p.errs[:2]])
+            p.context.close()
+        p = new("?c=P1234567"); tap(p, "#pcp-gd a"); arrow = p.evaluate("[document.querySelector('.g-today').hidden, document.querySelector('.g-back').hidden]"); p.context.close()
+        record(not bad and arrow == [True, False], f"{name}: Today's endgame at the top of a guide opened directly, the arrow from a course; the daily box; Share, or the link copied", f"{bad} {arrow}"[:900])
+    except Exception as e: record(False, f"{name}: the guide's links stopped with an error", " ".join(str(e).split())[:400])
+
+
+def v114_checks(browser, base_url):
+    """v11.4: a guide's boards can be played, against the tablebase's answers; nothing saved and no Stockfish"""
+    import json
+    from urllib.parse import unquote
+    name = "v11.4"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1');"; IN = "localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 'a@b.c'}));"
+    KP = "8/8/3k4/8/2K5/8/3P4/8 w - - 0 1"; POS = {"id": "T6105548", "title": "King in front of the pawn", "fen": KP, "difficulty": "beginner"}
+    def guide(slug, boards): return {"id": "G1000001", "slug": slug, "title": "King and pawn: " + slug, "subtitle": "Sub.", "key_word": "Attack", "key_text": "Why.", "position": POS, "courses": [], "others": [],
+        "boxes": [{"head": str(i + 1), "text": f"[board: {b}]\n[square: d5 green]\nSome words."} for i, b in enumerate(["current"] + boards)]}
+    GS = {"one": guide("one", ["8/8/4k3/8/3K4/8/3P4/8 w - - 0 1", "3k4/8/3K4/8/8/Q7/8/8", "8/8/8/8/4p3/4k3/7r/R3K3 b - - 0 1"]),
+          "two": guide("two", ["8/8/8/8/3kp3/R7/7r/4K3 b - - 0 1", "8/8/2k5/8/2KP4/8/8/8 w - - 0 1", "rnb1k3/ppp5/8/8/8/8/PPP5/4K3 w - - 0 1"]),
+          "three": guide("three", ["4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "8/8/8/8/8/8/8/4K3 w - - 0 1", "7k/5K2/8/6Q1/8/8/8/8 b - - 0 1"])}
+    asked, sf, state, saved = [], [], {}, []
+    TB = {"8/8/4k3/8/3K4/8/3P4/8 w": ("win", "d4c5"), "8/8/4k3/2K5/8/8/3P4/8 b": ("loss", "e6d7"), "8/3k4/8/2K5/8/8/3P4/8 w": ("win", "c5d5"), "8/3k4/8/2K5/3P4/8/8/8 b": ("draw", "d7c7"), "8/2k5/8/2K5/3P4/8/8/8 w": ("draw", "c5d5"),
+          "3k4/8/3K4/8/8/Q7/8/8 w": ("win", "a3a8"), "8/8/8/8/4p3/4k3/7r/R3K3 b": ("win", "h2h1")}
+    def tb(r):
+        fen = unquote(r.request.url.split("fen=")[1]); asked.append(fen); k = " ".join(fen.split(" ")[:2])
+        if state.get("off"): return r.abort()
+        cat, mv = TB.get(k) or ("draw", ("h2g2" if "/7r/" in k else "g2h2") if "r" in k.split(" ")[0] else "c6d6" if "/2k5/" in k else "d6c6")
+        r.fulfill(json={"category": cat, "dtm": None, "moves": [{"uci": mv, "category": {"win": "loss", "loss": "win", "draw": "draw"}[cat]}]}, headers={"Access-Control-Allow-Origin": "*"})
+    def api(r):
+        u = r.request.url; body = json.loads(r.request.post_data or "{}") if r.request.method == "POST" else {}
+        if "/profiles?select=account_type" in u: return r.fulfill(json=[{"account_type": "admin"}])
+        if "/positions?select=" in u: return r.fulfill(json=[POS])
+        if "/rpc/guide_page" in u: return r.fulfill(content_type="application/json", body=json.dumps(GS.get(body["p_slug"])))
+        if "/rpc/" in u and "guide" not in u and r.request.method == "POST": saved.append(u)
+        r.fulfill(json=[])
+    def new(at, width=390, auth=False, **kw):
+        ctx = browser.new_context(viewport={"width": width, "height": 844}, device_scale_factor=2, **kw); ctx.route("**/stockfish-*", lambda r: (sf.append(1), r.abort())); ctx.route("**/*.supabase.co/**", api); ctx.route("**/tablebase.lichess.ovh/**", tb)
+        ctx.add_init_script(AUTH + (IN if auth else "")); p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); p.goto(base + at); p.wait_for_timeout(900); return p
+    B = lambda n: f".g-step:nth-child({n - 1})"
+    def tap(p, n, *sqs, wait=850):
+        for q in sqs:
+            r = p.evaluate(f"(() => {{ const e = document.querySelector('{B(n)} svg.gp-bd'); e.scrollIntoView({{block: 'center'}}); const r = e.getBoundingClientRect(); return [r.left, r.top, r.width / 8]; }})()")
+            p.mouse.click(r[0] + ("abcdefgh".index(q[0]) + .5) * r[2], r[1] + (8 - int(q[1]) + .5) * r[2]); p.wait_for_timeout(40)
+        p.wait_for_timeout(wait)
+    say = lambda p, n: p.inner_text(f"{B(n)} .gp-say").strip()
+    men = lambda p, n: " ".join(sorted(p.evaluate(f"[...document.querySelectorAll('{B(n)} [data-at]')].map(i => i.dataset.at)")))
+    marks = lambda p, n: p.locator(f"{B(n)} svg rect[rx]").count()
+    btns = lambda p, n: p.evaluate(f"[...document.querySelectorAll('{B(n)} .gp-bar button')].filter(b => !b.hidden).map(b => b.textContent + (b.disabled ? '-' : ''))")
+    well = lambda p, n: p.evaluate(f"(() => {{ const w = document.querySelector('{B(n)} .gp-well'); return w.hidden ? '' : w.innerText.replace(/\\s+/g, ' '); }})()")
+    try:   # 1: a win kept, let go and taken back; mate; Black's mate; Reset
+        p = new("guide.html?g=one"); got = [[say(p, n) for n in (2, 3, 4)], btns(p, 2), len(asked), p.locator(".g-play .gp-bar").count()]
+        p.click(f"{B(2)} .gp-go"); p.wait_for_timeout(300); got.append([say(p, 2), btns(p, 2), marks(p, 2)])
+        tap(p, 2, "d4", "c5"); got.append([say(p, 2), men(p, 2), p.locator(f"{B(2)} .gp-good").count(), p.locator(f"{B(2)} .gp-last").count(), btns(p, 2)])
+        tap(p, 2, "d2", "d4"); got.append([say(p, 2), men(p, 2), p.locator(f"{B(2)} .gp-bad").count()]); p.locator(B(2)).screenshot(path=str(OUT / "v11.4-slip.png"))
+        p.click(f"{B(2)} .gp-tb"); p.wait_for_timeout(200); got.append([say(p, 2), men(p, 2)]); p.click(f"{B(2)} .gp-tb"); p.wait_for_timeout(200); got.append([say(p, 2), btns(p, 2), marks(p, 2)])
+        tap(p, 3, "a3", "a8", wait=1500); a = [say(p, 3), well(p, 3)]; p.locator(B(3)).screenshot(path=str(OUT / "v11.4-well.png")); p.wait_for_timeout(3400); got.append(a + [well(p, 3), p.evaluate(f"document.querySelector('{B(3)} svg').style.visibility")])
+        p.click(f"{B(4)} .gp-go"); p.wait_for_timeout(1000); got.append([say(p, 4), well(p, 4)]); p.click(f"{B(4)} .gp-re"); got.append([say(p, 4), btns(p, 4)])
+        want = [["White to move", "White to move", "Black to move"], ["Play from here"], 0, 0, ["Your move: tap a piece (winning)", ["Takeback-", "Reset"], 0], ["Your move (winning)", "c5 d2 d7", 2, 2, ["Takeback", "Reset"]],
+                ["Oops, that let the win go. (draw)", "c5 c7 d4", 2], ["Your move (winning)", "c5 d2 d7"], ["White to move", ["Play from here"], 1], ["Checkmate in 1 move.", "Well done! Checkmate in 1 move", "", ""], ["Checkmate. Black wins.", ""], ["Black to move", ["Play from here"]]]
+        print_ok = p.evaluate("document.querySelectorAll('#sheet image').length") > 0
+        record(got == want and not sf and not saved and not p.errs and print_ok, f"{name}: a guide's boards play on: green, red, Takeback, Well done and Reset; no Stockfish, nothing saved", f"{[g for g, w in zip(got, want) if g != w]} {len(sf)} {saved[:2]} {p.errs[:2]}"); p.context.close()
+    except Exception as e: record(False, f"{name}: playing a guide's board stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 2: a draw held, the best there was, boards that can't be played
+        p = new("guide.html?g=two", 320); p.click(f"{B(2)} .gp-go"); p.wait_for_timeout(900); got = [say(p, 2)]
+        for i in range(8):
+            tap(p, 2, *(("a3", "b3") if i % 2 == 0 else ("b3", "a3")))
+            if "draw." in say(p, 2): break
+        p.wait_for_timeout(500); got += [say(p, 2), well(p, 2)]
+        for i in range(8):
+            tap(p, 3, *(("c4", "c3") if i % 2 == 0 else ("c3", "c4")))
+            if "draw." in say(p, 3): break
+        p.wait_for_timeout(1100); got += [say(p, 3), well(p, 3), p.locator(f"{B(4)} .gp-bar").count(), p.evaluate("document.documentElement.scrollWidth <= innerWidth"), p.errs[:2]]; p.screenshot(path=str(OUT / "v11.4-320.png")); p.context.close()
+        p = new("guide.html?g=three"); none = [p.locator(B(n) + " .gp-bar").count() for n in (2, 3, 4)]; p.context.close()
+        want = ["Your move (draw)", "The same position three times: a draw.", "Well done! You held the draw", "The same position three times: a draw.", "It’s a draw That’s the best White can do here", 0, True, []]
+        record(got == want and none == [0, 0, 1], f"{name}: a draw held, and a draw that was the best there was; more than 7 pieces, or a side to move that can't be, stays a picture", f"{got} {none}")
+    except Exception as e: record(False, f"{name}: a guide's drawn boards stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 3: no connection; the keyboard; Reduce Motion
+        state["off"] = 1; p = new("guide.html?g=one"); p.click(f"{B(2)} .gp-go"); p.wait_for_timeout(300); got = [say(p, 2)[:14], btns(p, 2)]; tap(p, 2, "d4", "c5", wait=300); got += [say(p, 2)[:14], btns(p, 2), marks(p, 2)]
+        state.clear(); tap(p, 2, "d4", "c5"); got.append(say(p, 2)); state["off"] = 1; tap(p, 2, "d2", "d4", wait=300); got += [say(p, 2)[:14], men(p, 2)]; state.clear(); tap(p, 2, "d2", "d4"); got.append(say(p, 2)); errs = p.errs[:2]; p.context.close()
+        p = new("guide.html?g=one", reduced_motion="reduce"); p.focus(f"{B(3)} svg")
+        for k in ("ArrowUp", "ArrowUp", "ArrowUp", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft"): p.keyboard.press(k)
+        read = p.inner_text(f"{B(3)} .gp-at"); p.keyboard.press("Enter")
+        for _ in range(5): p.keyboard.press("ArrowUp")
+        p.keyboard.press("Enter"); p.wait_for_timeout(300); got += [read, say(p, 3), well(p, 3), errs + p.errs[:2]]; p.context.close()
+        want = ["Couldn’t get t", ["Play from here"], "Couldn’t get t", ["Play from here"], 1, "Your move (winning)", "Couldn’t get t", "c5 d2 d7", "Oops, that let the win go. (draw)", "a3, white queen", "Checkmate in 1 move.", "Well done! Checkmate in 1 move", []]
+        record(got == want, f"{name}: with no connection the move is put back and it says so; by keyboard; without movement", f"{got}")
+    except Exception as e: record(False, f"{name}: a guide's board offline stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 4: the admin page's preview
+        p = new("guides-admin.html#new", auth=True); p.fill('[name="title"]', "A guide"); p.fill('[name="position_id"]', "T6105548"); p.wait_for_timeout(300)
+        p.locator(".ga-box").nth(1).evaluate("e => e.open = true") if p.locator("details.ga-box").count() else None
+        p.evaluate("t => { const a = document.querySelectorAll('textarea[data-k=text]')[1]; a.value = t; a.dispatchEvent(new Event('input', {bubbles: true})); }", "[board: 8/8/4k3/8/3K4/8/3P4/8 w - - 0 1]\nWords")
+        p.click('[data-v="web"]'); p.wait_for_timeout(500); b = ".ga-web " + B(2); had = p.locator(b + " .gp-go").count(); p.click(b + " .gp-go"); p.wait_for_timeout(400); got = [had, p.inner_text(b + " .gp-say").strip(), "#new" in p.url, p.errs[:2]]; p.context.close()
+        record(got == [1, "Your move: tap a piece (winning)", True, []], f"{name}: the admin page's preview can be played", f"{got}")
+    except Exception as e: record(False, f"{name}: the preview's boards stopped with an error", " ".join(str(e).split())[:400])
 
 
 def main():
@@ -6323,6 +6496,8 @@ def main():
         v1013_checks(browser, new_url)
         v110_checks(browser, new_url)
         v111_checks(browser, new_url)
+        v113_checks(browser, new_url)
+        v114_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

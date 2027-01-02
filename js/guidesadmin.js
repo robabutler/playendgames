@@ -5,6 +5,7 @@
 import { load, rest } from "./session.js";
 import { guideHtml, sheetHtml, sheetOver, boxCheck, boxLength, slugOf, guideUrl, BOX_MAX } from "./guide.js";
 import { printReady } from "./guidepage.js";
+import { playBoards } from "./guideplay.js";   // v11.4
 import { KEY_WORDS } from "./keywords.js";
 import { tipHtml } from "./tipfmt.js";
 
@@ -131,7 +132,7 @@ function paint(){
     const t = el.querySelector(".tcheck"); t.textContent = c.text; t.classList.toggle("bad", !c.ok);
     el.querySelector(".ga-prev").innerHTML = fig ? fig[0] : "";
   });
-  if (view === "web") $("#g-web .ga-web").innerHTML = guideHtml(s, {home: "./", play: id => id ? "./?p=" + id : "./", to: guideUrl});
+  if (view === "web") $("#g-web .ga-web").innerHTML = guideHtml(s, {home: "./", play: id => id ? "./?p=" + id : "./", to: guideUrl}), playBoards($("#g-web .ga-web"));
   if (view === "pdf") drawSheet(s);
 }
 function drawSheet(s){
@@ -224,8 +225,8 @@ ev.addEventListener("input", e => {
 });
 ev.addEventListener("submit", e => e.preventDefault());
 ev.addEventListener("click", e => {
-  if (e.target.closest(".g-back")) { e.preventDefault(); return; }   // the previews: it does nothing here
-  if (e.target.closest(".kw")) return;   // … and the +Method board turns over, as on the web page
+  if (e.target.closest(".g-back,.g-today,.g-daily a")) { e.preventDefault(); return; }   // the previews: it does nothing here
+  if (e.target.closest(".kw,.g-step")) return;   // … and the +Method board turns over, as on the web page
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.v) { view = b.dataset.v; showView(); return; }
   if (b.dataset.kw) { cur.key_word = b.dataset.kw; ev.querySelectorAll("[data-kw]").forEach(x => x.setAttribute("aria-pressed", x === b)); changed(); return; }

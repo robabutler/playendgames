@@ -37,6 +37,9 @@
 .g-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
 .g-top a{text-decoration:none}
 .g-back{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--accent);border-radius:10px;background:var(--panel)}   /* the app's corner button */
+.g-page .g-top [hidden]{display:none}
+.g-today{flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--accent);border-radius:10px;background:var(--panel);font-size:15px;font-weight:600;white-space:nowrap}
+@media (max-width:360px){.g-top{gap:8px} .g-page .g-logo{font-size:18px} .g-today{flex:0 1 auto;min-width:0;padding:0 9px;font-size:13px;line-height:1.2;text-align:center;white-space:normal}}
 .g-page main{display:flex;flex-direction:column;gap:40px;padding-top:12px;padding-bottom:40px}
 .g-page h1{font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
 .g-page h2{font-size:22px;line-height:1.25;font-weight:700}
@@ -49,11 +52,29 @@
 .g-page :is(.g-step,.g-play) h2{font-size:19px}
 /* side by side, the boards line up even when one heading takes two lines */
 @supports (grid-template-rows:subgrid){.g-steps{row-gap:0;margin-bottom:-48px} .g-step{display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:12px;margin-bottom:48px} .g-step h2{align-self:end}}
+/* v11.4: boards that can be played (js/guideplay.js) */
+.gp-bd{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent} .g-page .gp-bd:focus{outline:0}
+.g-page .gp-bd:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.gp-bar{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px}
+.g-page .gp-say{flex:1;min-width:0;font-size:14px;line-height:1.35;color:var(--muted)} .gp-say span{white-space:nowrap}
+.g-page .gp-bar button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--accent);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.g-page .gp-bar button:disabled{opacity:.45;cursor:default} .g-page .gp-bar [hidden],.g-page .gp-well[hidden]{display:none}
+.g-page .gp-at{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.g-step .tf-b{position:relative}
+.gp-well{position:absolute;inset:0 0 auto;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;border-radius:6px;background:#24507A;color:#fff;text-align:center;cursor:pointer}
+.gp-well b{font-size:34px;line-height:1.1;font-weight:800;letter-spacing:-.02em} .gp-well span{font-size:17px}
+.gp-last{fill:#F2D64B;fill-opacity:.42} .gp-sel{fill:#2F7D4F;fill-opacity:.5} .gp-dot{fill:#1E5B37;stroke:#fff;stroke-width:.04}
+.gp-good{fill:#178A6A;fill-opacity:.55} .gp-ok{fill:#5B7C99;fill-opacity:.6} .gp-bad{fill:#C03A36;fill-opacity:.62} .gp-ring{fill:none;stroke:#24507A;stroke-width:.1}
 .g-method{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 40px;align-items:center}
 .g-now{align-items:flex-start;padding:26px 22px;border-radius:14px;background:var(--band);color:#fff}
 .g-now p{max-width:620px} .g-page .g-now .g-btn{background:#fff;color:#24507A}
 .g-page .g-print{min-height:44px;padding:10px 0;border:0;background:none;color:#fff;font:600 16px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 .g-page .g-now :is(a,button):focus-visible{outline-color:#fff}
+.g-page .g-quiet:focus-visible{outline:0}
+.g-page .g-share{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border:1.5px solid #fff;border-radius:999px;background:none;color:#fff;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+.g-said{font-size:14px;overflow-wrap:anywhere} .g-said:empty{display:none}
+.g-daily{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:24px 22px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel)} .g-daily p{max-width:620px}
+.g-page .g-daily .g-btn{border:1.5px solid var(--accent);background:none;color:var(--accent)}
 .g-more{display:flex;flex-direction:column} .g-more h2{margin-bottom:8px}
 .g-more a{padding:12px 0;border-top:1px solid var(--line);font-weight:600}
 .g-foot{display:flex;flex-direction:column;gap:4px;padding-top:16px;padding-bottom:32px;font-size:13px;line-height:1.45;color:var(--muted)}

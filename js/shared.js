@@ -85,21 +85,21 @@ export function initShared(){
 }
 
 // v5.11: from Play again in My progress the game board opens straight away, without the start screen
-// turning over to it (index.html keeps the page hidden until then: data-direct)
+// turning over to it (index.html keeps the page hidden until then: data-direct); v11.3: from a guide too
 let direct = false;
 const board = () => {
   if (!direct) { toBoard(); return; }
   $("#start").classList.add("gone");
   shown();
 };
-const shown = () => { delete document.documentElement.dataset.direct; };
+const shown = () => { const d = document.documentElement.dataset; if (d.direct !== "course") delete d.direct; };   // "course": js/pcourses.js
 async function open(){
   try { await openLink(); } finally { shown(); }
 }
 async function openLink(){
   const params = new URLSearchParams(location.search), id = (params.get("p") || "").trim().toUpperCase();
   if (!params.has("p") && !params.has("fen")) return;
-  direct = params.get("from") === "games";
+  direct = /^(games|guide)$/.test(params.get("from") || "");
   const rawFen = params.get("fen");
   // v5.8: "Play again" in My progress adds from=games and the game's key, to go back there
   if (params.get("from") === "games") setOrigin("games", params.get("g") || "");

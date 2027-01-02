@@ -54,7 +54,8 @@ import { showRecords } from "./records.js";
   // v9.8: with an easy win to start with, except signed in, or at a link to something else (a shared position, a course …)
   let auth = false;
   try { auth = !!localStorage.getItem("pe-auth"); } catch (e) {}
-  if (!seen) openHowto(!auth && !location.hash && !/[?&](p|c|fen)=/.test(location.search));
+  // v11.3: not over a game started from a guide: it opens the next time they come to the start screen
+  if (!seen && !/[?&]from=guide(&|$)/.test(location.search)) openHowto(!auth && !location.hash && !/[?&](p|c|fen)=/.test(location.search));
 })();
 
 // Move the info panel onto the result screen while it is open, and back afterwards.

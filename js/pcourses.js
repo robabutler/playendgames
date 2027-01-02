@@ -27,7 +27,7 @@ import { chevron } from "./endgame.js";
 import { kindOf, kindSvg } from "./kinds.js";
 import { tipEmpty, tipStudy } from "./tipfmt.js";   // v8.8
 import { needsAccount, askAtAddress } from "./needacct.js";   // v10.0
-import { drawGuides } from "./guides.js";   // v11.0
+import { drawGuides, guideCount, loadGuideCounts } from "./guides.js";   // v11.0
 import { stageBar, refreshCourses, knowId, playFen, courseChanged, openCourse, loadCourses, courseList, courseById, cachedRows, loadRows, isHearted, setHeart } from "./courses.js";
 import { miniBoard, openPick, editOwnPosition, newForCourse, playedLine, ghostBoard, byLevel, SHARE as SHARE_ICON, HEART, HEART_O } from "./controls.js";
 
@@ -233,7 +233,8 @@ const addItem = c => `<div class="pc-sb pc-new1" role="listitem"><button type="b
    parts on a narrow phone). The players, on your own shared courses only, open the Players page */
 function metaOf(c){
   const n = c.positions || 0, m = signedIn() ? c.rows ? mastered(c.rows) : c.stages ? c.stages[0] || 0 : null : null;
-  const out = [n + " position" + (n === 1 ? "" : "s")];
+  const out = [n + " position" + (n === 1 ? "" : "s")], k = guideCount(c.code || c.id);
+  if (k) out.push(k + " guide" + (k === 1 ? "" : "s"));   // v11.3: published ones only; none, nothing
   if (!c.own) { if (c.kind === "player" && c.by) out.push("by " + esc(c.by)); if (m !== null) out.push(m + " mastered"); }
   else if (c.status === "hidden") out.push("Hidden by playendgames+");
   else {
@@ -248,6 +249,7 @@ const isOurs = c => !!c && c.kind !== "player" && /^[a-z0-9-]{1,40}$/.test(c.id)
 const canShare = c => (/^C\d{7}$/.test(c.id) || isOurs(c)) && c.status !== "hidden";   // has, or could have, a link
 const sharable = c => canShare(c) && (!(c.own || c.mine) || c.status === "shared" || (c.positions || 0) >= SHARE_MIN);
 const needMore = c => { const k = SHARE_MIN - (c.positions || 0); return "Add " + k + " more position" + (k === 1 ? "" : "s") + " to share this course."; };
+const cmeta = c => (levelName(c.level) ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span> ` : "") + metaOf(c);
 function cardHtml(c){
   const n = c.positions || 0, on = signedIn() && isHearted(c.id), nm = esc(c.name);
   return `<section class="pc-card g-${c.group}" data-card="${esc(c.id)}" aria-label="${nm}">`
@@ -256,7 +258,7 @@ function cardHtml(c){
     + (on || (n && c.status !== "hidden") ? `<button type="button" class="pc-ht" data-heart="${esc(c.id)}" aria-pressed="${on}" aria-label="${on ? `Remove ${nm} from` : `Add ${nm} to`} Courses" title="${on ? "Remove from" : "Add to"} Courses">${on ? HEART : HEART_O}</button>` : "") + `</div>`
     + `<div class="pc-cnr"><button type="button" class="pc-cn" data-name="${esc(c.id)}" aria-label="${nm}: your progress">${nm}</button>`
     + (c.own ? pen(`data-open="${esc(c.id)}"`, nm) : "") + `</div>`
-    + `<div class="pc-cmeta">${levelName(c.level) ? `<span class="lvl lvl-${esc(c.level)}">${esc(levelName(c.level))}</span> ` : ""}${metaOf(c)}</div>`
+    + `<div class="pc-cmeta">${cmeta(c)}</div>`
     + `<div class="pc-strip" role="list" data-strip="${esc(c.id)}" aria-label="${nm}: positions">`
     + (c.rows ? c.rows.map((r, i) => boardItem(c, r, i)).join("") : n ? `<p class="crs-note">${S.loading ? "Loading the positions…" : "Couldn’t load the positions."}</p>` : `<p class="crs-note">No positions yet.</p>`)
     + (c.own ? addItem(c) : "") + `</div></section>`;
@@ -287,6 +289,9 @@ let loadNo = 0;
 async function loadPage(fresh){   // fresh: the page has just been opened, so its order is worked out from what comes in
   const me = ++loadNo; S.loading = true;
   if (signedIn()) $("#pcs-msg").textContent = "";
+  loadGuideCounts().then(() => $("#pcs-list").querySelectorAll("[data-card]").forEach(e => {   // v11.3: a guide's count joins its card when it arrives
+    const c = cardOf(e.dataset.card), m = e.querySelector(".pc-cmeta"); if (c && m && guideCount(c.code || c.id) && !/ guides?</.test(m.innerHTML)) m.innerHTML = cmeta(c);
+  }));
   await Promise.all([signedIn() ? loadMine() : null, loadCourses()]);
   if (me !== loadNo) return;
   if (fresh) S.order = null;
@@ -330,6 +335,7 @@ async function backFromGuide(id, me){
   if (me === "courses") backToCourses();
   await loadCourses().catch(() => {});
   openCourse({id, from: me === "courses" ? "courses" : undefined});
+  delete document.documentElement.dataset.direct;   // v11.3: the page was hidden until now (index.html)
 }
 function playAt(id, i){
   const c = cardOf(id), r = c && c.rows && c.rows[i]; if (!r) return;
@@ -867,7 +873,9 @@ export function initPc(){
       const me = params.get("me"); params.delete("c"); params.delete("me");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
       if (me && !needsAccount() && /^[a-z0-9-]{1,40}$/i.test(c)) backFromGuide(c, me);   // v11.1
-      else if (/^[CP]\d{7}$/i.test(c)) openSharedCourse(c.toUpperCase());
+      else delete document.documentElement.dataset.direct;
+      if (me && !needsAccount()) return;
+      if (/^[CP]\d{7}$/i.test(c)) openSharedCourse(c.toUpperCase());
       else if (/^[a-z0-9-]{1,40}$/i.test(c)) openSharedCourse(c.toLowerCase());
     }
   } catch (e) {}
