@@ -64,7 +64,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   training or daily (openCopy()), Player courses (Hide, Feature). Deleting a played training position archives it (archiveIt()).
 - guides-admin.html + js/guidesadmin.js (v11.0): Guides, linked from admin.html: the list; one guide (#g=G1234567, #new) as Edit, Web page and PDF; Save draft,
   Publish (copies the draft to guides.published, so later drafts don't show), Take off the website, Delete.
-- guide.html: one published guide (?g=slug), printed as its A4 sheet; its taps are in js/guidepage.js (back arrow, print; iPhone prints it on its side: .g-ios). guide.css: both, with nothing from style.css.
+- guide.html: one published guide (?g=slug), printed as its A4 sheet; its taps are in js/guidepage.js (back arrow, or Today's endgame if it wasn't opened from a course or guide; share, print; iPhone prints it on its side: .g-ios). guide.css: both, with nothing from style.css.
 - boards.css (v11.1): the board colours ([data-board]) and the +Method board (.kw), for the app, admin pages and guides; loaded after style.css.
 - reports.html: only sends old links to #my-games. privacy.html: the full policy.
 - style.css: all styles (page basics near the top: no tap flash; button{align-items:normal} for Chrome before about 138); reports.css: My progress (keep its list rules under .list, so they can't reach .crs-drawer).

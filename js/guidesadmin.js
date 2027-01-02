@@ -224,7 +224,7 @@ ev.addEventListener("input", e => {
 });
 ev.addEventListener("submit", e => e.preventDefault());
 ev.addEventListener("click", e => {
-  if (e.target.closest(".g-back")) { e.preventDefault(); return; }   // the previews: it does nothing here
+  if (e.target.closest(".g-back,.g-today,.g-daily a")) { e.preventDefault(); return; }   // the previews: it does nothing here
   if (e.target.closest(".kw")) return;   // … and the +Method board turns over, as on the web page
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.v) { view = b.dataset.v; showView(); return; }

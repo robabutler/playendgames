@@ -37,6 +37,9 @@
 .g-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
 .g-top a{text-decoration:none}
 .g-back{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--accent);border-radius:10px;background:var(--panel)}   /* the app's corner button */
+.g-page .g-top [hidden]{display:none}
+.g-today{flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--accent);border-radius:10px;background:var(--panel);font-size:15px;font-weight:600;white-space:nowrap}
+@media (max-width:360px){.g-top{gap:8px} .g-page .g-logo{font-size:18px} .g-today{padding:0 9px;font-size:13px}}
 .g-page main{display:flex;flex-direction:column;gap:40px;padding-top:12px;padding-bottom:40px}
 .g-page h1{font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
 .g-page h2{font-size:22px;line-height:1.25;font-weight:700}
@@ -54,6 +57,11 @@
 .g-now p{max-width:620px} .g-page .g-now .g-btn{background:#fff;color:#24507A}
 .g-page .g-print{min-height:44px;padding:10px 0;border:0;background:none;color:#fff;font:600 16px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 .g-page .g-now :is(a,button):focus-visible{outline-color:#fff}
+.g-page .g-quiet:focus-visible{outline:0}
+.g-page .g-share{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border:1.5px solid #fff;border-radius:999px;background:none;color:#fff;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+.g-said{font-size:14px;overflow-wrap:anywhere} .g-said:empty{display:none}
+.g-daily{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:24px 22px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel)} .g-daily p{max-width:620px}
+.g-page .g-daily .g-btn{border:1.5px solid var(--accent);background:none;color:var(--accent)}
 .g-more{display:flex;flex-direction:column} .g-more h2{margin-bottom:8px}
 .g-more a{padding:12px 0;border-top:1px solid var(--line);font-weight:600}
 .g-foot{display:flex;flex-direction:column;gap:4px;padding-top:16px;padding-bottom:32px;font-size:13px;line-height:1.45;color:var(--muted)}
