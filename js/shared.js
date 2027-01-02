@@ -24,6 +24,7 @@ import { $ } from "./dom.js";
 import { G, loadFen } from "./state.js";
 import { toBoard } from "./controls.js";
 import { setOrigin } from "./origin.js";   // v5.8
+import { isSlug } from "./guideurl.js";   // v11.1
 import { TODAY } from "./positions.js";
 import { SB_URL, SB_KEY } from "./today.js";
 
@@ -102,7 +103,9 @@ async function openLink(){
   const rawFen = params.get("fen");
   // v5.8: "Play again" in My progress adds from=games and the game's key, to go back there
   if (params.get("from") === "games") setOrigin("games", params.get("g") || "");
-  params.delete("p"); params.delete("fen"); params.delete("from"); params.delete("g");
+  // v11.1: Play this position on a guide adds from=guide and the guide, and at=now for its second button
+  if (params.get("from") === "guide" && isSlug(params.get("g"))) setOrigin("guide", params.get("g") + (params.get("at") === "now" ? "#now" : "#play"));
+  ["p", "fen", "from", "g", "at"].forEach(k => params.delete(k));
   try { history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash); } catch (e) {}
   if (rawFen !== null && !id) {   // a position shared by its FEN (from v3.18)
     const fen = linkFen(rawFen);

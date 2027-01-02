@@ -37,6 +37,7 @@ import { miniBoard } from "./controls.js";
 import { PIMG } from "./pieces.js";
 import { SHOW_GAMES, GO, rowHtml, infoHtml } from "./endgame.js";   // v9.7: the row and its details
 import { setSharing, heartTap, heartBtn } from "./pcourses.js";   // v8.0: player courses; v9.2: the heart
+import { drawGuides } from "./guides.js";   // v11.0
 import { loadFailed } from "./version.js";   // v8.7
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -191,7 +192,7 @@ function drawCourse(c, list){
   $("#crs-name").textContent = c ? c.name : "My course";
   $("#crs-heart").hidden = !c || !(isHearted(c.id) || (c.positions > 0 && c.status !== "hidden"));
   if (!c) {
-    $("#crs-meta").textContent = "";
+    $("#crs-meta").textContent = ""; $("#crs-gd").hidden = true;
     $("#crs-prog").innerHTML = `<p class="crs-note">Couldn’t load your course. Check you’re online and try again.</p>`;
     $("#crs-tab").innerHTML = ""; return;
   }
@@ -199,6 +200,7 @@ function drawCourse(c, list){
   $("#crs-meta").textContent = [levelName(c.level), c.positions + (c.positions === 1 ? " position" : " positions"),
     games === null ? "" : games + (games === 1 ? " game" : " games")].filter(Boolean).join(" · ");
   const ds = $("#crs-desc"); ds.textContent = c.description || ""; ds.hidden = !c.description;   // v8.6: the course's description
+  drawGuides($("#crs-gd"), c.code || c.id, {c: c.id, me: view && view.from === "courses" ? "courses" : "1"});   // v11.0
   const now = signedIn() && isHearted(c.id);
   heartBtn($("#crs-heart"), now, c.name);   // v9.2: in place of Do this course
   // v8.0: another player's course: who made it, and whether you share your progress with them. v8.3: nothing on your own

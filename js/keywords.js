@@ -26,16 +26,18 @@ const WORDS = {
     short: "Would trades help?", full: "Would fewer pieces help me?",
     text: "Picture the position after a trade. Simplify when what’s left is easier to win. If it isn’t, keep the pieces on."}
 };
+// v11.0: for the Guides admin page (js/guidesadmin.js)
+export const KEY_WORDS = Object.keys(WORDS).map(word => ({word, at: WORDS[word].at}));
 export const isKeyWord = w => Object.prototype.hasOwnProperty.call(WORDS, w);
 const icon = (w, n) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${WORDS[w].d}"/></svg>`;
 export const kwHead = w => `<h3 class="tf-h"><span class="tf-hi">${icon(w, 20)}</span>${w}</h3>`;
 
-export function kwBoard(size){
+export function kwBoard(size, key){   // v11.1: key, a guide's key word, in light blue
   const at = {};
   Object.keys(WORDS).forEach(w => { at[WORDS[w].at] = w; });
   let h = "";
   for (let i = 0; i < 9; i++) h += at[i]
-    ? `<button type="button" class="kw-q" data-kw="${at[i]}">${icon(at[i], 24)}<b>${at[i]}</b>${size === "l" ? `<span>${WORDS[at[i]].short}</span>` : ""}</button>` : "<i></i>";
+    ? `<button type="button" class="kw-q${at[i] === key ? " key" : ""}" data-kw="${at[i]}">${icon(at[i], 24)}<b>${at[i]}</b>${size === "l" ? `<span>${WORDS[at[i]].short}</span>` : ""}</button>` : "<i></i>";
   return `<div class="kw kw-${size}" role="group" aria-label="The Plus Method"><div class="kw-g">${h}</div></div>`;
 }
 
@@ -44,7 +46,7 @@ let uid = 0;
 function open(kw, w){
   if (kw.querySelector(".kw-f")) return;
   const x = WORDS[w], n = ++uid, f = document.createElement("div");
-  f.className = "kw-f"; f.dataset.of = w;
+  f.className = "kw-f" + (kw.querySelector(".kw-q.key[data-kw=\"" + w + "\"]") ? " key" : ""); f.dataset.of = w;
   f.style.setProperty("--kx", (x.at % 3 - 1) * 33.33 + "%"); f.style.setProperty("--ky", (Math.floor(x.at / 3) - 1) * 33.33 + "%");
   f.innerHTML = `<div class="kw-a" aria-hidden="true">${icon(w, 72)}<b>${w}</b></div>`
     + `<div class="kw-b" id="kw-${n}">${icon(w, 24)}<b>${w}</b><strong>${x.full}</strong>${kw.classList.contains("kw-l") ? `<span>${x.text}</span>` : ""}`
