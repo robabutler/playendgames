@@ -200,7 +200,7 @@ function drawCourse(c, list){
   $("#crs-meta").textContent = [levelName(c.level), c.positions + (c.positions === 1 ? " position" : " positions"),
     games === null ? "" : games + (games === 1 ? " game" : " games")].filter(Boolean).join(" · ");
   const ds = $("#crs-desc"); ds.textContent = c.description || ""; ds.hidden = !c.description;   // v8.6: the course's description
-  drawGuides($("#crs-gd"), c.code || c.id);   // v11.0
+  drawGuides($("#crs-gd"), c.code || c.id, {c: c.id, me: view && view.from === "courses" ? "courses" : "1"});   // v11.0
   const now = signedIn() && isHearted(c.id);
   heartBtn($("#crs-heart"), now, c.name);   // v9.2: in place of Do this course
   // v8.0: another player's course: who made it, and whether you share your progress with them. v8.3: nothing on your own

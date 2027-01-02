@@ -1,5 +1,6 @@
 /* playendgames+ – guide.css (from v11.0): a guide's web page (.g-…) and its printed sheet (.s-…), drawn by js/guide.js.
-   On its own: nothing here comes from style.css, so a change to the app can't alter a guide. Everything is under .g-page
+   Nothing here comes from style.css, so a change to the app can't alter a guide. From v11.1 the board colours and the
+   +Method board are in boards.css, loaded before this. Everything is under .g-page
    or .g-sheet, as guides-admin.html shows both beside the app's own styles. */
 @font-face{font-family:Inter;font-weight:300;font-display:swap;src:url(fonts/inter-300.woff?v=4.0) format("woff")}
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff?v=4.0) format("woff")}
@@ -10,6 +11,11 @@
 @media (prefers-color-scheme:dark){.g-page{--bg:#12181F;--panel:#1B232C;--ink:#E6EBF0;--muted:#A3B1BF;--line:#35414D;--accent:#8FBCE6;--band:#1F4468;--light:#A9BBCD;--dark:#56728E}}
 :root[data-theme="light"] .g-page{--bg:#E6EAEE;--panel:#F5F7F9;--ink:#1B2733;--muted:#526373;--line:#C3CCD5;--accent:#24507A;--band:#24507A;--light:#DCE3EA;--dark:#6F8CA8}
 :root[data-theme="dark"] .g-page{--bg:#12181F;--panel:#1B232C;--ink:#E6EBF0;--muted:#A3B1BF;--line:#35414D;--accent:#8FBCE6;--band:#1F4468;--light:#A9BBCD;--dark:#56728E}
+/* v11.1: the board colour chosen in the app, if there is one. The printed sheet stays slate blue */
+:root[data-board] .g-page{--light:var(--bl);--dark:var(--bd)}
+@media (prefers-color-scheme:dark){:root[data-board]:not([data-theme="light"]) .g-page{--light:var(--bl2);--dark:var(--bd2)}}
+:root[data-board][data-theme="dark"] .g-page{--light:var(--bl2);--dark:var(--bd2)}
+:root .g-sheet .s-col .tf-b svg{outline:0}
 :is(.g-page,.g-sheet) *{box-sizing:border-box}
 :is(.g-page,.g-sheet) :is(p,h1,h2,figure){margin:0}
 .g-logo{font-size:22px;font-weight:300;letter-spacing:-.03em;color:var(--muted)}
@@ -29,22 +35,21 @@
 .g-page a{color:var(--accent)} .g-page :is(a,button):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .g-page :is(.g-top,main,.g-foot){max-width:1000px;margin:0 auto;padding-left:20px;padding-right:20px}
 .g-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
-.g-top a{text-decoration:none} .g-top .g-today{padding:11px 0;font-size:15px;font-weight:600;text-decoration:underline}
+.g-top a{text-decoration:none}
+.g-back{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--accent);border-radius:10px;background:var(--panel)}   /* the app's corner button */
 .g-page main{display:flex;flex-direction:column;gap:40px;padding-top:12px;padding-bottom:40px}
 .g-page h1{font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
 .g-page h2{font-size:22px;line-height:1.25;font-weight:700}
 .g-page .g-small{font-size:14px;color:var(--muted)}
-.g-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 40px;align-items:center}
-.g-intro,.g-play,.g-first,.g-step,.g-method>div,.g-now{display:flex;flex-direction:column;gap:12px;min-width:0}
-.g-play .g-small{text-align:center}
+.g-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px 40px;align-items:start}
+.g-intro,.g-play,.g-step,.g-method>div,.g-now{display:flex;flex-direction:column;gap:12px;min-width:0}
+.g-play .g-free{text-align:center}
 .g-btn{display:block;min-height:48px;padding:12px 24px;border-radius:999px;background:#24507A;font-size:17px;font-weight:700;text-align:center;text-decoration:none} .g-page .g-btn{color:#fff}
-.g-first{max-width:680px}
-.g-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:32px 28px}
-.g-step h2{margin-top:4px;font-size:19px}
+.g-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:48px 28px}
+.g-page :is(.g-step,.g-play) h2{font-size:19px}
+/* side by side, the boards line up even when one heading takes two lines */
+@supports (grid-template-rows:subgrid){.g-steps{row-gap:0;margin-bottom:-48px} .g-step{display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:12px;margin-bottom:48px} .g-step h2{align-self:end}}
 .g-method{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 40px;align-items:center}
-.g-page .g-kw{display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));aspect-ratio:1;width:100%;max-width:340px;margin:0 auto;border:2px solid #6F8CA8;background:#6F8CA8;color:#1B2733}
-.g-page .g-kw>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#fff} .g-page .g-kw>.d{background:#6F8CA8} .g-page .g-kw>.on{background:#CFDEEE}
-.g-kw svg{color:#24507A} .g-kw b{font-size:14px;font-weight:600}
 .g-now{align-items:flex-start;padding:26px 22px;border-radius:14px;background:var(--band);color:#fff}
 .g-now p{max-width:620px} .g-page .g-now .g-btn{background:#fff;color:#24507A}
 .g-page .g-print{min-height:44px;padding:10px 0;border:0;background:none;color:#fff;font:600 16px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
@@ -66,3 +71,8 @@
 .s-side>div{display:flex;flex-direction:column;gap:8px}
 .s-qr svg{display:block;width:140px;height:140px;margin:-8px} .s-qr .g-none{width:124px}
 .s-about{font-size:13px;line-height:1.4;color:var(--muted)} .s-about b{font-weight:600;color:#24507A}
+/* v11.1: on iPhone and iPad (js/guidepage.js): on its side, on an upright page */
+@media print{
+  .g-ios :is(#sheet,#g-sheet){position:relative;width:217.8mm;height:308.8mm;margin:0 auto;overflow:hidden;break-inside:avoid}
+  .g-ios :is(#sheet,#g-sheet) .g-sheet{position:absolute;left:0;top:0;transform-origin:0 0;transform:translateX(217.8mm) rotate(90deg) scale(1.0395)}
+}

@@ -64,7 +64,8 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   training or daily (openCopy()), Player courses (Hide, Feature). Deleting a played training position archives it (archiveIt()).
 - guides-admin.html + js/guidesadmin.js (v11.0): Guides, linked from admin.html: the list; one guide (#g=G1234567, #new) as Edit, Web page and PDF; Save draft,
   Publish (copies the draft to guides.published, so later drafts don't show), Take off the website, Delete.
-- guide.html: one published guide (?g=slug), printed as its A4 sheet. guide.css: both, with nothing from style.css.
+- guide.html: one published guide (?g=slug), printed as its A4 sheet; its taps are in js/guidepage.js (back arrow, print; iPhone prints it on its side: .g-ios). guide.css: both, with nothing from style.css.
+- boards.css (v11.1): the board colours ([data-board]) and the +Method board (.kw), for the app, admin pages and guides; loaded after style.css.
 - reports.html: only sends old links to #my-games. privacy.html: the full policy.
 - style.css: all styles (page basics near the top: no tap flash; button{align-items:normal} for Chrome before about 138); reports.css: My progress (keep its list rules under .list, so they can't reach .crs-drawer).
   --thumb small board (156px), --btnh button height (44px), --tiph tip card, .st-alt light button, .gear .ab-x corner button.
@@ -79,7 +80,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - account.js: signing in (6-digit code), profile (going back saves it: leaving(), asked by menu.js; #pr-ask before a new public name), account type (proOrAdmin(), isAdmin()), deleting the account; passes on session.js's names.
 - needacct.js: signed out, Courses, All courses and My progress show the pop-up #na (askAccount(); askAtAddress() for #my-games and
   #courses). Today's endgame and shared links stay open; a shared course's game goes back to that course (G.backShared).
-- boards.js: Board colours (#boards, opened from Settings, so Back is Settings): the swatches; the colours are in style.css ([data-board]).
+- boards.js: Board colours (#boards, opened from Settings, so Back is Settings): the swatches; the colours are in boards.css ([data-board]).
 - menu.js: the Account menu and its addresses #account/<page> (history state {ac: n}). version.js: version.json, reload at a safe moment, loadFailed().
 - storage.js: this browser's tries, wins, best, and the streak ("pe-streak" signed out only, handed to one new account; "pe-acct-streak" the account's copy).
 
@@ -100,7 +101,8 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - tipfmt.js: the richer tip format: [board: …], [arrow: …], [square: …], [number: …], [show more], [study]; the endings. A daily's tip is never a study.
   edtip.js: the Tip box. Tips to 2000 characters: TIP_MAX (edtip.js, adminpage.js), #ed-tip, favourites.js, positions_tip_check.
 - guide.js (v11.0): draws a guide as a page (guideHtml()) and an A4 landscape sheet (sheetHtml(), sheetOver(): what doesn't fit); boxes are in the tip format,
-  250 characters each (BOX_MAX, boxLength(); the database's private.guide_length() counts the same). qr.js: the sheet's QR code. guideurl.js: where a guide is (GUIDES_SITE).
+  250 characters each (BOX_MAX, boxLength(); the database's private.guide_length() counts the same). qr.js: the sheet's QR code. guideurl.js: where a guide is (GUIDES_SITE), and where it was
+  opened from (guideOpened(), guideBack(); "pe-guide-from", sessionStorage). A guide's Play links add from=guide&g=slug: origin "guide" comes back to it. Up to three courses (guides.courses).
   guides.js: a course's guides on #course and #pcp. tools/guides/: makes playendgames.com/guides/ (README.md there). Guides' words aren't under the GPL.
 - keywords.js: the five key words (The +Method, #words; order Evaluate, Attack, Defend, Weaken, Simplify). liveeval.js: the evaluation while setting up.
 - today.js, positions.js: TODAY. shared.js: ?p= and ?fen= links. gametitle.js, level.js (badges), kinds.js (icons).

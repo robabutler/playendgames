@@ -4,7 +4,8 @@
     python tools/guides/build.py --site . --out dist --data guides.json      (from a file, for a test)
 
 It opens the app's own js/guide.js in Chrome, so a page here is exactly what the admin page showed, and writes
-dist/guides/: index.html, <address>.html and <address>.pdf for each guide, sitemap.xml, guide.css and the fonts."""
+dist/guides/: index.html, <address>.html and <address>.pdf for each guide, sitemap.xml, guide.css, boards.css and the fonts.
+The back arrow, the player's board colour and the +Method board's taps use the app's own /js/guidepage.js, on the same website."""
 import argparse, functools, html, http.server, json, os, re, shutil, threading, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -24,7 +25,7 @@ guides = [g for g in guides if g]
 for g in guides: assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", g["slug"]), "Not a web address: " + g["slug"]
 if out.exists(): shutil.rmtree(out)
 (out / "fonts").mkdir(parents=True)
-shutil.copy(site / "guide.css", out); shutil.copy(site / "favicon.png", out); shutil.copy(site / "og-image-v4.png", out)
+shutil.copy(site / "guide.css", out); shutil.copy(site / "boards.css", out); shutil.copy(site / "favicon.png", out); shutil.copy(site / "og-image-v4.png", out)
 for f in re.findall(r"fonts/([\w-]+\.woff)", (site / "guide.css").read_text()): shutil.copy(site / "fonts" / f, out / "fonts")
 
 def page(title, about, slug, body):
@@ -39,10 +40,12 @@ def page(title, about, slug, body):
 <link rel="canonical" href="{u}">
 <meta property="og:type" content="article"><meta property="og:site_name" content="playendgames+"><meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{u}"><meta property="og:image" content="{SITE}/guides/og-image-v4.png">
 <link rel="icon" type="image/png" href="/guides/favicon.png">
+<script>try{{var b=localStorage.getItem("pe-board");if(b&&b!=="news")document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}}catch(e){{}}</script>
+<link rel="stylesheet" href="/guides/boards.css">
 <link rel="stylesheet" href="/guides/guide.css">
-<style>html{{-webkit-tap-highlight-color:transparent}}body{{margin:0;background:#E6EAEE}}@media (prefers-color-scheme:dark){{body{{background:#12181F}}}}</style>
+<style>html{{-webkit-tap-highlight-color:transparent}}body{{margin:0;background:#E6EAEE}}@media (prefers-color-scheme:dark){{:root:not([data-theme="light"]) body{{background:#12181F}}}}:root[data-theme="dark"] body{{background:#12181F}}</style>
 </head>
-<body>{body}</body>
+<body{f' data-guide="{slug}"' if slug else ""}>{body}{'<script type="module" src="/js/guidepage.js"></script>' if slug else ""}</body>
 </html>
 """
 
@@ -60,7 +63,7 @@ with sync_playwright() as p:
         pg.pdf(path=str(out / f"{g['slug']}.pdf"), prefer_css_page_size=True, print_background=True)
     rows = "".join(f'<a href="/guides/{g["slug"]}">{html.escape(g["title"])}</a>' for g in sorted(guides, key=lambda g: g["title"]))
     about = "One-page guides to the endgames worth knowing, each with boards, a page to print and the position to play against the computer."
-    (out / "index.html").write_text(page("Chess endgame guides", about, "", f'<div class="g-page"><header class="g-top"><a href="{SITE}/" aria-label="playendgames+ home"><span class="g-logo">play<b>endgames</b><i>+</i></span></a><a class="g-today" href="{SITE}/">Today’s endgame</a></header><main><div class="g-intro"><h1>Chess endgame guides</h1><p>{about}</p></div><section class="g-more">{rows}</section><p>{pg.evaluate("M.ABOUT")}</p></main><footer class="g-foot"><p>{pg.evaluate("M.RIGHTS")}</p></footer></div>'))
+    (out / "index.html").write_text(page("Chess endgame guides", about, "", f'<div class="g-page"><header class="g-top"><a href="{SITE}/" aria-label="playendgames+ home"><span class="g-logo">play<b>endgames</b><i>+</i></span></a></header><main><div class="g-intro"><h1>Chess endgame guides</h1><p>{about}</p></div><section class="g-more">{rows}</section><p>{pg.evaluate("M.ABOUT")}</p></main><footer class="g-foot"><p>{pg.evaluate("M.RIGHTS")}</p></footer></div>'))
     b.close()
 day = lambda g: f"<lastmod>{g['published_at'][:10]}</lastmod>" if g.get("published_at") else ""
 (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + f"<url><loc>{SITE}/guides/</loc></url>\n" + "".join(f"<url><loc>{SITE}/guides/{g['slug']}</loc>{day(g)}</url>\n" for g in guides) + "</urlset>\n")

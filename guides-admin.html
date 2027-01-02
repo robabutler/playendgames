@@ -11,8 +11,9 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Guides · Admin · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=11.0">
-<link rel="stylesheet" href="guide.css?v=11.0">
+<link rel="stylesheet" href="style.css?v=11.1">
+<link rel="stylesheet" href="boards.css?v=11.1">
+<link rel="stylesheet" href="guide.css?v=11.1">
 <style>
 .adm-tag{flex:none;font:700 .68rem/1 Inter,system-ui,sans-serif;letter-spacing:.1em;color:var(--onaccent);background:var(--accent);border-radius:6px;padding:5px 8px}
 .ad-hl{display:flex;align-items:center;gap:10px;min-width:0}
@@ -81,7 +82,7 @@
 .ga-bd{display:flex;flex-direction:column;gap:12px}
 .ga-kw{display:flex;flex-wrap:wrap;gap:8px} .ga-kw button{height:44px;padding:0 14px;border:1.5px solid var(--accent);border-radius:99px;background:var(--panel);color:var(--accent);font:600 .9rem Inter,system-ui,sans-serif;cursor:pointer} .ga-kw button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
 .ga-goo{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:10px;background:var(--bg);font-size:.88rem} .ga-goo>span:first-child{font-size:.75rem;color:var(--muted);overflow-wrap:anywhere} .ga-goo b{font-size:1.05rem;line-height:1.3;color:var(--accent)}
-.card>.hint{font-size:.75rem;color:var(--muted)}
+.ga-crs{display:flex;flex-direction:column;gap:12px} .card>.hint{font-size:.75rem;color:var(--muted)}
 .ga-note{margin:0 0 10px;font-size:.85rem;color:var(--muted)} .ga-note a{color:var(--accent);font-weight:600}
 .ga-web{margin:0 -16px 14px;border:solid var(--line);border-width:1.5px 0;overflow:hidden} .ga-web .g-page{min-height:0}
 .ga-pdf{margin:10px 0 12px;overflow:hidden;outline:1px solid var(--line);background:#fff} .ga-w{width:100%;margin-bottom:14px}
@@ -93,13 +94,14 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/session.js": "./js/session.js?v=11.0",
-    "./js/pieces.js": "./js/pieces.js?v=11.0",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=11.0",
-    "./js/keywords.js": "./js/keywords.js?v=11.0",
-    "./js/qr.js": "./js/qr.js?v=11.0",
-    "./js/guideurl.js": "./js/guideurl.js?v=11.0",
-    "./js/guide.js": "./js/guide.js?v=11.0"
+    "./js/session.js": "./js/session.js?v=11.1",
+    "./js/pieces.js": "./js/pieces.js?v=11.1",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=11.1",
+    "./js/keywords.js": "./js/keywords.js?v=11.1",
+    "./js/qr.js": "./js/qr.js?v=11.1",
+    "./js/guideurl.js": "./js/guideurl.js?v=11.1",
+    "./js/guidepage.js": "./js/guidepage.js?v=11.1",
+    "./js/guide.js": "./js/guide.js?v=11.1"
   }
 }
 </script>
@@ -119,6 +121,6 @@
   </div>
 </main>
 <div id="g-sheet"></div>
-<script type="module" src="./js/guidesadmin.js?v=11.0"></script>
+<script type="module" src="./js/guidesadmin.js?v=11.1"></script>
 </body>
 </html>
