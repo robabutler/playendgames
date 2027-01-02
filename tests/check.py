@@ -6231,10 +6231,10 @@ def v111_checks(browser, base_url):
     except Exception as e: record(False, f"{name}: the guide's look stopped with an error", " ".join(str(e).split())[:400])
     try:   # 3: iPhone: on its side, all on one upright page with Safari's margins (A4 and US Letter); a computer's print is as it was
         ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1"; got = []
-        for w, h, size in (("210mm", "297mm", "a4"), ("8.5in", "11in", "letter")):
-            p = new(G1, user_agent=ua); p.add_style_tag(content="@page{margin:14mm!important;size:auto!important}")
-            pdf = p.pdf(path=str(OUT / f"v11.1-iphone-{size}.pdf"), width=w, height=h, margin={k: "14mm" for k in ("top", "bottom", "left", "right")}, scale=.8, print_background=True)
-            p.emulate_media(media="print"); got.append([pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages"), p.evaluate("(() => { const s = document.querySelector('#sheet').getBoundingClientRect(), g = document.querySelector('#sheet .g-sheet').getBoundingClientRect(); return g.height > g.width && g.left >= s.left - 1 && g.right <= s.right + 1 && g.top >= s.top - 1 && g.bottom <= s.bottom + 1; })()")]); p.context.close()
+        for w, h, size, sc in (("210mm", "297mm", "a4", 182 / 232), ("8.5in", "11in", "letter", 187.9 / 232)):   # v11.2: as Safari does it: shrunk to the width, 30mm taken at the foot
+            p = new(G1, user_agent=ua); p.add_style_tag(content="@page{margin:14mm 14mm 30mm!important;size:auto!important}")
+            pdf = p.pdf(path=str(OUT / f"v11.1-iphone-{size}.pdf"), width=w, height=h, margin={"top": "14mm", "left": "14mm", "right": "14mm", "bottom": "30mm"}, scale=sc, print_background=True)
+            p.emulate_media(media="print"); got.append([pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages"), p.evaluate("(() => { const s = document.querySelector('#sheet').getBoundingClientRect(), g = document.querySelector('#sheet .g-sheet').getBoundingClientRect(); return g.height > g.width && g.left >= s.left - 1 && g.right <= s.right + 1 && [...document.querySelectorAll('#sheet .g-sheet *')].every(e => { const r = e.getBoundingClientRect(); return r.top >= s.top - 1 && r.bottom <= s.bottom + 1; }); })()")]); p.context.close()
         p = new(G1, 1280); pdf = p.pdf(prefer_css_page_size=True, print_background=True); comp = [pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages"), p.evaluate("document.documentElement.classList.contains('g-ios')")]; p.context.close()
         record(got == [[1, True], [1, True]] and comp == [1, False], f"{name}: an iPhone prints the whole sheet on its side on one page; a computer as before", f"{got} {comp}")
     except Exception as e: record(False, f"{name}: printing stopped with an error", " ".join(str(e).split())[:400])
