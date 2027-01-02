@@ -6287,7 +6287,7 @@ def v113_checks(browser, base_url):
     G1 = "guide.html?g=lucena-position"
     # what could be seen, and when: the start screen, every 20 ms from the first paint
     WATCH = """window.__seen = []; setInterval(() => { const s = document.querySelector('#start'); if (!s || !document.body) return; const v = getComputedStyle(document.body).visibility === 'visible';
-      const over = ['#course', '#pick'].some(q => document.querySelector(q).classList.contains('show'));
+      const over = ['#course', '#pick'].some(q => { const e = document.querySelector(q); return e && e.classList.contains('show'); });
       if (v && !s.classList.contains('gone') && getComputedStyle(s).display !== 'none' && !over) window.__seen.push(Math.round(performance.now())); }, 20);"""
     try:   # 1: no start screen on the way to the game or back to the course; a shared link, and no connection, as before
         bad = []
@@ -6333,6 +6333,94 @@ def v113_checks(browser, base_url):
         p = new("?c=P1234567"); tap(p, "#pcp-gd a"); arrow = p.evaluate("[document.querySelector('.g-today').hidden, document.querySelector('.g-back').hidden]"); p.context.close()
         record(not bad and arrow == [True, False], f"{name}: Today's endgame at the top of a guide opened directly, the arrow from a course; the daily box; Share, or the link copied", f"{bad} {arrow}"[:900])
     except Exception as e: record(False, f"{name}: the guide's links stopped with an error", " ".join(str(e).split())[:400])
+
+
+def v114_checks(browser, base_url):
+    """v11.4: a guide's boards can be played, against the tablebase's answers; nothing saved and no Stockfish"""
+    import json
+    from urllib.parse import unquote
+    name = "v11.4"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1');"; IN = "localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 'a@b.c'}));"
+    KP = "8/8/3k4/8/2K5/8/3P4/8 w - - 0 1"; POS = {"id": "T6105548", "title": "King in front of the pawn", "fen": KP, "difficulty": "beginner"}
+    def guide(slug, boards): return {"id": "G1000001", "slug": slug, "title": "King and pawn: " + slug, "subtitle": "Sub.", "key_word": "Attack", "key_text": "Why.", "position": POS, "courses": [], "others": [],
+        "boxes": [{"head": str(i + 1), "text": f"[board: {b}]\n[square: d5 green]\nSome words."} for i, b in enumerate(["current"] + boards)]}
+    GS = {"one": guide("one", ["8/8/4k3/8/3K4/8/3P4/8 w - - 0 1", "3k4/8/3K4/8/8/Q7/8/8", "8/8/8/8/4p3/4k3/7r/R3K3 b - - 0 1"]),
+          "two": guide("two", ["8/8/8/8/3kp3/R7/7r/4K3 b - - 0 1", "8/8/2k5/8/2KP4/8/8/8 w - - 0 1", "rnb1k3/ppp5/8/8/8/8/PPP5/4K3 w - - 0 1"]),
+          "three": guide("three", ["4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "8/8/8/8/8/8/8/4K3 w - - 0 1", "7k/5K2/8/6Q1/8/8/8/8 b - - 0 1"])}
+    asked, sf, state, saved = [], [], {}, []
+    TB = {"8/8/4k3/8/3K4/8/3P4/8 w": ("win", "d4c5"), "8/8/4k3/2K5/8/8/3P4/8 b": ("loss", "e6d7"), "8/3k4/8/2K5/8/8/3P4/8 w": ("win", "c5d5"), "8/3k4/8/2K5/3P4/8/8/8 b": ("draw", "d7c7"), "8/2k5/8/2K5/3P4/8/8/8 w": ("draw", "c5d5"),
+          "3k4/8/3K4/8/8/Q7/8/8 w": ("win", "a3a8"), "8/8/8/8/4p3/4k3/7r/R3K3 b": ("win", "h2h1")}
+    def tb(r):
+        fen = unquote(r.request.url.split("fen=")[1]); asked.append(fen); k = " ".join(fen.split(" ")[:2])
+        if state.get("off"): return r.abort()
+        cat, mv = TB.get(k) or ("draw", ("h2g2" if "/7r/" in k else "g2h2") if "r" in k.split(" ")[0] else "c6d6" if "/2k5/" in k else "d6c6")
+        r.fulfill(json={"category": cat, "dtm": None, "moves": [{"uci": mv, "category": {"win": "loss", "loss": "win", "draw": "draw"}[cat]}]}, headers={"Access-Control-Allow-Origin": "*"})
+    def api(r):
+        u = r.request.url; body = json.loads(r.request.post_data or "{}") if r.request.method == "POST" else {}
+        if "/profiles?select=account_type" in u: return r.fulfill(json=[{"account_type": "admin"}])
+        if "/positions?select=" in u: return r.fulfill(json=[POS])
+        if "/rpc/guide_page" in u: return r.fulfill(content_type="application/json", body=json.dumps(GS.get(body["p_slug"])))
+        if "/rpc/" in u and "guide" not in u and r.request.method == "POST": saved.append(u)
+        r.fulfill(json=[])
+    def new(at, width=390, auth=False, **kw):
+        ctx = browser.new_context(viewport={"width": width, "height": 844}, device_scale_factor=2, **kw); ctx.route("**/stockfish-*", lambda r: (sf.append(1), r.abort())); ctx.route("**/*.supabase.co/**", api); ctx.route("**/tablebase.lichess.ovh/**", tb)
+        ctx.add_init_script(AUTH + (IN if auth else "")); p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); p.goto(base + at); p.wait_for_timeout(900); return p
+    B = lambda n: f".g-step:nth-child({n - 1})"
+    def tap(p, n, *sqs, wait=850):
+        for q in sqs:
+            r = p.evaluate(f"(() => {{ const e = document.querySelector('{B(n)} svg.gp-bd'); e.scrollIntoView({{block: 'center'}}); const r = e.getBoundingClientRect(); return [r.left, r.top, r.width / 8]; }})()")
+            p.mouse.click(r[0] + ("abcdefgh".index(q[0]) + .5) * r[2], r[1] + (8 - int(q[1]) + .5) * r[2]); p.wait_for_timeout(40)
+        p.wait_for_timeout(wait)
+    say = lambda p, n: p.inner_text(f"{B(n)} .gp-say").strip()
+    men = lambda p, n: " ".join(sorted(p.evaluate(f"[...document.querySelectorAll('{B(n)} [data-at]')].map(i => i.dataset.at)")))
+    marks = lambda p, n: p.locator(f"{B(n)} svg rect[rx]").count()
+    btns = lambda p, n: p.evaluate(f"[...document.querySelectorAll('{B(n)} .gp-bar button')].filter(b => !b.hidden).map(b => b.textContent + (b.disabled ? '-' : ''))")
+    well = lambda p, n: p.evaluate(f"(() => {{ const w = document.querySelector('{B(n)} .gp-well'); return w.hidden ? '' : w.innerText.replace(/\\s+/g, ' '); }})()")
+    try:   # 1: a win kept, let go and taken back; mate; Black's mate; Reset
+        p = new("guide.html?g=one"); got = [[say(p, n) for n in (2, 3, 4)], btns(p, 2), len(asked), p.locator(".g-play .gp-bar").count()]
+        p.click(f"{B(2)} .gp-go"); p.wait_for_timeout(300); got.append([say(p, 2), btns(p, 2), marks(p, 2)])
+        tap(p, 2, "d4", "c5"); got.append([say(p, 2), men(p, 2), p.locator(f"{B(2)} .gp-good").count(), p.locator(f"{B(2)} .gp-last").count(), btns(p, 2)])
+        tap(p, 2, "d2", "d4"); got.append([say(p, 2), men(p, 2), p.locator(f"{B(2)} .gp-bad").count()]); p.locator(B(2)).screenshot(path=str(OUT / "v11.4-slip.png"))
+        p.click(f"{B(2)} .gp-tb"); p.wait_for_timeout(200); got.append([say(p, 2), men(p, 2)]); p.click(f"{B(2)} .gp-tb"); p.wait_for_timeout(200); got.append([say(p, 2), btns(p, 2), marks(p, 2)])
+        tap(p, 3, "a3", "a8", wait=1500); a = [say(p, 3), well(p, 3)]; p.locator(B(3)).screenshot(path=str(OUT / "v11.4-well.png")); p.wait_for_timeout(3400); got.append(a + [well(p, 3), p.evaluate(f"document.querySelector('{B(3)} svg').style.visibility")])
+        p.click(f"{B(4)} .gp-go"); p.wait_for_timeout(1000); got.append([say(p, 4), well(p, 4)]); p.click(f"{B(4)} .gp-re"); got.append([say(p, 4), btns(p, 4)])
+        want = [["White to move", "White to move", "Black to move"], ["Play from here"], 0, 0, ["Your move: tap a piece (winning)", ["Takeback-", "Reset"], 0], ["Your move (winning)", "c5 d2 d7", 2, 2, ["Takeback", "Reset"]],
+                ["Oops, that let the win go. (draw)", "c5 c7 d4", 2], ["Your move (winning)", "c5 d2 d7"], ["White to move", ["Play from here"], 1], ["Checkmate in 1 move.", "Well done! Checkmate in 1 move", "", ""], ["Checkmate. Black wins.", ""], ["Black to move", ["Play from here"]]]
+        print_ok = p.evaluate("document.querySelectorAll('#sheet image').length") > 0
+        record(got == want and not sf and not saved and not p.errs and print_ok, f"{name}: a guide's boards play on: green, red, Takeback, Well done and Reset; no Stockfish, nothing saved", f"{[g for g, w in zip(got, want) if g != w]} {len(sf)} {saved[:2]} {p.errs[:2]}"); p.context.close()
+    except Exception as e: record(False, f"{name}: playing a guide's board stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 2: a draw held, the best there was, boards that can't be played
+        p = new("guide.html?g=two", 320); p.click(f"{B(2)} .gp-go"); p.wait_for_timeout(900); got = [say(p, 2)]
+        for i in range(8):
+            tap(p, 2, *(("a3", "b3") if i % 2 == 0 else ("b3", "a3")))
+            if "draw." in say(p, 2): break
+        p.wait_for_timeout(500); got += [say(p, 2), well(p, 2)]
+        for i in range(8):
+            tap(p, 3, *(("c4", "c3") if i % 2 == 0 else ("c3", "c4")))
+            if "draw." in say(p, 3): break
+        p.wait_for_timeout(1100); got += [say(p, 3), well(p, 3), p.locator(f"{B(4)} .gp-bar").count(), p.evaluate("document.documentElement.scrollWidth <= innerWidth"), p.errs[:2]]; p.screenshot(path=str(OUT / "v11.4-320.png")); p.context.close()
+        p = new("guide.html?g=three"); none = [p.locator(B(n) + " .gp-bar").count() for n in (2, 3, 4)]; p.context.close()
+        want = ["Your move (draw)", "The same position three times: a draw.", "Well done! You held the draw", "The same position three times: a draw.", "It’s a draw That’s the best White can do here", 0, True, []]
+        record(got == want and none == [0, 0, 1], f"{name}: a draw held, and a draw that was the best there was; more than 7 pieces, or a side to move that can't be, stays a picture", f"{got} {none}")
+    except Exception as e: record(False, f"{name}: a guide's drawn boards stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 3: no connection; the keyboard; Reduce Motion
+        state["off"] = 1; p = new("guide.html?g=one"); p.click(f"{B(2)} .gp-go"); p.wait_for_timeout(300); got = [say(p, 2)[:14], btns(p, 2)]; tap(p, 2, "d4", "c5", wait=300); got += [say(p, 2)[:14], btns(p, 2), marks(p, 2)]
+        state.clear(); tap(p, 2, "d4", "c5"); got.append(say(p, 2)); state["off"] = 1; tap(p, 2, "d2", "d4", wait=300); got += [say(p, 2)[:14], men(p, 2)]; state.clear(); tap(p, 2, "d2", "d4"); got.append(say(p, 2)); errs = p.errs[:2]; p.context.close()
+        p = new("guide.html?g=one", reduced_motion="reduce"); p.focus(f"{B(3)} svg")
+        for k in ("ArrowUp", "ArrowUp", "ArrowUp", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft"): p.keyboard.press(k)
+        read = p.inner_text(f"{B(3)} .gp-at"); p.keyboard.press("Enter")
+        for _ in range(5): p.keyboard.press("ArrowUp")
+        p.keyboard.press("Enter"); p.wait_for_timeout(300); got += [read, say(p, 3), well(p, 3), errs + p.errs[:2]]; p.context.close()
+        want = ["Couldn’t get t", ["Play from here"], "Couldn’t get t", ["Play from here"], 1, "Your move (winning)", "Couldn’t get t", "c5 d2 d7", "Oops, that let the win go. (draw)", "a3, white queen", "Checkmate in 1 move.", "Well done! Checkmate in 1 move", []]
+        record(got == want, f"{name}: with no connection the move is put back and it says so; by keyboard; without movement", f"{got}")
+    except Exception as e: record(False, f"{name}: a guide's board offline stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 4: the admin page's preview
+        p = new("guides-admin.html#new", auth=True); p.fill('[name="title"]', "A guide"); p.fill('[name="position_id"]', "T6105548"); p.wait_for_timeout(300)
+        p.locator(".ga-box").nth(1).evaluate("e => e.open = true") if p.locator("details.ga-box").count() else None
+        p.evaluate("t => { const a = document.querySelectorAll('textarea[data-k=text]')[1]; a.value = t; a.dispatchEvent(new Event('input', {bubbles: true})); }", "[board: 8/8/4k3/8/3K4/8/3P4/8 w - - 0 1]\nWords")
+        p.click('[data-v="web"]'); p.wait_for_timeout(500); b = ".ga-web " + B(2); had = p.locator(b + " .gp-go").count(); p.click(b + " .gp-go"); p.wait_for_timeout(400); got = [had, p.inner_text(b + " .gp-say").strip(), "#new" in p.url, p.errs[:2]]; p.context.close()
+        record(got == [1, "Your move: tap a piece (winning)", True, []], f"{name}: the admin page's preview can be played", f"{got}")
+    except Exception as e: record(False, f"{name}: the preview's boards stopped with an error", " ".join(str(e).split())[:400])
 
 
 def main():
@@ -6409,6 +6497,7 @@ def main():
         v110_checks(browser, new_url)
         v111_checks(browser, new_url)
         v113_checks(browser, new_url)
+        v114_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

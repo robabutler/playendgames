@@ -8,6 +8,7 @@
    its arrows and squares, then the words.
    The guides' words, pages and PDFs are not covered by the GPL; this file is. */
 import { tipHtml, tipCheck } from "./tipfmt.js";
+import { tbSize } from "./tbask.js";
 import { kwBoard } from "./keywords.js";
 import { qrSvg } from "./qr.js";
 import { guideUrl } from "./guideurl.js";
@@ -43,6 +44,12 @@ function says(board){
   const by = l => l.sort((x, y) => "kqrbnp".indexOf(x[0] === "k" && x[1] === "n" ? "n" : x[0]) - "kqrbnp".indexOf(y[0] === "k" && y[1] === "n" ? "n" : y[0])).join(", ");
   return "White: " + by(w) + ". Black: " + by(b) + ".";
 }
+// v11.4: a box's board as a position that can be played (js/guideplay.js): one king each, 7 pieces or fewer. Without a side
+// to move in its FEN it's White's move
+function playable(t, fen){
+  const [b, side] = (/^current$/i.test(t) ? String(fen || "") : t).split(/\s+/), f = (b || "") + " " + (side === "b" ? "b" : "w") + " - - 0 1";
+  return b && (b.match(/K/g) || []).length === 1 && (b.match(/k/g) || []).length === 1 && tbSize(f) ? f : "";
+}
 // A box → its board and its words. print: always the slate blue board; the web page has the player's own (v11.1)
 function box(b, fen, print){
   const root = document.documentElement, was = root.dataset.board; if (print) delete root.dataset.board;
@@ -50,7 +57,7 @@ function box(b, fen, print){
   const m = /<figure class="tf-b">[\s\S]*?<\/figure>/.exec(html), at = /\[\s*board\s*:\s*([^\]]*)\]/i.exec(b.text || "");
   const pieces = at ? (/^current$/i.test(at[1].trim()) ? String(fen || "") : at[1].trim()).split(" ")[0] : "";
   return {board: m ? m[0].replace(/aria-label="A board for this tip[^"]*"/, () => `aria-label="${esc(says(pieces))}"`) : `<div class="g-none">No board yet</div>`,
-    words: m ? html.replace(m[0], "") : html, head: esc(b.head)};
+    fen: m && at ? playable(at[1].trim(), fen) : "", words: m ? html.replace(m[0], "") : html, head: esc(b.head)};
 }
 const boxesOf = (g, print) => [0, 1, 2, 3].map(i => box((g.boxes || [])[i] || {}, g.position && g.position.fen, print));
 const playUrl = g => SITE + "/" + (g.position && g.position.id ? "?p=" + g.position.id : "");
@@ -71,7 +78,7 @@ export function guideHtml(g, opts = {}){
 <main>
 <section class="g-hero"><div class="g-intro"><h1>${esc(g.title)}</h1><p>${esc(g.subtitle)}</p>${lv ? `<p class="g-small">Level: ${lv}</p>` : ""}</div>
 <div class="g-play"><h2>${a.head}</h2>${a.board}<a class="g-btn" id="play" href="${play("")}">Play this position</a><p class="g-small g-free">Free, no account needed.</p><div>${a.words}</div></div></section>
-<section class="g-steps">${rest.map(b => `<div class="g-step"><h2>${b.head}</h2><div>${b.board}</div><div>${b.words}</div></div>`).join("")}</section>
+<section class="g-steps">${rest.map(b => `<div class="g-step"${b.fen ? ` data-fen="${esc(b.fen)}"` : ""}><h2>${b.head}</h2><div>${b.board}</div><div>${b.words}</div></div>`).join("")}</section>
 <p class="g-watch">Stuck? Tap <b>Watch</b> in the game to see a solution played out.</p>
 <section class="g-method"><div><h2>Use the +Method</h2><p>${METHOD}</p><p>${keyLine(g)}</p><p>Tap a word to see what it means.</p></div>${kwBoard("l", g.key_word)}</section>
 <section class="g-now"><h2>Now play it yourself</h2><p>Try it against the computer, from the same position.</p><a class="g-btn" id="now" href="${play("now")}">Play this position</a><button type="button" class="g-share" data-gshare>${SHARE}Share this guide</button><p class="g-said" role="status"></p>${print}</section>

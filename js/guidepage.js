@@ -2,6 +2,7 @@
    What a guide's web page does when it's tapped: the back arrow, the other guides and printing. guide.html uses it, and so
    do the guides' own site's pages (tools/guides), which are on the same website. The +Method board's taps are js/keywords.js. */
 import { guideBack, guideFrom, guideOpened, guideUrl } from "./guideurl.js";
+import { playBoards } from "./guideplay.js";   // v11.4
 import "./keywords.js";
 
 /* iPhone and iPad always print on an upright page with margins of their own, whatever the page asks for, so there the
@@ -30,6 +31,7 @@ export function guidePage(slug, home){
     else if (a && a.dataset.to && plain) guideOpened(a.dataset.to, {g: slug});
   });
   printReady();
+  playBoards(page);
   // Back from a game: at the Play button it was started with
   const at = /^#(play|now)$/.exec(location.hash), b = at && document.getElementById(at[1]);
   if (b) {

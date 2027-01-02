@@ -3,6 +3,7 @@
    One of the app's script files (modules): what it uses from the others is listed below. */
 
 import { $ } from "./dom.js";
+import { V, evalPos, search, builtinSearch } from "./search.js";
 
 /* =====================================================================
    6. ENGINE
@@ -94,52 +95,7 @@ export function showEngine(){ const e = $("#ab-eng"); if (e) e.textContent = Eng
 
 /* --- Built-in engine (fallback only) -------------------------------------
    A small minimax search with alpha-beta pruning. */
-export const V = {p:100, n:320, b:330, r:500, q:900, k:0};   // piece values in centipawns
-
-// Static score from White's side: material, a bonus for central pieces, and for advanced pawns
-export function evalPos(c){
-  let s = 0; const b = c.board();
-  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
-    const p = b[r][f]; if (!p) continue;
-    const d = Math.max(Math.abs(f - 3.5), Math.abs(r - 3.5));   // distance from the centre
-    let v = V[p.type] + (3.5 - d) * (p.type === "n" || p.type === "b" ? 8 : p.type === "p" ? 4 : p.type === "k" ? 0 : 2);
-    if (p.type === "p") v += (p.color === "w" ? 6 - r : r - 1) * 6;
-    s += p.color === "w" ? v : -v;
-  }
-  return s;
-}
-
-// Negamax search to depth d (score from the side to move). Captures are tried first.
-export function search(c, d, a, b){
-  if (d === 0) return (c.turn() === "w" ? 1 : -1) * evalPos(c);
-  const ms = c.moves({verbose:true});
-  if (!ms.length) return c.in_check() ? -99999 - d : 0;   // mate or stalemate
-  ms.sort((x, y) => (y.captured ? 1 : 0) - (x.captured ? 1 : 0));
-  let best = -Infinity;
-  for (const m of ms) {
-    c.move({from:m.from, to:m.to, promotion:m.promotion});
-    const s = -search(c, d - 1, -b, -a);
-    c.undo();
-    if (s > best) best = s;
-    if (best > a) a = best;
-    if (a >= b) break;
-  }
-  return best;
-}
-
-// Best move and score (side to move) at a given depth, with optional random noise
-export function builtinSearch(fen, depth, noise, only){
-  const c = new Chess(fen); let best = null, bs = -Infinity, raw = 0;
-  for (const m of c.moves({verbose:true})) {
-    if (only && only.length && !only.includes(m.from + m.to + (m.promotion || ""))) continue;   // v8.9.1
-    c.move({from:m.from, to:m.to, promotion:m.promotion});
-    const s = -search(c, depth - 1, -Infinity, Infinity);
-    c.undo();
-    const n = s + Math.random() * noise;
-    if (n > bs) { bs = n; best = m; raw = s; }
-  }
-  return {s: raw, best: best ? best.from + best.to + (best.promotion || "") : null};
-}
+export { V, evalPos, search, builtinSearch };   // js/search.js (v11.4)
 export function builtinAnalyse(fen, only){ return builtinSearch(fen, 3, 0, only); }
 // Elo → depth and noise: under 1800 depth 1 (lots of noise), under 2300 depth 2, else depth 3
 export function builtinPlay(fen, elo, only){ const d = elo < 1800 ? 1 : elo < 2300 ? 2 : 3; return builtinSearch(fen, d, [0, 160, 30, 0][d], only).best; }
