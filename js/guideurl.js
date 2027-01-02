@@ -12,6 +12,8 @@ const list = () => { try { const l = JSON.parse(sessionStorage.getItem(KEY)); re
 const keep = l => { try { sessionStorage.setItem(KEY, JSON.stringify(l.slice(-20))); } catch (e) {} };
 export const isSlug = s => SLUG.test(s || "");
 export function guideOpened(slug, from){ keep((from.c ? [] : list()).concat({to: slug, ...from})); }
+// v11.3: was it opened from a course or another guide? Only then is there a back arrow
+export const guideFrom = slug => list().some(x => x && x.to === slug && (x.c || x.g));
 // The back arrow on a guide: where it goes. Nothing known (Google, a QR code, a shared link): the home page
 export function guideBack(slug, home){
   const l = list(), i = l.map(x => x && x.to).lastIndexOf(slug), x = l[i];

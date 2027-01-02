@@ -14,6 +14,18 @@ function guidesFor(code){
     .then(r => r.ok ? r.json() : []).then(l => Array.isArray(l) ? l.filter(g => g && g.slug && g.title) : []).catch(() => { got.delete(code); return []; }));
   return got.get(code);
 }
+// v11.3: how many published guides each course has, for the cards in All courses: one request for them all, once a visit
+let counts = null, asked = null;
+export const guideCount = code => counts && counts.get(code) || 0;
+export function loadGuideCounts(){
+  if (!asked) asked = fetch(SB_URL + "/rest/v1/rpc/guide_list", {method: "POST", body: "{}", headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"}})
+    .then(r => r.ok ? r.json() : Promise.reject()).then(l => {
+      const m = new Map();
+      for (const g of Array.isArray(l) ? l : []) for (const c of new Set(g.courses || (g.course ? [g.course] : []))) m.set(c, (m.get(c) || 0) + 1);
+      counts = m;
+    }).catch(() => { asked = null; });
+  return asked;
+}
 // from: {c: the course, me}, for the guide's back arrow (js/guideurl.js)
 export async function drawGuides(el, code, from){
   if (!el) return;

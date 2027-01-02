@@ -64,7 +64,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   training or daily (openCopy()), Player courses (Hide, Feature). Deleting a played training position archives it (archiveIt()).
 - guides-admin.html + js/guidesadmin.js (v11.0): Guides, linked from admin.html: the list; one guide (#g=G1234567, #new) as Edit, Web page and PDF; Save draft,
   Publish (copies the draft to guides.published, so later drafts don't show), Take off the website, Delete.
-- guide.html: one published guide (?g=slug), printed as its A4 sheet; its taps are in js/guidepage.js (back arrow, print; iPhone prints it on its side: .g-ios). guide.css: both, with nothing from style.css.
+- guide.html: one published guide (?g=slug), printed as its A4 sheet; its taps are in js/guidepage.js (back arrow, or Today's endgame if it wasn't opened from a course or guide; share, print; iPhone prints it on its side: .g-ios). guide.css: both, with nothing from style.css.
 - boards.css (v11.1): the board colours ([data-board]) and the +Method board (.kw), for the app, admin pages and guides; loaded after style.css.
 - reports.html: only sends old links to #my-games. privacy.html: the full policy.
 - style.css: all styles (page basics near the top: no tap flash; button{align-items:normal} for Chrome before about 138); reports.css: My progress (keep its list rules under .list, so they can't reach .crs-drawer).
@@ -89,7 +89,8 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
   Courses' tiles (fillPick()), the start screen's shield (paintShield()), Set up a position (E; edSave(), edState(), newForCourse(), editOwnPosition()), sharing,
   playFromList() (▶ in a report). origin.js: what the corner button goes back to.
 - moves.js: your moves, premoves, takeback, Black's reply engineMove() (full strength, 1 second; held after a slip: G.held).
-- engine.js: Stockfish (one worker, a queue) and the built-in engine. tablebase.js: Lichess from 7 pieces; tbKeep(), analyseBoth().
+- engine.js: Stockfish (one worker, a queue; importing it starts it) and the built-in engine (its search: search.js). tablebase.js: Lichess from 7 pieces; analyseBoth(); the asking and
+  tbKeep() are in tbask.js. search.js and tbask.js never start Stockfish (guides use them).
 - analysis.js: move ratings and the Oops box (only when the result got worse). screen.js: render(), status line, Tip / Hint / Watch, plusRating() (+score).
 - hold.js: Hold the draw: a start the tablebase calls a draw, 7 pieces or fewer, never a daily (G.hold, G.holdDone after 15 moves, held()); saved as a win with
   [Goal "Hold"] in the PGN, which record_try (no rating) and reports.js (Held) read. Its message is the pop-up #hold-box (v10.9), once the board shows.
@@ -103,6 +104,7 @@ the project's "changes" docs and git). Not published on the site (.assetsignore)
 - guide.js (v11.0): draws a guide as a page (guideHtml()) and an A4 landscape sheet (sheetHtml(), sheetOver(): what doesn't fit); boxes are in the tip format,
   250 characters each (BOX_MAX, boxLength(); the database's private.guide_length() counts the same). qr.js: the sheet's QR code. guideurl.js: where a guide is (GUIDES_SITE), and where it was
   opened from (guideOpened(), guideBack(); "pe-guide-from", sessionStorage). A guide's Play links add from=guide&g=slug: origin "guide" comes back to it. Up to three courses (guides.courses).
+  guideplay.js (v11.4): a guide's boxes 2 to 4 can be played (data-fen: 7 pieces or fewer): Black from the tablebase, nothing saved.
   guides.js: a course's guides on #course and #pcp. tools/guides/: makes playendgames.com/guides/ (README.md there). Guides' words aren't under the GPL.
 - keywords.js: the five key words (The +Method, #words; order Evaluate, Attack, Defend, Weaken, Simplify). liveeval.js: the evaluation while setting up.
 - today.js, positions.js: TODAY. shared.js: ?p= and ?fen= links. gametitle.js, level.js (badges), kinds.js (icons).
