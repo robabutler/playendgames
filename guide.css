@@ -71,8 +71,10 @@
 .s-side>div{display:flex;flex-direction:column;gap:8px}
 .s-qr svg{display:block;width:140px;height:140px;margin:-8px} .s-qr .g-none{width:124px}
 .s-about{font-size:13px;line-height:1.4;color:var(--muted)} .s-about b{font-weight:600;color:#24507A}
-/* v11.1: on iPhone and iPad (js/guidepage.js): on its side, on an upright page */
+/* v11.1: on iPhone and iPad (js/guidepage.js): on its side, on an upright page. Safari shrinks the 232mm to the width between
+   its own margins (182mm on A4), so the height comes out near 225mm: on a phone, 257mm ran on to a second page (v11.2).
+   The height is 10mm short of the sheet's, which cuts only its empty edge */
 @media print{
-  .g-ios :is(#sheet,#g-sheet){position:relative;width:217.8mm;height:308.8mm;margin:0 auto;overflow:hidden;break-inside:avoid}
-  .g-ios :is(#sheet,#g-sheet) .g-sheet{position:absolute;left:0;top:0;transform-origin:0 0;transform:translateX(217.8mm) rotate(90deg) scale(1.0395)}
+  .g-ios :is(#sheet,#g-sheet){position:relative;width:232mm;height:287mm;margin:0 auto;overflow:hidden;break-inside:avoid}
+  .g-ios :is(#sheet,#g-sheet) .g-sheet{position:absolute;left:0;top:0;transform-origin:0 0;transform:translateX(220.75mm) rotate(90deg)}
 }
