@@ -2,17 +2,18 @@
 <!--
   playendgames+ — guide.html (from v11.0): one published guide, guide.html?g=lucena-position, drawn by js/guide.js from the
   database (guide_page). The test copy's guides are always here; so are live's until the guides' own site is set up
-  (tools/guides/README.md). Not for search engines: that site's pages are. No app code runs here.
+  (tools/guides/README.md). Not for search engines: that site's pages are. Its taps are in js/guidepage.js.
 -->
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<script>try{var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var b=localStorage.getItem("pe-board");if(b)document.documentElement.dataset.board=b;var t=localStorage.getItem("pe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Guide · playendgames+</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="guide.css?v=11.0">
+<link rel="stylesheet" href="boards.css?v=11.1">
+<link rel="stylesheet" href="guide.css?v=11.1">
 <style>
 html{-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#E6EAEE}
@@ -26,13 +27,14 @@ body{margin:0;background:#E6EAEE}
 <script type="importmap">
 {
   "imports": {
-    "./js/session.js": "./js/session.js?v=11.0",
-    "./js/pieces.js": "./js/pieces.js?v=11.0",
-    "./js/tipfmt.js": "./js/tipfmt.js?v=11.0",
-    "./js/keywords.js": "./js/keywords.js?v=11.0",
-    "./js/qr.js": "./js/qr.js?v=11.0",
-    "./js/guideurl.js": "./js/guideurl.js?v=11.0",
-    "./js/guide.js": "./js/guide.js?v=11.0"
+    "./js/session.js": "./js/session.js?v=11.1",
+    "./js/pieces.js": "./js/pieces.js?v=11.1",
+    "./js/tipfmt.js": "./js/tipfmt.js?v=11.1",
+    "./js/keywords.js": "./js/keywords.js?v=11.1",
+    "./js/qr.js": "./js/qr.js?v=11.1",
+    "./js/guideurl.js": "./js/guideurl.js?v=11.1",
+    "./js/guidepage.js": "./js/guidepage.js?v=11.1",
+    "./js/guide.js": "./js/guide.js?v=11.1"
   }
 }
 </script>
@@ -43,6 +45,7 @@ body{margin:0;background:#E6EAEE}
 <script type="module">
 import { SB_URL, SB_KEY } from "./js/session.js";
 import { guideHtml, sheetHtml, guideUrl } from "./js/guide.js";
+import { guidePage } from "./js/guidepage.js";
 const say = t => { document.getElementById("page").innerHTML = '<div class="g-page"><p class="say"></p></div>'; const p = document.querySelector(".say"); p.textContent = t + " "; const a = document.createElement("a"); a.href = "./"; a.textContent = "Go to playendgames+"; p.append(a); };
 try {
   const r = await fetch(SB_URL + "/rest/v1/rpc/guide_page", {method: "POST", body: JSON.stringify({p_slug: new URLSearchParams(location.search).get("g") || ""}),
@@ -54,7 +57,7 @@ try {
     document.title = g.title + " · playendgames+";
     document.getElementById("page").innerHTML = guideHtml(g, {home: "./", play: id => "./?p=" + id, to: guideUrl});
     document.getElementById("sheet").innerHTML = sheetHtml(g);
-    document.querySelector("[data-print]").addEventListener("click", () => print());
+    guidePage(g.slug, "./");
   }
 } catch (e) { say("Couldn’t load the guide. Check you’re online and try again."); }
 </script>

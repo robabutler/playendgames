@@ -11,4 +11,5 @@ The pages, PDFs and words are kept out of this public repository, as they aren't
 3. **Here:** `GUIDES_SITE = true` in js/guideurl.js, so courses and the admin page link there.
 4. **Publish starting the job at once** (until then it runs each morning, or by hand): a GitHub token that can only run that
    repository's workflows, kept in Supabase's vault and used by admin_publish_guide.
+   Newspaper boards show as slate blue on these pages (the boards are already drawn there).
 5. **Google Search Console:** submit `https://playendgames.com/guides/sitemap.xml`.

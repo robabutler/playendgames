@@ -2,7 +2,7 @@
    Board colours: the page #boards, opened from Settings. A preview board that stays in view, seven standard
    boards, and More colours: 6 rows of 8. A tap changes every board in the app and is kept in this browser
    ("pe-board": the board's id, none for Slate blue), so index.html and admin.html can set it before the page draws.
-   - The colours themselves are in style.css ([data-board="…"]), for light and dark mode: a swatch carries its own
+   - The colours themselves are in boards.css ([data-board="…"]), for light and dark mode: a swatch carries its own
      data-board, the same as <html> does for the app.
    - In More colours the one tapped is for the dark squares; the light squares are a pale match.
    - OLD: boards no longer offered. Anyone on one keeps it until they pick another.

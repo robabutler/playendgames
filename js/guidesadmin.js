@@ -4,6 +4,7 @@
    finished; a change to a published guide doesn't show until it's published again. js/guide.js draws both previews. */
 import { load, rest } from "./session.js";
 import { guideHtml, sheetHtml, sheetOver, boxCheck, boxLength, slugOf, guideUrl, BOX_MAX } from "./guide.js";
+import { printReady } from "./guidepage.js";
 import { KEY_WORDS } from "./keywords.js";
 import { tipHtml } from "./tipfmt.js";
 
@@ -14,8 +15,9 @@ const CHEV = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke
 const BACK = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
 
 let guides = [], courses = [], cur = null, view = "edit", openBox = 0, dirty = false, pos = null, posAsk = 0, busy = false, flash = "";
-const blank = () => ({id: null, title: "", subtitle: "", slug: "", position_id: "", course: "", boxes: [{}, {}, {}, {}].map(() => ({head: "", text: ""})), key_word: "", key_text: "", status: "draft", own: false});
-const draftOf = g => JSON.stringify([g.title, g.subtitle, g.slug, g.position_id || "", g.course || "", g.boxes.map(b => [b.head || "", b.text || ""]), g.key_word || "", g.key_text]);
+const blank = () => ({id: null, title: "", subtitle: "", slug: "", position_id: "", courses: [], boxes: [{}, {}, {}, {}].map(() => ({head: "", text: ""})), key_word: "", key_text: "", status: "draft", own: false});
+const coursesOf = g => g.courses || (g.course ? [g.course] : []);   // v11.1: up to three
+const draftOf = g => JSON.stringify([g.title, g.subtitle, g.slug, g.position_id || "", coursesOf(g), g.boxes.map(b => [b.head || "", b.text || ""]), g.key_word || "", g.key_text]);
 // A published guide with a saved draft that's different
 const behind = g => g.status === "published" && !!g.published && draftOf(g) !== draftOf(Object.assign({}, g.published, {position_id: g.published.position && g.published.position.id}));
 const why = e => e && e.status === 401 ? "Your sign-in has run out. Sign in again on the main page, then come back." : (e && (e.details || (e.status < 500 && e.message))) || "Couldn’t do that. Check you’re online and try again.";
@@ -54,7 +56,7 @@ function route(){
   const m = /^#g=(G\d{7})$/.exec(h), g = m && guides.find(x => x.id === m[1]);
   at = h; view = "edit"; openBox = 0; pos = null;
   if (g || h === "#new") {
-    cur = g ? Object.assign({}, g, {boxes: [0, 1, 2, 3].map(i => Object.assign({head: "", text: ""}, (g.boxes || [])[i])), position_id: g.position_id || "", course: g.course || "", key_word: g.key_word || "", own: true}) : blank();
+    cur = g ? Object.assign({}, g, {boxes: [0, 1, 2, 3].map(i => Object.assign({head: "", text: ""}, (g.boxes || [])[i])), position_id: g.position_id || "", courses: coursesOf(g).slice(), key_word: g.key_word || "", own: true}) : blank();
     dirty = false; $("#ga-lv").hidden = true; $("#ga-ev").hidden = false; drawGuide(); findPos(); window.scrollTo(0, 0);
   } else { cur = null; at = ""; $("#ga-ev").hidden = true; $("#ga-ev").innerHTML = ""; $("#ga-lv").hidden = false; drawList(); }
 }
@@ -64,8 +66,13 @@ addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.retur
 /* ---------- one guide ---------- */
 const fen = () => pos && pos.fen || "";
 const shownGuide = () => ({slug: cur.slug, title: cur.title || "Title", subtitle: cur.subtitle, boxes: cur.boxes, key_word: cur.key_word, key_text: cur.key_text,
-  position: pos, course: cur.course ? {code: cur.course, name: (courses.find(c => c.code === cur.course) || {name: cur.course}).name} : null,
+  position: pos, courses: cur.courses.map(k => ({code: k, name: (courses.find(c => c.code === k) || {name: k}).name})),
   others: guides.filter(g => g.status === "published" && g.id !== cur.id).map(g => ({slug: g.published.slug, title: g.published.title}))});
+// v11.1: the next list shows once the one before is filled; a course chosen in one isn't offered in the others
+function coursePicks(){
+  return ["Course", "Second course (optional)", "Third course (optional)"].slice(0, cur.courses.length + 1).map((t, i) => `<label class="f">${t}<select name="course${i}"><option value="">None</option>${
+    courses.filter(c => c.code === cur.courses[i] || !cur.courses.includes(c.code)).map(c => `<option value="${c.code}"${c.code === cur.courses[i] ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>`).join("");
+}
 function drawGuide(){
   const live = cur.status === "published";
   $("#ga-ev").innerHTML = `
@@ -82,8 +89,7 @@ function drawGuide(){
       <span class="hint">${cur.first_published_at ? "Fixed, as the guide has been published." : "Made from the title. Fixed once published, so links don’t break."}</span></label></section>
   <section class="card" aria-labelledby="h-l"><h2 id="h-l">Links</h2>
     <label class="f">Training position<input name="position_id" maxlength="8" value="${esc(cur.position_id)}" placeholder="e.g. T5799893" autocapitalize="characters" autocorrect="off" spellcheck="false"><span class="hint" id="g-pos" aria-live="polite"></span></label>
-    <label class="f">Course<select name="course"><option value="">None</option>${courses.map(c => `<option value="${c.code}"${c.code === cur.course ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
-      <span class="hint">The guide shows on this course’s screen.</span></label></section>
+    <div class="ga-crs" id="g-crs">${coursePicks()}</div><span class="hint">Practise more lists them in this order, and the guide shows on each course’s screen.</span></section>
   <h2 class="ga-h">The four boxes</h2>
   ${cur.boxes.map((b, i) => `<section class="card ga-box" data-box="${i}"><button type="button" class="ga-bh" aria-expanded="${openBox === i}"><span class="ga-mini"></span><span class="ga-bt"><span>Box ${i + 1}</span><b></b><small></small></span>${CHEV}</button>
     <div class="ga-bd"${openBox === i ? "" : " hidden"}>
@@ -161,7 +167,7 @@ async function findPos(){
   paint();
 }
 async function save(){
-  const g = {title: cur.title, subtitle: cur.subtitle, slug: cur.slug, position_id: cur.position_id.trim().toUpperCase(), course: cur.course, boxes: cur.boxes, key_word: cur.key_word, key_text: cur.key_text};
+  const g = {title: cur.title, subtitle: cur.subtitle, slug: cur.slug, position_id: cur.position_id.trim().toUpperCase(), course: cur.courses[0] || "", courses: cur.courses, boxes: cur.boxes, key_word: cur.key_word, key_text: cur.key_text};
   const r = await rpc("admin_save_guide", {p_id: cur.id || "", p_guide: g});
   took(r);
   return r;
@@ -169,7 +175,7 @@ async function save(){
 function took(r){   // a row back from the database
   guides = guides.filter(x => x.id !== r.id).concat(r); dirty = false;
   const keep = {view, openBox};
-  cur = Object.assign({}, r, {position_id: r.position_id || "", course: r.course || "", key_word: r.key_word || "", own: true});
+  cur = Object.assign({}, r, {position_id: r.position_id || "", courses: coursesOf(r).slice(), key_word: r.key_word || "", own: true});
   ({view, openBox} = keep); at = "#g=" + r.id; history.replaceState(null, "", at);
 }
 async function act(what, then){
@@ -202,6 +208,10 @@ const ev = $("#ga-ev");
 ev.addEventListener("input", e => {
   const t = e.target, box = t.closest(".ga-box");
   if (box && t.dataset.k) cur.boxes[+box.dataset.box][t.dataset.k] = t.value;
+  else if (/^course\d$/.test(t.name)) {
+    cur.courses[+t.name.slice(6)] = t.value; cur.courses = cur.courses.filter(Boolean);
+    $("#g-crs").innerHTML = coursePicks(); const s = ev.querySelector(`[name="${t.name}"]`); if (s) s.focus();
+  }
   else if (!t.name) return;
   else {
     const follow = t.name === "title" && !cur.first_published_at && cur.slug === slugOf(cur.title);
@@ -214,6 +224,8 @@ ev.addEventListener("input", e => {
 });
 ev.addEventListener("submit", e => e.preventDefault());
 ev.addEventListener("click", e => {
+  if (e.target.closest(".g-back")) { e.preventDefault(); return; }   // the previews: it does nothing here
+  if (e.target.closest(".kw")) return;   // … and the +Method board turns over, as on the web page
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.v) { view = b.dataset.v; showView(); return; }
   if (b.dataset.kw) { cur.key_word = b.dataset.kw; ev.querySelectorAll("[data-kw]").forEach(x => x.setAttribute("aria-pressed", x === b)); changed(); return; }
@@ -233,4 +245,5 @@ ev.addEventListener("click", e => {
   else if (id === "g-del") ask("Delete this guide? This can’t be undone.", "Delete", () => act("Deleting…", async () => { const g = cur; await rpc("admin_delete_guide", {p_id: g.id}); guides = guides.filter(x => x.id !== g.id); dirty = false; flash = "Deleted " + g.title + "."; location.hash = ""; return ""; }));
 });
 addEventListener("resize", () => { if (cur && view === "pdf") paint(); });
+printReady();
 boot();

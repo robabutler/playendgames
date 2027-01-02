@@ -24,6 +24,7 @@ import { courseLine, refreshCourses, openCourse, onPlay, onNextGame, onCourseCha
 import { escPc, openMyCourses, openAddToCourse, courseable, hideCourses, backToCourses, backToShared, underSetUp, shareCourse, courseShare } from "./pcourses.js";   // v8.0: player courses
 import { rest, signedIn } from "./account.js";
 import { needsAccount } from "./needacct.js";   // v10.0
+import { guideUrl } from "./guideurl.js";   // v11.1
 import { escAccount, howtoFrom, onAccountHome, openAccount } from "./menu.js";   // v9.0
 import { liveEval } from "./liveeval.js";   // v9.0
 import { escHistory, onHistoryPlay } from "./history.js";   // v8.9
@@ -82,6 +83,14 @@ function leaveGame(){
 $("#end-home").addEventListener("click", goBack);
 let leaving = false;
 function goBack(flipped){
+  if (origin() === "guide") {   // v11.1: signed in or out, the guide's own page, once the try is saved (at most 8 seconds)
+    if (leaving) return;
+    leaving = true;
+    ["#home", "#end-home"].forEach(s => $(s).disabled = true);
+    const [slug, at] = G.backKey.split("#");
+    settled().catch(() => {}).then(() => { location.href = guideUrl(slug) + "#" + at; });
+    return;
+  }
   // v10.0: signed out, only to the start screen, or the shared course's own page
   const to = needsAccount() && origin() !== "home" ? (origin() === "course" && G.backShared ? "shared" : "home") : origin();
   if (to === "games") {   // My progress: wait for the try to be saved first (at most 8 seconds), so it's in the list

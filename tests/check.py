@@ -6068,12 +6068,13 @@ def v110_checks(browser, base_url):
     words = ["Your own king is in the pawn’s way, and it can’t get out.", "If you hurry out, Black’s rook checks from behind again and again.", "Check on d1, then put your rook on d4. It’s ready to block.", "Walk your king down to b5. Your rook blocks the last check on **b4**."]
     codes = ["[board: current]\n[square: a7-a8 orange]\n", "[board: 8/1P2k3/1K6/8/8/8/1r6/3R4 w - - 0 1]\n[arrow: b2-b6 orange]\n", "[board: 1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1]\n[arrow: d1-d4 green]\n", "[board: 8/1P2k3/8/1K6/3R4/8/8/1r6 w - - 0 1]\n[arrow: d4-b4 green]\n"]
     heads = ["White to move and win", "Don’t rush out", "1. Check, then d4", "2. Build the bridge"]
-    G = {"id": "G1000001", "title": "The Lucena position: how to build a bridge", "subtitle": "The most useful win to know in rook endings.", "slug": "lucena-position", "position_id": "T5799893", "course": "P1234567",
+    G = {"id": "G1000001", "title": "The Lucena position: how to build a bridge", "subtitle": "The most useful win to know in rook endings.", "slug": "lucena-position", "position_id": "T5799893", "course": "P1234567", "courses": ["P1234567"],
          "boxes": [{"head": h, "text": c + w} for h, c, w in zip(heads, codes, words)], "key_word": "Defend", "key_text": "Get your block ready first.", "status": "draft", "published": None, "first_published_at": None}
     OTHER = {**copy.deepcopy(G), "id": "G1000002", "title": "The Philidor position: how to hold the draw", "slug": "philidor-position", "status": "published", "first_published_at": "2027-01-01"}
-    snap = lambda g: {k: g[k] for k in ("id", "slug", "title", "subtitle", "boxes", "key_word", "key_text", "course")} | {"position": pos.get(g["position_id"])}
+    snap = lambda g: {k: g[k] for k in ("id", "slug", "title", "subtitle", "boxes", "key_word", "key_text", "courses")} | {"position": pos.get(g["position_id"])}
     OTHER["published"] = snap(OTHER)
     course = {"id": "rooks", "code": "P1234567", "name": "Rook endings", "description": "Rooks", "status": "live", "kind": "official", "mine": False, "hearted": True, "level": "beginner", "positions": 1, "stages": [0, 0, 0, 0, 1]}
+    names = {"P1234567": "Rook endings", "P2222222": "Pawn endings", "P3333333": "Queen endings", "P4444444": "Bishop endings"}
     def world(guides=(), old=False):
         return {"g": {g["id"]: copy.deepcopy(g) for g in guides}, "old": old, "asked": []}
     def api(w):
@@ -6082,7 +6083,7 @@ def v110_checks(browser, base_url):
             def err(d): return r.fulfill(status=400, json={"message": "x", "details": d})
             if w["old"] and ("guide" in u or "select=code" in u or ",code" in u): return r.fulfill(status=404, json={"message": "not found"})
             if "/profiles?select=account_type" in u: return r.fulfill(json=[{"account_type": "admin"}])
-            if "/training_courses" in u: return r.fulfill(json=[{"id": "rooks", "code": "P1234567", "name": "Rook endings", "status": "live"}])
+            if "/training_courses" in u: return r.fulfill(json=[{"id": c, "code": c, "name": n, "status": "live"} for c, n in names.items()])
             if "/rpc/my_courses" in u: return r.fulfill(json={"current": "rooks", "courses": [{k: v for k, v in course.items() if k != "code" or not w["old"]}]})
             if "/rpc/my_course_positions" in u: w["asked"].append(body.get("p_course")); return r.fulfill(json=[{**pos["T5799893"], "tries": 0, "wins": 0}])
             if "/guides?select" in u: return r.fulfill(json=list(w["g"].values()))
@@ -6094,10 +6095,10 @@ def v110_checks(browser, base_url):
             if "/rpc/admin_publish_guide" in u:
                 g = w["g"][body["p_id"]]; on = body["p_on"]; g.update(status="published" if on else "draft", published=snap(g) if on else None, first_published_at="2027-01-01"); return r.fulfill(json=g)
             if "/rpc/admin_delete_guide" in u: w["g"].pop(body["p_id"]); return r.fulfill(json=True)
-            if "/rpc/guide_list" in u: return r.fulfill(json=[{k: g["published"][k] for k in ("id", "slug", "title", "subtitle", "course")} for g in w["g"].values() if g["status"] == "published" and g["published"]["course"] == body["p_course"]])
+            if "/rpc/guide_list" in u: return r.fulfill(json=[{k: g["published"][k] for k in ("id", "slug", "title", "subtitle")} for g in w["g"].values() if g["status"] == "published" and body["p_course"] in g["published"]["courses"]])
             if "/rpc/guide_page" in u:
                 g = next((g for g in w["g"].values() if g["status"] == "published" and g["slug"] == body["p_slug"]), None)
-                return r.fulfill(content_type="application/json", body=json.dumps({**g["published"], "course": {"code": "P1234567", "name": "Rook endings"}, "others": [{"slug": "x", "title": "Another one"}]} if g else None))
+                return r.fulfill(content_type="application/json", body=json.dumps({**g["published"], "courses": [{"code": c, "name": names[c]} for c in g["published"]["courses"]], "others": [{"slug": "x", "title": "Another one"}]} if g else None))
             r.fulfill(json=[])
         return go
     def new(w, at="", width=390, scheme="light", auth=True):
@@ -6107,7 +6108,7 @@ def v110_checks(browser, base_url):
     wide = "document.documentElement.scrollWidth <= innerWidth"
     try:   # 1: the admin page: write, save, publish, change, take off, delete
         w = world([OTHER]); p = new(w, "guides-admin.html"); p.click("text=New guide"); p.fill('[name="title"]', "The Lucena position: how to build a bridge"); slug = p.input_value('[name="slug"]')
-        p.fill('[name="subtitle"]', G["subtitle"]); p.fill('[name="position_id"]', "t5799893"); p.wait_for_timeout(400); found = p.inner_text("#g-pos"); p.select_option('[name="course"]', "P1234567")
+        p.fill('[name="subtitle"]', G["subtitle"]); p.fill('[name="position_id"]', "t5799893"); p.wait_for_timeout(400); found = p.inner_text("#g-pos"); p.select_option('[name="course0"]', "P1234567")
         for i, b in enumerate(G["boxes"]):
             if i: p.click(f'[data-box="{i}"] .ga-bh')
             p.fill(f'[data-box="{i}"] [data-k="head"]', b["head"]); p.fill(f'[data-box="{i}"] [data-k="text"]', b["text"])
@@ -6132,7 +6133,7 @@ def v110_checks(browser, base_url):
             for scheme in ("light", "dark"):
                 p = new(world([OTHER]), "guide.html?g=philidor-position", width, scheme, auth=False)
                 r = p.evaluate("[document.title, document.querySelectorAll('.g-page .tf-b svg').length, document.querySelector('.g-btn').getAttribute('href'), document.querySelector('.g-more a').getAttribute('href'), " + wide + ", getComputedStyle(document.querySelector('#sheet')).display]")
-                if r != [OTHER["title"] + " · playendgames+", 4, "./?p=T5799893", "./?c=P1234567", True, "none"] or p.errs: bad.append([width, scheme, r, p.errs[:2]])
+                if r != [OTHER["title"] + " · playendgames+", 4, "./?p=T5799893&from=guide&g=philidor-position", "./?c=P1234567", True, "none"] or p.errs: bad.append([width, scheme, r, p.errs[:2]])
                 p.screenshot(path=str(OUT / f"v11.0-guide-{width}-{scheme}.png"), full_page=True)
                 if width == 1280 and scheme == "light":
                     pdf = p.pdf(path=str(OUT / "v11.0-guide.pdf"), prefer_css_page_size=True, print_background=True); pages = pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages")
@@ -6153,6 +6154,100 @@ def v110_checks(browser, base_url):
         record(got == [[True, "Rook endings", g, ["rooks"], []]] * 3 + [[True, "Rook endings", [], ["rooks"], []]] and own == [g[0], True, True] and link == ["P1234567", "rooks"],
                f"{name}: a P code link and the old worded one open the course with its guides; Share gives the P code; fine in an older database", f"{got} {own} {link}")
     except Exception as e: record(False, f"{name}: course links stopped with an error", " ".join(str(e).split())[:400])
+
+
+def v111_checks(browser, base_url):
+    """v11.1: a guide's back arrow, board colours, headings, +Method board, courses and iPhone print; the game comes back to it"""
+    import json
+    name = "v11.1"; base = base_url.rsplit("/", 1)[0] + "/"
+    AUTH = "localStorage.setItem('pe-howto', '1'); localStorage.setItem('pe-name-asked', '1');"
+    IN = "localStorage.setItem('pe-auth', JSON.stringify({access_token: 't.e30.x', refresh_token: 'r1', expires_at: 4102444800, email: 'a@b.c'}));"
+    LUC = "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"; POS = {"id": "T5799893", "title": "Lucena position", "fen": LUC, "difficulty": "intermediate"}
+    names = {"P1234567": "Rook endings", "P2222222": "Pawn endings", "P3333333": "Queen endings", "P4444444": "Bishop endings"}
+    def guide(slug, title, heads):
+        return {"id": "G1000001", "slug": slug, "title": title, "subtitle": "The most useful win to know.", "key_word": "Defend", "key_text": "Get your block ready first.", "position": POS,
+                "courses": [{"code": "P1234567", "name": "Rook endings"}, {"code": "P2222222", "name": "Pawn endings"}], "boxes": [{"head": h, "text": "[board: current]\n[arrow: c1-d1 green]\nSome words about it."} for h in heads]}
+    GS = {"lucena-position": {**guide("lucena-position", "The Lucena position: how to build a bridge", ["White to move and win", "Don’t rush out of the corner too soon here", "1. Check", "2. Build"]), "others": [{"slug": "philidor-position", "title": "The Philidor position"}]},
+          "philidor-position": {**guide("philidor-position", "The Philidor position: how to hold", ["Hold", "Two", "Three", "Four"]), "others": [{"slug": "lucena-position", "title": "The Lucena position"}]}}
+    course = {"id": "rooks", "code": "P1234567", "name": "Rook endings", "description": "Rooks", "status": "live", "kind": "official", "mine": False, "hearted": True, "level": "beginner", "positions": 1, "stages": [0, 0, 0, 0, 1]}
+    def api(r):
+        u = r.request.url; body = json.loads(r.request.post_data or "{}") if r.request.method == "POST" else {}
+        if "/profiles?select=account_type" in u: return r.fulfill(json=[{"account_type": "admin"}])
+        if "/training_courses" in u: return r.fulfill(json=[{"id": c, "code": c, "name": n, "status": "live"} for c, n in names.items()])
+        if "/rpc/my_courses" in u: return r.fulfill(json={"current": "rooks", "courses": [course]})
+        if "/rpc/my_course_positions" in u: return r.fulfill(json=[{**POS, "tries": 0, "wins": 0}])
+        if "/rpc/guide_list" in u: return r.fulfill(json=[{"id": "G1000001", "slug": "lucena-position", "title": "The Lucena position"}])
+        if "/rpc/guide_page" in u: return r.fulfill(content_type="application/json", body=json.dumps(GS.get(body["p_slug"])))
+        if "/rpc/shared_position" in u: return r.fulfill(json=[POS])
+        if "/rpc/admin_save_guide" in u: saved.append(body["p_guide"]); return r.fulfill(json={**body["p_guide"], "id": "G1000009", "status": "draft", "published": None, "first_published_at": None})
+        r.fulfill(json=[])
+    saved = []
+    def new(at, width=390, scheme="light", auth=False, board=None, **kw):
+        ctx = browser.new_context(viewport={"width": width, "height": 844}, color_scheme=scheme, device_scale_factor=2, **kw); ctx.route("**/stockfish-*", lambda r: r.abort()); ctx.route("**/*.supabase.co/**", api)
+        ctx.add_init_script(AUTH + (IN if auth else "") + (f"localStorage.setItem('pe-board', '{board}');" if board else ""))
+        p = ctx.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); p.goto(base + at); p.wait_for_timeout(1300); return p
+    at = lambda p: p.url.split("/")[-1]
+    def tap(p, s, ms=1300): p.click(s); p.wait_for_timeout(ms)
+    G1 = "guide.html?g=lucena-position"
+    try:   # 1: course → guide → game → guide → another guide → back to each, then the course; from both buttons, signed in and out
+        bad = []
+        for auth in (True, False):
+            for btn in ("#play", "#now"):
+                p = new("" if auth else "?c=P1234567", auth=auth)
+                if auth: p.evaluate("import('./js/courses.js').then(m => m.openCourse({id: 'rooks'}))"); p.wait_for_timeout(900)
+                got = []; tap(p, "#crs-gd a" if auth else "#pcp-gd a"); got.append(at(p)); tap(p, btn, 2200)
+                got.append(p.evaluate("[document.querySelector('#home').getAttribute('aria-label'), document.querySelector('#end-home').getAttribute('aria-label'), document.querySelector('#start').classList.contains('gone'), location.search]"))
+                if btn == "#now":   # leaving part-way asks first
+                    p.evaluate("import('./js/state.js').then(m => { m.G.chess.move('Rd1+'); })"); p.wait_for_timeout(100); tap(p, "#home", 300); got.append(p.is_visible("#rsc")); tap(p, "#rsc-y", 1800)
+                else: got.append(True); tap(p, "#home", 1800)
+                got += [at(p), p.evaluate("(() => { const b = document.activeElement.getBoundingClientRect(); return ['#' + document.activeElement.id, b.top > 0 && b.bottom < innerHeight]; })()")]
+                tap(p, ".g-more a[data-to]"); got.append(at(p)); tap(p, ".g-back"); got.append(at(p)); tap(p, ".g-back", 1800)
+                got.append(p.evaluate("[document.querySelector('#course').classList.contains('show') ? document.querySelector('#crs-name').textContent : '', document.querySelector('#pcp').classList.contains('show') ? document.querySelector('#pcp-body .ht').textContent : '', location.search]"))
+                want = [G1, ["Back to the guide", "Back to the guide", True, ""], True, G1, [btn, True], "guide.html?g=philidor-position", G1, ["Rook endings", "", ""] if auth else ["", "Rook endings", ""]]
+                if got != want or p.errs: bad.append([auth, btn, got, p.errs[:2]])
+                p.context.close()
+        p = new(G1); tap(p, ".g-back"); direct = p.url.rstrip("#") == base; p.context.close()
+        p = new("?p=T5799893"); link = p.get_attribute("#home", "aria-label"); p.context.close()
+        record(not bad and direct and link == "Home", f"{name}: back from a game goes to its guide, at the button tapped, then to the guide before and the course; opened directly, Home; a shared link keeps its house", f"{bad} {direct} {link}")
+    except Exception as e: record(False, f"{name}: the ways back stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 2: the look: order, lined-up boards, the player's board, the +Method board, courses and footer
+        bad = []
+        look = """(() => { const q = s => document.querySelector(s), y = e => e.getBoundingClientRect(), bds = [...document.querySelectorAll('.g-step')].map(s => [y(s.querySelector('h2')).bottom <= y(s.querySelector('svg')).top, y(s.querySelector('svg')).bottom <= y(s.querySelector('.tf-p')).top]),
+          f = q('.g-play'); return {order: bds.flat().every(Boolean) && y(f.querySelector('h2')).bottom <= y(f.querySelector('svg')).top && y(q('#play')).bottom <= y(f.querySelector('.tf-p')).top,
+          tops: new Set([...document.querySelectorAll('.g-step svg')].map(s => Math.round(y(s).top))).size, back: [q('.g-back').getAttribute('aria-label'), y(q('.g-back')).width, y(q('.g-back')).height], wide: document.documentElement.scrollWidth <= innerWidth,
+          dark: getComputedStyle(q('.g-play rect[data-sq=b8]')).fill, sheet: getComputedStyle(q('#sheet .g-sheet')).getPropertyValue('--dark').trim(), key: [...document.querySelectorAll('.kw-q.key')].map(k => k.dataset.kw), kws: document.querySelectorAll('.kw-q span').length,
+          more: [...document.querySelectorAll('.g-more a:not([data-to])')].map(a => a.textContent), foot: q('.g-foot').textContent, rights: q('.s-rights').textContent}; })()"""
+        LINE = "© playendgames+ guides are free to print and share for teaching. Please don’t change or sell them."
+        for width, scheme, board, dark in ((320, "light", None, "rgb(111, 140, 168)"), (390, "light", "brown", "rgb(181, 136, 99)"), (390, "dark", "brown", "rgb(154, 114, 82)"), (768, "light", "news", None), (1280, "light", "tournament", "rgb(110, 154, 85)"), (1280, "dark", None, "rgb(86, 114, 142)")):
+            p = new(G1, width, scheme, board=board); r = p.evaluate(look); p.screenshot(path=str(OUT / f"v11.1-guide-{width}-{scheme}-{board}.png"), full_page=True)
+            ok = r["order"] and r["tops"] == (1 if width == 1280 else r["tops"]) and r["back"] == ["Back", 44, 44] and r["wide"] and (r["dark"] == dark if dark else "url(" in r["dark"]) and r["sheet"] == "#6F8CA8" and r["key"] == ["Defend"] and r["kws"] == 5 and r["more"] == ["Rook endings", "Pawn endings"] and r["foot"] == LINE and r["rights"] == LINE + " Chess pieces by Colin M.L. Burnett (BSD licence)."
+            if not ok or p.errs: bad.append([width, scheme, board, r, p.errs[:2]])
+            if width == 390:
+                for w in ("Attack", "Defend"):
+                    p.click(f'.kw-q[data-kw="{w}"]'); p.wait_for_timeout(700); up = p.inner_text(".kw-b strong"); p.screenshot(path=str(OUT / f"v11.1-kw-{scheme}-{w}.png")); p.keyboard.press("Enter"); p.wait_for_timeout(700)
+                    if not up.startswith("What") or p.locator(".kw-f").count() or p.evaluate("document.activeElement.dataset.kw") != w: bad.append([scheme, w, up])
+            p.context.close()
+        record(not bad, f"{name}: each heading is over its board and the boards line up; the player's board colour, slate blue in print; the +Method board turns over, with the key word marked; the new footer", str(bad)[:900])
+    except Exception as e: record(False, f"{name}: the guide's look stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 3: iPhone: on its side, all on one upright page with Safari's margins (A4 and US Letter); a computer's print is as it was
+        ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1"; got = []
+        for w, h, size in (("210mm", "297mm", "a4"), ("8.5in", "11in", "letter")):
+            p = new(G1, user_agent=ua); p.add_style_tag(content="@page{margin:14mm!important;size:auto!important}")
+            pdf = p.pdf(path=str(OUT / f"v11.1-iphone-{size}.pdf"), width=w, height=h, margin={k: "14mm" for k in ("top", "bottom", "left", "right")}, scale=.8, print_background=True)
+            p.emulate_media(media="print"); got.append([pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages"), p.evaluate("(() => { const s = document.querySelector('#sheet').getBoundingClientRect(), g = document.querySelector('#sheet .g-sheet').getBoundingClientRect(); return g.height > g.width && g.left >= s.left - 1 && g.right <= s.right + 1 && g.top >= s.top - 1 && g.bottom <= s.bottom + 1; })()")]); p.context.close()
+        p = new(G1, 1280); pdf = p.pdf(prefer_css_page_size=True, print_background=True); comp = [pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages"), p.evaluate("document.documentElement.classList.contains('g-ios')")]; p.context.close()
+        record(got == [[1, True], [1, True]] and comp == [1, False], f"{name}: an iPhone prints the whole sheet on its side on one page; a computer as before", f"{got} {comp}")
+    except Exception as e: record(False, f"{name}: printing stopped with an error", " ".join(str(e).split())[:400])
+    try:   # 4: the admin page: up to three courses, each once; the previews' back arrow and +Method board change nothing
+        p = new("guides-admin.html#new", auth=True); n = lambda: p.locator("#g-crs select").count(); steps = [n()]
+        for i, c in enumerate(("P1234567", "P2222222", "P3333333")): p.select_option(f'[name="course{i}"]', c); steps.append(n())
+        twice = p.locator('[name="course1"] option[value="P1234567"]').count(); p.screenshot(path=str(OUT / "v11.1-courses.png"), full_page=True)
+        p.select_option('[name="course0"]', ""); left = p.evaluate("[...document.querySelectorAll('#g-crs select')].map(s => s.value)"); p.fill('[name="title"]', "A guide"); p.click('.ga-kw [data-kw="Weaken"]')
+        p.click('[data-v="web"]'); p.wait_for_timeout(200); p.click(".ga-web .g-back"); p.click('.ga-web .kw-q[data-kw="Attack"]'); p.wait_for_timeout(700); turned = p.locator(".ga-web .kw-f.on").count(); stay = "guides-admin" in p.url
+        p.click("#g-save"); p.wait_for_timeout(500); d = saved[-1] if saved else {}
+        record(steps == [1, 2, 3, 3] and twice == 0 and left == ["P2222222", "P3333333", ""] and turned == 1 and stay and d.get("courses") == ["P2222222", "P3333333"] and d.get("course") == "P2222222" and d.get("key_word") == "Weaken" and not p.errs,
+               f"{name}: a guide can have up to three courses, each once; its previews can be tapped safely", f"{steps} {twice} {left} {turned} {stay} {d.get('courses')} {d.get('key_word')} {p.errs[:2]}"); p.context.close()
+    except Exception as e: record(False, f"{name}: a guide's courses stopped with an error", " ".join(str(e).split())[:400])
 
 
 def main():
@@ -6227,6 +6322,7 @@ def main():
         v1012_checks(browser, new_url)
         v1013_checks(browser, new_url)
         v110_checks(browser, new_url)
+        v111_checks(browser, new_url)
         own_files_only(browser, new_url)
         browser.close()
 

@@ -324,6 +324,13 @@ export function backToCourses(){
   $("#pcs-x").focus({preventScroll: true});
   settled().then(() => loadPage());
 }
+// v11.1: back from a guide opened on a course's own screen: that screen again, over where it was opened from
+async function backFromGuide(id, me){
+  openPick();
+  if (me === "courses") backToCourses();
+  await loadCourses().catch(() => {});
+  openCourse({id, from: me === "courses" ? "courses" : undefined});
+}
 function playAt(id, i){
   const c = cardOf(id), r = c && c.rows && c.rows[i]; if (!r) return;
   S.at = {id, i};
@@ -693,7 +700,7 @@ function drawPage(){
     + `</section><p class="crs-note">Tap a position to play it, signed in or not. Tips show only when you tap Tip.</p>`
     + `<div class="pc-foot"><button type="button" class="st-btn st-alt fit" id="pcp-share">Share this course</button>`
     + (p.official ? "" : `<a class="pc-lnk pc-rep" href="mailto:hello@playendgames.com?subject=${encodeURIComponent("Report course " + p.id)}">Report this course</a>`) + `</div>`;
-  drawGuides($("#pcp-gd"), p.code || p.id);   // v11.0
+  drawGuides($("#pcp-gd"), p.code || p.id, {c: p.code || p.id, me: ""});   // v11.0
 }
 async function heartPage(){
   const p = page;
@@ -857,9 +864,10 @@ export function initPc(){
   try {
     const params = new URLSearchParams(location.search), c = (params.get("c") || "").trim();
     if (params.has("c")) {
-      params.delete("c");
+      const me = params.get("me"); params.delete("c"); params.delete("me");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
-      if (/^[CP]\d{7}$/i.test(c)) openSharedCourse(c.toUpperCase());
+      if (me && !needsAccount() && /^[a-z0-9-]{1,40}$/i.test(c)) backFromGuide(c, me);   // v11.1
+      else if (/^[CP]\d{7}$/i.test(c)) openSharedCourse(c.toUpperCase());
       else if (/^[a-z0-9-]{1,40}$/i.test(c)) openSharedCourse(c.toLowerCase());
     }
   } catch (e) {}
